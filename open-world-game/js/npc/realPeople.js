@@ -110,6 +110,17 @@ async function loadGltf(loader, url) {
   return new Promise((res, rej) => loader.parse(out.buffer, base, res, rej));
 }
 
+// The walk / run clips carry the forward travel in the root bone (Bip01): it slides ahead through the step cycle and
+// snaps back when the clip loops - that looked like a teleport backwards every second. The game moves people itself,
+// so the travel is taken out (only the natural up-and-down bounce of the hips stays).
+function stripRootMotion(clip) {
+  for (const t of clip.tracks) {
+    if (t.name !== 'Bip01.position') continue;
+    const v = t.values, T = t.times, n = T.length; if (n < 2) continue;
+    const t0 = T[0], span = (T[n - 1] - t0) || 1, dx = v[(n - 1) * 3] - v[0], dz = v[(n - 1) * 3 + 2] - v[2], x0 = v[0], z0 = v[2];
+    for (let i = 0; i < n; i++) { const k = (T[i] - t0) / span; v[i * 3] -= x0 + dx * k; v[i * 3 + 2] -= z0 + dz * k; }
+  }
+}
 export class RealPeople {
   constructor(game) {
     this.game = game;
@@ -123,7 +134,7 @@ export class RealPeople {
     this.live = new Map();         // ped -> instance
     this.clips = null;
     pickMix(game.settings?.quality);
-    loadGltf(this.loader, BASE + 'anims.js').then((g) => { this.clips = Object.fromEntries(g.animations.map((a) => [a.name, a])); }, (e) => { console.warn('real people: animations', e); this.clips = null; this.off = true; this._why(e); });
+    loadGltf(this.loader, BASE + 'anims.js').then((g) => { for (const c of g.animations) stripRootMotion(c); this.clips = Object.fromEntries(g.animations.map((a) => [a.name, a])); }, (e) => { console.warn('real people: animations', e); this.clips = null; this.off = true; this._why(e); });
   }
   get count() { return this.live.size; }
   // if the real models can't load, say why once (so it can be reported) instead of silently showing the old figures
