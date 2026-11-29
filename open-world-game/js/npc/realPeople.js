@@ -137,6 +137,15 @@ export class RealPeople {
     loadGltf(this.loader, BASE + 'anims.js').then((g) => { for (const c of g.animations) stripRootMotion(c); this.clips = Object.fromEntries(g.animations.map((a) => [a.name, a])); }, (e) => { console.warn('real people: animations', e); this.clips = null; this.off = true; this._why(e); });
   }
   get count() { return this.live.size; }
+  avatarOf(id) { return PLAYER_AV[id] || null; }
+  // a standing copy of a playable character's real model (for the character-switch portraits); null until loaded
+  portrait(id) {
+    const name = PLAYER_AV[id]; if (!name || !this.clips || !this.tpl.has(name)) return null;
+    const I = this._make(name); I.root.visible = true; this.game.scene.remove(I.root); if (I.gear) this.game.scene.remove(I.gear);
+    const a = I.actions.idle; if (a) { a.reset(); a.play(); I.mixer.update(1.2); }
+    I.root.updateMatrixWorld(true);
+    return I.root;
+  }
   // if the real models can't load, say why once (so it can be reported) instead of silently showing the old figures
   _why(e) { if (this._told) return; this._told = true; setTimeout(() => this.game.toast?.(`⚠ הדמויות האמיתיות לא נטענו: ${String(e?.message || e).slice(0, 90)}`, 6), 3000); }
 
@@ -156,7 +165,9 @@ export class RealPeople {
     loadGltf(this.loader, `${BASE}av/${name}.js`).then((g) => {
       this.loading.delete(name);
       g.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false; } });
-      this.tpl.set(name, { scene: g.scene, female: name.includes('Female') });
+      // everyone the same height: each model is scaled to 1.80 m (the source people range from 1.73 to 1.87)
+      const hb = new THREE.Box3().setFromObject(g.scene), h = (hb.max.y - hb.min.y) * 0.01;
+      this.tpl.set(name, { scene: g.scene, female: name.includes('Female'), k: h > 1 ? 1.8 / h : 1 });
       this._drain();
     }, (e) => { console.warn('real people:', name, e); this.loading.delete(name); this.failed.add(name); this._why(e); this._drain(); });
   }
@@ -164,7 +175,7 @@ export class RealPeople {
   _make(name) {
     const spare = this.free.get(name)?.pop(); if (spare) { spare.root.visible = true; this.game.scene.add(spare.root); return spare; }
     const T = this.tpl.get(name), model = skeletonClone(T.scene), root = new THREE.Group();
-    root.add(model); model.scale.setScalar(0.01);
+    root.add(model); model.scale.setScalar(0.01 * (T.k || 1));
     const mixer = new THREE.AnimationMixer(model), g = T.female ? 1 : 0, actions = {};
     for (const [k, pair] of Object.entries(NAMES)) { const c = this.clips[pair[g]] || this.clips[pair[0]]; if (c) actions[k] = mixer.clipAction(c); }
     this.game.scene.add(root);
@@ -253,6 +264,8 @@ export class RealPeople {
       reach(I.B.R, T(sR, 0.0, 0.5, 0.12), poleR); reach(I.B.L, T(sL, 0.0, 0.5, -0.12), poleL);
     } else if (k === 'wheel' && o.wheel) {
       reach(I.B.R, o.wheel.clone().addScaledVector(r, 0.17), poleR); reach(I.B.L, o.wheel.clone().addScaledVector(r, -0.17), poleL);
+    } else if (k === 'reach' && o.at) {
+      reach(I.B.R, o.at.clone(), poleR);
     } else if (k === 'throw') {
       const t = o.throwK; reach(I.B.R, t > 0.5 ? T(sR, -0.2, 0.35, 0.05) : T(sR, 0.5, 0.25, 0), poleR);
     }
@@ -284,12 +297,13 @@ export class RealPeople {
       P.realBody = false;
       return;
     }
-    if (!this.me || this.me.name !== name) { if (this.me) { this.game.scene.remove(this.me.root); if (this.me.gun) this.game.scene.remove(this.me.gun); } this.me = this._make(name); this.me.root.scale.setScalar(1.08); }   // as tall as your old figure: the camera frames you the same
+    if (!this.me || this.me.name !== name) { if (this.me) { this.game.scene.remove(this.me.root); if (this.me.gun) this.game.scene.remove(this.me.gun); } this.me = this._make(name); this.me.root.scale.setScalar(1); }   // same height as everyone (the camera comes a little closer instead)
     const I = this.me, sp = Math.hypot(P.vx || 0, P.vz || 0);
     const W = g.econ?.equipped ? WEAPONS[g.econ.equipped] : null;
     const gunKind = W && P.state === 'foot' ? ({ pistol: 'pistol', rifle: 'rifle', long: 'long', heavy: 'launcher' })[W.kind] || null : null;
-    const seated = inCar && P.state === 'driving' || !!P.seat;
-    const key = seated ? 'sit' : P.skydive ? 'idle' : !P.grounded && !P.parachute ? (I.cur && I.cur !== 'sit' ? I.cur : 'idle') : sp < 0.3 ? 'idle' : sp < 3.3 ? 'walk' : sp < 5 ? 'run' : 'sprint';
+    const ph = P.seq?.phase, inSeat = inCar && (P.state === 'driving' || P.attached || (P.state === 'entering' && (ph === 'sit' || ph === 'close')));
+    const seated = inSeat || !!P.seat;
+    const key = seated ? 'sit' : inCar && ph === 'walk' ? 'walk' : inCar ? 'idle' : P.skydive ? 'idle' : !P.grounded && !P.parachute ? (I.cur && I.cur !== 'sit' ? I.cur : 'idle') : sp < 0.3 ? 'idle' : sp < 3.3 ? 'walk' : sp < 5 ? 'run' : 'sprint';
     if (I.cur !== key) { const a = I.actions[key], old = I.cur && I.actions[I.cur]; if (a) { a.reset(); a.play(); if (old) a.crossFadeFrom(old, 0.2, false); } I.cur = key; }
     const a = I.actions[key];
     if (a) a.timeScale = !P.grounded && !seated ? 0.25 : key === 'walk' ? Math.max(0.7, Math.min(1.6, sp / 1.45)) : key === 'run' ? Math.max(0.85, Math.min(1.3, sp / 3.8)) : key === 'sprint' ? Math.max(0.85, Math.min(1.25, sp / 6.2)) : 1;
@@ -297,9 +311,17 @@ export class RealPeople {
     // where you are: the old figure's place (it is positioned in the seat when you drive)
     P.object.updateWorldMatrix(true, false);
     P.object.getWorldPosition(I.root.position);
-    if (inCar) { P.object.getWorldQuaternion(_q); I.root.quaternion.copy(_q); }
-    else { I.root.rotation.order = 'YXZ'; I.root.rotation.set(P.skydive ? Math.PI / 2 * 0.9 : 0, P.object.rotation.y, 0); }
+    if (inCar && P.attached) { P.object.getWorldQuaternion(_q); I.root.quaternion.copy(_q); }
+    else { I.root.rotation.order = 'YXZ'; I.root.rotation.set(P.skydive ? Math.PI / 2 * 0.9 : 0, inCar ? (P.facing ?? P.object.rotation.y) : P.object.rotation.y, 0); }
     I.mixer.update(dt);
+    // in the car: the hips sit exactly on the seat (the seat point is where the hips go; the sitting clip has its root
+    // on the floor), blended in while you climb in, so the head stays under the roof
+    if (inSeat && v.seatWorld) {
+      const k = P.state === 'entering' && ph === 'sit' ? Math.min(1, (P.seq.t || 0) / 0.55) : 1;
+      I.root.updateMatrixWorld(true);
+      const pel = I.model.getObjectByName('Bip01_Pelvis'); v.object.updateMatrixWorld(); v.seatWorld(_P4);
+      if (pel) { pel.getWorldPosition(_P3); I.root.position.x += (_P4.x - _P3.x) * k; I.root.position.y += (_P4.y + 0.06 - _P3.y) * k; I.root.position.z += (_P4.z - _P3.z) * k; }
+    }
     // the arms
     this._showGun(I, gunKind);
     const atk = P.attack;
@@ -309,6 +331,11 @@ export class RealPeople {
     else if (P.parachute) this._pose(I, { kind: 'chute' });
     else if (P.combatT > 0) this._pose(I, { kind: 'fists' });
     else if (inCar && P.state === 'driving' && v.parts?.steerWheel) { v.parts.steerWheel.getWorldPosition(_P4); this._pose(I, { kind: 'wheel', wheel: _P4.clone() }); }
+    else if (inCar && !P.attached && (ph === 'open' || ph === 'yank')) {
+      // opening the door: the hand on the handle (a little inside the door line, at waist height)
+      const dp = v.doorPoint(); const hx = v.x + (dp.x - v.x) * 0.72, hz = v.z + (dp.z - v.z) * 0.72;
+      this._pose(I, { kind: 'reach', at: new THREE.Vector3(hx, (v.y || 0) + 0.95, hz) });
+    }
     this._eat(I, P, dt);
     if (P.object.visible) { P.object.visible = false; this.meHid = true; }
     P.realBody = true;
@@ -375,7 +402,7 @@ export class RealPeople {
         if (!this.tpl.has(name)) { this._load(name); continue; }
         if (made >= 1 && !this.free.get(name)?.length) continue;     // at most one new model per frame (no stutter)
         I = this._make(name); made++; this.live.set(p, I); p.rpOn = true;
-        I.root.scale.setScalar(0.94 + ((p.rpSeed || 0) % 13) * 0.01);   // people of different heights
+        I.root.scale.setScalar(1);   // all the same height (normalised per model)
         I.skip = (p.rpSeed || 0) % 3;
       }
       // motion: the clip for the pose, walking / running speed matched to how fast they really move

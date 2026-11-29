@@ -50,7 +50,7 @@ export class CameraRig {
       }
       lam = 20;
     } else {
-      dist = this.dist;
+      dist = this.dist * (player.realBody ? 0.91 : 1);   // the real body is 1.80 m (the old figure 1.97): same framing
       // indoors: find the ceiling above the player and keep a close, level camera under it
       this.ceiling = null;
       this.statics.query(player.x - 0.5, player.z - 0.5, player.x + 0.5, player.z + 0.5, _q);

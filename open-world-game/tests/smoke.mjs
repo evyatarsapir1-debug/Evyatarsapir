@@ -1478,7 +1478,23 @@ const fix2 = await g(async () => {
   return out;
 });
 check('grenades bounce off walls (never through); the sticky bomb sticks to the person it hits; no purple marker in the bank; people keep their distance', fix2.grenadeOutside && fix2.stuckPed && fix2.moved && !fix2.bankMarker && fix2.clumped === 0, JSON.stringify(fix2));
-check('you: as tall as the old figure (same camera framing), a sprint when running fast, characters preloaded, no old figure during the character switch', Math.abs(fix2.scale - 1.08) < 0.01 && fix2.runClip === 'sprint' && fix2.preloaded && fix2.switchOld === 0 && fix2.after === 'Male_Adult_05', JSON.stringify(fix2));
+check('you: the same height as everyone (camera framed for it), a sprint when running fast, characters preloaded, no old figure during the character switch', fix2.scale === 1 && fix2.runClip === 'sprint' && fix2.preloaded && fix2.switchOld === 0 && fix2.after === 'Male_Adult_05', JSON.stringify(fix2));
+const carIn = await g(async () => {
+  const game = __game, P = game.player, R = game.realPeople, THREE = await import('three'), step = (n) => { for (let i = 0; i < n; i++) { game.time += 1 / 30; game._playFrame(1 / 30); game.econ.health = 100; } };
+  if (P.state !== 'foot') { game.input.pressed.add('vehicle'); step(60); }
+  game.equip(null); game.police.clear();
+  for (let k = 0; k < 80 && !(R.me && R.me.root.visible && ['Male_Adult_04', 'Male_Adult_05', 'Male_Adult_06'].every((n) => R.tpl.has(n))); k++) { step(3); await new Promise((r) => setTimeout(r, 250)); }
+  game.chars._picKey = null; game.chars._portraits(); const realPics = game.chars._picKey?.endsWith('|real');
+  const v = game.spawnVehicleNear('sedan', P.x + 6, P.z + 2); step(5); const dp = v.doorPoint(); game.teleport(dp.x + 1.5, dp.z, 0); step(3);
+  game.input.pressed.add('vehicle'); let maxOver = -9, doorOpen = 0; const hv = new THREE.Vector3(), phases = [];
+  for (let i = 0; i < 150; i++) { step(1); const ph = P.seq?.phase || P.state; if (phases[phases.length - 1] !== ph) phases.push(ph); doorOpen = Math.max(doorOpen, v.doorAngle || 0);
+    if (P.state === 'driving' || P.attached) { R.me.root.updateMatrixWorld(true); R.me.head.getWorldPosition(hv); maxOver = Math.max(maxOver, hv.y + 0.12 - (v.y + v.T.H)); } }
+  const real = R.me.root.visible, clip = R.me.cur;
+  const heights = [...R.live.values()].slice(0, 10).map((I) => { I.root.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(I.model); return +(b.max.y - b.min.y).toFixed(2); });
+  game.input.pressed.add('vehicle'); step(90);
+  return { realPics, phases: phases.join('>'), doorOpen: +doorOpen.toFixed(2), maxOver: +maxOver.toFixed(2), real, clip, heights };
+});
+check('character switch shows the real people; getting into a car: the door opens, you climb in and sit with the head under the roof; everyone is the same height', carIn.realPics && carIn.phases.includes('open>sit') && carIn.doorOpen > 0.5 && carIn.maxOver < 0 && carIn.real && carIn.clip === 'sit' && carIn.heights.every((h) => Math.abs(h - 1.8) < 0.04), JSON.stringify(carIn));
 const hudCol = await g(() => {
   const r = (id) => { const e = document.getElementById(id); return e ? parseFloat(getComputedStyle(e).top) : null; };   // CSS position (the crew button is hidden outside a gang)
   const before = __game.state; document.querySelector('[data-btn="bag"]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));

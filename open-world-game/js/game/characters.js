@@ -122,7 +122,8 @@ export class Characters {
   }
   // portraits rendered from the real 3D characters (once, and again when someone's look changes)
   _portraits() {
-    const key = PROTAGONISTS.map((P) => JSON.stringify(this.data[P.id].app)).join('|');
+    const RP = this.game.realPeople, real = PROTAGONISTS.every((P) => RP?.portrait && RP.tpl?.has(RP.avatarOf(P.id))) && RP.clips;
+    const key = PROTAGONISTS.map((P) => JSON.stringify(this.data[P.id].app)).join('|') + (real ? '|real' : '');
     if (this.pics && this._picKey === key) return;
     this._picKey = key; this.pics = {};
     try {
@@ -135,6 +136,14 @@ export class Characters {
       const rim = new THREE.DirectionalLight(0x9fc4ff, 1.4); rim.position.set(-2, 2, -1.5); sc.add(rim);
       const cam = new THREE.PerspectiveCamera(26, W / H, 0.1, 20);
       for (const P of PROTAGONISTS) {
+        // the real person you play (as soon as the models are loaded), otherwise the figure
+        const rm = real ? RP.portrait(P.id) : null;
+        if (rm) {
+          rm.position.set(0, 0, 0); rm.rotation.set(0, 0.25, 0); sc.add(rm);
+          cam.position.set(0.5, 1.55, 2.0); cam.lookAt(0, 1.42, 0);
+          r.render(sc, cam); this.pics[P.id] = cv.toDataURL('image/png'); sc.remove(rm);
+          continue;
+        }
         const m = new CharacterModel(this.data[P.id].app); sc.add(m.root);
         m.animate(0.016, { speed: 0, grounded: true, mode: 'foot' });
         const h = m.body.scale.y;
