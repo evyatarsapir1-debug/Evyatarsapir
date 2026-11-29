@@ -2,6 +2,7 @@
 // to open the store. Catalogue depends on the kind of shop (from its sign).
 import { WEAPONS, WEAPON_ORDER } from './weapons.js';
 import { fmt, FOODS, VESTS } from './economy.js';
+import { OUTFITS } from '../npc/realPeople.js';
 import { TOP_STYLES, TOP_NAMES, BOTTOM_STYLES, BOTTOM_NAMES, HAIR_STYLES, HAIR_NAMES, HAIR_COLORS, CLOTH_COLORS, SHOE_COLORS } from '../character/characterModel.js';
 
 const KINDS = [
@@ -31,6 +32,17 @@ function catalogue(kind, ctx) {
   const wear = (patch, label) => () => { player.model.setAppearance({ ...player.model.app, ...patch }); game.save(); return `לבשת: ${label}`; };
   switch (kind) {
     case 'clothes': {
+      // real outfits: the clothes of a real person (body), your own face and hair stay; try on, then buy
+      if (ctx.game?.realPeople?.clips) {
+        const id = ctx.game.chars?.active || 'miguel', cur = econ.outfits?.[id];
+        out.push({ id: 'of-own', name: 'הבגדים שלי (המקוריים)', desc: cur ? '' : 'לבוש עכשיו', price: 0, label: cur ? 'ללבוש' : 'לבוש', outfit: '', disabled: !cur, buy: () => { delete econ.outfits[id]; return 'חזרת לבגדים שלך'; } });
+        for (const [av, nm, price] of OUTFITS) {
+          const owned = (econ.outfitsOwned || []).includes(av), on = cur === av;
+          out.push({ id: 'of-' + av, name: nm, desc: on ? 'לבוש עכשיו' : owned ? 'בבעלותך — גם בארון בבית' : 'הקש למדידה', price: owned ? 0 : price, label: on ? 'לבוש' : owned ? 'ללבוש' : undefined, disabled: on, outfit: av,
+            buy: () => { (econ.outfitsOwned ||= []).includes(av) || econ.outfitsOwned.push(av); (econ.outfits ||= {})[id] = av; return `👕 קנית ולבשת: ${nm}`; } });
+        }
+        break;
+      }
       // --- suits (jacket + trousers in the same colour, white shirt and tie)
       const SUITS = [['חליפה שחורה קלאסית', 1, 2500], ['חליפה כחול נייבי', 17, 2450], ['חליפה אפורה פחם', 16, 2400], ['חליפה בורדו', 15, 2350], ['חליפה בז׳ קיצית', 14, 2300], ['חליפה לבנה', 18, 2200]];
       for (const [name, c, price] of SUITS) out.push({ id: `suit-${c}`, name, desc: 'ז׳קט, מכנסיים, חולצה לבנה ועניבה', swatch: CLOTH_COLORS[c], price, patch: { top: 'suit', topColor: c, bottom: 'pants', bottomColor: c, shoes: 1 } });
@@ -67,6 +79,13 @@ function catalogue(kind, ctx) {
       break;
     }
     case 'wardrobe': {
+      if (ctx.game?.realPeople?.clips) {
+        const id = ctx.game.chars?.active || 'miguel', cur = econ.outfits?.[id];
+        out.push({ id: 'of-own', name: 'הבגדים שלי (המקוריים)', price: 0, label: cur ? 'ללבוש' : 'לבוש', outfit: '', disabled: !cur, buy: () => { delete econ.outfits[id]; return 'חזרת לבגדים שלך'; } });
+        for (const [av, nm] of OUTFITS) if ((econ.outfitsOwned || []).includes(av)) out.push({ id: 'of-' + av, name: nm, price: 0, label: cur === av ? 'לבוש' : 'ללבוש', disabled: cur === av, outfit: av, buy: () => { (econ.outfits ||= {})[id] = av; return `לבשת: ${nm}`; } });
+        if (!(econ.outfitsOwned || []).length) out.push({ id: 'empty', name: 'הארון עוד ריק', desc: 'תלבושות שתקנה בחנות הבגדים יחכו לך כאן', price: 0, disabled: true });
+        break;
+      }
       // the closet at home: everything you bought, free to change into
       const start = econ.startOutfit || (econ.startOutfit = { top: app.top, topColor: app.topColor, bottom: app.bottom, bottomColor: app.bottomColor, shoes: app.shoes, shoeStyle: app.shoeStyle || 'sneaker', hat: app.hat || 'none', hatColor: app.hatColor });
       out.push({ id: 'start', name: 'הבגדים מההתחלה', swatch: CLOTH_COLORS[start.topColor], price: 0, label: 'ללבוש', patch: start, buy: wear(start, 'הבגדים מההתחלה') });
@@ -160,15 +179,17 @@ export class ShopUI {
     this.render();
   }
   close() {
+    if (this.game.realPeople) this.game.realPeople.tryOutfit = null;
     if (this.tryOn && this.committed) this.game.player.model.setAppearance(this.committed);
     this.trying = null;
     this.el.classList.remove('show'); this.game.closeShop();
   }
   // try an item on (nothing is bought or saved)
   preview(it) {
-    if (!it.patch) return;
+    if (!it.patch && it.outfit === undefined) return;
     this.trying = it.id;
-    this.game.player.model.setAppearance({ ...this.committed, ...it.patch });
+    if (it.outfit !== undefined) { const RP = this.game.realPeople; RP.tryOutfit = it.outfit || this.game.chars?.active && RP.avatarOf(this.game.chars.active); RP._load(it.outfit); }
+    else this.game.player.model.setAppearance({ ...this.committed, ...it.patch });
     this.msg.textContent = `מודד: ${it.name}${it.price && it.label !== 'ללבוש' ? ` · ${fmt(it.price)}` : ''}`;
     this.list.querySelectorAll('.srow').forEach((r) => r.classList.toggle('trying', r.dataset.id === it.id));
   }
@@ -179,9 +200,10 @@ export class ShopUI {
     const items = catalogue(this.kind, { econ, player: g.player, game: g, name: this.name });
     this.list.innerHTML = '';
     for (const it of items) {
-      const row = document.createElement('div'); row.className = 'srow' + (this.trying === it.id ? ' trying' : '') + (it.patch && this.tryOn ? ' can-try' : '');
+      const tri = (it.patch || it.outfit !== undefined) && this.tryOn;
+      const row = document.createElement('div'); row.className = 'srow' + (this.trying === it.id ? ' trying' : '') + (tri ? ' can-try' : '');
       row.dataset.id = it.id;
-      if (it.patch && this.tryOn) row.onclick = (e) => { if (e.target.closest('.sbuy')) return; this.preview(it); };
+      if (tri) row.onclick = (e) => { if (e.target.closest('.sbuy')) return; this.preview(it); };
       const sw = it.swatch !== undefined ? `<span class="sw2" style="background:${hex(it.swatch)}"></span>` : '';
       row.innerHTML = `${sw}<div class="sname"><b>${it.name}</b>${it.desc ? `<small>${it.desc}</small>` : ''}</div>`;
       const btn = document.createElement('button');
@@ -192,6 +214,7 @@ export class ShopUI {
         if (!econ.pay(it.price, it.name)) { this.msg.textContent = 'אין מספיק כסף'; return; }
         if (this.tryOn && this.committed) g.player.model.setAppearance(this.committed);   // drop the preview, then wear what was bought
         this.msg.textContent = it.buy();
+        if (g.realPeople) g.realPeople.tryOutfit = null;
         if (this.tryOn) { this.committed = { ...g.player.model.app }; this.trying = null; }
         g.save();
         this.render();

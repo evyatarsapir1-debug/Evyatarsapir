@@ -67,6 +67,12 @@ function pickMix(q) { const [m, w] = MIX[q] || MIX.medium, sh = (a) => a.map((x)
 const GANG = ['Male_Adult_01', 'Male_Adult_02', 'Male_Adult_03'];   // + their colour: bandana and gold chain
 const POLICE_M = ['Police_Male_01', 'Police_Male_02', 'Police_Male_03', 'Police_Male_04'], POLICE_F = ['Police_Female_01'];
 const SECURITY = ['Security_Male_01'];
+export const OUTFITS = [
+  ['Male_Adult_07', 'ז׳קט שחור, חולצה מכופתרת וג׳ינס', 900], ['Male_Adult_08', 'חולצה מכופתרת תכלת ומכנס כהה', 700], ['Male_Adult_09', 'טישירט שחורה וג׳ינס', 450],
+  ['Male_Adult_10', 'ג׳קט טרנינג אדום ומכנס ספורט', 650], ['Male_Adult_12', 'ז׳קט ג׳ינס וג׳ינס בהיר', 850], ['Male_Adult_13', 'סוודר מעוינים וג׳ינס', 750],
+  ['Male_Adult_14', 'חולצה אפורה ומכנס חאקי', 600], ['Male_Adult_01', 'פולו מפוספס ומכנס קצר', 400], ['Male_Adult_02', 'סוודר בז׳ ומכנס שחור', 650],
+  ['Male_Adult_03', 'בלייזר אפור ומכנס שחור', 1400], ['Business_Male_01', 'חליפה שחורה ועניבה אדומה', 2500], ['Business_Male_02', 'חליפה כחולה כהה', 2800],
+];
 const SOLDIER = ['Military_Male_01'];   // (Military_Male_02's textures use another naming the converter doesn't pick up yet)
 // pose of the pedestrian AI -> motion clip (m_ / f_ versions picked by the model)
 const CLIP = { walk: 'walk', phoneWalk: 'walk', run: 'run', idle: 'idle', guard: 'idle', talk: 'talk', phone: 'phone', sit: 'sit', surprised: 'nervous', hide: 'crouch' };
@@ -138,6 +144,8 @@ export class RealPeople {
   }
   get count() { return this.live.size; }
   avatarOf(id) { return PLAYER_AV[id] || null; }
+  // outfits you can buy (real clothes: the body of a real person, your head stays yours)
+  static get OUTFITS() { return OUTFITS; }
   // a standing copy of a playable character's real model (for the character-switch portraits); null until loaded
   portrait(id) {
     const name = PLAYER_AV[id]; if (!name || !this.clips || !this.tpl.has(name)) return null;
@@ -170,6 +178,23 @@ export class RealPeople {
       this.tpl.set(name, { scene: g.scene, female: name.includes('Female'), k: h > 1 ? 1.8 / h : 1 });
       this._drain();
     }, (e) => { console.warn('real people:', name, e); this.loading.delete(name); this.failed.add(name); this._why(e); this._drain(); });
+  }
+  // you in other clothes: the outfit's body (a real person's clothes on the same skeleton) with your own head and hair
+  _makeDressed(head, body) {
+    const I = this._make(body), H = this.tpl.get(head); if (!H || head === body) return I;
+    const isHead = (m) => /_head|_opacity/.test([m.material].flat()[0]?.name || '');
+    const bodyMeshes = []; I.model.traverse((o) => { if (o.isSkinnedMesh) bodyMeshes.push(o); });
+    for (const m of bodyMeshes) if (isHead(m)) m.visible = false;
+    const host = bodyMeshes.find((m) => !isHead(m)) || bodyMeshes[0];
+    const src = skeletonClone(H.scene), bones = {}; I.model.traverse((o) => { if (o.isBone) bones[o.name] = o; });
+    const add = []; src.traverse((o) => { if (o.isSkinnedMesh && isHead(o)) add.push(o); });
+    for (const m of add) {
+      const sk = m.skeleton, nb = sk.bones.map((b) => bones[b.name] || b);
+      m.removeFromParent(); (host?.parent || I.model).add(m);
+      m.bind(new THREE.Skeleton(nb, sk.boneInverses), m.bindMatrix);
+      m.castShadow = true; m.frustumCulled = false; I.meshes.push(m);
+    }
+    I.name = head + '+' + body; return I;
   }
   _drain() { if (!this.queue?.size) return; const n = this.queue.values().next().value; this.queue.delete(n); this._load(n); }
   _make(name) {
@@ -286,18 +311,20 @@ export class RealPeople {
   // punching, throwing, eating, parachuting, sitting, in a car with the hands on the wheel. Only swimming and the closed
   // cockpits (planes, tank) keep the old figure / hide you.
   _player(dt) {
-    const g = this.game, P = g.player, id = g.chars?.active || 'miguel', name = this.uniform?.() || PLAYER_AV[id] || PLAYER_AV.miguel;
+    const g = this.game, P = g.player, id = g.chars?.active || 'miguel', head = PLAYER_AV[id] || PLAYER_AV.miguel;
+    const body = this.uniform?.() || this.tryOutfit || g.econ?.outfits?.[id] || head, name = head === body ? head : head + '+' + body;
     const v = P.vehicle, inCar = (P.state === 'driving' || P.state === 'entering' || P.state === 'exiting') && v;
     const enclosed = inCar && P.state === 'driving' && (v.isPlane || v.T?.enclosed);
     const ok = !g.realPeopleOff && !P.swimming && !enclosed && P.object.parent;
     if (!this._pre && this.clips) { this._pre = true; for (const n of Object.values(PLAYER_AV)) this._load(n); }   // all your characters ready before you switch
-    if (!ok || !this.tpl.has(name)) {
-      if (ok) this._load(name);
+    const ready = this.tpl.has(head) && this.tpl.has(body);
+    if (ok && !ready) { this._load(head); this._load(body); }
+    if (!ok || (!ready && !this.me)) {
       if (this.me) { this.me.root.visible = false; if (this.me.gun) this.me.gun.visible = false; if (this.meHid) { P.object.visible = !enclosed; this.meHid = false; } }
       P.realBody = false;
       return;
     }
-    if (!this.me || this.me.name !== name) { if (this.me) { this.game.scene.remove(this.me.root); if (this.me.gun) this.game.scene.remove(this.me.gun); } this.me = this._make(name); this.me.root.scale.setScalar(1); }   // same height as everyone (the camera comes a little closer instead)
+    if (ready && (!this.me || this.me.name !== name)) { if (this.me) { this.game.scene.remove(this.me.root); if (this.me.gun) this.game.scene.remove(this.me.gun); } this.me = this._makeDressed(head, body); this.me.root.scale.setScalar(1); }   // same height as everyone (the camera comes a little closer instead)
     const I = this.me, sp = Math.hypot(P.vx || 0, P.vz || 0);
     const W = g.econ?.equipped ? WEAPONS[g.econ.equipped] : null;
     const gunKind = W && P.state === 'foot' ? ({ pistol: 'pistol', rifle: 'rifle', long: 'long', heavy: 'launcher' })[W.kind] || null : null;

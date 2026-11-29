@@ -587,21 +587,31 @@ class Game {
     this.state = 'playing'; this.input.endFrame(); this.clock.getDelta();
   }
   _fittingFrame(dt) {
-    const p = this.player, f = p.facing;
+    const p = this.player;
     p.model.animate(dt, { speed: 0, grounded: true, mode: 'foot' });
-    p.object.position.set(p.x, p.y, p.z); p.object.rotation.y = f;
+    // drag across the screen to turn yourself and see the outfit from every side
+    if (!this._fitDrag) {
+      this._fitDrag = { on: false, x: 0, spin: 0 };
+      const c = this.renderer.domElement, D = this._fitDrag;
+      c.addEventListener('pointerdown', (e) => { if (this.state === 'shop') { D.on = true; D.x = e.clientX; } });
+      addEventListener('pointermove', (e) => { if (D.on && this.state === 'shop') { D.spin += (e.clientX - D.x) * 0.012; D.x = e.clientX; } });
+      addEventListener('pointerup', () => { D.on = false; });
+    }
     // far enough to see the whole body, head to shoes, a little from the side so the outfit has depth
     // pick the direction with the most open space (never behind a wall), and widen the view if the room is tight
     if (!this._fitCam) {
-      const o = new THREE.Vector3(p.x, p.y + 1.1, p.z); let best = { a: f, d: 0 };
+      const f0 = p.facing, o = new THREE.Vector3(p.x, p.y + 1.1, p.z); let best = { a: f0, d: 0 };
       for (const da of [0.32, -0.32, 0, 0.8, -0.8, 1.3, -1.3]) {
-        const a = f + da, r = this.weapons._ray(o, new THREE.Vector3(Math.sin(a), 0, Math.cos(a)), 4.2, [], [], null);
+        const a = f0 + da, r = this.weapons._ray(o, new THREE.Vector3(Math.sin(a), 0, Math.cos(a)), 4.2, [], [], null);
         const d = Math.min(3.2, r.dist - 0.35); if (d > best.d + 0.25) best = { a, d };
       }
-      this._fitCam = { a: best.a, d: Math.max(1.4, Math.min(3.2, best.d)), fov0: this.camera.fov };
-      p.facing = best.a;   // turn to face the camera: always a front view
+      this._fitCam = { a: best.a, d: Math.max(1.6, Math.min(3.2, best.d)), fov0: this.camera.fov };
+      this._fitDrag.spin = 0;
     }
-    const FC = this._fitCam, h = 1.95 * (this.player.model.body.scale.y || 1);
+    p.facing = this._fitCam.a + this._fitDrag.spin;   // facing the camera (a front view), turned by dragging
+    p.object.position.set(p.x, p.y, p.z); p.object.rotation.y = p.facing; const f = p.facing;
+    this.realPeople._player(dt);   // the real you, in what you are trying on
+    const FC = this._fitCam, h = this.player.realBody ? 1.85 : 1.95 * (this.player.model.body.scale.y || 1);
     const want = THREE.MathUtils.radToDeg(2 * Math.atan((h * 0.62) / FC.d));   // vertical angle needed for head-to-shoes
     if (Math.abs(this.camera.fov - Math.max(FC.fov0, Math.min(95, want))) > 0.1) { this.camera.fov = Math.max(FC.fov0, Math.min(95, want)); this.camera.updateProjectionMatrix(); }
     this.camera.position.set(p.x + Math.sin(FC.a) * FC.d, p.y + 1.05, p.z + Math.cos(FC.a) * FC.d);
@@ -612,7 +622,7 @@ class Game {
     if (r && r.width) { const lf = r.left, rf = W - r.right; if (Math.max(lf, rf) > 120) cx = rf >= lf ? (r.right + W) / 2 : r.left / 2; }
     if (Math.abs(cx - W / 2) > 2) this.camera.setViewOffset(W, H, -(cx - W / 2), 0, W, H); else if (this.camera.view?.enabled) this.camera.clearViewOffset();
     if (!this.creatorLight) { this.creatorLight = new THREE.PointLight(0xfff4e6, 0, 12, 1.6); this.scene.add(this.creatorLight); }
-    this.creatorLight.intensity = 30;
+    this.creatorLight.intensity = this.player.realBody ? 6 : 30;   // the real people's skin and clothes are lit like the street
     this.creatorLight.position.set(p.x + Math.sin(f + 0.5) * 1.8, p.y + 2.2, p.z + Math.cos(f + 0.5) * 1.8);
   }
   // a bullet that hits you: you can take six; the seventh puts you down (a vest takes part of each hit, a car protects)

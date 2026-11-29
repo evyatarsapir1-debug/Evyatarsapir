@@ -481,40 +481,39 @@ const home = await g(() => {
   const m0 = game.econ.money;
   game.openShop('clothes', 'חנות בגדים');
   const prices = [...document.querySelectorAll('#shopPanel .srow')].map((r) => [r.querySelector('b').textContent, r.querySelector('.sbuy').textContent]);
-  const own0 = game.econ.wardrobe.length;
+  const own0 = (game.econ.outfitsOwned || []).length;
   const btn = [...document.querySelectorAll('#shopPanel .srow')].find((r) => r.querySelector('b').textContent.includes('חליפה') && r.querySelector('.sbuy').textContent !== 'ללבוש')?.querySelector('.sbuy');
   btn?.click();
   game.shop.close();
-  const paid = m0 - game.econ.money, top = game.player.model.app.top, owned = game.econ.wardrobe.length - own0;
+  const paid = m0 - game.econ.money, top = game.econ.outfits?.[game.chars.active || 'miguel'], owned = (game.econ.outfitsOwned || []).length - own0;
   return { L, swimming, villa: !!V, wardrobe, prices, paid, top, owned, here: document.getElementById('here').textContent };
 });
 const price = (name) => home.prices.filter(([n, p]) => n.includes(name) && p !== 'ללבוש').map(([, p]) => +p.replace(/[^\d]/g, ''));
 check('map: airport, marina, weapons, ice cream, library, clothes and my home are labelled', ['נמל תעופה', 'מרינה', 'חנות נשקים', 'גלידה', 'ספרייה', 'הבית שלי', 'חנות בגדים'].every((n) => home.L.includes(n)), home.L.join(', '));
 check('my home: villa with an interior, a swimmable pool and a wardrobe', home.villa && home.swimming && (home.wardrobe || '').includes('ארון בגדים'), JSON.stringify({ villa: home.villa, swim: home.swimming, wardrobe: home.wardrobe, here: home.here }));
-check('clothes shop: suits ₪2,200–2,500, short sleeves ₪120 and long sleeves ₪180 in many colours, luxury hoodies ₪1,200, shorts ₪80/₪120', price('חליפה').length >= 4 && price('חליפה').every((p) => p >= 2200 && p <= 2500) && price('חולצה קצרה').length >= 6 && price('חולצה קצרה').every((p) => p === 120) && price('חולצה ארוכה').length >= 6 && price('חולצה ארוכה').every((p) => p === 180) && price('קפוצ׳ון').filter((p) => p === 1200).length === 2 && price('מכנס קצר').every((p) => p === 80 || p === 120), JSON.stringify(home.prices.slice(0, 22)));
-check('clothes shop: buying a suit dresses you and saves it in the wardrobe', home.paid >= 2200 && home.top === 'suit' && home.owned === 1, JSON.stringify({ paid: home.paid, top: home.top, owned: home.owned }));
+check('clothes shop: real outfits (your face, the clothes of a real person) - street sets ₪400–1,400, suits ₪2,500/₪2,800', price('חליפה').length >= 2 && price('חליפה').every((p) => p >= 2500 && p <= 2800) && home.prices.filter(([n, p]) => p !== 'ללבוש' && p !== 'לבוש').length >= 10, JSON.stringify(home.prices));
+check('clothes shop: buying a suit dresses you in it (real body) and saves it in the wardrobe', home.paid >= 2500 && /^Business_Male_0[12]$/.test(home.top || '') && home.owned === 1, JSON.stringify({ paid: home.paid, top: home.top, owned: home.owned }));
 
-// ---------------------------------------------------------------- clothes store: try on before buying, hats + shoes
-const tryon = await g(() => {
-  const game = __game, m0 = game.econ.money, app0 = JSON.stringify(game.player.model.app);
-  game.openShop('clothes', 'חנות בגדים');
+// ---------------------------------------------------------------- clothes store: try a real outfit on before buying (front view, whole body)
+const tryon = await g(async () => {
+  const game = __game, R = game.realPeople, m0 = game.econ.money, id = game.chars.active || 'miguel';
+  game.openShop('clothes', 'חנות בגדים'); for (let i = 0; i < 3; i++) game.frame();
   const rows = [...document.querySelectorAll('#shopPanel .srow')];
-  const priceOf = (txt) => rows.filter((r) => r.querySelector('b').textContent.includes(txt) && r.querySelector('.sbuy').textContent !== 'ללבוש').map((r) => +r.querySelector('.sbuy').textContent.replace(/[^\d]/g, ''));
-  const hats = [...priceOf('כובע מצחייה'), ...priceOf('כובע טמבל'), ...priceOf('כובע גרב'), ...priceOf('כובע לבד')];
-  const shoes = [...priceOf('נעלי ספורט'), ...priceOf('נעלי עור'), ...priceOf('מגפונים')];
-  rows.find((r) => r.textContent.includes('כובע לבד')).click();
-  const preview = game.player.model.app.hat, paidForPreview = m0 - game.econ.money;
-  rows.find((r) => r.textContent.includes('כובע מצחייה') && r.querySelector('.sbuy').textContent !== 'ללבוש').querySelector('.sbuy').click();
-  const bought = game.player.model.app.hat;
-  game.shop.close();
-  const afterClose = game.player.model.app.hat;
+  rows.find((r) => r.dataset.id === 'of-Male_Adult_10').click();
+  for (let k = 0; k < 40 && R.me?.name !== R.avatarOf(id) + '+Male_Adult_10'; k++) { game.frame(); await new Promise((r) => setTimeout(r, 200)); }
+  const preview = R.me?.name, paidForPreview = m0 - game.econ.money;
+  // facing the camera (front view)
+  const P = game.player, cam = game.camera.position, toCam = Math.atan2(cam.x - P.x, cam.z - P.z), d = Math.atan2(Math.sin(toCam - P.facing), Math.cos(toCam - P.facing));
+  rows.find((r) => r.dataset.id === 'of-Male_Adult_09').querySelector('.sbuy').click();
+  const bought = game.econ.outfits[id];
+  game.shop.close(); for (let k = 0; k < 40 && !R.me?.name.endsWith('+Male_Adult_09'); k++) { game.time += 1 / 30; game._playFrame(1 / 30); await new Promise((r) => setTimeout(r, 150)); }
+  const afterClose = R.me?.name, oldShown = game.player.object.visible;
   game.openShop('wardrobe', 'הבית שלי');
-  const inWardrobe = [...document.querySelectorAll('#shopPanel .srow')].some((r) => r.textContent.includes('כובע מצחייה'));
+  const inWardrobe = [...document.querySelectorAll('#shopPanel .srow')].some((r) => r.textContent.includes('טישירט שחורה'));
   game.shop.close();
-  return { hats, shoes, preview, paidForPreview, bought, afterClose, inWardrobe, state: game.state };
+  return { preview, paidForPreview, front: Math.abs(d) < 0.4, bought, afterClose, oldShown, inWardrobe, state: game.state };
 });
-check('clothes store: hats ₪60/₪100 (balaclava ₪150) and shoes ₪120/₪250', tryon.hats.length >= 6 && tryon.hats.every((p) => p === 60 || p === 100 || p === 150) && new Set(tryon.hats).size === 3 && tryon.shoes.length >= 6 && tryon.shoes.every((p) => p === 120 || p === 250) && new Set(tryon.shoes).size === 2, JSON.stringify({ hats: tryon.hats, shoes: tryon.shoes }));
-check('clothes store: tap an item to try it on (free), buy keeps it, it is in the home wardrobe', tryon.preview === 'fedora' && tryon.paidForPreview === 0 && tryon.bought === 'cap' && tryon.afterClose === 'cap' && tryon.inWardrobe && tryon.state === 'playing', JSON.stringify(tryon));
+check('clothes store: tap an outfit to try it on (free, you see yourself from the front), buy and you wear it, it is in the home wardrobe', tryon.preview?.endsWith('+Male_Adult_10') && tryon.paidForPreview === 0 && tryon.front && tryon.bought === 'Male_Adult_09' && tryon.afterClose?.endsWith('+Male_Adult_09') && !tryon.oldShown && tryon.inWardrobe && tryon.state === 'playing', JSON.stringify(tryon));
 
 // ---------------------------------------------------------------- food goes into the bag, eat it from the bag
 const food = await g(() => {
@@ -1420,14 +1419,14 @@ const jobs = await g(async () => {
   step(60); out.ice = (game.econ.jobs?.icecream?.earned) || 0;
   // police: the suspect runs, catch him, arrest
   J.start('police'); step(2); out.uniform = J.job?.uniform;
-  for (let k = 0; k < 40 && !(game.realPeople.me && game.realPeople.me.name === 'Police_Male_01'); k++) { step(3); await new Promise((r) => setTimeout(r, 250)); }
+  for (let k = 0; k < 40 && !(game.realPeople.me && game.realPeople.me.name.endsWith('Police_Male_01')); k++) { step(3); await new Promise((r) => setTimeout(r, 250)); }
   out.inUniform = game.realPeople.me?.name;
   const sus = J.cur.ped; at(sus.x + 10, sus.z); step(10); out.fled = sus.state;
   at(sus.x + 1, sus.z); out.arrest = press(); J.stop(true);
   // paramedic: treat the injured person (lying), he gets up
   J.start('rescue'); step(2); const inj = J.cur.ped; out.lying = inj.state; at(inj.x + 1, inj.z); out.treat = press(); step(30 * 3.5); out.healed = inj.state; J.stop(true);
   // clerk: customer walks in to the counter, serve
-  J.start('clothes'); out.clerkOutfit = game.realPeople.uniform?.(); at(J.cur.b.door.x, J.cur.b.door.z); step(2); at(J.cur.keeper[0], J.cur.keeper[1]);
+  J.start('clothes'); out.clerkOutfit = game.realPeople.uniform?.(); at(J.cur.b.door.x, J.cur.b.door.z); step(2); at(J.cur.keeper[0], J.cur.keeper[1]); step(45);   // (the shop's clerk is placed within a second)
   out.handover = press(); const clerk = J.cur.leaving; out.clerkLeaves = !!clerk && clerk.state === 'follow';
   for (let k = 0; k < 30 * 25 && !(J.cur?.ped?.atCounter); k++) step(1);
   out.atCounter = !!J.cur?.ped?.atCounter; out.serve = press(); step(2);
@@ -1442,7 +1441,7 @@ const jobs = await g(async () => {
   game.police.clear();
   return out;
 });
-check('jobs (phone): work clothes for each job (off again after); ice-cream delivery, clothes-shop clerk (takes over the shift, advises customers), police (uniform, catch and arrest), paramedic (treat the injured), soldier patrol - each pays', jobs.pick.includes('גלידות') && jobs.give.includes('גלידה') && jobs.ice >= 360 && jobs.inUniform === 'Police_Male_01' && jobs.fled === 'flee' && jobs.arrest.includes('עצור') && jobs.lying === 'knocked' && jobs.treat.includes('טפל') && jobs.healed !== 'knocked' && jobs.clerkOutfit === 'Business_Male_02' && jobs.handover.includes('החלף') && jobs.clerkLeaves && jobs.atCounter && jobs.serve.includes('שרת') && jobs.choices === 3 && jobs.clerkDone === 1 && jobs.outfitAfter === null && jobs.army >= 800 && jobs.money > 1500, JSON.stringify(jobs));
+check('jobs (phone): work clothes for each job (off again after); ice-cream delivery, clothes-shop clerk (takes over the shift, advises customers), police (uniform, catch and arrest), paramedic (treat the injured), soldier patrol - each pays', jobs.pick.includes('גלידות') && jobs.give.includes('גלידה') && jobs.ice >= 360 && /\+Police_Male_01$/.test(jobs.inUniform || '') && jobs.fled === 'flee' && jobs.arrest.includes('עצור') && jobs.lying === 'knocked' && jobs.treat.includes('טפל') && jobs.healed !== 'knocked' && jobs.clerkOutfit === 'Business_Male_02' && jobs.handover.includes('החלף') && jobs.clerkLeaves && jobs.atCounter && jobs.serve.includes('שרת') && jobs.choices === 3 && jobs.clerkDone === 1 && jobs.outfitAfter === null && jobs.army >= 800 && jobs.money > 1500, JSON.stringify(jobs));
 const fix2 = await g(async () => {
   const game = __game, P = game.player, W = game.weapons, R = game.realPeople, H = game.heist, step = (n, f) => { for (let i = 0; i < n; i++) { f && f(); game.time += 1 / 30; game._playFrame(1 / 30); game.econ.health = 100; } };
   if (P.state !== 'foot') { game.input.pressed.add('vehicle'); step(60); }
