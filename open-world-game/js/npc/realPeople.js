@@ -65,7 +65,7 @@ const MIX = { low: [4, 4], medium: [8, 9], high: [12, 16] };
 let MEN = MEN_ALL, WOMEN = WOMEN_ALL;
 function pickMix(q) { const [m, w] = MIX[q] || MIX.medium, sh = (a) => a.map((x) => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map((x) => x[1]); MEN = sh(MEN_ALL).slice(0, m); WOMEN = sh(WOMEN_ALL).slice(0, w); }
 const GANG = ['Male_Adult_01', 'Male_Adult_02', 'Male_Adult_03'];   // + their colour: bandana and gold chain
-const POLICE_M = ['Police_Male_01', 'Police_Male_02', 'Police_Male_03', 'Police_Male_04'], POLICE_F = ['Police_Female_01'];
+const POLICE_M = ['Police_Male_01', 'Police_Male_02', 'Police_Male_03', 'Police_Male_04', 'Security_Male_01'], POLICE_F = ['Police_Female_01'];
 const SECURITY = ['Security_Male_01'];
 export const OUTFITS = [
   ['Male_Adult_07', 'ז׳קט שחור, חולצה מכופתרת וג׳ינס', 900], ['Male_Adult_08', 'חולצה מכופתרת תכלת ומכנס כהה', 700], ['Male_Adult_09', 'טישירט שחורה וג׳ינס', 450],
@@ -161,7 +161,7 @@ export class RealPeople {
     if (p.rpAvatar) return p.rpAvatar;
     const seed = p.rpSeed ??= Math.floor(Math.random() * 1e6);
     const female = !!p.app?.long;
-    const list = p.app?.cop ? (female ? POLICE_F : POLICE_M) : p.app?.soldier ? SOLDIER : (p.app?.guard || p.doorGuard) ? SECURITY : p.gangId ? GANG : female ? WOMEN : MEN;
+    const list = p.app?.cop ? (female ? POLICE_F : POLICE_M) : p.app?.soldier ? SOLDIER : p.doorGuard ? SECURITY : p.app?.guard ? ['Male_Adult_07', 'Male_Adult_03'] : p.gangId ? GANG : female ? WOMEN : MEN;
     // never the same person as one of the playable characters
     const mine = new Set(Object.values(PLAYER_AV)), pool = list.filter((n) => !mine.has(n));
     return (p.rpAvatar = (pool.length ? pool : list)[seed % (pool.length || list.length)]);
@@ -227,10 +227,10 @@ export class RealPeople {
     I.root.updateMatrixWorld(true);
     const yaw = I.root.rotation.y, fx = Math.sin(yaw), fz = Math.cos(yaw);
     I.head.getWorldPosition(_v);
-    I.band.position.set(_v.x + fx * 0.025, _v.y + 0.085, _v.z + fz * 0.025); I.band.rotation.set(0, yaw, 0);
-    I.knot.position.set(_v.x - fx * 0.1, _v.y + 0.065, _v.z - fz * 0.1); I.knot.rotation.set(0, yaw, 0); I.knot.visible = mask !== 'cap';
-    I.dome.position.set(_v.x + fx * 0.02, _v.y + 0.1, _v.z + fz * 0.02); I.dome.rotation.set(0, yaw, 0);
-    I.brim.visible = mask === 'cap'; I.brim.position.set(_v.x + fx * 0.115, _v.y + 0.095, _v.z + fz * 0.115); I.brim.rotation.set(0.12, yaw, 0, 'YXZ');
+    I.band.position.set(_v.x + fx * 0.012, _v.y + 0.155, _v.z + fz * 0.012);   // on the forehead, above the eyes I.band.rotation.set(0, yaw, 0);
+    I.knot.position.set(_v.x - fx * 0.1, _v.y + 0.13, _v.z - fz * 0.1); I.knot.rotation.set(0, yaw, 0); I.knot.visible = mask !== 'cap';
+    I.dome.position.set(_v.x + fx * 0.01, _v.y + 0.165, _v.z + fz * 0.01); I.dome.rotation.set(0, yaw, 0);
+    I.brim.visible = mask === 'cap'; I.brim.position.set(_v.x + fx * 0.11, _v.y + 0.155, _v.z + fz * 0.11); I.brim.rotation.set(0.12, yaw, 0, 'YXZ');
     (I.neck || I.head).getWorldPosition(_v);
     I.chain.position.set(_v.x + fx * 0.035, _v.y - 0.035, _v.z + fz * 0.035); I.chain.rotation.set(Math.PI / 2 - 0.35, 0, 0); I.chain.rotation.order = 'YXZ'; I.chain.rotation.y = yaw;
   }
@@ -320,7 +320,7 @@ export class RealPeople {
     const ready = this.tpl.has(head) && this.tpl.has(body);
     if (ok && !ready) { this._load(head); this._load(body); }
     if (!ok || (!ready && !this.me)) {
-      if (this.me) { this.me.root.visible = false; if (this.me.gun) this.me.gun.visible = false; if (this.meHid) { P.object.visible = !enclosed; this.meHid = false; } }
+      if (this.me) { this.me.root.visible = false; if (this.me.gun) this.me.gun.visible = false; if (this.meHid) { for (const c of P.object.children) if (c !== P.canopy) c.visible = true; this.meHid = false; } }
       P.realBody = false;
       return;
     }
@@ -364,7 +364,8 @@ export class RealPeople {
       this._pose(I, { kind: 'reach', at: new THREE.Vector3(hx, (v.y || 0) + 0.95, hz) });
     }
     this._eat(I, P, dt);
-    if (P.object.visible) { P.object.visible = false; this.meHid = true; }
+    // hide the old figure's body only (the parachute canopy and the pack hang on it and stay visible)
+    if (!this.meHid) { for (const c of P.object.children) if (c !== P.canopy) c.visible = false; this.meHid = true; }
     P.realBody = true;
   }
 

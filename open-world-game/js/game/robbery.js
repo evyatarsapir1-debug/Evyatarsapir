@@ -51,7 +51,9 @@ export class Robbery {
       if (G.col.off) { T.open = Math.min(1, T.open + dt * 3); T.pivot.rotation.y = T.base + 1.7 * T.open * (2 - T.open); T.pivot.rotation.z = 0.08 * T.open; continue; }
       const cx = (G.hinge[0] + G.tip[0]) / 2, cz = (G.hinge[1] + G.tip[1]) / 2;
       if (P.state === 'foot' && Math.hypot(P.x - cx, P.z - cz) < 1.6 && Math.abs(P.y - G.y) < 1.5)
-        this.gatePrompt = { text: '🦶 פרוץ את דלת הדלפק', action: () => { G.col.off = true; g.audio.impact?.(6); g.rig.shake = Math.max(g.rig.shake, 0.15); const k = g.peds.peds.find((p) => p.shopKey && Math.hypot(p.x - cx, p.z - cz) < 5); if (k) g.peds.say(k, 'היי! מה אתה עושה?!', 2); } };
+        this.gatePrompt = g.jobs?.cur?.id === 'guns' && Math.hypot(g.jobs.cur.b.x - cx, g.jobs.cur.b.z - cz) < 30
+          ? { text: '🔑 פתח את דלת הדלפק', action: () => { G.col.off = true; g.audio.mech?.('in'); } }   // you work here: your key, nobody minds
+          : { text: '🦶 פרוץ את דלת הדלפק', action: () => { G.col.off = true; g.audio.impact?.(6); g.rig.shake = Math.max(g.rig.shake, 0.15); const k = g.peds.peds.find((p) => p.shopKey && Math.hypot(p.x - cx, p.z - cz) < 5); if (k) g.peds.say(k, 'היי! מה אתה עושה?!', 2); } };
     }
   }
   promptFor(p) { return p.state === 'foot' ? this.gatePrompt : null; }
