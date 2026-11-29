@@ -292,7 +292,7 @@ export class Pedestrians {
     if (changed) this._colors();
     for (const [k, w] of want) {
       if (this.peds.length >= MAX) break;
-      if (this.deadKeys.has(k) || this.peds.some((p) => p.shopKey === k)) continue;
+      if (this.deadKeys.has(k) || this.offShift?.has(k) || this.peds.some((p) => p.shopKey === k)) continue;   // (offShift: you took over his shift)
       const p = this._add({ x: w.x, z: w.z, y: w.y, state: w.state, shopKey: k, pts: w.pts, seats: w.seats, suitcase: !!w.suitcase });
       if (w.cop) this._copLook(p);
       if (w.guard) this._guardLook(p);

@@ -561,3 +561,9 @@ body.shopping #touch, body.shopping #prompt, body.shopping #charBtn, body.shoppi
 #codeGame .cg-msg { min-height: 20px; font-size: 13px; opacity: .85; margin-bottom: 10px; }
 #codeGame .cg-btns { display: flex; gap: 8px; } #codeGame .cg-lock { flex: 1; padding: 14px; border-radius: 12px; border: none; background: #ff8a3d; color: #1a0e04; font: 800 18px "Rubik", Arial, sans-serif; }
 #codeGame .cg-x { width: 56px; border-radius: 12px; border: 1px solid #ffffff33; background: #ffffff12; color: #fff; font-size: 18px; }
+
+/* job: serving a customer (pick what to say) */
+#jobTalk { position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 65; width: min(460px, 92vw); direction: rtl; }
+#jobTalk .jt-box { background: #0d1117e8; border: 1px solid #ffffff22; border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 6px; font-family: "Rubik", Arial, sans-serif; }
+#jobTalk .jt-q { color: #ffd27a; font-weight: 700; font-size: 14px; }
+#jobTalk button { text-align: right; padding: 10px 12px; border-radius: 10px; border: 1px solid #ffffff22; background: #ffffff12; color: #fff; font: 600 14px "Rubik", Arial, sans-serif; }
