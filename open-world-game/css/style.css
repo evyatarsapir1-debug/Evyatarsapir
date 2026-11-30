@@ -572,3 +572,6 @@ body.shopping #touch, body.shopping #prompt, body.shopping #charBtn, body.shoppi
 #carBar { position: absolute; right: 12px; bottom: 178px; display: none; gap: 6px; }
 #carBar.show { display: flex; }
 #carBar .tbtn { width: auto; min-width: 54px; height: 34px; padding: 0 8px; font-size: 12px; }
+
+/* in a plane the exit button sits a little to the left, clear of the brake and of the speed panel */
+body.inplane #actBar { right: calc(max(8px, env(safe-area-inset-right)) + 218px); }

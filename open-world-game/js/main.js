@@ -1114,7 +1114,7 @@ class Game {
       this.weapons.splash(new THREE.Vector3(e.x, e.y, e.z), pv.T.fighter ? 1 : 1.6);
       this.audio.impact?.(16); this.audio.gunshot?.('heavy');
       if (Math.hypot(e.x - p.x, e.z - p.z) < 80) this.rig.shake = Math.max(this.rig.shake, 0.9);
-      if (pv === p.vehicle) { this.hurt(15, 'התרסקות בים'); this.toast('💥 התרסקת בים! המטוס שוקע — צא מהמטוס (F) ושחה', 4.5); }
+      if (pv === p.vehicle) this.hurt(15, 'התרסקות בים');   // no message: the splash says it all
     }
     // every AI car has someone at the wheel
     for (const car of all) if (car.driver === 'ai' && !car.driverPed && !car.isAir && !car.removed) this.peds.addDriver(car);
@@ -1263,6 +1263,7 @@ class Game {
     if (this.input.isTouch) {
       const mode = v ? (v.isHeli ? 'heli' : v.isPlane ? 'plane' : 'drive') : (p.state === 'foot' || p.state === 'sitting' ? 'foot' : null);
       document.querySelectorAll('.tbtns').forEach((el) => el.classList.toggle('show', el.classList.contains(mode)));
+      document.body.classList.toggle('inplane', mode === 'plane');
       $('carBar')?.classList.toggle('show', !!v && (v.T.kind === 'car' || v.isTwoWheel) && !v.T.mil && v.T.kind !== 'bike');
       $('tInteract').classList.toggle('show', p.prompt?.key === 'interact' && (!v || p.prompt.drive));
       if (p.prompt?.key === 'interact') { const t = p.prompt.text + (p.prompt.seat ? ` · ${p.prompt.seat}` : ''); if ($('tInteract').textContent !== t) $('tInteract').textContent = t; }
@@ -1335,8 +1336,7 @@ class Game {
       if ($('here').textContent !== here) $('here').textContent = here;
       if (d !== this.lastDistrict) {
         this.lastDistrict = d;
-        const el = $('district'); el.textContent = d; el.classList.add('show');
-        clearTimeout(this._dTO); this._dTO = setTimeout(() => el.classList.remove('show'), 3000);
+        // no big area-name banner in the middle of the screen any more (the place name stays under the minimap)
       }
       if (this.settings.showFps) $('fps').textContent = `${Math.round(this.fpsAvg)} FPS · ${this.traffic.cars.length} רכבים · ${this.peds.peds.length} אנשים · ${this.chunks.near.size}/${this.chunks.far.size} אזורים${pending ? ' · טוען...' : ''} · (${Math.round(p.x)}, ${Math.round(p.z)})`;
     }
