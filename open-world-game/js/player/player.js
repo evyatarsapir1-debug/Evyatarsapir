@@ -154,7 +154,7 @@ export class Player {
     if (this.nearVehicle) {
       const nv = this.nearVehicle;
       this.prompt = { key: 'vehicle', text: `היכנס: ${nv.T.name}`, label: nv.isPlane ? 'היכנס למטוס' : nv.T.tank ? 'היכנס לטנק' : nv.isBoat ? 'עלה לסירה' : undefined };
-      if (input.wasPressed('vehicle') || input.wasPressed('interact')) this.enterVehicle(this.nearVehicle, world);
+      if (input.wasPressed('vehicle') || (input.wasPressed('interact') && !this.nearVehicle.display)) this.enterVehicle(this.nearVehicle, world);   // in the showroom E buys, F gets in
     } else if (this.nearJack) {
       this.prompt = { key: 'vehicle', text: `חטוף: ${this.nearJack.T.name}`, label: 'הוצא את הנהג' };
       if (input.wasPressed('vehicle') || input.wasPressed('interact')) this.jackVehicle(this.nearJack, world);

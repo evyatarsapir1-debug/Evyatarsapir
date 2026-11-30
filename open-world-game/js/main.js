@@ -567,6 +567,31 @@ class Game {
     this.boats.release(v);
     this.vehicles.markUsed(v);
   }
+  // the dealership's display cars: real cars standing in the showroom while you are nearby (you can walk around them,
+  // open the boot, get in and look at the cockpit - they can't be driven out)
+  _showroom(dt) {
+    const p = this.player;
+    this._dealer ||= WG.cellData(8, 3).buildings.find((q) => q.sign === 'סוכנות רכב') || null;
+    const b = this._dealer; if (!b) return;
+    const near = Math.hypot(p.x - b.x, p.z - b.z) < 70;
+    if (near && !this._display) {
+      const spec = WG.specOf(b), door = b.door || { x: b.x, z: b.z };
+      this._display = (spec.display || []).map((d, i) => {
+        const v = new Vehicle(d.type, this.vehicleTypes[d.type].colors[i % this.vehicleTypes[d.type].colors.length], d.x, d.z, Math.atan2(door.x - d.x, door.z - d.z) + 0.7, (spec.rooms[0]?.y0 ?? 0.15) + 0.06);
+        v.display = true; v.turn = !!d.turn; v.fuel = 1; this.scene.add(v.object); this.vehicles.adopt(v); v.sync();
+        return v;
+      });
+    } else if (!near && this._display && Math.hypot(p.x - b.x, p.z - b.z) > 120 && !(p.vehicle?.display)) {
+      for (const v of this._display) { this.scene.remove(v.object); const k = this.vehicles.kept.indexOf(v); if (k >= 0) this.vehicles.kept.splice(k, 1); }
+      this._display = null;
+    }
+    if (this._display) for (const v of this._display) {
+      if (v.turn && p.vehicle !== v) { v.heading += dt * 0.25; v.sync(dt); }   // the turntable
+      else if (v.doorAngle !== v.doorTarget || (v.parts.trunk && Math.abs(v.parts.trunk.rotation.x - (v.trunkOpen ? 1.15 : 0)) > 0.01)) v.sync(dt);
+    }
+    if (p.state === 'driving' && p.vehicle?.display && !this._dispTip) { this._dispTip = true; this.toast('רכב תצוגה: אפשר לבדוק את תא הנהג (C למבט מבפנים) — לקנייה צא ועמוד ליד הרכב', 4); }
+    if (!(p.state === 'driving' && p.vehicle?.display)) this._dispTip = false;
+  }
   // a gas station (its forecourt) near x, z
   _nearStation(x, z) {
     const ix = Math.floor(x / 100), iz = Math.floor(z / 100);
@@ -685,11 +710,12 @@ class Game {
     this.save();
   }
   // car dealership: the bought vehicle waits on the road next to the dealer and is saved as yours
-  buyVehicle(type) {
+  buyVehicle(type, color) {
     const b = WG.cellData(8, 3).buildings.find((q) => q.sign === 'סוכנות רכב');
     const at = b ? b.door : this.playerPos();
     const v = this.spawnVehicleNear(type, at.x, at.z);
     if (!v) return 'אין מקום פנוי לרכב כרגע';
+    if (color != null && v.color !== color) { v.color = color; v.parts.paint.color.setHex(color); v.parts.baseColor?.setHex(color); }
     v.owned = true;
     v.ownedRef = { type, color: v.color };
     this.econ.ownedCars.push(v.ownedRef);
@@ -1040,6 +1066,20 @@ class Game {
         }
       }
     }
+    // in the showroom: buy the display car you are standing next to (or sit in it first with F)
+    if ((!p.prompt || p.prompt.key === 'vehicle') && p.state === 'foot' && this._display?.length) {
+      for (const c of this._display) {
+        if (Math.hypot(p.x - c.x, p.z - c.z) > c.T.L / 2 + 1.4) continue;
+        const price = c.T.price || 0;
+        p.prompt = { key: 'interact', alsoVehicle: true, label: 'שב בפנים', text: `🚗 קנה ${c.T.name} — ₪${price.toLocaleString()}${this.input.isTouch ? '' : ' (E) · F לשבת בפנים'}` };
+        if (input.wasPressed('interact')) {
+          if (!this.econ.pay(price, 'רכב חדש')) this.toast(`אין מספיק כסף (צריך ₪${price.toLocaleString()})`, 2.5);
+          else this.toast(this.buyVehicle(c.typeKey, c.color), 4);
+          input.endFrame(); return;
+        }
+        break;
+      }
+    }
     // on foot behind a car: open / close its boot
     if (!p.prompt && p.state === 'foot') {
       const c = this._bootNear(p);
@@ -1148,6 +1188,7 @@ class Game {
     this.env.update(new THREE.Vector3(focusX, v ? v.y : p.y, focusZ), dt, this.camera);
     // headlights of the player's car at night
     this.carSys.update(dt, v, p.controls, LI.night, this.env.w?.rain || 0);
+    this._showroom(dt);
     const hl = this.headlight;
     hl.intensity = v && !v.isHeli && (v.headOn ?? LI.night > 0.3) ? 90 * Math.max(0.35, LI.night) : 0;
     if (hl.intensity) {
@@ -1225,7 +1266,7 @@ class Game {
       $('carBar')?.classList.toggle('show', !!v && (v.T.kind === 'car' || v.isTwoWheel) && !v.T.mil && v.T.kind !== 'bike');
       $('tInteract').classList.toggle('show', p.prompt?.key === 'interact' && (!v || p.prompt.drive));
       if (p.prompt?.key === 'interact') { const t = p.prompt.text + (p.prompt.seat ? ` · ${p.prompt.seat}` : ''); if ($('tInteract').textContent !== t) $('tInteract').textContent = t; }
-      $('tVehicle').classList.toggle('show', p.prompt?.key === 'vehicle' && !v);
+      $('tVehicle').classList.toggle('show', (p.prompt?.key === 'vehicle' || p.prompt?.alsoVehicle) && !v);
       { const t = p.prompt?.label || 'היכנס לרכב'; if ($('tVehicle').textContent !== t) $('tVehicle').textContent = t; }
       { const t = v?.isPlane ? 'צא מהמטוס' : v?.T.tank ? 'צא מהטנק' : v?.isBoat ? 'רד מהסירה' : 'צא מהרכב'; if ($('tExit').textContent !== t) $('tExit').textContent = t; }
       $('tCannon').classList.toggle('show', !!v?.T.tank);

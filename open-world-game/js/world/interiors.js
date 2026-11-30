@@ -566,6 +566,21 @@ export function interiorSpec(b) {
     shellColliders(b, y0 + H, spec.door, C);
     if (b.h > H) C.push(makeBox(b.x, b.z, b.w / 2, b.d / 2, 0, y0 + H, y0 + b.h));
     spec.rooms.push({ rect: F.rect(-hl, hl, 0, D), y0, y1: y0 + H, wall: 0xf1ece2, floor: 0xd9cbb0, ceil: 0xf7f7f7, door: spec.door, b });
+    if (b.sign === 'סוכנות רכב' && L >= 30 && D >= 14) {
+      // car showroom: a bright hall with display cars on podiums (one on a turntable) - walk around them, open the
+      // boot, sit in the driver's seat, buy the one you like
+      Object.assign(spec.rooms[spec.rooms.length - 1], { floor: 0xf3f3f1, wall: 0xe9ecef, ceil: 0xffffff });
+      spec.display = [];
+      const picks = ['volta', 'atlas', 'sela', 'retro', 'pulsar', 'pitz'];
+      const slots = [[-hl + 6, D * 0.42], [-hl + 15, D * 0.62], [-hl + 24, D * 0.42], [hl - 24, D * 0.42], [hl - 15, D * 0.62], [hl - 7, D * 0.36]];
+      slots.forEach(([a, d], i) => {
+        const [x, z] = F.pt(a, d); spec.display.push({ type: picks[i], x, z, turn: i === 0 });
+        furn(a - 3.1, a + 3.1, d - 3.1, d + 3.1, y0, y0 + 0.06, i === 0 ? 0x2b2f36 : 0xd9dde2, false);   // podium
+        lamp(a, d, y0 + H - 0.2);
+      });
+      for (const [a, d, t] of [[-hl + 3, D - 3, 'cruiser'], [-hl + 6.5, D - 3, 'dirt']]) { const [x, z] = F.pt(a, d); spec.display.push({ type: t, x, z }); }
+      furn(-hl + 0.3, hl - 0.3, D - 0.35, D - 0.15, y0 + 1.2, y0 + 2.6, 0x1d2b44, false);   // brand wall
+    }
     const isCafe = CAFE.some((k) => b.sign?.includes(k)), isClothes = CLOTHES.some((k) => b.sign?.includes(k));
     // counter near the back
     const cw = Math.min(3.2, L * 0.4);
@@ -597,6 +612,8 @@ export function interiorSpec(b) {
       barberShop(F, spec, C, y0, L, D, hl);
     } else if (isClothes && !/משקפי/.test(b.sign || '')) {
       clothesStore(F, spec, C, y0, L, D, hl, cw, furn);   // every clothes / shoes / boutique / jewellery shop is a real clothes store
+    } else if (spec.display) {
+      /* the car showroom: laid out above */
     } else {
       stockedShop(F, spec, C, y0, H, L, D, hl, cw, b.sign || '');
     }

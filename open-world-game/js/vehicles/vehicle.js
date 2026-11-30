@@ -82,7 +82,7 @@ export class Vehicle {
     const rx = -fz, rz = fx; // right vector of the vehicle (facing +z, right is -x)
     let vf = this.vx * fx + this.vz * fz;
     let vs = this.vx * rx + this.vz * rz;
-    const thr = this.inWater || this.wrecked || this.engineOff || this.fuel === 0 ? 0 : ctl.throttle || 0;
+    const thr = this.inWater || this.wrecked || this.engineOff || this.fuel === 0 || this.display ? 0 : ctl.throttle || 0;
     const steerIn = ctl.steer || 0;
     const sf = 1 / (1 + Math.abs(vf) * (this.isTwoWheel ? 0.03 : 0.05));
     this.steer = damp(this.steer, steerIn * T.steerMax * sf, 8, dt);
