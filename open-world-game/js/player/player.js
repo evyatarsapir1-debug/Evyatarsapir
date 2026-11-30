@@ -215,9 +215,12 @@ export class Player {
     for (const v of vehicles) {
       if (v.driver === 'ai' || v.driver === 'player') continue;
       if (v.isAir && v.y > Math.max(heightAt(v.x, v.z, v.y + 0.3), v.roofY ?? -100) + 0.5) continue;
-      if (Math.abs(v.y - this.y) > (v.isBoat ? 2.4 : 1.6)) continue;
+      if (v.removed || !v.object.parent || Math.abs(v.y - this.y) > (v.isBoat ? 2.4 : 1.6)) continue;
       const dp = v.doorPoint();
-      const d = v.isPlane ? Math.hypot(dp.x - this.x, dp.z - this.z) - 1.2 : Math.min(Math.hypot(dp.x - this.x, dp.z - this.z), Math.hypot(v.x - this.x, v.z - this.z) - Math.max(v.T.W, v.T.L) / 2 + 0.6);
+      // distance to the vehicle's body (its real outline, not a circle around a long bus), or to the door
+      const c = Math.cos(v.heading), s = Math.sin(v.heading), rx = this.x - v.x, rz = this.z - v.z;
+      const lx = rx * c - rz * s, lz = rx * s + rz * c, body = Math.hypot(Math.max(0, Math.abs(lx) - v.T.W / 2), Math.max(0, Math.abs(lz) - v.T.L / 2));
+      const d = v.isPlane ? Math.hypot(dp.x - this.x, dp.z - this.z) - 1.2 : Math.min(Math.hypot(dp.x - this.x, dp.z - this.z), body + 1.4);
       if (d < bd) { bd = d; best = v; }
     }
     return best;

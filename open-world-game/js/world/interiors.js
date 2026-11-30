@@ -614,6 +614,14 @@ export function interiorSpec(b) {
       clothesStore(F, spec, C, y0, L, D, hl, cw, furn);   // every clothes / shoes / boutique / jewellery shop is a real clothes store
     } else if (spec.display) {
       /* the car showroom: laid out above */
+    } else if (b.sign === 'תיקון רכבים') {
+      // repair shop: a car lift, a tool wall, tyre stacks and a workbench
+      const la = -hl + Math.min(4, L * 0.3), ld = Math.min(D - 3.5, 4.5);
+      furn(la - 1.4, la - 1.2, ld - 2.4, ld + 2.4, y0, y0 + 1.9, 0x3a3f45); furn(la + 1.2, la + 1.4, ld - 2.4, ld + 2.4, y0, y0 + 1.9, 0x3a3f45);   // lift posts
+      furn(la - 1.3, la + 1.3, ld - 2.2, ld + 2.2, y0 + 1.3, y0 + 1.4, 0xd0a020, false);   // lift arms
+      furn(-hl + 0.1, -hl + 0.3, 1, D - 1, y0 + 0.9, y0 + 2.3, 0x8a4f2a, false);           // tool wall
+      for (let i = 0; i < 3; i++) furn(hl - 1.6 - i * 0.9, hl - 0.9 - i * 0.9, 0.6, 1.3, y0, y0 + 0.9, 0x1d1d1d);   // tyre stacks
+      furn(-1.2, 1.2, D - 1.0, D - 0.4, y0, y0 + 0.9, 0x6b6f75);                            // workbench
     } else {
       stockedShop(F, spec, C, y0, H, L, D, hl, cw, b.sign || '');
     }

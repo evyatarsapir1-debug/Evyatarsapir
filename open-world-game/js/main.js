@@ -492,7 +492,7 @@ class Game {
     document.activeElement?.blur?.(); window.scrollTo(0, 0);
     $('hud').classList.remove('hidden');
     $('touch').classList.toggle('hidden', !this.input.isTouch);
-    document.body.classList.toggle('touch', this.input.isTouch);
+    document.body.classList.toggle('touch', !!this.input.isTouch);
     this.player.object.visible = true;
     this.chunks.update(this.player.x, this.player.z, true);
     this.saveTimer = 0;
@@ -1264,9 +1264,9 @@ class Game {
       const mode = v ? (v.isHeli ? 'heli' : v.isPlane ? 'plane' : 'drive') : (p.state === 'foot' || p.state === 'sitting' ? 'foot' : null);
       document.querySelectorAll('.tbtns').forEach((el) => el.classList.toggle('show', el.classList.contains(mode)));
       document.body.classList.toggle('inplane', mode === 'plane');
-      $('tInteract').classList.toggle('show', p.prompt?.key === 'interact' && (!v || p.prompt.drive));
+      $('tInteract').classList.toggle('show', !!(p.prompt?.key === 'interact' && (!v || p.prompt.drive)));
       if (p.prompt?.key === 'interact') { const t = p.prompt.text + (p.prompt.seat ? ` · ${p.prompt.seat}` : ''); if ($('tInteract').textContent !== t) $('tInteract').textContent = t; }
-      $('tVehicle').classList.toggle('show', (p.prompt?.key === 'vehicle' || p.prompt?.alsoVehicle) && !v);
+      $('tVehicle').classList.toggle('show', !!(p.prompt?.key === 'vehicle' || p.prompt?.alsoVehicle) && !v);   // a real boolean: toggle(x, undefined) would flip it every frame
       { const t = p.prompt?.label || 'היכנס לרכב'; if ($('tVehicle').textContent !== t) $('tVehicle').textContent = t; }
       { const t = v?.isPlane ? 'צא מהמטוס' : v?.T.tank ? 'צא מהטנק' : v?.isBoat ? 'רד מהסירה' : 'צא מהרכב'; if ($('tExit').textContent !== t) $('tExit').textContent = t; }
       $('tCannon').classList.toggle('show', !!v?.T.tank);
@@ -1275,11 +1275,11 @@ class Game {
         const F = this.flight, air = v.airborne;
         const t = F.auto ? 'בטל טייס אוטומטי' : air ? 'נחיתה מסייעת' : 'המראה אוטומטית';
         if ($('tAssist')) { if ($('tAssist').textContent !== t) $('tAssist').textContent = t; $('tAssist').classList.toggle('on', !!F.auto); }
-        if ($('tStab')) $('tStab').classList.toggle('on', F.stab);
+        if ($('tStab')) $('tStab').classList.toggle('on', !!F.stab);
       }
       $('tExit').classList.toggle('show', !!v && !v.isHeli && p.prompt?.key === 'vehicle');
       $('tExitHeli').classList.toggle('show', !!v && v.isHeli && p.prompt?.key === 'vehicle');
-      $('runBtn').classList.toggle('on', p.sprint);
+      $('runBtn').classList.toggle('on', !!p.sprint);
       $('tFire').classList.toggle('show', mode === 'foot' && p.state === 'foot');
       const fl = this.econ.equipped ? 'ירי' : 'אגרוף'; if ($('tFire').textContent !== fl) $('tFire').textContent = fl;
       { const can = !!wid && p.state === 'foot' && !WEAPONS[wid].thrown && !WEAPONS[wid].placed; $('tAim').classList.toggle('show', can); $('tAim').classList.toggle('on', !!this.aiming); const t = wid === 'nz' ? 'כוונת' : 'כוון'; if ($('tAim').textContent !== t) $('tAim').textContent = t; }

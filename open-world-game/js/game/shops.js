@@ -7,7 +7,7 @@ import { TOP_STYLES, TOP_NAMES, BOTTOM_STYLES, BOTTOM_NAMES, HAIR_STYLES, HAIR_N
 
 const KINDS = [
   ['weapons', ['חנות נשקים', 'ארסנל']],
-  ['mechanic', ['מוסך']],
+  ['mechanic', ['מוסך', 'תיקון רכבים']],
   ['dealer', ['סוכנות רכב']],
   ['barber', ['מספרת']],
   ['clothes', ['בוטיק', 'חנות בגדים', 'אופנת', 'בגדי', 'נעלי', 'תכשיטי']],
@@ -172,7 +172,7 @@ export class ShopUI {
   show(kind, name) {
     this.kind = kind; this.name = name;
     this.el.classList.add('show');
-    this.el.classList.toggle('side', this.tryOn);
+    this.el.classList.toggle('side', !!this.tryOn);
     this.committed = { ...this.game.player.model.app };   // what you wear now (restored if you only try things on)
     this.trying = null;
     this.msg.textContent = kind === 'weapons' ? 'בחר נשק — אחרי הקנייה הוא בידיים שלך (G להחלפה)' : this.tryOn ? 'הקש על פריט כדי למדוד אותו עליך לפני הקנייה' : '';

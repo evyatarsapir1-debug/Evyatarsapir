@@ -53,7 +53,7 @@ export class Phone {
   }
   toggle(on = !this.open) {
     this.open = on;
-    this.el.classList.toggle('show', on);
+    this.el.classList.toggle('show', !!on);
     if (on) this.show(this.app === 'call' ? 'home' : this.app);
   }
   notify(title, text) {

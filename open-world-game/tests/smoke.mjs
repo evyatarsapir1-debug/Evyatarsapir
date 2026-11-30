@@ -665,10 +665,10 @@ check('Belle-Rive airport: runway with landing assist, terminal, control tower, 
 // ---------------------------------------------------------------- Los Antos: name and shop counts
 const la = await g(() => {
   const n = {}; for (let i = 0; i < 10; i++) for (let j = 0; j < 10; j++) for (const b of __wg.cellData(i, j).buildings) if (b.interior === 'shop' && b.sign) n[b.sign] = (n[b.sign] || 0) + 1;
-  return { clothes: n['חנות בגדים'] || 0, weapons: n['חנות נשקים'] || 0, ice: n['גלידת שקיעה'] || 0, falafel: n['פלאפל הכיכר'] || 0, title: document.title, d: __wg.districtAt(470, 470) };
+  return { clothes: n['חנות בגדים'] || 0, weapons: n['חנות נשקים'] || 0, ice: n['גלידת שקיעה'] || 0, falafel: n['פלאפל הכיכר'] || 0, repair: n['תיקון רכבים'] || 0, title: document.title, d: __wg.districtAt(470, 470) };
 });
 check('city is called Los Antos', la.title === 'לוס אנטוס', la.title);
-check('Los Antos: 7 clothes, 6 weapons, 1 ice-cream and 3 falafel shops (fewer, more open space)', la.clothes === 7 && la.weapons === 6 && la.ice === 1 && la.falafel === 3, JSON.stringify(la));
+check('Los Antos: 6 clothes, 6 weapons, 1 ice-cream, 1 falafel and 2 car-repair shops', la.clothes === 6 && la.weapons === 6 && la.ice === 1 && la.falafel === 1 && la.repair === 2, JSON.stringify(la));
 
 // ---------------------------------------------------------------- crashes, rider thrown off a motorbike, reversing with the brake
 const crash = await g(() => {

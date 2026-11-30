@@ -361,7 +361,7 @@ export class Flight {
       x = clamp(x, m, innerWidth - m); y = clamp(y, m + 40, innerHeight - m);
       this.marker.style.display = off ? 'none' : 'block';   // only when the runway itself is in view
       this.marker.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
-      this.marker.classList.toggle('off', off);
+      this.marker.classList.toggle('off', !!off);
       this.marker.querySelector('em').textContent = `מסלול ${dist > 1000 ? (dist / 1000).toFixed(1) + ' ק״מ' : Math.max(0, Math.round(dist)) + ' מ׳'}`;
     } else this.marker.style.display = 'none';
     // cockpit visible only in the cockpit camera
