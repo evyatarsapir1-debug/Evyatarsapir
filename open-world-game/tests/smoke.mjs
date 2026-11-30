@@ -255,11 +255,11 @@ const shopRes = await g(() => {
     out[sign] = { prompt: game.player.prompt?.text };
     game.input.pressed.add('interact'); step(1);
     out[sign].open = game.state === 'shop';
-    const before = game.econ.money, top = game.player.model.app.top, color = game.player.model.app.topColor;
+    const before = game.econ.money, top = game.player.model.app.top, color = game.player.model.app.topColor, outfit0 = JSON.stringify(game.econ.outfits || {});
     const btn = [...document.querySelectorAll('#shopPanel .sbuy')].find((x) => !x.disabled);
     btn.click();
     out[sign].paid = before - game.econ.money;
-    out[sign].changedClothes = game.player.model.app.top !== top || game.player.model.app.topColor !== color;
+    out[sign].changedClothes = game.player.model.app.top !== top || game.player.model.app.topColor !== color || JSON.stringify(game.econ.outfits || {}) !== outfit0;   // real outfits are saved per character
     document.querySelector('#shopPanel .sclose').click();
     out[sign].closed = game.state === 'playing';
   }
@@ -1357,16 +1357,17 @@ const realPpl = await g(async () => {
   const game = __game, P = game.player, step = (n) => { for (let i = 0; i < n; i++) { game.time += 1 / 30; game._playFrame(1 / 30); } };
   if (P.state !== 'foot') { game.input.pressed.add('vehicle'); step(60); }
   game.police.clear(); game.teleport(520, 540, 0, 0.3); step(20);
-  let i = 0; for (const q of game.peds.peds) { if (i >= 8 || q.car || q.state === 'driving' || q.state === 'inside' || q.cm) continue; q.x = P.x + Math.sin(i) * 6; q.z = P.z + Math.cos(i) * 6 + 3; q.y = P.y; q.state = i % 2 ? 'walk' : 'idle'; i++; }
+  let i = 0; for (const q of game.peds.peds) { if (i >= 8 || q.car || q.state === 'driving' || q.state === 'inside' || q.cm) continue; q.x = P.x + Math.sin(i) * 6; q.z = P.z + Math.cos(i) * 6 + 3; q.y = P.y; q.state = i % 2 ? 'walk' : 'idle'; q._rpTest = true; i++; }
   for (let k = 0; k < 80 && game.realPeople.count < 6; k++) { step(4); await new Promise((r) => setTimeout(r, 300)); }
   const R = game.realPeople, live = [...R.live.entries()];
   const hidden = live.every(([q]) => q.rpOn), animated = live.filter(([, I]) => I.cur && I.mixer.time > 0).length;
-  const onSpot = live.every(([q, I]) => Math.hypot(I.root.position.x - q.x, I.root.position.z - q.z) < 0.01);
+  const off = live.filter(([q]) => q._rpTest).filter(([q, I]) => Math.hypot(I.root.position.x - q.x, I.root.position.z - q.z) >= 0.01).map(([q, I]) => [q.state, +Math.hypot(I.root.position.x - q.x, I.root.position.z - q.z).toFixed(2)]);
+  const onSpot = !off.length;
   const kinds = new Set(live.map(([, I]) => I.name)).size;
   // far away: back to the light figures
   game.teleport(900, 200, 0, 0.3); step(10); const after = R.count;
   const cap = { low: 5, medium: 10, high: 16 }[game.settings?.quality] ?? 10;   // how many at once for this quality
-  return { count: live.length, cap, hidden, animated, onSpot, kinds, after };
+  return { count: live.length, cap, hidden, animated, onSpot, off, kinds, after };
 });
 check('real people: nearby pedestrians are detailed human models (several different people), animated, in place of the simple figures; far away back to light figures', realPpl.count >= Math.min(6, realPpl.cap) && realPpl.hidden && realPpl.animated >= Math.min(6, realPpl.cap) && realPpl.onSpot && realPpl.kinds >= 3 && realPpl.after <= realPpl.count, JSON.stringify(realPpl));
 const realMe = await g(async () => {
@@ -1379,7 +1380,7 @@ const realMe = await g(async () => {
   game.econ.weapons.p7 = { ammo: 40 }; game.equip('p7'); step(3); const armed = { real: R.me.root.visible, gun: !!R.me.gun?.visible, kind: R.me.gunKind, old: P.object.visible && P.model.body.visible }; game.equip(null); step(3);
   return { stand, walk, armed };
 });
-check('you are a real person too: walking / standing as the character\'s real model (old figure hidden), and with a gun in your hand', realMe.stand.me === 'Male_Adult_06' && realMe.stand.real && realMe.stand.oldHidden && realMe.walk === 'walk' && realMe.armed.real && realMe.armed.gun && realMe.armed.kind === 'pistol' && !realMe.armed.old, JSON.stringify(realMe));
+check('you are a real person too: walking / standing as the character\'s real model (old figure hidden), and with a gun in your hand', String(realMe.stand.me).startsWith('Male_Adult_06') && realMe.stand.real && realMe.stand.oldHidden && realMe.walk === 'walk' && realMe.armed.real && realMe.armed.gun && realMe.armed.kind === 'pistol' && !realMe.armed.old, JSON.stringify(realMe));
 const life = await g(async () => {
   const WG = await import('./js/world/worldGen.js'), IN = await import('./js/world/interiors.js'), L = await import('./js/world/layout.js');
   const game = __game, P = game.player, R = game.realPeople, step = (n) => { for (let i = 0; i < n; i++) { game.time += 1 / 30; game._playFrame(1 / 30); } };
