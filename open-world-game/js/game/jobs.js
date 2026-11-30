@@ -31,10 +31,40 @@ const CLOTHES_TALK = [
   { ask: 'החולצה הזאת מתאימה לי?', answers: [['מתאימה לך מאוד, הצבע מחמיא לך', 'באמת? אז אני לוקח!', true], ['נסה מידה אחת יותר גדולה', 'צודק, זה יותר נוח. לוקח', true], ['לא יודע, אולי', 'אממ… טוב, אקח בכל זאת', false]] },
   { ask: 'מחפש ג׳ינס לעבודה, מה יש?', answers: [['הכחול הכהה — חזק ומתאים לכל דבר', 'מעולה, בדיוק מה שחיפשתי', true], ['יש מבצע: שניים במחיר אחד', 'וואו, אקח שניים!', true], ['תסתכל לבד', 'טוב… מצאתי משהו', false]] },
   { ask: 'איזה מעיל לחורף?', answers: [['המעיל המרופד — חם וקל', 'נשמע מושלם, אני לוקח', true], ['הקפוצ׳ון עם הבטנה, נוח ליום-יום', 'אהבתי, לוקח', true], ['כולם אותו דבר', 'אה… טוב', false]] },
+  { ask: 'יש לי חתונה בשבוע הבא, מה ללבוש?', answers: [['חליפה כחולה כהה עם חולצה לבנה', 'קלאסי! תארוז לי', true], ['חליפה שחורה ועניבה אדומה', 'אלגנטי, לוקח', true], ['ג׳ינס זה בסדר', 'לחתונה? לא נראה לי…', false]] },
+  { ask: 'איזו מידה אני?', answers: [['נראה לי L — בוא תמדוד בחדר המדידה', 'בדיוק! מושלם', true], ['M, אבל הגזרה הזאת קטנה — קח L', 'תודה על הטיפ', true], ['XXL, ליתר ביטחון', 'זה ענק עליי…', false]] },
+  { ask: 'מה הולך עם נעליים לבנות?', answers: [['ג׳ינס בהיר וטישירט שחורה', 'סגנון! לוקח את שניהם', true], ['מכנס חאקי וחולצה מכופתרת', 'יפה, בדיוק לעבודה', true], ['הכול הולך', 'אוקיי…', false]] },
+  { ask: 'אפשר להחזיר אם לא מתאים?', answers: [['כן, תוך 14 יום עם הקבלה', 'מצוין, אז אני לוקח', true], ['בטח, ואפשר גם להחליף מידה', 'שירות מעולה', true], ['לא יודע, תבדוק', 'לא בטוח שאני קונה…', false]] },
+  { ask: 'מחפש משהו לספורט', answers: [['טרנינג עם בד נושם', 'בדיוק מה שחיפשתי', true], ['מכנס קצר וחולצת דרייפיט', 'אחלה, לוקח', true], ['כל דבר יעבוד', 'הממ…', false]] },
+  { ask: 'מתנה לאבא שלי — מה כדאי?', answers: [['סוודר צמר — תמיד מתאים', 'הוא יאהב! תעטוף לי', true], ['חולצה מכופתרת ועניבה', 'רעיון טוב', true], ['גרביים', 'שוב גרביים?…', false]] },
 ];
 const GUN_TALK = [
   { ask: 'מה מומלץ למתחיל?', answers: [['אקדח — קל ופשוט, עם תחמושת', 'מעולה, אקח אקדח', true], ['קודם קורס בטיחות ואז נבחר', 'אחראי מצידך. אקח את הבסיסי', true], ['תיקח הכי גדול', 'זה נראה לי מוגזם… טוב', false]] },
-  { ask: 'כמה תחמושת צריך?', answers: [['שתי חפיסות זה מספיק לרוב', 'סבבה, שתיים', true], ['תתחיל באחת ותחזור אם צריך', 'הגיוני, תודה', true], ['כמה שבא לך', 'אממ… אחת', false]] },
+  { ask: 'כמה מחסניות צריך שיספיק?', answers: [['שלוש מחסניות זה מספיק לרוב', 'סבבה, שלוש', true], ['תתחיל בשתיים ותחזור אם צריך', 'הגיוני, תודה', true], ['כמה שבא לך', 'אממ… אחת', false]] },
+  { ask: 'איזה רובה אתה מציע לי?', answers: [['רובה הסער — מדויק ואמין', 'נשמע טוב, אני לוקח', true], ['לטווח רחוק — רובה הצלפים עם הכוונת', 'בדיוק מה שחיפשתי', true], ['לא משנה, כולם יורים', 'זה לא עוזר לי…', false]] },
+  { ask: 'איזה רימון כדאי?', answers: [['רימון רסס רגיל — זורקים וזזים אחורה', 'ברור, תודה', true], ['הפצצה הדו־צדדית — נדבקת ויש 5 שניות', 'מגניב, אקח אחת', true], ['תזרוק ותראה', 'לא נשמע בטוח…', false]] },
+  { ask: 'איזה אפוד אתה מציע לי?', answers: [['האפוד הכבד — עוצר הכי הרבה', 'שווה כל שקל, לוקח', true], ['הקל — נוח ולא מכביד בריצה', 'אני רץ הרבה, מושלם', true], ['אפוד זה מיותר', 'אה… טוב', false]] },
+  { ask: 'מה יותר טוב — אקדח או רובה?', answers: [['אקדח לעיר, רובה לשטח פתוח', 'הסבר מעולה, אקח אקדח', true], ['רובה — יותר תחמושת ויותר מדויק', 'שכנעת, רובה', true], ['אותו דבר', 'לא באמת…', false]] },
+  { ask: 'כמה זמן לוקח לטעון?', answers: [['אקדח — שנייה וחצי, רובה — קצת יותר', 'טוב לדעת, תודה', true], ['תלחץ "טעינה" בין קרבות, לא באמצע', 'טיפ זהב! לוקח', true], ['לא יודע', 'אממ…', false]] },
+  { ask: 'מה עם מטול? שווה?', answers: [['רק למי שיודע — הוא חזק אבל כבד', 'אני מתחיל עם משהו קל יותר', true], ['לרכבים ומטרות גדולות — כן', 'בדיוק בשביל זה, לוקח', true], ['כולם צריכים מטול', 'נשמע מוגזם…', false]] },
+  { ask: 'איך שומרים על הנשק בבית?', answers: [['בכספת נעולה, בנפרד מהתחמושת', 'אחראי. תודה רבה', true], ['מנעול הדק — יש לנו כאן', 'אקח גם מנעול', true], ['במגירה', 'זה לא נשמע טוב…', false]] },
+];
+const ICE_TALK = [
+  { ask: 'יש לך גם כפית?', answers: [['בטח, הנה כפית ומפית', 'איזה שירות!', true], ['שמתי לך שתיים', 'וואו, תודה!', true], ['לא', 'אוף…', false]] },
+  { ask: 'זה וניל או שוקולד?', answers: [['וניל עם רוטב שוקולד — מה שהזמנת', 'מושלם!', true], ['שוקולד בלגי, הכי טוב שלנו', 'יאמי!', true], ['לא בדקתי', 'הממ…', false]] },
+  { ask: 'למה לקח כל כך הרבה זמן?', answers: [['היה פקק, אבל שמרתי שיהיה קר', 'טוב, העיקר שקר', true], ['סליחה — הוספתי לך כדור במתנה', 'אה! סלחתי', true], ['ככה', 'לא מנומס…', false]] },
+  { ask: 'כמה אני צריך לשלם?', answers: [['שולם באפליקציה, תהנה!', 'נהדר, הנה טיפ', true], ['כבר שולם — רק חתימה כאן', 'קל, תודה', true], ['תעשה מה שאתה רוצה', 'מוזר…', false]] },
+  { ask: 'יש לכם טעם חדש?', answers: [['פיסטוק-מלח, תנסה פעם הבאה!', 'אזמין! תודה', true], ['מנגו-ליים — מרענן', 'נשמע מדהים', true], ['אין לי מושג', 'אוקיי', false]] },
+];
+const SUSPECT_TALK = [
+  { ask: 'זה לא אני! עשיתם טעות!', answers: [['תירגע. נברר הכול בתחנה', 'טוב, טוב… אני בא', true], ['ראינו אותך במצלמה. ידיים מאחורי הגב', 'אוקיי… נתפסתי', true], ['שתוק!', 'אל תצעק עליי!', false]] },
+  { ask: 'מה עשיתי? רק הלכתי ברחוב!', answers: [['יש עדה שזיהתה אותך. נדבר בתחנה', 'בסדר…', true], ['ברחת משוטר — זה כבר עבירה', 'אוף, נכון…', true], ['אתה יודע מה עשית', 'אני לא מבין מה אתה רוצה', false]] },
+  { ask: 'אני יכול להתקשר לעורך דין?', answers: [['בטח, בתחנה תקבל טלפון', 'תודה… אני משתף פעולה', true], ['זכותך. עכשיו תיכנס לניידת', 'בסדר', true], ['לא', 'זה לא חוקי!', false]] },
+];
+const PATIENT_TALK = [
+  { ask: 'כואב לי מאוד… זה רציני?', answers: [['נראה כמו נקע. נקבע ונעביר אותך לבדיקה', 'תודה… אני רגוע יותר', true], ['תנשום עמוק, אני כאן איתך', 'בסדר… זה עוזר', true], ['אין לי מושג', 'זה מפחיד אותי!', false]] },
+  { ask: 'אני אצטרך ניתוח?', answers: [['לא נראה לי — אבל הרופא יחליט', 'אוף, הקלה', true], ['קודם צילום, אחר כך נדע', 'הגיוני', true], ['כנראה', 'אוי ואבוי…', false]] },
+  { ask: 'תתקשר לאשתי?', answers: [['בטח — מה המספר? נגיד לה שאתה בסדר', 'תודה רבה…', true], ['בבית החולים יתקשרו אליה מיד', 'טוב', true], ['אחר כך', '…', false]] },
 ];
 const CASES = ['חשוד בגניבת ארנק ליד הכיכר', 'נהג שברח מתאונה, נראה רץ ברחוב', 'חשוד בפריצה לחנות מכולת', 'גנב אופניים בורח לכיוון הפארק', 'חשוד בהשחתת רכבים'];
 const CALLS = ['רוכב אופנוע נפל בצומת', 'אישה החליקה ונפגעה ברגל', 'הולך רגל נפגע מקורקינט', 'עובד בניין נפל מסולם', 'רץ שהתמוטט מחום'];
@@ -111,11 +141,11 @@ export class Jobs {
     const C = this.cur; if (!C || C.busy || this._talkEl || p.state !== 'foot') return null;
     const g = this.game, near = (x, z, r) => Math.hypot(p.x - x, p.z - z) < r;
     if (C.step === 'pickup' && near(C.pick[0], C.pick[1], 2.6)) return { text: '🍦 קח את הגלידות', action: () => { C.step = 'deliver'; this._nextCustomer(); } };
-    if (C.step === 'deliver' && C.ped && near(C.ped.x, C.ped.z, 2.4)) return { text: '🍦 מסור את הגלידה', action: () => { g.peds.say(C.ped, ['תודה רבה!', 'וואו, עוד קרה!', 'מעולה, תודה!'][C.done % 3], 2); this._dropPed(C.ped); C.ped = null; if (this._pay('גלידה נמסרה')) this._nextCustomer(); } };
+    if (C.step === 'deliver' && C.ped && near(C.ped.x, C.ped.z, 2.4)) return { text: '🍦 מסור את הגלידה', action: () => { const q = C.ped; this._dialog(q, ICE_TALK, (good) => { if (good) { g.econ.earn(30, 'טיפ'); C.earned += 30; } this._dropPed(q); C.ped = null; if (this._pay(good ? 'גלידה נמסרה + טיפ' : 'גלידה נמסרה')) this._nextCustomer(); }); } };
     if (C.step === 'handover' && near(C.keeper[0], C.keeper[1], 2.6)) return { text: '🤝 החלף משמרת', action: () => this._handover() };
     if (C.step === 'shop' && C.ped && C.ped.atCounter && near(C.keeper[0], C.keeper[1], 1.8)) return { text: '🛍️ שרת את הלקוח', action: () => this._talk() };
-    if (C.step === 'chase' && C.ped && near(C.ped.x, C.ped.z, 2.4)) return { text: '🚓 עצור אותו', action: () => { const q = C.ped; q.state = 'surrender'; q.timer = 4; q.copChase = false; g.peds.say(q, 'בסדר, בסדר! אני נכנע', 2); setTimeout(() => this._dropPedGone(q), 3500); C.ped = null; if (this._pay('החשוד נעצר')) this._later(C, () => this._nextCall(), 2500); } };
-    if (C.step === 'treat' && C.ped && near(C.ped.x, C.ped.z, 2.4)) return { text: '🚑 טפל בפצוע', action: () => { C.busy = { t: 0, dur: 3, done: () => { const q = C.ped; q.wounded = false; q.state = 'getup'; q.timer = 0.9; g.peds.say(q, 'תודה... הצלת אותי', 2.5); setTimeout(() => this._dropPed(q), 2000); C.ped = null; if (this._pay('הפצוע טופל')) this._later(C, () => this._nextCall(), 2500); } }; this._say('מטפל בפצוע…', 3); } };
+    if (C.step === 'chase' && C.ped && near(C.ped.x, C.ped.z, 2.4)) return { text: '🚓 עצור אותו', action: () => { const q = C.ped; q.state = 'surrender'; q.timer = 99; q.copChase = false; C.step = 'arrest'; this._dialog(q, SUSPECT_TALK, (good) => { setTimeout(() => this._dropPedGone(q), 3000); C.ped = null; C.step = 'call'; if (good) { g.econ.earn(80, 'מעצר נקי'); C.earned += 80; } if (this._pay(good ? 'החשוד נעצר בלי בעיות' : 'החשוד נעצר')) this._later(C, () => this._nextCall(), 2500); }); } };
+    if (C.step === 'treat' && C.ped && near(C.ped.x, C.ped.z, 2.4)) return { text: '🚑 טפל בפצוע', action: () => this._dialog(C.ped, PATIENT_TALK, (good) => { if (good) { g.econ.earn(60, 'טיפול מצוין'); C.earned += 60; } C.busy = { t: 0, dur: 3, done: () => { const q = C.ped; q.wounded = false; q.state = 'getup'; q.timer = 0.9; g.peds.say(q, 'תודה... הצלת אותי', 2.5); setTimeout(() => this._dropPed(q), 2000); C.ped = null; if (this._pay('הפצוע טופל')) this._later(C, () => this._nextCall(), 2500); } }; this._say('מטפל בפצוע…', 3); }) };
     return null;
   }
   // the clerk on duty hands the shift over to you, says bye and walks out of the shop
@@ -125,15 +155,35 @@ export class Jobs {
     if (k) {
       (P.offShift ||= new Set()).add(k.shopKey); C.keeperOff = k.shopKey;
       P.say(k, ['סוף סוף! המשמרת שלך, בהצלחה', 'הקופה שלך, אני הולך הביתה', 'יאללה, תודה שהחלפת אותי'][Math.floor(Math.random() * 3)], 2.8);
-      k.shopKey = null; k.keep = false; k.state = 'follow'; k.walkOnly = true; k.followTo = { x: C.door[0], z: C.door[1] }; C.leaving = k;
+      k.shopKey = null; k.keep = false; k.walkOnly = true; this._walk(k, [...C.route.slice().reverse(), C.door]); C.leaving = k;
     }
     C.step = 'shop'; C.nextT = 2.5; g.gps.clear();
     this._say(`${BY_ID[C.id].icon} אתה במשמרת. לקוחות נכנסים — שרת אותם ותייעץ להם`, 3);
   }
+  // a question nobody asked yet this shift (each customer / suspect / patient asks something else)
+  _next(pool) {
+    const C = this.cur; C.bags ||= {}; const key = pool === GUN_TALK ? 'g' : pool === CLOTHES_TALK ? 'c' : pool === ICE_TALK ? 'i' : pool === SUSPECT_TALK ? 's' : 'p';
+    if (!C.bags[key]?.length) C.bags[key] = pool.map((_, k) => k).sort(() => Math.random() - 0.5);
+    return pool[C.bags[key].pop()];
+  }
+  // a short conversation: the person asks, you pick what to say; then done(good)
+  _dialog(q, pool, done) {
+    const g = this.game; if (!q || this._talkEl) return;
+    const T = this._next(pool);
+    g.peds.say(q, T.ask, 4);
+    const el = document.createElement('div'); el.id = 'jobTalk';
+    el.innerHTML = `<div class="jt-box"><div class="jt-q">👤 ${T.ask}</div>${T.answers.map((a, i) => `<button type="button" data-i="${i}">${a[0]}</button>`).join('')}</div>`;
+    document.body.appendChild(el); this._talkEl = el;
+    el.querySelectorAll('button').forEach((b) => b.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      const [, reply, good] = T.answers[+b.dataset.i]; this._closeTalk();
+      g.peds.say(q, reply, 2.6); done(good);
+    }));
+  }
   // serving: the customer asks, you answer (good advice sells more, and they tip)
   _talk() {
     const C = this.cur, g = this.game, q = C.ped; if (!q || this._talkEl) return;
-    const D = C.id === 'guns' ? GUN_TALK : CLOTHES_TALK, T = D[Math.floor(Math.random() * D.length)];
+    const T = this._next(C.id === 'guns' ? GUN_TALK : CLOTHES_TALK);
     g.peds.say(q, T.ask, 4);
     const el = document.createElement('div'); el.id = 'jobTalk';
     el.innerHTML = `<div class="jt-box"><div class="jt-q">👤 ${T.ask}</div>${T.answers.map((a, i) => `<button type="button" data-i="${i}">${a[0]}</button>`).join('')}</div>`;
@@ -143,11 +193,21 @@ export class Jobs {
       const [, reply, good] = T.answers[+b.dataset.i]; this._closeTalk();
       g.peds.say(q, reply, 2.6);
       C.busy = { t: 0, dur: 1.6, done: () => {
-        q.followTo = { x: C.door[0], z: C.door[1] }; q.state = 'follow'; q.leaving = true; C.leaving = q; C.ped = null;
+        this._walk(q, [...(C.route || []).slice().reverse(), C.door]); q.leaving = true; C.leaving = q; C.ped = null;
         if (good) { const tip = C.id === 'guns' ? 60 : 40; g.econ.earn(tip, 'טיפ'); C.earned += tip; }
         if (this._pay(good ? 'מכירה + טיפ' : 'מכירה')) C.nextT = 3;
       } };
     }));
+  }
+  // walk a person through waypoints; if they get stuck on something they are eased past it
+  _walk(q, pts) { q.jpath = pts.map((p) => [p[0], p[1]]); q.state = 'follow'; q.followTo = { x: q.jpath[0][0], z: q.jpath[0][1] }; q.jstuck = 0; q.jbest = 1e9; }
+  _walkTick(q, dt) {
+    const t = q.jpath[0]; if (!t) return;
+    const d = Math.hypot(t[0] - q.x, t[1] - q.z);
+    if (d < (q.jpath.length > 1 ? 0.6 : 0.4)) { q.jpath.shift(); q.jbest = 1e9; q.jstuck = 0; const n = q.jpath[0]; if (n) { q.state = 'follow'; q.followTo = { x: n[0], z: n[1] }; } return; }
+    if (d < q.jbest - 0.05) { q.jbest = d; q.jstuck = 0; } else q.jstuck += dt;
+    if (q.jstuck > 1.8) { const k = Math.min(1, 0.6 / d); q.x += (t[0] - q.x) * k; q.z += (t[1] - q.z) * k; q.jstuck = 0; q.jbest = 1e9; }   // eased past what blocked them
+    q.state = 'follow'; q.followTo = { x: t[0], z: t[1] };
   }
   _closeTalk() { if (this._talkEl) { this._talkEl.remove(); this._talkEl = null; } }
   // a delayed step that only runs if the same shift is still on
@@ -163,6 +223,8 @@ export class Jobs {
     } else if (C.id === 'clothes' || C.id === 'guns') {
       const S = interiorSpec(b), c = S.counter; if (!c) { this._say('אין דלפק בחנות הזאת', 3); return this.stop(true); }
       C.keeper = c.keeper; C.counter = c.pt; C.door = [b.door.x, b.door.z]; C.step = 'handover'; C.nextT = 1;
+      { const ix = b.x - b.door.x, iz = b.z - b.door.z, L = Math.hypot(ix, iz) || 1, ux = ix / L, uz = iz / L, inX = b.door.x + ux * 1.4, inZ = b.door.z + uz * 1.4;
+        const dep = (c.pt[0] - inX) * ux + (c.pt[1] - inZ) * uz; C.route = [[inX, inZ], [inX + ux * dep, inZ + uz * dep]]; }
       this._gps(c.keeper[0], c.keeper[1], 'החלף את המוכר מאחורי הדלפק', 1.5); this._say(`${J.icon} גש מאחורי הדלפק והחלף את המוכר במשמרת`, 3);
     } else if (C.id === 'army') {
       const cx = b.x, cz = b.z; C.points = [0, 1, 2, 3].map((k) => { const a = k * Math.PI / 2 + 0.4, s = g.roadsideSpot(cx + Math.cos(a) * 45, cz + Math.sin(a) * 45); return s ? [s.x, s.z] : [cx + Math.cos(a) * 40, cz + Math.sin(a) * 40]; });
@@ -195,7 +257,7 @@ export class Jobs {
           if (Math.random() < 0.4) g.peds.shot(t, q, Math.random() < 0.2 ? 'head' : 'belly');
         }
         // the criminals shoot back at the soldiers too (soldiers are tough)
-        if (Math.random() < dt * 0.15) g.peds.shot(q, t, 'arm');
+        if (!(q.wounds >= 1) && Math.random() < dt * 0.05) g.peds.shot(q, t, 'arm');   // a soldier gets hit at most once (wounded, still fighting)
         return;
       }
       const bx = -Math.sin(facing), bz = -Math.cos(facing), rx = Math.cos(facing), rz = -Math.sin(facing), side = k - 1;
@@ -245,11 +307,12 @@ export class Jobs {
       if (Math.hypot(pos.x - b.door.x, pos.z - b.door.z) < r || C.id === 'police' || C.id === 'rescue') this._arrive();
       return;
     }
+    for (const q of [C.ped, C.leaving]) if (q?.jpath) this._walkTick(q, dt);
     if (C.step === 'shop') {
       // customers come in through the door and walk to the counter; served ones walk out
       if (C.leaving && Math.hypot(C.leaving.x - C.door[0], C.leaving.z - C.door[1]) < 1.2) { this._dropPedGone(C.leaving); C.leaving = null; }
-      if (!C.ped) { C.nextT -= dt; if (C.nextT <= 0) { C.ped = this._ped(C.door[0], C.door[1], { state: 'follow' }); C.ped.followTo = { x: C.counter[0], z: C.counter[1] }; } }
-      else if (!C.ped.atCounter && Math.hypot(C.ped.x - C.counter[0], C.ped.z - C.counter[1]) < 1.1) { C.ped.atCounter = true; C.ped.state = 'guard'; C.ped.homeSpot = { x: C.ped.x, z: C.ped.z, yaw: Math.atan2(C.keeper[0] - C.ped.x, C.keeper[1] - C.ped.z), state: 'guard', y: C.ped.y }; g.peds.say(C.ped, ['שלום! אפשר עזרה?', 'יש לכם את זה במידה אחרת?', 'אני רוצה לקנות'][C.done % 3], 2.5); }
+      if (!C.ped) { C.nextT -= dt; if (C.nextT <= 0) { C.ped = this._ped(C.door[0], C.door[1], { state: 'follow' }); this._walk(C.ped, [...C.route, C.counter]); } }
+      else if (!C.ped.atCounter && !C.ped.jpath?.length && Math.hypot(C.ped.x - C.counter[0], C.ped.z - C.counter[1]) < 1.1) { C.ped.atCounter = true; C.ped.state = 'guard'; C.ped.homeSpot = { x: C.ped.x, z: C.ped.z, yaw: Math.atan2(C.keeper[0] - C.ped.x, C.keeper[1] - C.ped.z), state: 'guard', y: C.ped.y }; g.peds.say(C.ped, ['שלום! אפשר עזרה?', 'יש לכם את זה במידה אחרת?', 'אני רוצה לקנות'][C.done % 3], 2.5); }
     }
     if (C.step === 'chase' && C.ped) {
       const q = C.ped, d = Math.hypot(q.x - pos.x, q.z - pos.z);

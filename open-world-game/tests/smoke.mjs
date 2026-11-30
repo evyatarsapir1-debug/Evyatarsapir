@@ -1410,7 +1410,7 @@ const jobs = await g(async () => {
   const game = __game, P = game.player, J = game.jobs, step = (n) => { for (let i = 0; i < n; i++) { game.time += 1 / 30; game._playFrame(1 / 30); game.econ.health = 100; } };
   if (P.state !== 'foot') { game.input.pressed.add('vehicle'); step(60); }
   game.police.clear(); game.equip(null);
-  const press = () => { const pr = J.promptFor(P); if (pr) pr.action(); return pr?.text || ''; };
+  const answered = []; const press = () => { const pr = J.promptFor(P); if (pr) pr.action(); const b = document.querySelector('#jobTalk button'); if (b && !pr?.text.includes('שרת')) { answered.push(document.querySelector('#jobTalk .jt-q').textContent); b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); } return pr?.text || ''; };
   const at = (x, z) => { game.teleport(x, z, 0); step(4); };
   const out = {}; const m0 = game.econ.money;
   // ice cream: pick up at the shop, deliver to the customers
@@ -1441,11 +1441,11 @@ const jobs = await g(async () => {
   const c0 = J.cur.crims[0]; if (c0) { at(c0.x + 18, c0.z); for (let k = 0; k < 30 * 30 && J.cur.step === 'raid'; k++) { step(1); game.econ.health = 100; } }
   out.raidDone = J.cur.step !== 'raid'; out.squadFought = (J.cur.squad || []).some((q) => q.state === 'gangFight' || q.recoilT !== undefined);
   out.stars = game.police.level; J.stop(true); out.army = (game.econ.jobs?.army?.earned) || 0;
-  out.money = game.econ.money - m0;
+  out.money = game.econ.money - m0; out.asked = answered.length; out.distinct = new Set(answered).size;
   game.police.clear();
   return out;
 });
-check('jobs (phone): work clothes for each job (off again after); work goes on until you end it; ice-cream delivery, clothes-shop clerk (takes over the shift, advises customers), soldier with a team fighting armed criminals, police (uniform, catch and arrest), paramedic (treat the injured), soldier patrol - each pays', jobs.pick.includes('גלידות') && jobs.give.includes('גלידה') && jobs.ice >= 540 && jobs.stillOn && /\+Police_Male_01$/.test(jobs.inUniform || '') && jobs.fled === 'flee' && jobs.arrest.includes('עצור') && jobs.lying === 'knocked' && jobs.treat.includes('טפל') && jobs.healed !== 'knocked' && jobs.clerkOutfit === 'Business_Male_02' && jobs.handover.includes('החלף') && jobs.clerkLeaves && jobs.atCounter && jobs.serve.includes('שרת') && jobs.choices === 3 && jobs.clerkDone === 1 && jobs.outfitAfter === null && jobs.squad === 3 && jobs.raid >= 3 && jobs.raidDone && jobs.squadFought && jobs.army >= 500 && jobs.money > 2000, JSON.stringify(jobs));
+check('jobs (phone): work clothes for each job (off again after); work goes on until you end it; ice-cream delivery, clothes-shop clerk (takes over the shift, advises customers), soldier with a team fighting armed criminals, police (uniform, catch and arrest), paramedic (treat the injured), soldier patrol - each pays', jobs.pick.includes('גלידות') && jobs.give.includes('גלידה') && jobs.ice >= 540 && jobs.stillOn && /\+Police_Male_01$/.test(jobs.inUniform || '') && jobs.fled === 'flee' && jobs.arrest.includes('עצור') && jobs.lying === 'knocked' && jobs.treat.includes('טפל') && jobs.healed !== 'knocked' && jobs.clerkOutfit === 'Business_Male_02' && jobs.handover.includes('החלף') && jobs.clerkLeaves && jobs.atCounter && jobs.serve.includes('שרת') && jobs.choices === 3 && jobs.clerkDone === 1 && jobs.outfitAfter === null && jobs.asked >= 5 && jobs.distinct === jobs.asked && jobs.squad === 3 && jobs.raid >= 3 && jobs.raidDone && jobs.squadFought && jobs.army >= 500 && jobs.money > 2000, JSON.stringify(jobs));
 const fix2 = await g(async () => {
   const game = __game, P = game.player, W = game.weapons, R = game.realPeople, H = game.heist, step = (n, f) => { for (let i = 0; i < n; i++) { f && f(); game.time += 1 / 30; game._playFrame(1 / 30); game.econ.health = 100; } };
   if (P.state !== 'foot') { game.input.pressed.add('vehicle'); step(60); }
