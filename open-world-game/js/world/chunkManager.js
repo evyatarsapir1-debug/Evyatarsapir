@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { GeoBuilder, mat } from './geoBuilder.js';
 import { P, CURB_H, ROAD_HALF, SIDEWALK, RAIL, faceVector } from './layout.js';
 import { signUV } from './textures.js';
-import { cellData, cellPhysics, ridgeHeight, tunnelLines, RIDGE, TUNNEL_H, TUNNEL_HALF, WATER_Y, baseHeight, nodeNbrs, seaHeight, shoreDist } from './worldGen.js';
+import { cellData, cellPhysics, ridgeHeight, tunnelLines, RIDGE, TUNNEL_H, TUNNEL_HALF, WATER_Y, baseHeight, nodeNbrs, seaHeight, shoreDist, BELLE } from './worldGen.js';
 import { interiorSpec, garageSpec, doorFor } from './interiors.js';
 
 const CH = 200;               // render chunk size (2x2 cells)
@@ -685,7 +685,8 @@ function buildCellNear(cd, B, bulbs) {
     }
   } else if (cd.kind !== 'Q') {
     (cd.ground === 'field' ? B.field : B.grass).floor(ox, oz, ox + P, oz + P, -0.02, 0xffffff, 8);
-    for (const a of cd.apron) (a.name === 'runway' ? B.road : B.lot).floor(a.rect[0], a.rect[1], a.rect[2], a.rect[3], a.name === 'runway' ? 0.012 : 0.006, 0xb5b5b5, a.name === 'runway' ? 14 : 8);
+    for (const a of cd.apron) (cd.kind === 'j' ? B.asphalt : a.name === 'runway' ? B.road : B.lot).floor(a.rect[0], a.rect[1], a.rect[2], a.rect[3], a.name === 'runway' ? 0.012 : 0.006, 0xb5b5b5, a.name === 'runway' ? 14 : 8);
+    if (cd.kind === 'j') belleMarkings(B, ox, oz);
   }
   if (cd.water) B.water.floor(cd.water[0], cd.water[1], cd.water[2], cd.water[3], WATER_Y, 0xffffff, 30);
   // open-sea cells along the coast: sandy beach and the sea floor sloping away (a height grid)
@@ -784,6 +785,34 @@ function buildCellNear(cd, B, bulbs) {
 }
 
 // ---------------------------------------------------------------------------- low detail cell (far LOD)
+// Belle-Rive runway paint: edge lines, dashed centre line, piano-key thresholds, touchdown bars,
+// yellow taxi lines to the apron, and approach-light bars beyond both ends (clipped to the cell)
+function belleMarkings(B, ox, oz) {
+  const [R0, R1, R2, R3] = BELLE.runway, A = BELLE.apron, zc = (R1 + R3) / 2;
+  const paint = (x0, z0, x1, z1, col, y = 0.03) => {
+    x0 = Math.max(x0, ox); z0 = Math.max(z0, oz); x1 = Math.min(x1, ox + P); z1 = Math.min(z1, oz + P);
+    if (x1 - x0 < 0.05 || z1 - z0 < 0.05) return;
+    B.props.addGeometry(G.box, mat((x0 + x1) / 2, y, (z0 + z1) / 2, 0, x1 - x0, 0.02, z1 - z0), col);
+  };
+  const W = 0xf2f2ee, Y = 0xe8b923;
+  paint(R0 + 4, R1 + 1, R2 - 4, R1 + 1.9, W); paint(R0 + 4, R3 - 1.9, R2 - 4, R3 - 1, W);          // edge lines
+  for (let x = R0 + 70; x < R2 - 70; x += 36) paint(x, zc - 0.45, x + 20, zc + 0.45, W);          // centre line
+  for (const [x0, dir] of [[R0 + 6, 1], [R2 - 6, -1]]) {
+    for (let k = 0; k < 6; k++) for (const sz of [-1, 1]) { const z = zc + sz * (3 + k * 2.1); paint(Math.min(x0, x0 + dir * 30), z - 0.7, Math.max(x0, x0 + dir * 30), z + 0.7, W); }   // piano keys
+    for (const d of [150, 300]) for (const sz of [-1, 1]) { const x = x0 + dir * d; paint(Math.min(x, x + dir * 22), zc + sz * 7 - 1.4, Math.max(x, x + dir * 22), zc + sz * 7 + 1.4, W); }   // touchdown bars
+    for (let k = 1; k <= 6; k++) {   // approach lights on short posts in the grass
+      const x = (dir > 0 ? R0 : R2) - dir * k * 14;
+      if (x < ox || x >= ox + P) continue;
+      B.props.addGeometry(G.box, mat(x, 0.6, zc, 0, 0.12, 1.2, 0.12), 0x55585c);
+      B.props.addGeometry(G.box, mat(x, 1.25, zc, 0, 0.4, 0.12, 9 - k * 0.6), 0x55585c);
+      for (let j = -2; j <= 2; j++) B.props.addGeometry(G.box, mat(x, 1.36, zc + j * 1.6, 0, 0.3, 0.2, 0.3), 0xfff2c0);
+    }
+  }
+  for (const x of [A[0] + 40, A[2] - 40]) { B.asphalt.floor(x - 12, R3, x + 12, A[1], 0.008, 0xb5b5b5, 8); paint(x - 0.3, R3 - 6, x + 0.3, A[1] + 18, Y); }   // taxiways
+  paint(A[0] + 40, A[1] + 17.7, A[2] - 40, A[1] + 18.3, Y);                                           // apron taxi line
+  for (let x = A[0] + 120; x < A[2] - 60; x += 64) paint(x - 0.25, A[1] + 18, x + 0.25, A[3] - 2, Y); // stand lead-in lines
+}
+
 const FAR_GROUND = { grass: 0x6f9a4c, field: 0x9bb05a, urban: 0xa9a59c, water: 0x3d7fa6, sand: 0xdcc796, apron: 0x8e8e8a };
 const _farTree = new THREE.IcosahedronGeometry(1, 0), _farM = new THREE.Matrix4();
 function buildCellFar(cd, F, W = F) {
@@ -867,12 +896,14 @@ export class ChunkManager {
     return out;
   }
 
-  _buildNear(cx, cz) {
+  _buildNear(cx, cz) { const it = this._buildNearGen(cx, cz); let r; while (!(r = it.next()).done); return r.value; }
+  // built a piece at a time (one cell, then the meshes in a few groups) so a new chunk never freezes a frame
+  *_buildNearGen(cx, cz) {
     const B = {};
     for (const k of ['road', 'asphalt', 'cross', 'tiles', 'grass', 'field', 'sand', 'plaza', 'lot', 'curb', 'water', 'props', 'interior', 'rock', 'glass', 'signs', 'lamp']) B[k] = new GeoBuilder();
     B.fac = {};
     const bulbs = [];
-    for (const cd of this._chunkCells(cx, cz)) buildCellNear(cd, B, bulbs);
+    for (const cd of this._chunkCells(cx, cz)) { buildCellNear(cd, B, bulbs); yield; }
     const g = new THREE.Group();
     const add = (builder, material, cast, receive = true) => {
       if (!builder || builder.empty) return;
@@ -885,7 +916,9 @@ export class ChunkManager {
     add(B.grass, M.grass, false); add(B.field, M.field, false); add(B.sand, M.sand, false); add(B.water, M.water, false);
     add(B.road, M.road, false); add(B.asphalt, M.asphalt, false); add(B.cross, M.cross, false);
     add(B.tiles, M.tiles, false); add(B.plaza, M.plaza, false); add(B.lot, M.lot, false); add(B.curb, M.curb, false);
+    yield;
     for (const s of STYLES) add(B.fac[s], M['f_' + s], true);
+    yield;
     add(B.fac.roof, M.roof, false); add(B.fac.houseRoof, M.houseRoof, true);
     add(B.props, M.props, true); add(B.interior, M.interior, false); add(B.rock, M.rock, true);
     add(B.glass, M.glass, false, false); add(B.signs, M.signs, false); add(B.lamp, M.lamp, false);
@@ -975,6 +1008,14 @@ export class ChunkManager {
     wantFar.sort((a, b) => a[0] - b[0]);
     let pending = wantNear.length + wantFar.length;
     let built = 0;
+    // gradual build: one step of one chunk per frame (forced loads still build at once)
+    if (this._job && (force || this.near.has(this._job.k) || !wantNear.some((w) => w[3] === this._job.k))) this._job = null;
+    if (!force && wantNear.length) {
+      if (!this._job) { const [, cx, cz, k] = wantNear[0]; this._job = { k, gen: this._buildNearGen(cx, cz) }; }
+      const r = this._job.gen.next(); built++;
+      if (r.done) { this.group.add(r.value.group); this.near.set(this._job.k, r.value); this._job = null; pending--; }
+    }
+    if (!force) wantNear.length = 0;
     for (const [, cx, cz, k] of wantNear) {
       if (!force && (performance.now() - t0 > this.budgetMs || built >= (this.maxNearPerFrame || 99))) break;
       built++;

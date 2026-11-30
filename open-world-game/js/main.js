@@ -1017,7 +1017,15 @@ class Game {
 
     const focusX = v ? v.x : p.x, focusZ = v ? v.z : p.z;
     const obstacles = p.state === 'foot' || p.state === 'sitting' ? [{ x: p.x, z: p.z, r: 0.5 }, ...pedObs] : pedObs;
+    if (v && v.isAir && v.airborne && v.y > 25) this.traffic.spawnTimer = Math.max(this.traffic.spawnTimer, 0.5);   // high in the air: no new traffic below (nobody sees it, it only costs frames)
     this.traffic.update(dt, this.time, focusX, focusZ, all, obstacles);
+    for (const pv of all) if (pv.ditchEvt) {   // a plane went into the sea
+      const e = pv.ditchEvt; pv.ditchEvt = null;
+      this.weapons.splash(new THREE.Vector3(e.x, e.y, e.z), pv.T.fighter ? 1 : 1.6);
+      this.audio.impact?.(16); this.audio.gunshot?.('heavy');
+      if (Math.hypot(e.x - p.x, e.z - p.z) < 80) this.rig.shake = Math.max(this.rig.shake, 0.9);
+      if (pv === p.vehicle) { this.hurt(15, 'התרסקות בים'); this.toast('💥 התרסקת בים! המטוס שוקע — צא מהמטוס (F) ושחה', 4.5); }
+    }
     // every AI car has someone at the wheel
     for (const car of all) if (car.driver === 'ai' && !car.driverPed && !car.isAir && !car.removed) this.peds.addDriver(car);
     this.vehicles.update(dt, focusX, focusZ, all, (x, z) => this.chunks.isPhysicsReady(x, z), !!(v && v.isAir && v.airborne && v.y > 25));

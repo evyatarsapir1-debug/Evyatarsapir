@@ -316,6 +316,21 @@ export class WeaponSystem {
     const s = new THREE.Sprite(m); s.position.copy(p); s.scale.set(size * 0.6, size, 1); this.scene.add(s);
     this.fx.push({ obj: s, t: life, life, size, vel: new THREE.Vector3(vx, vy, vz), type: 'flame' });
   }
+  // a plane hitting the sea: a column of white spray, a ring of foam, a short burst of fire and smoke
+  splash(p, size = 1) {
+    this._spark(p, 0xffb040, 1.2 * size, 0.4);
+    for (let i = 0; i < 6; i++) { const a = Math.random() * Math.PI * 2, r = Math.random() * 2.5 * size; this._flame(new THREE.Vector3(p.x + Math.cos(a) * r, p.y + 0.4 + Math.random(), p.z + Math.sin(a) * r), 2.2 * size, 0.7 + Math.random() * 0.4, 0, 2.5, 0); }
+    const white = new THREE.MeshBasicMaterial({ color: 0xf4f8fa, transparent: true, depthWrite: false });
+    for (let i = 0; i < 26; i++) {
+      const s = new THREE.Mesh(this.sphere, white.clone()), a = Math.random() * Math.PI * 2, r = Math.random() * 3 * size;
+      s.position.set(p.x + Math.cos(a) * r, p.y + 0.3, p.z + Math.sin(a) * r); s.scale.setScalar(0.6 + Math.random() * 1.2 * size); this.scene.add(s);
+      this.fx.push({ obj: s, t: 1.6 + Math.random(), life: 2.4, grow: 1.6 * size, rise: 6 + Math.random() * 9 * size, type: 'smoke' });   // spray thrown up high
+    }
+    const ring = new THREE.Mesh(new THREE.RingGeometry(1.6, 2.4, 40), new THREE.MeshBasicMaterial({ color: 0xe4eef2, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide }));
+    ring.rotation.x = -Math.PI / 2; ring.position.set(p.x, p.y + 0.06, p.z); this.scene.add(ring);
+    this.fx.push({ obj: ring, t: 4, life: 4, grow: 4 * size, rise: 0, type: 'smoke' });
+    for (let i = 0; i < 5; i++) { const s = new THREE.Mesh(this.sphere, this.smokeMat.clone()); s.material.color.setHex(0x3a3a3a); s.position.set(p.x + (Math.random() - 0.5) * 3, p.y + 1, p.z + (Math.random() - 0.5) * 3); s.scale.setScalar(1.2 * size); this.scene.add(s); this.fx.push({ obj: s, t: 5, life: 5, grow: 2.5 * size, rise: 3, type: 'smoke' }); }
+  }
   explode(p, radius, damage, ctx) {
     this._spark(p, 0xffb040, radius * 0.3, 0.5);
     // fireball: a burst of flames rolling outwards and up, burning debris, a scorch mark

@@ -426,8 +426,8 @@ export class Player {
     // motorbike / bicycle: a hard hit throws the rider over the handlebars
     if (v.isTwoWheel && v.lastImpact > 7 && Math.abs(preSpeed) > 7) { this.eject(v, preSpeed, preHeading, world); return; }
     this.model.animate(dt, { speed: Math.abs(v.speed), mode: v.parts.seatMode, steer: v.steer / (v.T.steerMax || 1), pedal: v.T.kind === 'bike' && Math.abs(v.speed) > 0.3 });
-    const landed = !v.isAir || v.y < Math.max(heightAt(v.x, v.z, v.y + 0.3), v.roofY ?? -100) + 0.4;
-    const high = v.isAir && v.y - heightAt(v.x, v.z, v.y) > 14;
+    const landed = !v.isAir || v.inWater || v.y < Math.max(heightAt(v.x, v.z, v.y + 0.3), v.roofY ?? -100) + 0.4;
+    const high = v.isAir && !v.inWater && v.y - heightAt(v.x, v.z, v.y) > 14;
     if (landed && Math.abs(v.speed) < 3) this.prompt = { key: 'vehicle', text: 'צא מהרכב' };
     else if (high) this.prompt = { key: 'vehicle', text: '🪂 קפוץ למטה', label: 'קפוץ' };
     if (input.wasPressed('vehicle')) {
@@ -441,7 +441,7 @@ export class Player {
   exitVehicle(world) {
     const v = this.vehicle;
     // high in the air (helicopter / plane): jump out into free fall instead of climbing down a ladder that isn't there
-    if (v.isAir && v.y - heightAt(v.x, v.z, v.y) > 14) { this._bail(v, world); return; }
+    if (v.isAir && !v.inWater && v.y - heightAt(v.x, v.z, v.y) > 14) { this._bail(v, world); return; }
     // find a free spot: driver side first, then the other side, then behind
     const c = Math.cos(v.heading), s = Math.sin(v.heading);
     const sideOff = v.isTwoWheel ? 0.9 : v.T.W / 2 + 0.7;

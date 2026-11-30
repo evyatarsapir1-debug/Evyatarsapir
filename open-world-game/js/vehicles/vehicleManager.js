@@ -89,7 +89,7 @@ export class VehicleManager {
     }
     for (const v of this.all()) {
       if (v.driver === 'player') continue;
-      const moving = Math.abs(v.vx) + Math.abs(v.vz) > 0.05 || (v.isHeli && v.rotorSpeed > 0.01);
+      const moving = Math.abs(v.vx) + Math.abs(v.vz) > 0.05 || (v.isHeli && v.rotorSpeed > 0.01) || (v.ditched && !v.sunk);
       if (moving) {
         if (v.slot) this.markUsed(v);
         v.update(dt, { throttle: 0, steer: 0, handbrake: true, lift: 0 }, this.statics, allVehicles);

@@ -39,13 +39,13 @@ export class Crashes {
         const sz = kind === 'glass' ? 0.06 + Math.random() * 0.08 : 0.12 + Math.random() * 0.25 * (0.5 + k);
         m.scale.set(sz, kind === 'glass' ? 0.01 : sz * 0.25, sz * (0.6 + Math.random()));
         m.position.set(e.x + (Math.random() - 0.5), e.y + Math.random() * 0.5, e.z + (Math.random() - 0.5));
-        m.castShadow = true; this.scene.add(m);
+        m.castShadow = sz > 0.3; this.scene.add(m);   // only the bigger pieces cast a shadow (cheaper shadow pass)
         const sp = 3 + Math.random() * 6 * (0.6 + k);
         const a = Math.random() * Math.PI * 2;
         this.bits.push({ m, v: new THREE.Vector3(Math.cos(a) * sp + (src.vx || 0) * 0.3, 2 + Math.random() * 4 * (0.5 + k), Math.sin(a) * sp + (src.vz || 0) * 0.3), spin: new THREE.Vector3(Math.random() * 12, Math.random() * 12, Math.random() * 12), t: 8 + Math.random() * 4, rest: false });
       }
       for (let i = 0; i < 8 + k * 14; i++) {
-        const m = new THREE.Mesh(this.box, this.spark.clone()); m.scale.set(0.03, 0.03, 0.14);
+        const m = new THREE.Mesh(this.box, this.spark); m.scale.set(0.03, 0.03, 0.14);
         m.position.set(e.x, e.y, e.z); this.scene.add(m);
         const a = Math.random() * Math.PI * 2, sp = 4 + Math.random() * 7;
         this.bits.push({ m, v: new THREE.Vector3(Math.cos(a) * sp, 1 + Math.random() * 4, Math.sin(a) * sp), spin: new THREE.Vector3(), t: 0.3 + Math.random() * 0.3, spark: true });
@@ -58,7 +58,7 @@ export class Crashes {
     for (let i = this.bits.length - 1; i >= 0; i--) {
       const b = this.bits[i]; b.t -= dt;
       if (b.t <= 0) { this.scene.remove(b.m); this.bits.splice(i, 1); continue; }
-      if (b.spark) { b.v.y -= 12 * dt; b.m.position.addScaledVector(b.v, dt); b.m.lookAt(_v.copy(b.m.position).add(b.v)); b.m.material.opacity = Math.min(1, b.t * 4); continue; }
+      if (b.spark) { b.v.y -= 12 * dt; b.m.position.addScaledVector(b.v, dt); b.m.lookAt(_v.copy(b.m.position).add(b.v)); const f = Math.min(1, b.t * 4); b.m.scale.set(0.03 * f, 0.03 * f, 0.14 * f); continue; }
       if (b.rest) continue;
       b.v.y -= 15 * dt;
       b.m.position.addScaledVector(b.v, dt);
@@ -70,7 +70,7 @@ export class Crashes {
         else { b.v.set(0, 0, 0); b.rest = true; b.m.rotation.set(0, b.m.rotation.y, 0); }
       }
     }
-    if (this.bits.length > 220) { const o = this.bits.shift(); this.scene.remove(o.m); }
+    if (this.bits.length > 140) { const o = this.bits.shift(); this.scene.remove(o.m); }
     // engine smoke from badly damaged cars near the player
     this._engT = (this._engT || 0) - dt;
     if (this._engT <= 0) {
@@ -84,7 +84,7 @@ export class Crashes {
     for (let i = this.puffs.length - 1; i >= 0; i--) {
       const p = this.puffs[i]; p.t -= dt; const q = 1 - p.t / p.life;
       p.m.scale.setScalar(p.s * (1 + q * 2.2)); p.m.position.y += dt * 1.2; p.m.material.opacity = 0.55 * (1 - q);
-      if (p.t <= 0) { this.scene.remove(p.m); this.puffs.splice(i, 1); }
+      if (p.t <= 0) { this.scene.remove(p.m); p.m.material.dispose(); this.puffs.splice(i, 1); }
     }
   }
   _puff(pos, s, life, color) {

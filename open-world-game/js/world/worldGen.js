@@ -399,6 +399,7 @@ function generateCell(ix, iz) {
     if (ix === 50) d.parking.push({ x: 5020, z: 955, rot: Math.PI / 2, type: 'fighter', fixed: true }, { x: 5052, z: 955, rot: Math.PI / 2, type: 'fighter', fixed: true });
     if (ix === 51) B.push({ x: 5150, z: 988, w: 150, d: 18, h: 9, style: 'glass', color: 0xf4f1ea, face: 'n', sign: 'נמל התעופה בל־ריב' });
     if (ix === 52) B.push({ x: 5270, z: 990, w: 9, d: 9, h: 32, style: 'concrete', color: 0xe9e4da, face: 'n', sign: 'מגדל פיקוח' });
+    if (ix === 47) B.push({ x: 4750, z: 993, w: 56, d: 24, h: 13, style: 'concrete', color: 0xd9dcde, face: 'n', sign: 'האנגר בל־ריב' });
   } else if (kind === 'p') {
     d.peopleSpots = [
       { key: 'cop:0', x: ix * P + 42, z: iz * P + 16, yaw: Math.PI, state: 'guard', outfit: 'cop' },

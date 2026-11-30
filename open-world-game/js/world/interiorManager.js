@@ -261,7 +261,12 @@ export class InteriorManager {
     for (const [k, L] of this.loaded) if (!want.has(k)) { this._dispose(L); this.loaded.delete(k); }
     const todo = [...want].filter(([k]) => !this.loaded.has(k)).sort((a, b) => a[1][1] - b[1][1]);
     let built = 0;
+    // flying, or driving fast: no new interiors (building one costs 80-250 ms - that was the stutter in the air),
+    // you can't go inside from there anyway; they load as soon as you slow down / land
+    const veh = player.state === 'driving' ? player.vehicle : null;
+    const away = !force && veh && (veh.isAir || Math.abs(veh.speed || 0) > 9);
     for (const [k, [b]] of todo) {
+      if (away) break;
       if (!force && built >= 1) break;
       this.loaded.set(k, this._build(b)); built++;
     }

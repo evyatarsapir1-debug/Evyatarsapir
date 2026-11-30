@@ -165,8 +165,8 @@ export class Vehicle {
     const T = this.T, ROTATE = 58, STALL = 46;
     const ground = Math.max(heightAt(this.x, this.z, this.y + 0.5), WATER_Y - 0.2);
     const onGround = this.y <= ground + 0.05;
-    const thr = this.driver ? (ctl.throttle || 0) : 0;
-    const lift = this.driver ? (ctl.lift || 0) : 0;
+    const thr = this.driver && !this.ditched ? (ctl.throttle || 0) : 0;
+    const lift = this.driver && !this.ditched ? (ctl.lift || 0) : 0;
     // flown by you: a lower top speed and softer responses so it stays easy to control
     const overWater = heightAt(this.x, this.z, this.y + 0.5) < WATER_Y - 0.5;   // out at sea: no landing behaviour, keep flying
     const mine = this.driver === 'player', VMAX = mine ? (T.fighter ? 90 : 70) : T.maxSpeed;
@@ -241,6 +241,28 @@ export class Vehicle {
     this.y += this.vy * dt;
     if (this.y > 900) { this.y = 900; this.vy = Math.min(0, this.vy); }
     const g2 = Math.max(heightAt(this.x, this.z, this.y + 0.5), WATER_Y - 0.2);
+    // crashed into the sea: a big splash (and a burst of fire), the plane stops, floats a moment and slowly goes under;
+    // you can climb out and swim
+    const seaBelow = heightAt(this.x, this.z, this.y + 0.5) < WATER_Y - 0.5;
+    if (!this.ditched && seaBelow && this.y < g2 + 0.2 && (-this.vy > 4 || this.speed > 32 || this.pitch < -0.18)) {
+      this.ditched = true; this.sinkY = 0; this.ditchEvt = { x: this.x, y: WATER_Y, z: this.z, s: Math.max(-this.vy, this.speed * 0.4) };
+      this.speed *= 0.15; this.vy = 0; this.thrust = 0; this.throttleSet = 0; this.addDamage(60, 0, 1);
+    }
+    if (this.ditched) {
+      this.speed = this.speed * Math.exp(-1.6 * dt); this.thrust = 0; this.throttleSet = 0;
+      const cap = Math.min(T.fighter ? 4.2 : 4.6, WATER_Y - 0.25 - heightAt(this.x, this.z, this.y) - 0.1);
+      this.sinkY = Math.min(cap, this.sinkY + dt * (this.sinkY < 0.4 ? 0.05 : 0.14));
+      if (this.sinkY >= cap - 1e-3 && this.speed < 0.05) this.sunk = true;   // resting on the sea floor   // floats a few seconds, then sinks
+      const fx2 = Math.sin(this.heading), fz2 = Math.cos(this.heading);
+      this.x += fx2 * this.speed * dt; this.z += fz2 * this.speed * dt;
+      this.y = WATER_Y - 0.25 - this.sinkY + Math.sin(performance.now() * 0.0012) * 0.06;
+      this.pitch = damp(this.pitch, -0.12 - this.sinkY * 0.04, 1.2, dt); this.roll = damp(this.roll, 0.12, 0.8, dt);
+      this.vx = fx2 * this.speed; this.vz = fz2 * this.speed; this.vy = 0;
+      this.airborne = false; this.inWater = true;
+      updateBox(this.collider, this.x, this.z, this.heading); this.collider.y0 = this.y; this.collider.y1 = this.y + T.H;
+      this.sync(dt);
+      return;
+    }
     if (this.y < g2) {
       // touchdown: soft landings roll on, hard ones are a crash
       const sink = -this.vy;
