@@ -20,13 +20,29 @@ const ICONS = {
   missions: '<path d="M12 2l3 7 7 .6-5.3 4.6L18.4 21 12 17l-6.4 4 1.7-6.8L2 9.6 9 9z" fill="#fff"/>',
   cars: '<path d="M3 15l2-6h14l2 6v4H3z" fill="#fff"/><circle cx="7" cy="19" r="2" fill="#3a3f4a"/><circle cx="17" cy="19" r="2" fill="#3a3f4a"/>',
   flight: '<path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z" fill="#fff"/>',
+  dialer: '<g fill="#fff"><circle cx="6" cy="5" r="2"/><circle cx="12" cy="5" r="2"/><circle cx="18" cy="5" r="2"/><circle cx="6" cy="11" r="2"/><circle cx="12" cy="11" r="2"/><circle cx="18" cy="11" r="2"/><circle cx="6" cy="17" r="2"/><circle cx="12" cy="17" r="2"/><circle cx="18" cy="17" r="2"/><circle cx="12" cy="22" r="1.6"/></g>',
   settings: '<circle cx="12" cy="12" r="3.2" fill="none" stroke="#fff" stroke-width="2.4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8" stroke="#fff" stroke-width="2.4"/>',
 };
 const APPS = [
-  ['map', 'מפה', '#2fa36b'], ['contacts', 'אנשי קשר', '#3f8cff'], ['messages', 'הודעות', '#34c759'], ['camera', 'מצלמה', '#5b6170'],
+  ['map', 'מפה', '#2fa36b'], ['dialer', 'חייגן', '#30d158'], ['contacts', 'אנשי קשר', '#3f8cff'], ['messages', 'הודעות', '#34c759'], ['camera', 'מצלמה', '#5b6170'],
   ['music', 'מוסיקה', '#ff375f'], ['missions', 'משימות', '#ff9f0a'], ['cars', 'הרכבים שלי', '#8e5cf7'], ['gang', 'כנופיות', '#1f7a35'], ['jobs', 'עבודות', '#b7791f'], ['flight', 'אימון טיסה', '#0a84ff'], ['settings', 'הגדרות', '#6e7480'],
 ];
 const WALLS = ['linear-gradient(160deg,#1d2b64,#f8cdda)', 'linear-gradient(160deg,#0f2027,#2c5364)', 'linear-gradient(160deg,#ff7e5f,#2b1055)', 'linear-gradient(160deg,#134e5e,#71b280)'];
+// emergency lines (fictional city services)
+const EMERGENCY = {
+  100: { name: 'משטרת לוס אנטוס', icon: '🚓', color: '#1d4ed8', line: (g) => g.police.level ? 'משטרה, שלום. רואים אותך על המסכים — תעצור בצד ותצא מהרכב עם הידיים למעלה.' : 'משטרת לוס אנטוס, שלום. השטח שקט כרגע — תודה שהתקשרת.' },
+  101: { name: 'מד"א לוס אנטוס', icon: '🚑', color: '#dc2626', line: (g) => g.econ.health < 100 ? 'מד״א, שלום. שמענו שנפגעת — צוות יכול להגיע ולטפל בך מיד.' : 'מד״א, שלום. נשמע שאתה בסדר. שמור על עצמך!',
+    actions: (g) => g.econ.health < 100 ? [{ text: 'שלחו צוות (₪200)', run: () => { if (!g.econ.pay(200, 'מד״א')) return 'אין מספיק כסף'; g.econ.health = 100; return 'הצוות טיפל בך — אתה בריא לגמרי.'; } }] : [] },
+  102: { name: 'כבאות והצלה', icon: '🚒', color: '#ea580c', line: () => 'כבאות והצלה, שלום. אין דיווח על שריפה באזור שלך — תודה.' },
+};
+// keypad tones: two frequencies for each key, like a real phone
+function dtmf(audio, k) {
+  const ctx = audio?.ctx; if (!ctx) { audio?.unlock?.(); return; }
+  const rows = { 1: 697, 2: 697, 3: 697, 4: 770, 5: 770, 6: 770, 7: 852, 8: 852, 9: 852, '*': 941, 0: 941, '#': 941 };
+  const cols = { 1: 1209, 4: 1209, 7: 1209, '*': 1209, 2: 1336, 5: 1336, 8: 1336, 0: 1336, 3: 1477, 6: 1477, 9: 1477, '#': 1477 };
+  const t = ctx.currentTime, gn = ctx.createGain(); gn.gain.setValueAtTime(0.08, t); gn.gain.setTargetAtTime(0, t + 0.12, 0.02); gn.connect(audio.master || ctx.destination);
+  for (const f of [rows[k], cols[k]]) { const o = ctx.createOscillator(); o.frequency.value = f; o.connect(gn); o.start(t); o.stop(t + 0.2); }
+}
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 export class Phone {
@@ -117,9 +133,24 @@ export class Phone {
         break;
       }
       case 'contacts':
-        s.innerHTML = head('אנשי קשר') + `<div class="plist">${Object.entries(CONTACTS).map(([id, c]) => `<button type="button" class="prow" data-go="call" data-arg="${id}"><span class="pav" style="background:${c.color}">${c.name[0]}</span><span><b>${c.name}</b><small>${c.role}</small></span><span class="pcall">חייג</span></button>`).join('')}</div>`;
+        s.innerHTML = head('אנשי קשר') + `<div class="plist">${Object.entries(CONTACTS).map(([id, c]) => `<button type="button" class="prow" data-go="call" data-arg="${id}"><span class="pav" style="background:${c.color}">${c.name[0]}</span><span><b>${c.name}</b><small>${c.role}${c.num ? ' · ' + c.num : ''}</small></span><span class="pcall">חייג</span></button>`).join('')}</div>`;
         break;
       case 'call': this._call(arg); return;
+      case 'dialer': {
+        // a real keypad: 1-9, *, 0, # with key tones; call any number (contacts, 100 / 101 / 102, or a wrong number)
+        this.dialed ??= '';
+        const keys = [['1', ''], ['2', 'ABC'], ['3', 'DEF'], ['4', 'GHI'], ['5', 'JKL'], ['6', 'MNO'], ['7', 'PQRS'], ['8', 'TUV'], ['9', 'WXYZ'], ['*', ''], ['0', '+'], ['#', '']];
+        s.innerHTML = head('חייגן') + `<div class="pdial"><div class="pdnum">${esc(this.dialed) || '&nbsp;'}</div><div class="pdwho"></div>
+          <div class="pkeys">${keys.map(([k, l]) => `<button type="button" class="pkey" data-k="${k}">${k}<small>${l}</small></button>`).join('')}</div>
+          <div class="pdrow"><span></span><button type="button" class="pdcall" aria-label="חייג">📞</button><button type="button" class="pdel" aria-label="מחק">⌫</button></div></div>`;
+        const num = s.querySelector('.pdnum'), who = s.querySelector('.pdwho');
+        const upd = () => { num.innerHTML = esc(this.dialed) || '&nbsp;'; const m = this._whoIs(this.dialed); who.textContent = m ? m.name : ''; };
+        upd();
+        s.querySelectorAll('.pkey').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); if (this.dialed.length < 14) this.dialed += b.dataset.k; dtmf(g.audio, b.dataset.k); upd(); }; });
+        s.querySelector('.pdel').onclick = (e) => { e.stopPropagation(); this.dialed = this.dialed.slice(0, -1); upd(); };
+        s.querySelector('.pdcall').onclick = (e) => { e.stopPropagation(); if (this.dialed) this._callNumber(this.dialed); };
+        break;
+      }
       case 'messages': {
         this.thread = arg;
         if (!arg) {
@@ -330,6 +361,36 @@ export class Phone {
   }
 
   // ------------------------------------------------------------------ calls
+  // who a dialed number belongs to: a contact, an emergency line, or nobody
+  _whoIs(n) {
+    const d = String(n || '').replace(/\D/g, '');
+    if (!d) return null;
+    for (const [id, c] of Object.entries(CONTACTS)) if (c.num && c.num.replace(/\D/g, '') === d) return { id, ...c };
+    return EMERGENCY[d] ? { id: 'e' + d, ...EMERGENCY[d] } : null;
+  }
+  _callNumber(n) {
+    const m = this._whoIs(n), g = this.game, s = this.screen;
+    if (m && CONTACTS[m.id]) { this.show('call', m.id); return; }
+    this.app = 'call';
+    ringtone(g.audio, this.settings.ring, true);
+    const name = m ? m.name : n;
+    s.innerHTML = `<div class="pcallscr"><span class="pav big" style="background:${m ? m.color : '#55606e'}">${esc(m ? m.icon : '#')}</span><b>${esc(name)}</b><small class="pstate">מחייג...</small>
+      <div class="pline"></div><div class="pacts"></div><button type="button" class="pend">נתק</button></div>`;
+    s.querySelector('.pend').onclick = () => this.show('dialer');
+    setTimeout(() => {
+      if (this.app !== 'call') return;
+      if (!m) { s.querySelector('.pstate').textContent = 'אין מענה'; s.querySelector('.pline').textContent = 'המספר שחייגת אינו מחובר. נא לבדוק את המספר ולחייג שוב.'; return; }
+      s.querySelector('.pstate').textContent = 'בשיחה';
+      s.querySelector('.pline').textContent = m.line(g);
+      const box = s.querySelector('.pacts');
+      for (const a of m.actions?.(g) || []) {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'pbtn'; b.textContent = a.text;
+        b.onclick = () => { s.querySelector('.pline').textContent = a.run() || ''; box.innerHTML = ''; };
+        box.appendChild(b);
+      }
+    }, 1300);
+  }
+
   _call(id) {
     const c = CONTACTS[id], g = this.game, s = this.screen;
     this.app = 'call';

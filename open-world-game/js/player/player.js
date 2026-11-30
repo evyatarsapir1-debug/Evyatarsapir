@@ -428,6 +428,8 @@ export class Player {
     this.x = v.x; this.z = v.z; this.y = v.y;
     // motorbike / bicycle: a hard hit throws the rider over the handlebars
     if (v.isTwoWheel && v.lastImpact > 7 && Math.abs(preSpeed) > 7) { this.eject(v, preSpeed, preHeading, world); return; }
+    // a very hard crash in a car (about 90 km/h into something): out through the windshield, like in real life
+    if (v.T.kind === 'car' && !v.T.enclosed && !v.T.mil && !v.T.bus && !v.T.truck && v.lastImpact > 22 && Math.abs(preSpeed) > 24) { this.eject(v, preSpeed, preHeading, world); return; }
     this.model.animate(dt, { speed: Math.abs(v.speed), mode: v.parts.seatMode, steer: v.steer / (v.T.steerMax || 1), pedal: v.T.kind === 'bike' && Math.abs(v.speed) > 0.3 });
     const landed = !v.isAir || v.inWater || v.y < Math.max(heightAt(v.x, v.z, v.y + 0.3), v.roofY ?? -100) + 0.4;
     const high = v.isAir && !v.inWater && v.y - heightAt(v.x, v.z, v.y) > 14;
@@ -527,15 +529,15 @@ export class Player {
     v.object.updateMatrixWorld();
     const w = v.seatWorld(_v3);
     this._detach();
-    v.driver = null; v.fallen = true; v.vx *= 0.4; v.vz *= 0.4;
+    v.driver = null; v.fallen = v.isTwoWheel; v.vx *= 0.4; v.vz *= 0.4;
     this.lastVehicle = v; this.vehicle = null; this.ignoreVehicle = v;
     const s = Math.min(Math.abs(speed), 30) * 0.75, fx = Math.sin(heading) * Math.sign(speed), fz = Math.cos(heading) * Math.sign(speed);
     this.x = w.x; this.y = w.y + 0.4; this.z = w.z; this.facing = heading;
+    if (!v.isTwoWheel) { this.x += fx * v.T.L * 0.35; this.z += fz * v.T.L * 0.35; this.y = v.y + v.T.H * 0.9; }   // out through the windshield
     this.vx = fx * s; this.vz = fz * s; this.vy = 3.5 + s * 0.18;
     this.state = 'ejected'; this.seq = { t: 0, tumble: 0, spin: 6 + s * 0.35, bounced: 0, landedAt: null };
     this.grounded = false;
-    world.onHurt?.(Math.round(8 + s * 1.6), 'תאונת אופנוע');
-    world.onMessage?.('עפת מהאופנוע!');
+    world.onHurt?.(Math.round(8 + s * 1.6), v.isTwoWheel ? 'תאונת אופנוע' : 'תאונת דרכים');
   }
   _ejected(dt, world) {
     const q = this.seq; q.t += dt;

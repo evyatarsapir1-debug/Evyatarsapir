@@ -26,6 +26,17 @@ export class Crashes {
       v.crashEvt = null;
       if (done.has(e)) continue;
       done.add(e);
+      // people thrown: a motorbike rider in almost any real hit, a car driver only in a hard crash (most wear a belt)
+      for (const [x, o] of [[e.a, e.b], [e.b, e.a]]) {
+        if (!x || !x.driverPed || x.driver === 'player') continue;
+        const need = x.isTwoWheel ? 5.5 : 17;
+        if (e.s < need || (!x.isTwoWheel && Math.random() < 0.35)) continue;
+        // direction: over the bars if it ran into something, otherwise pushed away along the other vehicle's path
+        const own = Math.hypot(x.vx || 0, x.vz || 0), oth = o ? Math.hypot(o.vx || 0, o.vz || 0) : 0;
+        let dx = Math.sin(x.heading), dz = Math.cos(x.heading);
+        if (o && oth > own) { dx = (x.x - o.x) * 0.5 + Math.sin(o.heading) * 0.5 * Math.sign(o.speed || 1); dz = (x.z - o.z) * 0.5 + Math.cos(o.heading) * 0.5 * Math.sign(o.speed || 1); }
+        ctx.onEject?.(x, dx, dz, e.s);
+      }
       const d = Math.hypot(e.x - player.x, e.z - player.z);
       if (d > 160) continue;
       const k = Math.min(1, (e.s - 5) / 15);                      // 0 = bump, 1 = heavy crash

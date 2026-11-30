@@ -1172,7 +1172,7 @@ class Game {
     this.realPeople.update(dt);
     this.jobs.update(dt);
     this.robbery.update(dt);
-    this.crashes.update(dt, { vehicles: all, player: p, audio: this.audio, onShake: (k) => { this.rig.shake = Math.max(this.rig.shake, k); } });
+    this.crashes.update(dt, { vehicles: all, player: p, audio: this.audio, onShake: (k) => { this.rig.shake = Math.max(this.rig.shake, k); }, onEject: (x, dx, dz, s) => this.peds.ejectDriver(x, dx, dz, s) });
     this.military.update(dt, { player: p, input, vehicles: all, onCrime: (k, x, z) => this.police.crime(k, x, z), camYaw: this.rig.yaw, camPitch: this.rig.pitch, weapons: this.weapons, audio: this.audio, onShake: (k) => { this.rig.shake = Math.max(this.rig.shake, k); } });
     this.rig.update(dt, input, p);
     this._gearFrame(p);

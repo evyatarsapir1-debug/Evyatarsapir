@@ -3,12 +3,12 @@ import { cellData } from '../world/worldGen.js';
 import { fmt } from './economy.js';
 
 export const CONTACTS = {
-  roni: { name: 'רוני', role: 'חבר מהשכונה', color: '#ff8a3d' },
-  mom: { name: 'אמא', role: 'משפחה', color: '#e84a8f' },
-  falafel: { name: 'פלאפל הכיכר', role: 'מסעדה', color: '#f1c40f' },
-  mechanic: { name: 'מאיה · מוסך לוס אנטוס', role: 'מוסך', color: '#3fa7ff' },
-  taxi: { name: 'מוניות לוס אנטוס', role: 'שירות מוניות', color: '#ffd400' },
-  airport: { name: 'מודיעין נמל התעופה', role: 'נמל התעופה לוס אנטוס', color: '#7d8cff' },
+  roni: { name: 'רוני', role: 'חבר מהשכונה', color: '#ff8a3d', num: '0555-148237' },
+  mom: { name: 'אמא', role: 'משפחה', color: '#e84a8f', num: '0555-902614' },
+  falafel: { name: 'פלאפל הכיכר', role: 'מסעדה', color: '#f1c40f', num: '0555-300300' },
+  mechanic: { name: 'מאיה · מוסך לוס אנטוס', role: 'מוסך', color: '#3fa7ff', num: '0555-776655' },
+  taxi: { name: 'מוניות לוס אנטוס', role: 'שירות מוניות', color: '#ffd400', num: '4646' },
+  airport: { name: 'מודיעין נמל התעופה', role: 'נמל התעופה לוס אנטוס', color: '#7d8cff', num: '0555-120120' },
 };
 
 // helper lookups into the generated world

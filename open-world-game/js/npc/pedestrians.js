@@ -418,6 +418,26 @@ export class Pedestrians {
     v.driverPed = null; if (v.driver === 'ai' || v.driver === 'police') { v.driver = null; v.noDriver = true; } if (v.ai) { v.ai.cruise = 0; v.ai.baseCruise = 0; }
     this._colors();
   }
+  // a crash throws the rider off the motorbike, or a driver out through the windshield: they fly on with the speed
+  // they had, tumble, bounce and roll along the road; a very hard crash leaves them lying there for good (no gore)
+  ejectDriver(v, dirX, dirZ, s) {
+    const p = v.driverPed; if (!p || p.state !== 'driving') return false;
+    v.object.updateMatrixWorld();
+    const w = v.seatWorld(new THREE.Vector3()), two = v.isTwoWheel;
+    const L = Math.hypot(dirX, dirZ) || 1; dirX /= L; dirZ /= L;
+    const sp = Math.min(s, 32) * (two ? 0.8 : 0.62);
+    p.car = null; p.state = 'thrown';
+    p.x = w.x + dirX * (two ? 0.4 : v.T.L * 0.35); p.z = w.z + dirZ * (two ? 0.4 : v.T.L * 0.35);   // a car driver goes out through the windshield
+    p.y = v.y + (two ? 1.0 : v.T.H * 0.9);
+    p.vx = dirX * sp + (Math.random() - 0.5) * 1.4; p.vz = dirZ * sp + (Math.random() - 0.5) * 1.4; p.vy = 3.4 + sp * 0.16;
+    p.fallYaw = Math.atan2(-dirX, -dirZ); p.tumble = 0; p.spin = 6 + sp * 0.4; p.bounced = 0; p.timer = 3 + sp * 0.06;
+    p.killed = s > (two ? 20 : 24);
+    v.driverPed = null; if (v.driver === 'ai' || v.driver === 'police') { v.driver = null; v.noDriver = true; } if (v.ai) { v.ai.cruise = 0; v.ai.baseCruise = 0; }
+    if (two) v.fallen = true;
+    this.say(p, this.rng.pick(['אאאה!', 'וואו!', 'אוי!']), 1.2, true);
+    this._colors();
+    return true;
+  }
   // carjacking: the player pulls this driver out and throws them onto the road
   yank(p, v, from) {
     if (!p) return;

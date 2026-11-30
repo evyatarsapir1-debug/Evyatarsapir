@@ -571,3 +571,15 @@ body.shopping #touch, body.shopping #prompt, body.shopping #charBtn, body.shoppi
 
 /* in a plane the exit button sits a little to the left, clear of the brake and of the speed panel */
 body.inplane #actBar { right: calc(max(8px, env(safe-area-inset-right)) + 218px); }
+
+/* phone keypad */
+.pdial { display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 4px; }
+.pdnum { font-size: 26px; font-weight: 700; letter-spacing: 2px; direction: ltr; min-height: 34px; color: #fff; }
+.pdwho { font-size: 13px; color: #9fd8a8; min-height: 16px; }
+.pkeys { display: grid; grid-template-columns: repeat(3, 58px); gap: 10px 16px; direction: ltr; }
+.pkey { width: 58px; height: 58px; border-radius: 50%; border: none; background: #ffffff26; color: #fff; font: inherit; font-size: 24px; font-weight: 600; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
+.pkey small { font-size: 8px; letter-spacing: 1px; opacity: .7; margin-top: 2px; }
+.pkey:active { background: #ffffff55; }
+.pdrow { display: grid; grid-template-columns: repeat(3, 58px); gap: 16px; direction: ltr; align-items: center; justify-items: center; margin-top: 4px; }
+.pdcall { width: 58px; height: 58px; border-radius: 50%; border: none; background: #30d158; font-size: 24px; cursor: pointer; }
+.pdel { border: none; background: none; color: #fff; font-size: 24px; cursor: pointer; }
