@@ -143,6 +143,11 @@ export class Phone {
         s.innerHTML = head('חייגן') + `<div class="pdial"><div class="pdnum">${esc(this.dialed) || '&nbsp;'}</div><div class="pdwho"></div>
           <div class="pkeys">${keys.map(([k, l]) => `<button type="button" class="pkey" data-k="${k}">${k}<small>${l}</small></button>`).join('')}</div>
           <div class="pdrow"><span></span><button type="button" class="pdcall" aria-label="חייג">📞</button><button type="button" class="pdel" aria-label="מחק">⌫</button></div></div>`;
+        { // fit the keypad to this phone screen (a phone held sideways has a short screen)
+          const hd = s.querySelector('.phead'), availH = s.clientHeight - (hd ? hd.offsetHeight : 0) - 20, availW = s.clientWidth - 16;
+          const k = Math.max(24, Math.min(54, (availH - 16) / 6.5, availW / 3.75));
+          s.querySelector('.pdial').style.setProperty('--k', k.toFixed(1) + 'px');
+        }
         const num = s.querySelector('.pdnum'), who = s.querySelector('.pdwho');
         const upd = () => { num.innerHTML = esc(this.dialed) || '&nbsp;'; const m = this._whoIs(this.dialed); who.textContent = m ? m.name : ''; };
         upd();

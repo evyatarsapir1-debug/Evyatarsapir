@@ -351,7 +351,7 @@ await g(() => { __game.teleport(520, 590, Math.PI); });
 await page.click('#phoneBtn');
 await sim(1);
 const ph = await g(() => ({ open: __game.phone.open, apps: document.querySelectorAll('#phone .papp').length }));
-check('phone opens from its button', ph.open && ph.apps === 11, `${ph.apps} apps`);
+check('phone opens from its button', ph.open && ph.apps === 12, `${ph.apps} apps`);
 await page.click('#phone .papp[data-go="map"]');
 await page.click('#phone .prow[data-place="0"]');
 const gps = await g(() => ({ dest: __game.gps.dest?.name, pts: __game.gps.route?.points.length, len: Math.round(__game.gps.route?.length || 0) }));
