@@ -346,7 +346,7 @@ export class RealPeople {
     if (inSeat && v.seatWorld) {
       const k = P.state === 'entering' && ph === 'sit' ? Math.min(1, (P.seq.t || 0) / 0.55) : 1;
       I.root.updateMatrixWorld(true);
-      const pel = I.model.getObjectByName('Bip01_Pelvis'); v.object.updateMatrixWorld(); v.seatWorld(_P4);
+      const pel = I.model.getObjectByName('Bip01_Pelvis'); v.object.updateMatrixWorld(); (v.hipWorld ? v.hipWorld(_P4) : v.seatWorld(_P4));
       if (pel) { pel.getWorldPosition(_P3); I.root.position.x += (_P4.x - _P3.x) * k; I.root.position.y += (_P4.y + 0.06 - _P3.y) * k; I.root.position.z += (_P4.z - _P3.z) * k; }
     }
     // the arms
@@ -364,6 +364,9 @@ export class RealPeople {
       this._pose(I, { kind: 'reach', at: new THREE.Vector3(hx, (v.y || 0) + 0.95, hz) });
     }
     this._eat(I, P, dt);
+    // first-person from the driver's seat: the camera sits at your eyes, so your own head is folded away
+    P.realHead = I.head;
+    if (I.head) I.head.scale.setScalar(P.hideHead ? 0.001 : 1);
     // hide the old figure's body only (the parachute canopy and the pack hang on it and stay visible)
     if (!this.meHid) { for (const c of P.object.children) if (c !== P.canopy) c.visible = false; this.meHid = true; }
     P.realBody = true;

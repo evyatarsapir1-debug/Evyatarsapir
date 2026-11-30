@@ -23,6 +23,7 @@ import { Gangs } from './game/gangs.js';
 import { Robbery } from './game/robbery.js';
 import { Voices } from './game/voice.js';
 import { Police, POLICE_STATION, HOSPITAL } from './game/police.js';
+import { CarSystems, fuelOf } from './vehicles/carSystems.js';
 import { VEHICLE_TYPES } from './vehicles/vehicleTypes.js';
 import { ShopUI, shopKind } from './game/shops.js';
 import { WeaponSystem, WEAPONS, WEAPON_ORDER } from './game/weapons.js';
@@ -110,6 +111,7 @@ class Game {
     this.crashes = new Crashes(this.scene);
     this.hitfx = new HitFX(this.scene); this.hitStop = 0;
     this.police = new Police(this);
+    this.carSys = new CarSystems(this);
     this.flight = new Flight(this);
     this.heist = new Heists(this);
     this.tuning = new Tuning(this);
@@ -565,6 +567,26 @@ class Game {
     this.boats.release(v);
     this.vehicles.markUsed(v);
   }
+  // a gas station (its forecourt) near x, z
+  _nearStation(x, z) {
+    const ix = Math.floor(x / 100), iz = Math.floor(z / 100);
+    this._stations ||= new Map();
+    for (let i = ix - 1; i <= ix + 1; i++) for (let j = iz - 1; j <= iz + 1; j++) {
+      const k = i + ',' + j;
+      if (!this._stations.has(k)) this._stations.set(k, WG.cellData(i, j).buildings.filter((b) => b.sign === 'דלק+'));
+      for (const b of this._stations.get(k)) if (Math.hypot(b.x - x, b.z - z) < 30) return b;
+    }
+    return null;
+  }
+  // a parked car whose boot you are standing behind
+  _bootNear(p) {
+    for (const v of this.vehicles.all()) {
+      if (!v.parts.trunk || v.driver || Math.abs(v.speed) > 0.3) continue;
+      const fx = Math.sin(v.heading), fz = Math.cos(v.heading), bx = v.x - fx * (v.T.L / 2 + 0.55), bz = v.z - fz * (v.T.L / 2 + 0.55);
+      if (Math.hypot(p.x - bx, p.z - bz) < 1.1 && Math.abs(p.y - v.y) < 1.5) return v;
+    }
+    return null;
+  }
   myVehicleNear(r) {
     let best = null, bd = r;
     for (const v of this.vehicles.kept) {
@@ -925,6 +947,14 @@ class Game {
     this.playTime = (this.playTime || 0) + dt;
     if (input.wasPressed('map')) { this.openMap(); input.endFrame(); return; }
     if (input.wasPressed('camera')) this.rig.toggleMode();
+    // car controls: engine (Y), lights (L), boot (U)
+    { const cv = this.player.state === 'driving' ? this.player.vehicle : null;
+      if (cv && (cv.T.kind === 'car' || cv.isTwoWheel) && !cv.T.mil && cv.T.kind !== 'bike') {
+        if (input.wasPressed('engine')) this.toast(this.carSys.toggleEngine(cv), 2);
+        if (input.wasPressed('light')) this.toast(this.carSys.toggleLights(), 2);
+        if (input.wasPressed('trunk')) this.toast(this.carSys.toggleTrunk(cv), 2);
+        if (!this._carTip && cv.T.kind === 'car') { this._carTip = true; this.toast(this.input.isTouch ? 'כפתורי הרכב: מנוע · אורות · תא מטען (למעלה). מצלמה = מבט מתא הנהג' : 'Y מנוע · L אורות · U תא מטען · C מבט מתא הנהג (גרור כדי להסתכל לצדדים)', 4.5); }
+      } }
     if (input.wasPressed('bag')) { this.openBag(); input.endFrame(); return; }
     if (input.wasPressed('switch')) { this.chars.open(); input.endFrame(); return; }
     if (input.wasPressed('phone')) this.phone.toggle();
@@ -996,6 +1026,24 @@ class Game {
           break outer;
         }
       }
+    }
+    // gas station: stop next to the pumps to fill up (or charge an electric car)
+    if ((!p.prompt || p.prompt.key === 'vehicle') && p.state === 'driving' && p.vehicle && (p.vehicle.T.kind === 'car' || p.vehicle.isTwoWheel) && !p.vehicle.T.mil && p.vehicle.T.kind !== 'bike' && Math.abs(p.vehicle.speed) < 1) {
+      const v = p.vehicle, st = this._nearStation(v.x, v.z);
+      if (st && fuelOf(v) < 0.97) {
+        const cost = Math.max(10, Math.round((1 - v.fuel) * (v.T.electric ? 120 : 260)));
+        p.prompt = { key: 'interact', drive: true, text: v.T.electric ? `⚡ טען את הסוללה (₪${cost})` : `⛽ תדלק מיכל מלא (₪${cost})` };
+        if (input.wasPressed('interact')) {
+          if (!this.econ.pay(cost, v.T.electric ? 'טעינה' : 'דלק')) this.toast('אין מספיק כסף', 2);
+          else { v.fuel = 1; this.toast(v.T.electric ? '🔋 הסוללה טעונה במלואה' : '⛽ המיכל מלא', 2.5); this.audio.mech?.('door'); }
+          input.endFrame(); return;
+        }
+      }
+    }
+    // on foot behind a car: open / close its boot
+    if (!p.prompt && p.state === 'foot') {
+      const c = this._bootNear(p);
+      if (c) { p.prompt = { key: 'interact', text: c.trunkOpen ? 'סגור את תא המטען' : '🧳 פתח את תא המטען' }; if (input.wasPressed('interact')) { this.toast(this.carSys.toggleTrunk(c), 2); input.endFrame(); return; } }
     }
     // shop counters
     if (!p.prompt && p.state === 'foot') {
@@ -1099,8 +1147,9 @@ class Game {
     const LI = this._lighting(dt, focusX, focusZ);
     this.env.update(new THREE.Vector3(focusX, v ? v.y : p.y, focusZ), dt, this.camera);
     // headlights of the player's car at night
+    this.carSys.update(dt, v, p.controls, LI.night, this.env.w?.rain || 0);
     const hl = this.headlight;
-    hl.intensity = v && !v.isHeli && LI.night > 0.3 ? 90 * LI.night : 0;
+    hl.intensity = v && !v.isHeli && (v.headOn ?? LI.night > 0.3) ? 90 * Math.max(0.35, LI.night) : 0;
     if (hl.intensity) {
       const fx = Math.sin(v.heading), fz = Math.cos(v.heading);
       hl.position.set(v.x + fx * v.T.L * 0.5, v.y + 0.8, v.z + fz * v.T.L * 0.5);
@@ -1165,7 +1214,7 @@ class Game {
     if (v) {
       sp.classList.add('show');
       $('speedVal').textContent = Math.round(Math.abs(v.speed) * 3.6);
-      $('vehName').textContent = v.isPlane ? `גובה ${Math.round(v.y)} מ׳ · ${v.holdSpeed != null ? 'מהירות קבועה' : `מנוע ${Math.round((v.throttleSet || 0) * 100)}%`}` : v.isAir ? `${v.T.name} · גובה ${Math.round(v.y)} מ׳` : v.T.name;
+      $('vehName').textContent = v.fuel != null && !v.isAir && !v.isBoat ? `${v.T.name} · ${v.T.electric ? '🔋' : '⛽'} ${Math.round(v.fuel * 100)}%${v.engineOff ? ' · מנוע כבוי' : ''}` : v.isPlane ? `גובה ${Math.round(v.y)} מ׳ · ${v.holdSpeed != null ? 'מהירות קבועה' : `מנוע ${Math.round((v.throttleSet || 0) * 100)}%`}` : v.isAir ? `${v.T.name} · גובה ${Math.round(v.y)} מ׳` : v.T.name;
       $('dmgFill').style.width = v.damage + '%';
     } else sp.classList.remove('show');
     document.body.classList.toggle('inveh', !!v);   // lifts the area name above the speedometer
@@ -1173,6 +1222,7 @@ class Game {
     if (this.input.isTouch) {
       const mode = v ? (v.isHeli ? 'heli' : v.isPlane ? 'plane' : 'drive') : (p.state === 'foot' || p.state === 'sitting' ? 'foot' : null);
       document.querySelectorAll('.tbtns').forEach((el) => el.classList.toggle('show', el.classList.contains(mode)));
+      $('carBar')?.classList.toggle('show', !!v && (v.T.kind === 'car' || v.isTwoWheel) && !v.T.mil && v.T.kind !== 'bike');
       $('tInteract').classList.toggle('show', p.prompt?.key === 'interact' && (!v || p.prompt.drive));
       if (p.prompt?.key === 'interact') { const t = p.prompt.text + (p.prompt.seat ? ` · ${p.prompt.seat}` : ''); if ($('tInteract').textContent !== t) $('tInteract').textContent = t; }
       $('tVehicle').classList.toggle('show', p.prompt?.key === 'vehicle' && !v);

@@ -124,7 +124,7 @@ function catalogue(kind, ctx) {
       break;
     case 'dealer': {
       // buy a vehicle: it is delivered next to the dealership and stays yours (saved; in the phone's "my cars")
-      const LIST = [['hatch', 12000], ['sedan', 18000], ['taxi', 22000], ['van', 30000], ['pickup', 36000], ['coupe', 38000], ['suv', 45000], ['convertible', 60000], ['muscle', 70000], ['luxury', 85000], ['sports', 140000], ['moto', 15000], ['bicycle', 600], ['hyper', 900000], ['heli', 400000]];
+      const LIST = [['pitz', 14000], ['volta', 95000], ['sela', 52000], ['atlas', 160000], ['retro', 75000], ['pulsar', 650000], ['cruiser', 24000], ['dirt', 11000], ['hatch', 12000], ['sedan', 18000], ['taxi', 22000], ['van', 30000], ['pickup', 36000], ['coupe', 38000], ['suv', 45000], ['convertible', 60000], ['muscle', 70000], ['luxury', 85000], ['sports', 140000], ['moto', 15000], ['bicycle', 600], ['hyper', 900000], ['heli', 400000]];
       for (const [type, price] of LIST) {
         const T = game.vehicleTypes[type], have = econ.ownedCars.filter((c) => c.type === type).length;
         out.push({ id: `car-${type}`, name: T.name, desc: have ? `יש לך ${have}` : `מהירות עד ${Math.round(T.maxSpeed * 3.6)} קמ״ש`, swatch: T.colors[0], price, buy: () => game.buyVehicle(type) });

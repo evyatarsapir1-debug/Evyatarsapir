@@ -42,8 +42,15 @@ export class GameAudio {
   update(vehicle, throttle, horn) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    if (!vehicle || vehicle.T.kind === 'bike') {
+    if (!vehicle || vehicle.T.kind === 'bike' || vehicle.engineOff || vehicle.fuel === 0) {
       this.engGain.gain.setTargetAtTime(0, t, 0.1);
+    } else if (vehicle.T.electric) {
+      // electric: no engine, a soft motor whine that rises with speed
+      const s = Math.min(1, Math.abs(vehicle.speed) / vehicle.T.maxSpeed);
+      this.engOsc.frequency.setTargetAtTime(180 + s * 1100, t, 0.08);
+      this.engOsc2.frequency.setTargetAtTime(90 + s * 550, t, 0.08);
+      this.engFilter.frequency.setTargetAtTime(900 + s * 1500, t, 0.1);
+      this.engGain.gain.setTargetAtTime(0.008 + s * 0.03 + Math.abs(throttle) * 0.012, t, 0.1);
     } else if (vehicle.isHeli) {
       const r = vehicle.rotorSpeed;
       this.engOsc.frequency.setTargetAtTime(30 + r * 30, t, 0.1);
@@ -53,7 +60,11 @@ export class GameAudio {
     } else {
       const s = Math.min(1, Math.abs(vehicle.speed) / vehicle.T.maxSpeed);
       const gear = (s * 5) % 1;
-      const base = vehicle.isPlane ? 120 + (vehicle.thrust || 0) * 160 : vehicle.T.tank ? 26 : vehicle.T.mil ? 34 : vehicle.T.kind === 'moto' ? 70 : vehicle.T.bus || vehicle.T.truck ? 32 : 45;
+      // each kind of engine sounds different: race (high, screaming), classic V8 (deep rumble), off-road diesel,
+      // city car (small and buzzy), cruiser V-twin (low thump), dirt bike (high two-stroke)
+      const TT = vehicle.T, bs = TT.bikeStyle;
+      const base = vehicle.isPlane ? 120 + (vehicle.thrust || 0) * 160 : TT.tank ? 26 : TT.mil ? 34 : bs === 'cruiser' ? 38 : bs === 'dirt' ? 95 : TT.kind === 'moto' ? 70 : TT.bus || TT.truck ? 32
+        : TT.race ? 78 : TT.classic ? 36 : TT.jeep ? 33 : TT.cabin === 'mini' ? 62 : TT.luxsuv ? 40 : TT.maxSpeed > 60 ? 58 : 45;
       this.engOsc.frequency.setTargetAtTime(base + gear * base * 1.4 + s * base, t, 0.05);
       this.engOsc2.frequency.setTargetAtTime((base + gear * base * 1.4 + s * base) / 2, t, 0.05);
       this.engFilter.frequency.setTargetAtTime(300 + Math.abs(throttle) * 900, t, 0.1);
@@ -106,6 +117,9 @@ export class GameAudio {
     else if (kind === 'rack') { hit(0, 2200, 0.05, 0.4); hit(0.09, 3000, 0.05, 0.45); }
     else if (kind === 'draw') { hit(0, 1200, 0.12, 0.12, 2); hit(0.1, 2800, 0.03, 0.2); }
     else if (kind === 'dry') hit(0, 3400, 0.025, 0.35, 10);
+    else if (kind === 'start') { for (let i = 0; i < 5; i++) hit(i * 0.09, 160 + i * 25, 0.08, 0.3, 3); hit(0.5, 90, 0.35, 0.35, 2); }   // starter cranks, engine catches
+    else if (kind === 'off') hit(0, 120, 0.25, 0.25, 2);
+    else if (kind === 'door') { hit(0, 700, 0.06, 0.35, 3); hit(0.03, 260, 0.1, 0.3, 2); }
   }
   mute(on) { if (this.master) this.master.gain.value = on ? 0 : this.volume; }
 }

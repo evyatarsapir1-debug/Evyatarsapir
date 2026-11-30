@@ -53,6 +53,19 @@ export class Vehicle {
     // local +x maps to world (cos h, -sin h); local +z to (sin h, cos h)
     return { x: this.x + side * c + lz * s, z: this.z - side * s + lz * c };
   }
+  // the driver's eyes in the world (first-person view); falls back to above the seat
+  eyeWorld(out) {
+    const e = this.parts.eye;
+    if (!e) { this.seatWorld(out); out.y += this.isTwoWheel ? 1.55 : 1.18; return out; }
+    this.object.updateMatrixWorld();
+    return out.set(e.x, e.y, e.z).applyMatrix4((this.parts.body || this.object).matrixWorld);
+  }
+  // where the driver's hips go (real seat height); falls back to the seat point
+  hipWorld(out) {
+    if (!this.parts.hip) return this.seatWorld(out);
+    this.object.updateMatrixWorld();
+    return out.copy(this.parts.hip).applyMatrix4((this.parts.body || this.object).matrixWorld);
+  }
   seatWorld(out) {
     const p = this.parts.seat;
     this.object.updateMatrixWorld();
@@ -69,7 +82,7 @@ export class Vehicle {
     const rx = -fz, rz = fx; // right vector of the vehicle (facing +z, right is -x)
     let vf = this.vx * fx + this.vz * fz;
     let vs = this.vx * rx + this.vz * rz;
-    const thr = this.inWater || this.wrecked ? 0 : ctl.throttle || 0;
+    const thr = this.inWater || this.wrecked || this.engineOff || this.fuel === 0 ? 0 : ctl.throttle || 0;
     const steerIn = ctl.steer || 0;
     const sf = 1 / (1 + Math.abs(vf) * (this.isTwoWheel ? 0.03 : 0.05));
     this.steer = damp(this.steer, steerIn * T.steerMax * sf, 8, dt);

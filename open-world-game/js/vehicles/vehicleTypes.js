@@ -15,6 +15,22 @@ export const VEHICLE_TYPES = {
   convertible: { name: 'מכונית פתוחה "רוח"', kind: 'car', L: 4.5, W: 1.85, H: 1.25, wheelbase: 2.65, maxSpeed: 52, accel: 9.5, brake: 18, steerMax: 0.58, grip: 10.5, mass: 1400, colors: [0xff7675, 0x74b9ff, 0xfdcb6e, 0xffffff], price: 60000, convertible: true },
   muscle:  { name: 'מאסל "רעם"', kind: 'car', L: 4.9, W: 1.95, H: 1.35, wheelbase: 2.9, maxSpeed: 58, accel: 11, brake: 17, steerMax: 0.52, grip: 9, mass: 1700, colors: [0x111111, 0xe67e22, 0x2980b9, 0xc0392b], price: 70000, scoop: true },
   hyper:   { name: 'על־מכונית "ברק"', kind: 'car', L: 4.6, W: 2.0, H: 1.12, wheelbase: 2.7, maxSpeed: 82, accel: 16, brake: 26, steerMax: 0.5, grip: 13.5, mass: 1300, colors: [0xf1c40f, 0x00cec9, 0xe84393, 0x2d3436], price: 900000, spoiler: true },
+  // ---- new models (fictional makes): each has its own body, wheels, lights, cockpit and handling
+  volta:   { name: 'חשמלית "וולטה E"', kind: 'car', cabin: 'ev', electric: true, L: 4.75, W: 1.92, H: 1.42, wheelbase: 2.9, maxSpeed: 62, accel: 13.5, brake: 19, steerMax: 0.56, grip: 10.5, mass: 2000, colors: [0xf2f2f2, 0x15181c, 0xb3141b, 0x2f4f7a, 0x8d9399], price: 95000,
+             lights: 'bar', grille: 'none', rims: 'aero', glassRoof: true, shape: { nose: 0.3, hoodDrop: 0.16, ws: 0.42, wsTop: 0.2, rTop: 0.3, rFoot: 0.42, tuck: 0.16 } },
+  sela:    { name: 'ג׳יפ שטח "סלע 4x4"', kind: 'car', cabin: 'jeep', jeep: true, offroad: true, notSporty: true, L: 4.35, W: 1.95, H: 1.95, wheelbase: 2.5, maxSpeed: 36, accel: 7, brake: 13, steerMax: 0.62, grip: 8, mass: 2100, colors: [0x55613a, 0x1c1c1c, 0xd8c79a, 0xb5371f, 0xe8e8e8], price: 52000,
+             wheelR: 0.45, tireW: 0.3, lowK: 0.44, cabL: 0.52, cabZ: -0.1, lights: 'round', grille: 'bars', rims: 'offroad',
+             shape: { bevel: 0.03, nose: 0.06, tail: 0.04, hoodDrop: 0.0, endRound: 0.01, shoulder: 0.0, ws: 0.03, wsTop: 0.44, rTop: 0.48, rFoot: 0.0, tuck: 0.03, glassW: 0.92 } },
+  atlas:   { name: 'שטח יוקרה "אטלס"', kind: 'car', cabin: 'luxsuv', luxsuv: true, offroad: true, notSporty: true, L: 5.2, W: 2.05, H: 1.85, wheelbase: 3.05, maxSpeed: 52, accel: 9, brake: 17, steerMax: 0.53, grip: 9, mass: 2500, colors: [0x111111, 0xf4f4f2, 0x3b4148, 0x23324a, 0x6e5a44], price: 160000,
+             wheelR: 0.42, tireW: 0.28, grille: 'chrome', rims: 'lux', shape: { nose: 0.2, hoodDrop: 0.05, ws: 0.15, wsTop: 0.3, rTop: 0.4, rFoot: 0.05, tuck: 0.1 } },
+  retro:   { name: 'קלאסית "רטרו 59"', kind: 'car', cabin: 'classic', classic: true, notSporty: true, L: 5.0, W: 1.95, H: 1.42, wheelbase: 2.95, maxSpeed: 44, accel: 6.5, brake: 12, steerMax: 0.5, grip: 8, mass: 1700, colors: [0x7fc6c0, 0xd93a3a, 0xf1d9a7, 0x1d2b44, 0xf2a7b8], price: 75000,
+             roofColor: 0xf4f1e8, lights: 'round', grille: 'classic', rims: 'classic', shape: { nose: 0.2, tail: 0.1, hoodDrop: 0.03, ws: 0.3, wsTop: 0.22, rTop: 0.28, rFoot: 0.2 } },
+  pulsar:  { name: 'מכונית מרוץ "פולסר R"', kind: 'car', cabin: 'race', race: true, L: 4.7, W: 2.05, H: 1.12, wheelbase: 2.75, maxSpeed: 88, accel: 17, brake: 28, steerMax: 0.5, grip: 14.5, mass: 1150, colors: [0xd61a10, 0x0f1d3a, 0xf2f2f2, 0x18a35a], price: 650000,
+             clear: 0.12, wheelR: 0.35, tireW: 0.3, cabL: 0.38, rims: 'race', grille: 'none', raceNo: 23, shape: { nose: 0.4, hoodDrop: 0.18, ws: 0.5, wsTop: 0.12, rTop: 0.3, rFoot: 0.3, tuck: 0.22 } },
+  pitz:    { name: 'עירונית "פיצי"', kind: 'car', cabin: 'mini', notSporty: true, L: 3.5, W: 1.7, H: 1.52, wheelbase: 2.3, maxSpeed: 34, accel: 7.5, brake: 15, steerMax: 0.72, grip: 9.5, mass: 950, colors: [0xffcc33, 0x2ca58d, 0xe2504c, 0x3a6ea5, 0xf2f2f2], price: 14000,
+             roofColor: 0xffffff, lights: 'round', cabL: 0.6, cabZ: -0.05, shape: { nose: 0.16, tail: 0.08, hoodDrop: 0.05, ws: 0.12, wsTop: 0.25, rTop: 0.42, rFoot: 0.02 } },
+  cruiser: { name: 'אופנוע שיוט "נווד"', kind: 'moto', bikeStyle: 'cruiser', L: 2.4, W: 0.9, H: 1.15, wheelbase: 1.65, maxSpeed: 48, accel: 8.5, brake: 13, steerMax: 0.45, grip: 9, mass: 300, colors: [0x111111, 0x6b1414, 0x1d2b44, 0xd9d9d9], price: 24000 },
+  dirt:    { name: 'אופנוע שטח "אבק"', kind: 'moto', bikeStyle: 'dirt', offroad: true, L: 2.15, W: 0.8, H: 1.25, wheelbase: 1.48, maxSpeed: 40, accel: 10, brake: 14, steerMax: 0.6, grip: 9.5, mass: 120, colors: [0xff6a00, 0x1f6fd1, 0x2fa83a, 0xf2f2f2], price: 11000 },
   tug:     { name: 'גורר מזוודות', kind: 'car', L: 3.0, W: 1.6, H: 1.5, wheelbase: 1.9, maxSpeed: 14, accel: 4, brake: 10, steerMax: 0.7, grip: 8, mass: 1500, colors: [0xf39c12, 0xf1c40f], price: 9000, convertible: true },
   fuel:    { name: 'מכלית דלק', kind: 'car', L: 8.0, W: 2.45, H: 3.1, wheelbase: 4.6, maxSpeed: 22, accel: 3.5, brake: 9, steerMax: 0.6, grip: 7.5, mass: 9000, colors: [0xecf0f1], price: 80000, truck: true, tank: true },
   moto:    { name: 'אופנוע', kind: 'moto', L: 2.1, W: 0.8, H: 1.2, wheelbase: 1.45, maxSpeed: 55, accel: 11, brake: 16, steerMax: 0.5, grip: 10, mass: 220, colors: [0x111111, 0xc0392b, 0x2471a3, 0xf1c40f], price: 15000 },
@@ -32,6 +48,6 @@ export const VEHICLE_TYPES = {
 
 // Weighted pool used for parked cars and traffic
 export const PARKED_POOL = ['sedan', 'sedan', 'hatch', 'hatch', 'suv', 'luxury', 'sports', 'taxi', 'moto', 'bicycle', 'sedan', 'suv',
-  'coupe', 'pickup', 'van', 'convertible', 'muscle', 'hyper', 'coupe', 'pickup'];
+  'coupe', 'pickup', 'van', 'convertible', 'muscle', 'hyper', 'coupe', 'pickup', 'volta', 'volta', 'sela', 'sela', 'atlas', 'retro', 'pitz', 'pitz', 'cruiser', 'dirt', 'pulsar'];
 export const TRAFFIC_POOL = ['sedan', 'sedan', 'sedan', 'hatch', 'hatch', 'suv', 'suv', 'taxi', 'taxi', 'luxury', 'sports', 'bus', 'truck', 'moto', 'police',
-  'coupe', 'pickup', 'van', 'van', 'muscle', 'convertible'];
+  'coupe', 'pickup', 'van', 'van', 'muscle', 'convertible', 'volta', 'volta', 'sela', 'sela', 'atlas', 'retro', 'pitz', 'pitz', 'cruiser', 'dirt'];

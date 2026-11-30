@@ -36,7 +36,7 @@ export class CameraRig {
     let tx, ty, tz, dist, lam = 14;
     if (v) {
       const L = v.T.L;
-      if (!(this.mode === 'first' && v.isPlane) && Math.abs(this.camera.fov - 62) > 0.05) { this.camera.fov = damp(this.camera.fov, 62, 8, dt); this.camera.updateProjectionMatrix(); }
+      if (!(this.mode === 'first' && (v.isPlane || v.parts.eye)) && Math.abs(this.camera.fov - 62) > 0.05) { this.camera.fov = damp(this.camera.fov, 62, 8, dt); this.camera.updateProjectionMatrix(); }
       dist = clamp(this.dist, 2.2, 14) * 0.6 + L * 0.9 + 2.2;
       if (v.isHeli) dist += 4;
       if (v.isPlane) dist = clamp(this.dist, 2.2, 14) * 0.8 + (v.T.fighter ? 13 : 30);
@@ -109,15 +109,17 @@ export class CameraRig {
       player.object.visible = false;
       return;
     }
+    player.hideHead = false;
     if (v && this.mode === 'first') {
       v.object.updateMatrixWorld();
-      const seat = v.seatWorld(new THREE.Vector3());
-      const head = v.isTwoWheel ? 1.55 : 1.18;
       const fx = Math.sin(v.heading), fz = Math.cos(v.heading);
-      cam.position.set(seat.x + fx * 0.1, seat.y + head, seat.z + fz * 0.1);
+      if (player.realBody && player.realHead && v.parts.eye && !v.isTwoWheel) { player.realHead.getWorldPosition(cam.position); cam.position.x += fx * 0.12; cam.position.z += fz * 0.12; cam.position.y += 0.06; player.hideHead = true; }
+      else if (v.parts.eye) v.eyeWorld(cam.position);
+      else { const seat = v.seatWorld(new THREE.Vector3()), head = v.isTwoWheel ? 1.55 : 1.18; cam.position.set(seat.x + fx * 0.1, seat.y + head, seat.z + fz * 0.1); }
+      if (Math.abs(this.camera.fov - 72) > 0.05) { this.camera.fov = damp(this.camera.fov, 72, 8, dt); this.camera.updateProjectionMatrix(); }   // a wider view from the driver's seat
       const lookYaw = this.idle > 1.2 ? v.heading : this.yaw;
       if (this.idle > 1.2) this.yaw = dampAngle(this.yaw, v.heading, 4, dt);
-      cam.lookAt(cam.position.x + Math.sin(lookYaw) * 10, cam.position.y - 0.6 + (0.2 - this.pitch) * 4, cam.position.z + Math.cos(lookYaw) * 10);
+      cam.lookAt(cam.position.x + Math.sin(lookYaw) * 10, cam.position.y - (v.parts.eye ? 0.9 : 0.6) + (0.2 - this.pitch) * 4, cam.position.z + Math.cos(lookYaw) * 10);
       player.object.visible = false;
       return;
     }
