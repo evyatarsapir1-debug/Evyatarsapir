@@ -133,7 +133,8 @@ export class Phone {
         break;
       }
       case 'contacts':
-        s.innerHTML = head('אנשי קשר') + `<div class="plist">${Object.entries(CONTACTS).map(([id, c]) => `<button type="button" class="prow" data-go="call" data-arg="${id}"><span class="pav" style="background:${c.color}">${c.name[0]}</span><span><b>${c.name}</b><small>${c.role}${c.num ? ' · ' + c.num : ''}</small></span><span class="pcall">חייג</span></button>`).join('')}</div>`;
+        s.innerHTML = head('אנשי קשר') + `<div class="plist">${Object.entries(EMERGENCY).map(([n, e]) => `<button type="button" class="prow" data-dial="${n}"><span class="pav" style="background:${e.color}">${e.icon}</span><span><b>${e.name}</b><small>חירום · ${n}</small></span><span class="pcall">חייג</span></button>`).join('')}${Object.entries(CONTACTS).map(([id, c]) => `<button type="button" class="prow" data-go="call" data-arg="${id}"><span class="pav" style="background:${c.color}">${c.name[0]}</span><span><b>${c.name}</b><small>${c.role}${c.num ? ' · ' + c.num : ''}</small></span><span class="pcall">חייג</span></button>`).join('')}</div>`;
+        s.querySelectorAll('[data-dial]').forEach((r) => { r.onclick = (e) => { e.stopPropagation(); this._fromContacts = true; this._callNumber(r.dataset.dial); }; });
         break;
       case 'call': this._call(arg); return;
       case 'dialer': {
@@ -153,7 +154,7 @@ export class Phone {
         upd();
         s.querySelectorAll('.pkey').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); if (this.dialed.length < 14) this.dialed += b.dataset.k; dtmf(g.audio, b.dataset.k); upd(); }; });
         s.querySelector('.pdel').onclick = (e) => { e.stopPropagation(); this.dialed = this.dialed.slice(0, -1); upd(); };
-        s.querySelector('.pdcall').onclick = (e) => { e.stopPropagation(); if (this.dialed) this._callNumber(this.dialed); };
+        s.querySelector('.pdcall').onclick = (e) => { e.stopPropagation(); if (this.dialed) { this._fromContacts = false; this._callNumber(this.dialed); } };
         break;
       }
       case 'messages': {
@@ -381,7 +382,7 @@ export class Phone {
     const name = m ? m.name : n;
     s.innerHTML = `<div class="pcallscr"><span class="pav big" style="background:${m ? m.color : '#55606e'}">${esc(m ? m.icon : '#')}</span><b>${esc(name)}</b><small class="pstate">מחייג...</small>
       <div class="pline"></div><div class="pacts"></div><button type="button" class="pend">נתק</button></div>`;
-    s.querySelector('.pend').onclick = () => this.show('dialer');
+    s.querySelector('.pend').onclick = () => this.show(this._fromContacts ? 'contacts' : 'dialer');
     setTimeout(() => {
       if (this.app !== 'call') return;
       if (!m) { s.querySelector('.pstate').textContent = 'אין מענה'; s.querySelector('.pline').textContent = 'המספר שחייגת אינו מחובר. נא לבדוק את המספר ולחייג שוב.'; return; }
