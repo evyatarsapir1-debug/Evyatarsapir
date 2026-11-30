@@ -999,7 +999,9 @@ class Game {
     }
     // shop counters
     if (!p.prompt && p.state === 'foot') {
+      const JB = this.jobs?.cur?.b;
       outer: for (const L of this.interiors.places()) {
+        if (JB && JB.sign === L.b.sign && Math.hypot(JB.x - L.b.x, JB.z - L.b.z) < 1) continue;   // you work here: no "buy" prompt behind your own counter
         const list = [...(L.spec.counter ? [{ ...L.spec.counter, name: L.b.sign }] : []), ...(L.spec.counters || [])];
         for (const c of list) {
           if (c.lobby) continue;
