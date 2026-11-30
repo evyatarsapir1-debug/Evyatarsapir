@@ -568,10 +568,6 @@ body.shopping #touch, body.shopping #prompt, body.shopping #charBtn, body.shoppi
 #jobTalk .jt-q { color: #ffd27a; font-weight: 700; font-size: 14px; }
 #jobTalk button { text-align: right; padding: 10px 12px; border-radius: 10px; border: 1px solid #ffffff22; background: #ffffff12; color: #fff; font: 600 14px "Rubik", Arial, sans-serif; }
 
-/* car controls (touch): engine, lights, boot - a small row above the driving buttons */
-#carBar { position: absolute; right: 12px; bottom: 178px; display: none; gap: 6px; }
-#carBar.show { display: flex; }
-#carBar .tbtn { width: auto; min-width: 54px; height: 34px; padding: 0 8px; font-size: 12px; }
 
 /* in a plane the exit button sits a little to the left, clear of the brake and of the speed panel */
 body.inplane #actBar { right: calc(max(8px, env(safe-area-inset-right)) + 218px); }

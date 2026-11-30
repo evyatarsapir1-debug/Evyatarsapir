@@ -979,7 +979,7 @@ class Game {
         if (input.wasPressed('engine')) this.toast(this.carSys.toggleEngine(cv), 2);
         if (input.wasPressed('light')) this.toast(this.carSys.toggleLights(), 2);
         if (input.wasPressed('trunk')) this.toast(this.carSys.toggleTrunk(cv), 2);
-        if (!this._carTip && cv.T.kind === 'car') { this._carTip = true; this.toast(this.input.isTouch ? 'כפתורי הרכב: מנוע · אורות · תא מטען (למעלה). מצלמה = מבט מתא הנהג' : 'Y מנוע · L אורות · U תא מטען · C מבט מתא הנהג (גרור כדי להסתכל לצדדים)', 4.5); }
+        if (!this._carTip && cv.T.kind === 'car') { this._carTip = true; if (!this.input.isTouch) this.toast('Y מנוע · L אורות · U תא מטען · C מבט מתא הנהג (גרור כדי להסתכל לצדדים)', 4.5); }
       } }
     if (input.wasPressed('bag')) { this.openBag(); input.endFrame(); return; }
     if (input.wasPressed('switch')) { this.chars.open(); input.endFrame(); return; }
@@ -1264,7 +1264,6 @@ class Game {
       const mode = v ? (v.isHeli ? 'heli' : v.isPlane ? 'plane' : 'drive') : (p.state === 'foot' || p.state === 'sitting' ? 'foot' : null);
       document.querySelectorAll('.tbtns').forEach((el) => el.classList.toggle('show', el.classList.contains(mode)));
       document.body.classList.toggle('inplane', mode === 'plane');
-      $('carBar')?.classList.toggle('show', !!v && (v.T.kind === 'car' || v.isTwoWheel) && !v.T.mil && v.T.kind !== 'bike');
       $('tInteract').classList.toggle('show', p.prompt?.key === 'interact' && (!v || p.prompt.drive));
       if (p.prompt?.key === 'interact') { const t = p.prompt.text + (p.prompt.seat ? ` · ${p.prompt.seat}` : ''); if ($('tInteract').textContent !== t) $('tInteract').textContent = t; }
       $('tVehicle').classList.toggle('show', (p.prompt?.key === 'vehicle' || p.prompt?.alsoVehicle) && !v);
