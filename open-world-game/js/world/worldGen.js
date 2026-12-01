@@ -117,6 +117,7 @@ export function segH(gx, gz) {
 }
 // segV(gx,gz): road along x = gx*100 from z = gz*100 to (gz+1)*100
 export function segV(gx, gz) {
+  if (gz === 10 && gx >= 0 && gx <= 10) return true;   // level crossings over the railway every 100 m: the city and South Los Antos are one
   if (inBase(gx, gz) || inBase(gx - 1, gz)) return gx === -5 && gz >= -2;   // access road: airport road -> base gate
   if (isWaterCell(gx - 1, gz) && isWaterCell(gx, gz)) return false;
   if ((isWaterCell(gx - 1, gz) || isWaterCell(gx, gz)) && !(isUrban(gx - 1, gz) || isUrban(gx, gz))) return false; // no roads along open water

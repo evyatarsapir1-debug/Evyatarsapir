@@ -32,16 +32,17 @@ const MAP = [
 ];
 // South Los Antos: a whole new district past the railway (z 1100-2000) - roomy streets, homes and parks, two shopping
 // streets with a few towers, an industrial corner. Fewer shops, more space.
+// Its shape is its own: the coast bites into the south-east and south-west corners (Q = sea, with a beach).
 const MAP_S = [
-  'HHAPAAHHPH',
-  'HACCCCAHHA',
-  'AACDDCCAPA',
-  'HACDDCAAHH',
-  'PHACCCAHHP',
-  'HHAAGAAHHH',
-  'IIHHPHHAAH',
-  'IIIHHHAMHH',
-  'IIIHHPHHHH',
+  'HHCPAAHCPH',
+  'HAHAACAHHA',
+  'CAADDAHAPC',
+  'HAADDAACHQ',
+  'PCAHHHAHQQ',
+  'HHACGAAHPQ',
+  'QIHHPHCAAQ',
+  'QIIHHHAMQQ',
+  'QQIHCPHQQQ',
 ];
 
 const DISTRICTS = {
@@ -80,18 +81,19 @@ const ROOF_COLORS = [0xa04a35, 0x8a3f30, 0x5d5b5a, 0x7a4a33, 0x3f4b57];
 
 // Los Antos has 6 clothes shops, 6 weapons shops, one falafel place on the square and two car-repair shops
 export const FORCED_SHOPS = {
-  '8,0': 'חנות בגדים', '6,1': 'חנות בגדים', '4,2': 'חנות בגדים', '1,4': 'חנות בגדים', '3,7': 'חנות בגדים',
-  '8,1': 'חנות נשקים', '5,2': 'חנות נשקים', '8,4': 'חנות נשקים', '3,8': 'חנות נשקים', '9,5': 'חנות נשקים',
+  '1,4': 'חנות בגדים', '3,7': 'חנות בגדים', '3,8': 'חנות נשקים', '9,5': 'חנות נשקים',
+  // spread out: half of the clothes and gun shops are in South Los Antos now
+  '2,11': 'חנות בגדים', '9,13': 'חנות בגדים', '3,16': 'חנות בגדים', '7,11': 'חנות נשקים', '0,13': 'חנות נשקים', '4,19': 'חנות נשקים',
   '7,2': 'תיקון רכבים', '4,7': 'תיקון רכבים',
   '8,3': 'סוכנות רכב', '2,3': 'ספריית העיר', '7,3': 'גלידת שקיעה', '7,5': 'חנות בגדים', '7,6': 'פלאפל הכיכר', '7,4': 'אלקטרו פלוס', '2,5': 'חנות נשקים', '2,6': 'מספרת סטייל',
-  '2,12': 'חנות תכשיטים', '5,15': 'חנות תכשיטים' };   // two jewellery shops in South Los Antos
+  '5,12': 'חנות תכשיטים', '6,17': 'חנות תכשיטים' };   // two jewellery shops in South Los Antos
 
 // Four banks, each its own design and size, built into existing city blocks (no special shops there).
 // Each can be entered and robbed in a fictional heist mission (see game/heist.js).
 export const BANKS = [
   { id: 'central', key: '3,3', name: 'הבנק המרכזי', loot: 500000, style: 'classic', x: 332, z: 330, w: 38, d: 30, h: 14, color: 0xe7dcc2, wallStyle: 'concrete' },
-  { id: 'harbor', key: '6,6', name: 'בנק הנמל', loot: 200000, style: 'harbor', x: 665, z: 631, w: 30, d: 24, h: 9, color: 0xc8dbe6, wallStyle: 'glass' },
-  { id: 'local', key: '1,5', name: 'בנק השכונה', loot: 150000, style: 'local', x: 150, z: 520, w: 21, d: 17, h: 6.5, color: 0xb26b4f, wallStyle: 'brick' },
+  { id: 'harbor', key: '7,14', name: 'בנק הנמל', loot: 200000, style: 'harbor', x: 765, z: 1431, w: 30, d: 24, h: 9, color: 0xc8dbe6, wallStyle: 'glass' },
+  { id: 'local', key: '1,16', name: 'בנק השכונה', loot: 150000, style: 'local', x: 150, z: 1620, w: 21, d: 17, h: 6.5, color: 0xb26b4f, wallStyle: 'brick' },
   { id: 'gold', key: '6,3', name: 'בנק מגדל הזהב', loot: 750000, style: 'gold', x: 640, z: 336, w: 42, d: 34, h: 46, color: 0x6f6146, wallStyle: 'glass' },
 ];
 

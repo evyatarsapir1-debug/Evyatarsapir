@@ -668,7 +668,7 @@ check('Belle-Rive airport: runway with landing assist, terminal, control tower, 
 
 // ---------------------------------------------------------------- Los Antos: name and shop counts
 const la = await g(() => {
-  const n = {}; for (let i = 0; i < 10; i++) for (let j = 0; j < 10; j++) for (const b of __wg.cellData(i, j).buildings) if (b.interior === 'shop' && b.sign) n[b.sign] = (n[b.sign] || 0) + 1;
+  const n = {}; for (let i = 0; i < 10; i++) for (let j = 0; j < 20; j++) for (const b of __wg.cellData(i, j).buildings) if (b.interior === 'shop' && b.sign) n[b.sign] = (n[b.sign] || 0) + 1;
   return { clothes: n['חנות בגדים'] || 0, weapons: n['חנות נשקים'] || 0, ice: n['גלידת שקיעה'] || 0, falafel: n['פלאפל הכיכר'] || 0, repair: n['תיקון רכבים'] || 0, title: document.title, d: __wg.districtAt(470, 470) };
 });
 check('city is called Los Antos', la.title === 'לוס אנטוס', la.title);
@@ -1132,7 +1132,7 @@ check('characters: each has his own money, saved separately; switching is blocke
 // ---------------------------------------------------------------- gun store laid out like a real one
 const gs = await g(async () => {
   const WG = await import('./js/world/worldGen.js'), IN = await import('./js/world/interiors.js');
-  const b = WG.cellData(8, 1).buildings.find((q) => q.sign === 'חנות נשקים'), S = IN.interiorSpec(b);
+  const b = WG.cellData(2, 5).buildings.find((q) => q.sign === 'חנות נשקים'), S = IN.interiorSpec(b);
   const glass = S.boxes.filter((x) => x.mat === 'glass').length, lamps = S.boxes.filter((x) => x.mat === 'lamp').length;
   return { boxes: S.boxes.length, glass, lamps, signs: S.signs.map((x) => x.name), counter: !!S.counter, room: S.rooms[0].rect };
 });
