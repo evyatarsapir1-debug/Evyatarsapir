@@ -1361,7 +1361,7 @@ const realPpl = await g(async () => {
   const game = __game, P = game.player, step = (n) => { for (let i = 0; i < n; i++) { game.time += 1 / 30; game._playFrame(1 / 30); } };
   if (P.state !== 'foot') { game.input.pressed.add('vehicle'); step(60); }
   game.police.clear(); game.teleport(520, 540, 0, 0.3); step(20);
-  let i = 0; for (const q of game.peds.peds) { if (i >= 8 || q.car || q.state === 'driving' || q.state === 'inside' || q.cm) continue; q.x = P.x + Math.sin(i) * 6; q.z = P.z + Math.cos(i) * 6 + 3; q.y = P.y; q.state = i % 2 ? 'walk' : 'idle'; q._rpTest = true; i++; }
+  let i = 0; for (const q of game.peds.peds) { if (i >= 8 || q.car || q.state === 'driving' || q.state === 'inside' || q.cm || q.shopKey || q.state === 'resident' || q.state === 'shopkeeper') continue; q.x = P.x + Math.sin(i) * 6; q.z = P.z + Math.cos(i) * 6 + 3; q.y = P.y; q.state = i % 2 ? 'walk' : 'idle'; q._rpTest = true; i++; }
   for (let k = 0; k < 80 && game.realPeople.count < 6; k++) { step(4); await new Promise((r) => setTimeout(r, 300)); }
   const R = game.realPeople, live = [...R.live.entries()];
   const hidden = live.every(([q]) => q.rpOn), animated = live.filter(([, I]) => I.cur && I.mixer.time > 0).length;
