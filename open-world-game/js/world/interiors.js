@@ -546,6 +546,31 @@ function barberShop(F, spec, C, y0, L, D, hl) {
   }
 }
 
+// jewellery shop: dark wood showcases with glass tops along the walls and an island in the middle, gold and silver
+// pieces on velvet inside (watches, chains, bracelets); every showcase can be smashed in a robbery
+function jewelryStore(F, spec, y0, L, D, hl, furn) {
+  Object.assign(spec.rooms[spec.rooms.length - 1], { floor: 0xe9e4da, wall: 0xf6f1e7, ceil: 0xffffff });
+  spec.cases = [];
+  const GOLD = [0xd4af37, 0xe6c35c, 0xc8ccd2, 0xd8dde2, 0xb8860b];
+  const showcase = (a0, a1, d0, d1) => {
+    furn(a0, a1, d0, d1, y0, y0 + 0.88, 0x2b1f18);                                        // wooden base
+    furn(a0 + 0.04, a1 - 0.04, d0 + 0.04, d1 - 0.04, y0 + 0.88, y0 + 0.9, 0x5a1020, false); // red velvet
+    furn(a0 + 0.02, a1 - 0.02, d0 + 0.02, d1 - 0.02, y0 + 0.9, y0 + 1.22, 0xd6eef7, false, 'glass');   // glass top
+    // pieces on the velvet: watches (round), chains, bracelets
+    const n = Math.max(2, Math.round(Math.max(a1 - a0, d1 - d0) / 0.45));
+    for (let i = 0; i < n; i++) {
+      const t = (i + 0.5) / n, pa = a1 - a0 > d1 - d0 ? a0 + (a1 - a0) * t : (a0 + a1) / 2, pd = a1 - a0 > d1 - d0 ? (d0 + d1) / 2 : d0 + (d1 - d0) * t;
+      furn(pa - 0.07, pa + 0.07, pd - 0.05, pd + 0.05, y0 + 0.9, y0 + 0.93, GOLD[i % GOLD.length], false);
+    }
+    const [x, z] = F.pt((a0 + a1) / 2, (d0 + d1) / 2);
+    spec.cases.push({ x, z, y: y0 + 1.0 });
+  };
+  const len = Math.min(D - 5, 6);
+  showcase(-hl + 0.3, -hl + 0.95, 1.6, 1.6 + len);                       // left wall
+  if (hl > 3) showcase(hl - 0.95, hl - 0.3, 1.6, 1.6 + Math.min(len, D - 6.5));   // right wall (the till is further back)
+  if (L > 6) showcase(-1.0, 1.0, D * 0.42 - 0.35, D * 0.42 + 0.35);      // island in the middle
+  furn(-hl + 0.05, -hl + 0.1, 1.0, D - 1.2, y0 + 1.3, y0 + 2.4, 0xd6eef7, false, 'glass');   // mirror wall
+}
 export function interiorSpec(b) {
   if (b._spec) return b._spec;
   const F = frame(b);
@@ -608,6 +633,8 @@ export function interiorSpec(b) {
         piece(F, spec, 'chair', a, dd - 0.8, y0, '+d', 0x2f2f2f, false);
         piece(F, spec, 'chair', a, dd + 0.8, y0, '-d', 0x2f2f2f, false);
       }
+    } else if (b.sign === 'חנות תכשיטים') {
+      jewelryStore(F, spec, y0, L, D, hl, furn);
     } else if (/מספרת/.test(b.sign || '')) {
       barberShop(F, spec, C, y0, L, D, hl);
     } else if (isClothes && !/משקפי/.test(b.sign || '')) {

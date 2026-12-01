@@ -25,6 +25,13 @@ export class Police {
   // Only gunfire brings the police: shots are counted over the last 20 s. 6 shots -> 1 star, every 8 more -> another
   // star (max 5). Heavy weapons count more. Punches, running people over, taking cars etc. no longer call the police.
   crime(kind, x, z) {
+    if (kind === 'alarm') {
+      // a shop alarm (the jewellery showcases): the police know at once where you are
+      const before = this.level; if (this.level < 2) this.level = 2;
+      if (Math.floor(this.level) > Math.floor(before)) this.game.toast('★★ אזעקה בחנות התכשיטים — המשטרה בדרך!', 2.5);
+      this.unseen = 0; this.lastKnown = { x, z }; this.sinceCrime = 0; if (!before) this.noReach = 0;
+      return;
+    }
     const W = { gunfire: 1, explosion: 2, cannon: 3, missile: 3 }[kind];
     if (!W) return;
     const now = this.game.time;

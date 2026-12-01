@@ -27,7 +27,7 @@ import { Police, POLICE_STATION, HOSPITAL } from './game/police.js';
 import { CarSystems, fuelOf } from './vehicles/carSystems.js';
 import { Services } from './game/services.js';
 import { VEHICLE_TYPES } from './vehicles/vehicleTypes.js';
-import { ShopUI, shopKind } from './game/shops.js';
+import { ShopUI, shopKind, JEWELS } from './game/shops.js';
 import { WeaponSystem, WEAPONS, WEAPON_ORDER } from './game/weapons.js';
 import { shared as vehicleMats, prewarmVehicleModel } from './vehicles/vehicleModels.js';
 import { GPS } from './phone/gps.js';
@@ -115,6 +115,7 @@ class Game {
     this.police = new Police(this);
     this.carSys = new CarSystems(this);
     this.services = new Services(this);
+    this.jewels = JEWELS;
     this.flight = new Flight(this);
     this.heist = new Heists(this);
     this.tuning = new Tuning(this);
@@ -363,7 +364,7 @@ class Game {
       ...BANKS.map((k) => ({ short: k.name, name: `${k.name} — שוד: שלל ${fmt(k.loot)}`, icon: '🏦', color: '#b8860b', ...door(find([k.key.split(',').map(Number)], (b) => b.bank?.id === k.id)) })),
     ].filter((L) => Number.isFinite(L.x));
     // every clothes / weapons / ice-cream / falafel shop in Los Antos gets its icon on the maps
-    const KIND = { 'חנות בגדים': ['חנות בגדים', '👕', '#c2185b'], 'חנות נשקים': ['חנות נשקים', '🎯', '#5b2c6f'], 'גלידת שקיעה': ['גלידה', '🍦', '#f39c12'], 'פלאפל הכיכר': ['פלאפל', '🧆', '#8a6d1f'] };
+    const KIND = { 'חנות בגדים': ['חנות בגדים', '👕', '#c2185b'], 'חנות נשקים': ['חנות נשקים', '🎯', '#5b2c6f'], 'גלידת שקיעה': ['גלידה', '🍦', '#f39c12'], 'פלאפל הכיכר': ['פלאפל', '🧆', '#8a6d1f'], 'חנות תכשיטים': ['תכשיטים', '💎', '#b8860b'], 'תיקון רכבים': ['תיקון רכבים', '🔧', '#3a6ea5'] };
     for (const [key, sign] of Object.entries(FORCED_SHOPS)) {
       const k = KIND[sign]; if (!k) continue;
       const [bx, bz] = key.split(',').map(Number);

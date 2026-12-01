@@ -26,7 +26,7 @@ export class Robbery {
     const g = this.game, P = g.player;
     for (const L of g.interiors.loaded.values()) {
       const b = L.b, c = L.spec.counter; if (!c) continue;
-      const kind = shopKind(b.sign); if (kind !== 'food' && kind !== 'clothes' && kind !== 'weapons') continue;
+      const kind = shopKind(b.sign); if (kind !== 'food' && kind !== 'clothes' && kind !== 'weapons' && kind !== 'jewelry') continue;
       if (Math.abs(P.x - b.x) > b.w / 2 || Math.abs(P.z - b.z) > b.d / 2 || Math.abs(P.y - c.y) > 2) continue;
       const keeper = g.peds.peds.find((p) => p.shopKey && p.state !== 'dead' && Math.hypot(p.x - c.keeper[0], p.z - c.keeper[1]) < 1.8);
       return { L, b, c, kind, keeper, key: `${b.x.toFixed(0)},${b.z.toFixed(0)}` };
@@ -34,6 +34,44 @@ export class Robbery {
     return null;
   }
   // the half door into the back of the gun-store counter: kick it open to get to the seller
+  // jewellery shop showcases: smash the glass (E) and grab what is inside - the alarm goes off and the police come
+  _cases(dt) {
+    const g = this.game, P = g.player;
+    this.broken ||= new Set();
+    if (P.state !== 'foot' || (P.prompt && P.prompt.key !== 'vehicle')) return;
+    for (const L of g.interiors.loaded.values()) {
+      const cs = L.spec.cases; if (!cs) continue;
+      for (let i = 0; i < cs.length; i++) {
+        const c = cs[i], key = `${L.b.x},${L.b.z},${i}`;
+        if (this.broken.has(key) || Math.abs(P.y - c.y) > 1.6 || Math.hypot(P.x - c.x, P.z - c.z) > 1.6) continue;
+        P.prompt = { key: 'interact', text: '🔨 נפץ את הויטרינה וקח את התכשיטים' };
+        if (g.input.wasPressed('interact')) { g.input.pressed.delete('interact'); this._smash(L, c, key); }
+        return;
+      }
+    }
+  }
+  _smash(L, c, key) {
+    const g = this.game, J = g.jewels || [];
+    this.broken.add(key);
+    setTimeout(() => this.broken.delete(key), COOLDOWN * 2);   // the shop puts new pieces in after a while
+    g.audio.impact?.(9); g.audio.mech?.('dry');
+    const p = new THREE.Vector3(c.x, c.y + 0.15, c.z);
+    for (let k = 0; k < 10; k++) g.weapons?._spark?.(p.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.8, Math.random() * 0.3, (Math.random() - 0.5) * 0.8)), 0xe8f6ff, 0.05, 0.25);   // flying glass
+    // two or three pieces from the case: new ones go into your collection, ones you already have are worth half in cash
+    const n = 2 + Math.floor(Math.random() * 2), got = [];
+    let cash = 0;
+    for (let k = 0; k < n; k++) {
+      const it = J[Math.floor(Math.random() * J.length)]; if (!it) break;
+      g.econ.jewelry ||= [];
+      if (!g.econ.jewelry.includes(it.id)) { g.econ.jewelry.push(it.id); got.push(it.name); } else cash += Math.round(it.price / 2);
+    }
+    if (cash) g.econ.earn(cash, 'תכשיטים');
+    g.toast(`💎 ${got.length ? 'לקחת: ' + got.join(', ') : ''}${got.length && cash ? ' · ' : ''}${cash ? '+' + fmt(cash) : ''}`, 3);
+    // the alarm: the police are called, the shopkeeper hides
+    g.police?.crime?.('alarm', c.x, c.z);
+    for (const q of g.peds.peds) if (q.shopKey && Math.hypot(q.x - c.x, q.z - c.z) < 14 && q.state !== 'dead' && q.state !== 'surrender') { q.state = 'hide'; q.timer = 10; g.peds.say(q, 'אזעקה! משטרה!', 2.4); }
+    g.save?.();
+  }
   _gates(dt) {
     const g = this.game, P = g.player;
     this.gatePrompt = null;
@@ -61,6 +99,7 @@ export class Robbery {
     const g = this.game, P = g.player;
     this._cashFx(dt);
     this._gates(dt);
+    this._cases(dt);
     const aiming = P.state === 'foot' && g.econ.equipped && P.armed && (P.aimT > 0 || g.aiming || g.input.mouseAim);
     const R = this.cur;
     if (!R) {
@@ -72,7 +111,7 @@ export class Robbery {
       if (d > 9 || diff > 0.45) return;
       const last = this.robbed.get(S.key);
       if (last && Date.now() - last < COOLDOWN) { if (!this._toldEmpty) { this._toldEmpty = true; g.peds.say(k, 'הקופה ריקה! שדדו אותנו לפני רגע!', 2.5); } return; }
-      const till = S.kind === 'weapons' ? 2500 + Math.floor(Math.random() * 2500) : S.kind === 'clothes' ? 1400 + Math.floor(Math.random() * 1800) : 600 + Math.floor(Math.random() * 1100);
+      const till = S.kind === 'jewelry' ? 4000 + Math.floor(Math.random() * 5000) : S.kind === 'weapons' ? 2500 + Math.floor(Math.random() * 2500) : S.kind === 'clothes' ? 1400 + Math.floor(Math.random() * 1800) : 600 + Math.floor(Math.random() * 1100);
       this.cur = { ...S, till, left: till, t: 0, throwT: 0.8, idle: 0 };
       k.state = 'surrender'; k.timer = 999; g.peds._release(k);
       g.peds.say(k, PLEAD[Math.floor(Math.random() * PLEAD.length)], 2.4);

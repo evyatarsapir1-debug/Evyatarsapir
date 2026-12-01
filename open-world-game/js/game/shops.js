@@ -10,17 +10,28 @@ const KINDS = [
   ['mechanic', ['מוסך', 'תיקון רכבים']],
   ['dealer', ['סוכנות רכב']],
   ['barber', ['מספרת']],
+  ['jewelry', ['חנות תכשיטים']],
   ['clothes', ['בוטיק', 'חנות בגדים', 'אופנת', 'בגדי', 'נעלי', 'תכשיטי']],
   ['equipment', ['אלקטרו', 'משקפי', 'פארם', 'צעצועי', 'ספרים', 'חדר כושר', 'דיוטי פרי']],
   ['food', ['בולנז׳רי', 'פטיסרי', 'ביסטרו', 'קפה טרמינל', 'קפה', 'פיצה', 'בורגר', 'פלאפל', 'מאפיית', 'סושי', 'גלידת', 'מסעדת', 'מכולת', 'סופר', 'יין', 'דלק+', 'פרחי']],
 ];
-export const KIND_NAMES = { dealer: 'סוכנות רכב — קניית רכבים', wardrobe: 'ארון בגדים', weapons: 'נשקים ותחמושת', mechanic: 'מוסך', barber: 'מספרה', clothes: 'חנות בגדים', equipment: 'חנות ציוד', food: 'אוכל ושתייה' };
+export const KIND_NAMES = { jewelry: 'חנות תכשיטים — שעונים, שרשראות וצמידים', dealer: 'סוכנות רכב — קניית רכבים', wardrobe: 'ארון בגדים', weapons: 'נשקים ותחמושת', mechanic: 'מוסך', barber: 'מספרה', clothes: 'חנות בגדים', equipment: 'חנות ציוד', food: 'אוכל ושתייה' };
 export function shopKind(sign) {
   if (!sign) return null;
   for (const [k, words] of KINDS) if (words.some((w) => sign.includes(w))) return k;
   return null;
 }
 
+// the jewellery (fictional items): 600 to 5,000
+export const JEWELS = [
+  { id: 'watch-gold', icon: '⌚', name: 'שעון זהב קלאסי', desc: 'זהב 18 קראט, רצועת זהב', price: 5000, color: 0xd4af37 },
+  { id: 'chain-gold', icon: '📿', name: 'שרשרת זהב עבה', desc: 'שרשרת זהב חוליות', price: 4000, color: 0xe0b84a },
+  { id: 'watch-sport', icon: '⌚', name: 'שעון ספורט כסוף', desc: 'פלדה, עמיד במים', price: 3000, color: 0xc8ccd2 },
+  { id: 'chain-silver', icon: '📿', name: 'שרשרת כסף עם תליון', desc: 'כסף 925', price: 2000, color: 0xd8dde2 },
+  { id: 'bracelet-gold', icon: '💛', name: 'צמיד זהב דק', desc: 'צמיד זהב עדין', price: 1000, color: 0xe6c35c },
+  { id: 'watch-leather', icon: '⌚', name: 'שעון עור חום', desc: 'רצועת עור, פנים לבנות', price: 700, color: 0x7a4a2a },
+  { id: 'bracelet-beads', icon: '📿', name: 'צמיד חרוזים', desc: 'אבנים טבעיות', price: 600, color: 0x6b8e7a },
+];
 const hex = (n) => '#' + n.toString(16).padStart(6, '0');
 const COLOR_PICKS = [0, 1, 2, 3, 4, 6, 8, 12];
 
@@ -31,6 +42,16 @@ function catalogue(kind, ctx) {
   const out = [];
   const wear = (patch, label) => () => { player.model.setAppearance({ ...player.model.app, ...patch }); game.save(); return `לבשת: ${label}`; };
   switch (kind) {
+    case 'jewelry': {
+      // watches, necklaces, bracelets, rings - each one bought once and kept in your collection
+      econ.jewelry ||= [];
+      for (const J of JEWELS) {
+        const own = econ.jewelry.includes(J.id);
+        out.push({ id: 'jw-' + J.id, name: `${J.icon} ${J.name}`, desc: own ? 'בבעלותך' : J.desc, swatch: J.color, price: own ? 0 : J.price, label: own ? 'יש לך' : undefined, disabled: own,
+          buy: () => { econ.jewelry.push(J.id); game.save(); return `קנית: ${J.name} 💎`; } });
+      }
+      break;
+    }
     case 'clothes': {
       // real outfits: the clothes of a real person (body), your own face and hair stay; try on, then buy
       if (ctx.game?.realPeople?.clips) {

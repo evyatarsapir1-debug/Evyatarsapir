@@ -26,7 +26,7 @@ export function regionInfo(rx, rz) {
   if (r) return r;
   const rng = new RNG(hash2(rx, rz, 21));
   let type;
-  if (rx === 0 && rz === 0) type = 'azura';
+  if (rx === 0 && (rz === 0 || rz === 1)) type = 'azura';   // the city + South Los Antos
   else if (rx === -1 && rz === -1) type = 'base';
   else if ((rx === 4 || rx === 5) && rz === 0) type = 'france';   // Belle-Rive spans x 4500-5500 (two region tiles)
   else if (rx === 1) type = 'bay';
@@ -50,7 +50,7 @@ export function regionInfo(rx, rz) {
 
 // The world is the city and what belongs to it: Azura (0,0), the airport (-1,0), the bay with its beach and bridge (1,0)
 // and the marina island with the luna park (2,0). Everything else is open sea you can swim and sail in.
-export const isLandRegion = (rx, rz) => (rz === 0 && rx >= -1 && rx <= 2) || (rx === -1 && rz === -1) || ((rx === 4 || rx === 5) && rz === 0);   // + the military base, + 'Belle-Rive' (a French town across the sea, x 4500-5500)
+export const isLandRegion = (rx, rz) => (rz === 0 && rx >= -1 && rx <= 2) || (rx === 0 && rz === 1) || (rx === -1 && rz === -1) || ((rx === 4 || rx === 5) && rz === 0);   // + the military base, + 'Belle-Rive' (a French town across the sea, x 4500-5500)
 const kindCache = new Map();
 export function cellKind(ix, iz) {
   const key = ix * 1000003 + iz;
@@ -205,6 +205,7 @@ export function baseHeight(x, z) {
 }
 
 // --------------------------------------------------------------------------- districts
+const SOUTH_NAMES = { H: 'שכונת הדקלים · דרום', A: 'רמת הדרום', C: 'שדרות הדרום', D: 'מרכז הדרום', P: 'פארק הדרום', I: 'אזור התעשייה הדרומי', G: 'תחנת דלק · דרום', M: 'מוסך · דרום' };
 export function districtAt(x, z) {
   const ix = Math.floor(x / P), iz = Math.floor(z / P);
   const rx = Math.floor(ix / 10), rz = Math.floor(iz / 10);
@@ -219,7 +220,8 @@ export function districtAt(x, z) {
   if (reg.type === 'base') return 'בסיס צבאי';
   if (reg.type === 'france') return cellKind(ix, iz) === 'j' ? 'שדה התעופה בל־ריב' : cellKind(ix, iz) === 'E' ? 'כיכר מגדל הברזל · בל־ריב' : 'בל־ריב, צרפת';
   if (reg.type === 'azura') {
-    if (z > 1003 && x > 380 && x < 620) return 'התחנה המרכזית';
+    if (z > 1003 && z < 1100 && x > 380 && x < 620) return 'התחנה המרכזית';
+    if (iz >= 11) return SOUTH_NAMES[cellKind(ix, iz)] || 'דרום לוס אנטוס';
     return DISTRICT_NAMES[cellKind(ix, iz)] || 'לוס אנטוס';
   }
   if (iz === 10 && x > 380 && x < 620) return 'התחנה המרכזית';
