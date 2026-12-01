@@ -24,6 +24,10 @@ await page.waitForTimeout(500);
 if (await page.isVisible('#cStart')) await page.click('#cStart');
 await page.waitForFunction(() => window.__game.state === 'playing');
 check('new game starts', true);
+// the game opens in slow motion (no instruction texts), then the rest of the suite runs at normal speed
+{ const so = await page.evaluate(() => { const g = __game, x0 = g.player.x, z0 = g.player.z; const sm = g.slowMo; const t0 = g.time; return { sm, toast: document.querySelector('#toast')?.textContent || '', hint: getComputedStyle(document.getElementById('joyHint')).display }; });
+  check('start: slow motion at first, and no instruction texts on screen', so.sm > 2 && !/מצא רכב|ברוכים הבאים/.test(so.toast) && so.hint === 'none', JSON.stringify(so));
+  await page.evaluate(() => { __game.slowMo = 0; }); }
 
 // fixed-step simulation helper inside the page
 await page.evaluate(() => {
@@ -1365,7 +1369,7 @@ const realPpl = await g(async () => {
   const onSpot = !off.length;
   const kinds = new Set(live.map(([, I]) => I.name)).size;
   // far away: back to the light figures
-  game.teleport(900, 200, 0, 0.3); step(10); const after = R.count;
+  game.teleport(-500, 790, 0, 0.3); step(10); const after = R.count;   // the empty runway (the city at 900,200 is just as busy)
   const cap = { low: 5, medium: 10, high: 16 }[game.settings?.quality] ?? 10;   // how many at once for this quality
   return { count: live.length, cap, hidden, animated, onSpot, off, kinds, after };
 });
