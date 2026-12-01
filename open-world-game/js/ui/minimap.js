@@ -9,18 +9,26 @@ const KIND_COLORS = { p: '#b9c4d6', m: '#e6e9ee', J: '#d6c9ad', E: '#e3d7bd', j:
   F: '#a8bf6a', W: '#5f8f45', O: '#8fb873', h: '#a8bf6a', X: '#a5ad95', Q: '#4f9dc9' };
 
 // Landmark badges (icon in a coloured circle + name) drawn on any of the maps.
-export function drawLandmarks(g, list, toScreen, size, withNames = true, upright = null) {
+// occ: screen rectangles already taken - a name that would overlap one is not drawn (no pile of names)
+export function overlaps(occ, r) { return occ.some((q) => r[0] < q[0] + q[2] && r[0] + r[2] > q[0] && r[1] < q[1] + q[3] && r[1] + r[3] > q[1]); }
+export function drawLandmarks(g, list, toScreen, size, withNames = true, upright = null, occ = null) {
   g.save();
   g.textAlign = 'center'; g.textBaseline = 'middle';
   for (const L of list) {
     const pt = toScreen(L.x, L.z);
     if (!pt) continue;
     const [x, y] = pt;
+    let named = withNames;
+    if (occ) {
+      const ir = [x - size * 0.7, y - size * 0.7, size * 1.4, size * 1.4];
+      if (named) { g.font = `bold ${Math.round(size * 0.62)}px sans-serif`; const w = g.measureText(L.short).width + size * 0.3, nr = [x - w / 2, y + size * 0.9, w, size * 0.75]; if (overlaps(occ, nr)) named = false; else occ.push(nr); }
+      if (!occ.icons) occ.push(ir);   // (icons are usually reserved up front, before any name)
+    }
     g.save(); g.translate(x, y); if (upright !== null) g.rotate(upright);
     g.fillStyle = L.color; g.strokeStyle = '#fff'; g.lineWidth = size * 0.14;
     g.beginPath(); g.arc(0, 0, size * 0.62, 0, Math.PI * 2); g.fill(); g.stroke();
     g.font = `${Math.round(size * 0.72)}px sans-serif`; g.fillStyle = '#fff'; g.fillText(L.icon, 0, size * 0.04);
-    if (withNames) {
+    if (named) {
       g.font = `bold ${Math.round(size * 0.62)}px sans-serif`; g.lineWidth = size * 0.22; g.strokeStyle = '#ffffffee'; g.fillStyle = '#1b1b1b';
       g.strokeText(L.short, 0, size * 1.25); g.fillText(L.short, 0, size * 1.25);
     }
@@ -147,7 +155,7 @@ export class MiniMap {
     for (const zn of this.zones || []) {
       const [a, b] = W2(zn.x, zn.z); g.fillStyle = zn.fill; g.strokeStyle = zn.stroke; g.lineWidth = 2 * devicePixelRatio;
       g.beginPath(); g.arc(a, b, zn.r * this.fullScale, 0, Math.PI * 2); g.fill(); g.stroke();
-      g.fillStyle = '#0f3d18'; g.font = `bold ${12 * devicePixelRatio}px sans-serif`; g.textAlign = 'center'; g.fillText(zn.name, a, b - zn.r * this.fullScale * 0.6);
+      if (view.r < 500) { g.fillStyle = '#0f3d18'; g.font = `bold ${12 * devicePixelRatio}px sans-serif`; g.textAlign = 'center'; g.fillText(zn.name, a, b - zn.r * this.fullScale * 0.6); }   // territory names only when zoomed in
     }
     if (this.fullRoute) {
       g.strokeStyle = '#b35cff'; g.lineWidth = 5 * devicePixelRatio; g.lineJoin = 'round'; g.beginPath();
@@ -167,14 +175,18 @@ export class MiniMap {
     g.beginPath(); g.moveTo(0, -k * 1.4); g.lineTo(k, k); g.lineTo(0, k * 0.4); g.lineTo(-k, k); g.closePath(); g.fill(); g.stroke();
     g.restore();
     g.fillStyle = '#1b1b1b'; g.font = `bold ${13 * devicePixelRatio}px sans-serif`; g.textAlign = 'center';
+    const occ = [];   // screen space already used by a name or an icon
+    const LM = this.landmarks || [];
+    for (const L of LM) { const [a, b] = W2(L.x, L.z), s2 = (L.minor ? 12 : 15) * devicePixelRatio; occ.push([a - s2 * 0.7, b - s2 * 0.7, s2 * 1.4, s2 * 1.4]); }   // every icon first: no name is drawn over an icon
+    occ.icons = true;
+    drawLandmarks(g, LM.filter((L) => !L.minor), (x, z) => W2(x, z), 15 * devicePixelRatio, true, null, occ);
+    drawLandmarks(g, LM.filter((L) => L.minor), (x, z) => W2(x, z), 12 * devicePixelRatio, view.r < 450, null, occ);
+    g.fillStyle = '#1b1b1b'; g.font = `bold ${13 * devicePixelRatio}px sans-serif`; g.textAlign = 'center';
     const label = (t, wx, wz) => {
-      const [sx, sy] = W2(wx, wz);
-      if (sx > 0 && sy > 0 && sx < c.width && sy < c.height) { g.strokeStyle = '#fff'; g.lineWidth = 3; g.strokeText(t, sx, sy); g.fillText(t, sx, sy); }
+      const [sx, sy] = W2(wx, wz), w = g.measureText(t).width, r = [sx - w / 2, sy - 9 * devicePixelRatio, w, 18 * devicePixelRatio];
+      if (sx > 0 && sy > 0 && sx < c.width && sy < c.height && !overlaps(occ, r)) { occ.push(r); g.strokeStyle = '#fff'; g.lineWidth = 3; g.strokeText(t, sx, sy); g.fillText(t, sx, sy); }
     };
     label('לוס אנטוס', 500, 470); label('מפרץ לוס אנטוס', 1500, 250);
     label('בסיס צבאי', -500, -500); label('בל־ריב (צרפת)', 5000, 470); label('הים', 500, -350); label('הים', 500, 2300); label('דרום לוס אנטוס', 500, 1500);
-    const LM = this.landmarks || [];
-    drawLandmarks(g, LM.filter((L) => !L.minor), (x, z) => W2(x, z), 15 * devicePixelRatio, true);
-    drawLandmarks(g, LM.filter((L) => L.minor), (x, z) => W2(x, z), 12 * devicePixelRatio, view.r < 450);
   }
 }

@@ -359,8 +359,8 @@ class Game {
       { short: 'לונה פארק', name: 'לונה פארק המרינה — גלגל ענק ורכבת הרים', icon: '🎡', color: '#d81b60', x: LUNA.x - 22, z: LUNA.z - 2 },
       { short: 'חנות נשקים', name: 'חנות נשקים', icon: '🎯', color: '#5b2c6f', ...door(find([[2, 5]], (b) => b.sign === 'חנות נשקים')) },
       { short: 'חנות בגדים', name: 'חנות בגדים — מרכז העיר', icon: '👕', color: '#c2185b', ...door(find([[7, 5]], (b) => b.sign === 'חנות בגדים')) },
-      { short: 'גלידה', name: 'גלידת שקיעה', icon: '🍦', color: '#f39c12', ...door(find([[7, 3]], (b) => b.sign === 'גלידת שקיעה')) },
-      { short: 'ספרייה', name: 'ספריית העיר', icon: '📚', color: '#6d4c41', ...door(find([[2, 3]], (b) => b.sign === 'ספריית העיר')) },
+      { short: 'גלידה', name: 'גלידת שקיעה', icon: '🍦', color: '#f39c12', ...door(find([[1, 15]], (b) => b.sign === 'גלידת שקיעה')) },
+      { short: 'ספרייה', name: 'ספריית העיר', icon: '📚', color: '#6d4c41', ...door(find([[5, 18]], (b) => b.sign === 'ספריית העיר')) },
       ...BANKS.map((k) => ({ short: k.name, name: `${k.name} — שוד: שלל ${fmt(k.loot)}`, icon: '🏦', color: '#b8860b', ...door(find([k.key.split(',').map(Number)], (b) => b.bank?.id === k.id)) })),
     ].filter((L) => Number.isFinite(L.x));
     // every clothes / weapons / ice-cream / falafel shop in Los Antos gets its icon on the maps
