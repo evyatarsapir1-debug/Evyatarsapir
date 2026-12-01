@@ -489,7 +489,7 @@ class Game {
 
   startPlaying() {
     this.state = 'playing';
-    this.slowMo = SLOWMO;   // the game opens in slow motion and eases into normal speed
+    if (!this._slowDone) { this.slowMo = SLOWMO; this._slowDone = true; }   // the game opens in slow motion and eases into normal speed (once, when you first come in)
     showScreen(null);
     // drop focus from the name field and undo any scroll the keyboard caused, so the HUD fits the screen again
     document.activeElement?.blur?.(); window.scrollTo(0, 0);
