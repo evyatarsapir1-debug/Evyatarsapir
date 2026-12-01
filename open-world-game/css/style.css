@@ -584,7 +584,9 @@ body.inplane #actBar { right: calc(max(8px, env(safe-area-inset-right)) + 218px)
 .pdcall { width: var(--k); height: var(--k); border-radius: 50%; border: none; background: #30d158; font-size: calc(var(--k) * 0.42); cursor: pointer; padding: 0; }
 .pdel { border: none; background: none; color: #fff; font-size: calc(var(--k) * 0.42); cursor: pointer; }
 
-/* contacts: names stay on one line (cut with …), the call button is a small round button at the left edge */
-.prow b, .prow small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
-.prow .pcall { width: 30px; height: 30px; padding: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; flex: none; margin-inline-start: auto; }
-.prow { gap: 8px; padding: 8px; }
+/* contacts: the name may take two lines (never cut to a few letters), the call button is a small round button at the edge */
+.prow b { font-size: 13px; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+.prow small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; font-size: 10px; }
+.prow .pav { width: 30px; height: 30px; font-size: 14px; }
+.prow .pcall { width: 28px; height: 28px; padding: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; flex: none; margin-inline-start: auto; }
+.prow { gap: 7px; padding: 7px; }
