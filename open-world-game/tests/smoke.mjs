@@ -186,7 +186,7 @@ const sea = await g(() => {
   if (game.player.state !== 'foot') { game.player.state = 'foot'; game.player.vehicle = null; game.player._detach?.(); }
   game.teleport(500, -300, 0, 0.5); step(30);
   let buildings = 0; for (let i = -2; i < 12; i++) for (let j = -6; j < -1; j++) buildings += __wg.cellData(i, j).buildings.length;
-  const farKinds = new Set(); for (const [i, j] of [[75, -60], [-30, 20], [40, 40], [5, 15]]) farKinds.add(__wg.cellKind(i, j));
+  const farKinds = new Set(); for (const [i, j] of [[75, -60], [-30, 20], [40, 40], [5, 25]]) farKinds.add(__wg.cellKind(i, j));   // (5,15) is now South Los Antos; (5,25) is past it
   return { swimming: game.player.swimming, d: __wg.districtAt(500, -300), buildings, farKinds: [...farKinds], beachH: __wg.baseHeight(500, -12), seaH: __wg.baseHeight(500, -300) };
 });
 check('beyond the city is open sea (no towns, no houses) and you can swim in it', sea.swimming && sea.buildings === 0 && sea.farKinds.length === 1 && sea.farKinds[0] === 'Q', JSON.stringify(sea));
