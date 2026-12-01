@@ -88,7 +88,7 @@ export class VehicleManager {
       if (v.driver !== 'player' && !v.owned && (v.x - px) ** 2 + (v.z - pz) ** 2 > 700 * 700) this._dispose(v, this.kept);
     }
     for (const v of this.all()) {
-      if (v.driver === 'player') continue;
+      if (v.driver === 'player' || v.driver === 'service') continue;   // service cars (police / ambulance / taxi you called) drive themselves
       const moving = Math.abs(v.vx) + Math.abs(v.vz) > 0.05 || (v.isHeli && v.rotorSpeed > 0.01) || (v.ditched && !v.sunk);
       if (moving) {
         if (v.slot) this.markUsed(v);

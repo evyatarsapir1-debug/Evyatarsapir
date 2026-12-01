@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import * as WG from './world/worldGen.js';
 const { districtAt } = WG;
+const SLOWMO = 3.5;   // seconds of slow motion when the game starts
 const _navDir = new THREE.Vector3();
 import { heightAt, surfaces } from './world/terrain.js';
 import { Pedestrians } from './npc/pedestrians.js';
@@ -24,6 +25,7 @@ import { Robbery } from './game/robbery.js';
 import { Voices } from './game/voice.js';
 import { Police, POLICE_STATION, HOSPITAL } from './game/police.js';
 import { CarSystems, fuelOf } from './vehicles/carSystems.js';
+import { Services } from './game/services.js';
 import { VEHICLE_TYPES } from './vehicles/vehicleTypes.js';
 import { ShopUI, shopKind } from './game/shops.js';
 import { WeaponSystem, WEAPONS, WEAPON_ORDER } from './game/weapons.js';
@@ -112,6 +114,7 @@ class Game {
     this.hitfx = new HitFX(this.scene); this.hitStop = 0;
     this.police = new Police(this);
     this.carSys = new CarSystems(this);
+    this.services = new Services(this);
     this.flight = new Flight(this);
     this.heist = new Heists(this);
     this.tuning = new Tuning(this);
@@ -296,7 +299,6 @@ class Game {
     this.missions.load(null); this.gps.clear();
     this.save();
     this.startPlaying();
-    this.toast('אתה מיגל. ברוכים הבאים ללוס אנטוס! מצא רכב חונה ולחץ F כדי לנהוג · 👥 / K — החלפה לטבור או לג׳ייסון', 7);
   }
 
   continueGame() {
@@ -456,9 +458,8 @@ class Game {
         break;
       }
       case 'taxi': {
-        line = 'מוניות לוס אנטוס, לאן נוסעים?';
-        acts.push({ text: 'שלחו מונית לכאן', run: () => { const p = this.playerPos(); const v = this.spawnVehicleNear('taxi', p.x, p.z); if (!v) return 'אין מונית פנויה באזור'; this.gps.set({ x: v.x, z: v.z, name: 'המונית', radius: 5 }, p); return 'המונית מחכה לך בצד הכביש — אפשר גם לנהוג בה.'; } });
-        if (this.gps.dest) acts.push({ text: `קחו אותי אל ${this.gps.dest.name || 'היעד ב־GPS'}`, run: () => this.fastTravel(this.gps.dest) });
+        line = 'מוניות לוס אנטוס, שלום! לשלוח אליך מונית? נסיעה לכל מקום בעיר: ₪40.';
+        acts.push({ text: 'שלחו מונית אליי', run: () => this.services.call('taxi') });
         break;
       }
       case 'airport': {
@@ -487,6 +488,7 @@ class Game {
 
   startPlaying() {
     this.state = 'playing';
+    this.slowMo = SLOWMO;   // the game opens in slow motion and eases into normal speed
     showScreen(null);
     // drop focus from the name field and undo any scroll the keyboard caused, so the HUD fits the screen again
     document.activeElement?.blur?.(); window.scrollTo(0, 0);
@@ -965,6 +967,7 @@ class Game {
   }
 
   _playFrame(dt) {
+    if (this.slowMo > 0) { this.slowMo -= dt; const k = Math.min(1, Math.max(0, 1 - this.slowMo / SLOWMO)); dt *= 0.18 + 0.82 * k * k; }
     // hit-stop: a heavy blow freezes the action for a split second (feels like a real impact)
     if (this.hitStop > 0) { this.hitStop -= dt; dt *= 0.15; }
     this._leaveCreatorView();
@@ -999,7 +1002,7 @@ class Game {
       flight: this.flight,
       statics: this.statics, vehicles: all, benches: this.chunks.benches, peds: pedObs,
       onVehicleUsed: (v) => this.vehicles.markUsed(v),
-      econ: this.econ, onHurt: (n, why) => this.hurt(n, why), onMessage: (m) => this.toast(m, 2),
+      econ: this.econ, onHurt: (n, why) => this.hurt(n, why), onMessage: (m) => this.toast(m, 2), onLeaveRide: (rv) => this.services.leftRide(rv),
       seats: this._seats(), pedPositions: this.peds.peds,
       onJack: (v) => this.jackCar(v),
       onYank: (v, ped) => { this.peds.yank(ped, v, p); this.audio.impact?.(3); this.rig.shake = Math.max(this.rig.shake, 0.15); },
@@ -1109,6 +1112,7 @@ class Game {
     const obstacles = p.state === 'foot' || p.state === 'sitting' ? [{ x: p.x, z: p.z, r: 0.5 }, ...pedObs] : pedObs;
     if (v && v.isAir && v.airborne && v.y > 25) this.traffic.spawnTimer = Math.max(this.traffic.spawnTimer, 0.5);   // high in the air: no new traffic below (nobody sees it, it only costs frames)
     this.traffic.update(dt, this.time, focusX, focusZ, all, obstacles);
+    this.services.update(dt, all);
     for (const pv of all) if (pv.ditchEvt) {   // a plane went into the sea
       const e = pv.ditchEvt; pv.ditchEvt = null;
       this.weapons.splash(new THREE.Vector3(e.x, e.y, e.z), pv.T.fighter ? 1 : 1.6);
@@ -1283,7 +1287,7 @@ class Game {
       $('tFire').classList.toggle('show', mode === 'foot' && p.state === 'foot');
       const fl = this.econ.equipped ? 'ירי' : 'אגרוף'; if ($('tFire').textContent !== fl) $('tFire').textContent = fl;
       { const can = !!wid && p.state === 'foot' && !WEAPONS[wid].thrown && !WEAPONS[wid].placed; $('tAim').classList.toggle('show', can); $('tAim').classList.toggle('on', !!this.aiming); const t = wid === 'nz' ? 'כוונת' : 'כוון'; if ($('tAim').textContent !== t) $('tAim').textContent = t; }
-      $('joyHint').style.display = this.input.joy.id === null && !v && this.playTime < 30 ? 'block' : 'none';
+      $('joyHint').style.display = 'none';   // no instruction words on screen
     }
     // minimap
     this._mmT = (this._mmT || 0) + dt;

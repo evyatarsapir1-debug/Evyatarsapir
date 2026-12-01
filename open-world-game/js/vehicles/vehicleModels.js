@@ -568,6 +568,14 @@ function milModel(T, parts, g, body, paint) {
 
 // police livery: a blue band with white "משטרה" lettering and a blue / yellow checker line (canvas textures)
 let _band = null;
+let _amb = null;
+function ambulanceBand() {
+  if (_amb) return _amb;
+  const mk = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshStandardMaterial({ map: t, roughness: 0.4, polygonOffset: true, polygonOffsetFactor: -2, transparent: true }); };
+  const side = mk(1024, 160, (g, w) => { g.fillStyle = '#d0141a'; g.fillRect(0, 8, w, 40); g.fillRect(0, 118, w, 28); g.fillStyle = '#d0141a'; g.font = 'bold 60px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl'; g.fillText('אמבולנס', w / 2, 84); g.font = 'bold 30px Arial'; g.fillText('101', w * 0.12, 84); g.fillText('לוס אנטוס', w * 0.86, 84); });
+  const back = mk(512, 128, (g, w, h) => { g.fillStyle = '#d0141a'; g.font = 'bold 80px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl'; g.fillText('אמבולנס', w / 2, h / 2); });
+  return (_amb = { side, back });
+}
 function policeBand() {
   if (_band) return _band;
   const mk = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return new THREE.MeshStandardMaterial({ map: t, roughness: 0.4, metalness: 0.2, polygonOffset: true, polygonOffsetFactor: -2, transparent: true }); };
@@ -821,6 +829,18 @@ function _buildVehicleModel(type, color) {
       if (T.taxi) {
         m(box(0.6, 0.18, 0.25), shared.yellow, body, 0, H + 0.08, cabZ);
         m(box(W + 0.01, 0.08, L * 0.6), shared.dark, body, 0, clear + lowH * 0.6, 0);
+      }
+      if (T.ambulance) {
+        // ambulance: red / white flashing bar, a red stripe with the word on both sides and the back
+        const lr = new THREE.MeshStandardMaterial({ color: 0x5a0000, emissive: 0xff1a1a, emissiveIntensity: 0.15, roughness: 0.3 });
+        const lw = new THREE.MeshStandardMaterial({ color: 0x8a8f99, emissive: 0xdfe8ff, emissiveIntensity: 0.15, roughness: 0.3 });
+        m(box(W * 0.8, 0.07, 0.3), shared.dark, body, 0, H + 0.035, cabZ + cabL * 0.42);
+        parts.sirenR = m(box(0.5, 0.12, 0.25), lr, body, -0.3, H + 0.12, cabZ + cabL * 0.42);
+        parts.sirenB = m(box(0.5, 0.12, 0.25), lw, body, 0.3, H + 0.12, cabZ + cabL * 0.42);
+        for (const sx of [-1, 1]) m(box(0.12, 0.12, 0.12), lr, body, sx * (W / 2 - 0.1), H - 0.06, -L / 2 + 0.08, false);
+        const band = ambulanceBand();
+        for (const sx of [-1, 1]) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(L * 0.8, 0.55), band.side); pl.position.set(sx * (W / 2 + 0.05), clear + lowH * 0.75, -0.1); pl.rotation.y = sx * Math.PI / 2; body.add(pl); }
+        const bk = new THREE.Mesh(new THREE.PlaneGeometry(W * 0.8, 0.35), band.back); bk.position.set(0, clear + lowH * 1.3, -L / 2 - 0.03); bk.rotation.y = Math.PI; body.add(bk);
       }
       if (T.police) {
         // each patrol car has its own light materials so the lights flash independently

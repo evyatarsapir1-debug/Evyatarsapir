@@ -30,9 +30,8 @@ const APPS = [
 const WALLS = ['linear-gradient(160deg,#1d2b64,#f8cdda)', 'linear-gradient(160deg,#0f2027,#2c5364)', 'linear-gradient(160deg,#ff7e5f,#2b1055)', 'linear-gradient(160deg,#134e5e,#71b280)'];
 // emergency lines (fictional city services)
 const EMERGENCY = {
-  100: { name: 'משטרת לוס אנטוס', icon: '🚓', color: '#1d4ed8', line: (g) => g.police.level ? 'משטרה, שלום. רואים אותך על המסכים — תעצור בצד ותצא מהרכב עם הידיים למעלה.' : 'משטרת לוס אנטוס, שלום. השטח שקט כרגע — תודה שהתקשרת.' },
-  101: { name: 'מד"א לוס אנטוס', icon: '🚑', color: '#dc2626', line: (g) => g.econ.health < 100 ? 'מד״א, שלום. שמענו שנפגעת — צוות יכול להגיע ולטפל בך מיד.' : 'מד״א, שלום. נשמע שאתה בסדר. שמור על עצמך!',
-    actions: (g) => g.econ.health < 100 ? [{ text: 'שלחו צוות (₪200)', run: () => { if (!g.econ.pay(200, 'מד״א')) return 'אין מספיק כסף'; g.econ.health = 100; return 'הצוות טיפל בך — אתה בריא לגמרי.'; } }] : [] },
+  100: { name: 'משטרת לוס אנטוס', icon: '🚓', color: '#1d4ed8', line: (g) => g.services.call('police') },
+  101: { name: 'אמבולנס לוס אנטוס', icon: '🚑', color: '#dc2626', line: (g) => g.services.call('ambulance') },
   102: { name: 'כבאות והצלה', icon: '🚒', color: '#ea580c', line: () => 'כבאות והצלה, שלום. אין דיווח על שריפה באזור שלך — תודה.' },
 };
 // keypad tones: two frequencies for each key, like a real phone
@@ -73,6 +72,7 @@ export class Phone {
     if (on) this.show(this.app === 'call' ? 'home' : this.app);
   }
   notify(title, text) {
+    if ((this.game.playTime || 0) < 12) { this._badge(); return; }   // the first moments of the game stay clean: messages wait in the phone (badge only)
     if (this.settings.sounds) ringtone(this.game.audio, this.settings.ring, true);
     this.game.toast(`${title}: ${text}`, 3.5);
     this._badge();
@@ -133,7 +133,7 @@ export class Phone {
         break;
       }
       case 'contacts':
-        s.innerHTML = head('אנשי קשר') + `<div class="plist">${Object.entries(EMERGENCY).map(([n, e]) => `<button type="button" class="prow" data-dial="${n}"><span class="pav" style="background:${e.color}">${e.icon}</span><span><b>${e.name}</b><small>חירום · ${n}</small></span><span class="pcall">חייג</span></button>`).join('')}${Object.entries(CONTACTS).map(([id, c]) => `<button type="button" class="prow" data-go="call" data-arg="${id}"><span class="pav" style="background:${c.color}">${c.name[0]}</span><span><b>${c.name}</b><small>${c.role}${c.num ? ' · ' + c.num : ''}</small></span><span class="pcall">חייג</span></button>`).join('')}</div>`;
+        s.innerHTML = head('אנשי קשר') + `<div class="plist">${Object.entries(EMERGENCY).map(([n, e]) => `<button type="button" class="prow" data-dial="${n}"><span class="pav" style="background:${e.color}">${e.icon}</span><span><b>${e.name}</b><small>חירום · ${n}</small></span><span class="pcall" aria-label="חייג">📞</span></button>`).join('')}${Object.entries(CONTACTS).map(([id, c]) => `<button type="button" class="prow" data-go="call" data-arg="${id}"><span class="pav" style="background:${c.color}">${c.name[0]}</span><span><b>${c.name}</b><small>${c.role}${c.num ? ' · ' + c.num : ''}</small></span><span class="pcall" aria-label="חייג">📞</span></button>`).join('')}</div>`;
         s.querySelectorAll('[data-dial]').forEach((r) => { r.onclick = (e) => { e.stopPropagation(); this._fromContacts = true; this._callNumber(r.dataset.dial); }; });
         break;
       case 'call': this._call(arg); return;

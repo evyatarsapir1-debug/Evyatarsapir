@@ -357,7 +357,7 @@ export class RealPeople {
     else if (P.throwT > 0) this._pose(I, { kind: 'throw', throwK: P.throwT / 0.55 });
     else if (P.parachute) this._pose(I, { kind: 'chute' });
     else if (P.combatT > 0) this._pose(I, { kind: 'fists' });
-    else if (inCar && P.state === 'driving' && v.parts?.steerWheel) { v.parts.steerWheel.getWorldPosition(_P4); this._pose(I, { kind: 'wheel', wheel: _P4.clone() }); }
+    else if (inCar && P.state === 'driving' && v.parts?.steerWheel && !v.autoRide) { v.parts.steerWheel.getWorldPosition(_P4); this._pose(I, { kind: 'wheel', wheel: _P4.clone() }); }
     else if (inCar && !P.attached && (ph === 'open' || ph === 'yank')) {
       // opening the door: the hand on the handle (a little inside the door line, at waist height)
       const dp = v.doorPoint(); const hx = v.x + (dp.x - v.x) * 0.72, hz = v.z + (dp.z - v.z) * 0.72;

@@ -401,6 +401,13 @@ export class Player {
 
   _driving(dt, input, world) {
     const v = this.vehicle;
+    if (v.autoRide) {
+      // a passenger (the taxi): the driver drives, you ride along and can get out whenever it has stopped
+      this.x = v.x; this.z = v.z; this.y = v.y; this.controls = { throttle: 0, steer: 0 };
+      if (Math.abs(v.speed) < 1.5) this.prompt = { key: 'vehicle', text: 'צא מהמונית', label: 'צא מהמונית' };
+      if (input.wasPressed('vehicle') && Math.abs(v.speed) < 1.5) { world.onLeaveRide?.(v); this.exitVehicle(world); }
+      return;
+    }
     const throttle = input.isHeld('gas') ? 1 : input.isHeld('brake') ? -1 : input.moveY;
     const turn = v.isPlane ? 0 : (input.isHeld('right') ? 1 : 0) - (input.isHeld('left') ? 1 : 0);   // planes turn with the joystick only
     const ctl = { throttle, steer: clamp(input.moveX + turn, -1, 1), handbrake: input.isHeld('handbrake'), lift: (input.isHeld('up') ? 1 : 0) - (input.isHeld('down') || input.isHeld('run') ? 1 : 0) };

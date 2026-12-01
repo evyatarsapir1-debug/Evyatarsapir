@@ -62,6 +62,7 @@ export class Vehicle {
   }
   // where the driver's hips go (real seat height); falls back to the seat point
   hipWorld(out) {
+    if (this.autoRide && this.parts.hip) { this.object.updateMatrixWorld(); return out.set(-this.parts.hip.x, this.parts.hip.y, this.parts.hip.z).applyMatrix4((this.parts.body || this.object).matrixWorld); }   // riding as the passenger
     if (!this.parts.hip) return this.seatWorld(out);
     this.object.updateMatrixWorld();
     return out.copy(this.parts.hip).applyMatrix4((this.parts.body || this.object).matrixWorld);
