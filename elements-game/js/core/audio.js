@@ -1,0 +1,205 @@
+// Procedural sound: every sound in the game is synthesized live with the Web Audio API (no recorded files needed):
+// ambience (wind, lake shore, waterfall, birds by day, crickets by night, rain), 3D positioned effects for each element,
+// footsteps by surface, UI sounds, and generative background music that becomes more intense in combat.
+import { clamp, rand, pick } from './util.js';
+
+export class Audio {
+  constructor() {
+    this.ctx = null; this.ready = false;
+    this.vol = { master: 0.8, music: 0.5, sfx: 0.9, amb: 0.7 };
+    this.combat = 0;
+  }
+  // browsers only allow audio after a user gesture
+  start() {
+    if (this.ctx) { this.ctx.resume?.(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    const c = this.ctx = new AC();
+    this.master = c.createGain(); this.master.connect(c.destination);
+    this.comp = c.createDynamicsCompressor(); this.comp.threshold.value = -14; this.comp.ratio.value = 4; this.comp.connect(this.master);
+    this.sfx = c.createGain(); this.sfx.connect(this.comp);
+    this.music = c.createGain(); this.music.connect(this.comp);
+    this.amb = c.createGain(); this.amb.connect(this.comp);
+    this.reverb = c.createConvolver(); this.reverb.buffer = this._impulse(3.2, 2.4);
+    this.revSend = c.createGain(); this.revSend.gain.value = 0.35; this.revSend.connect(this.reverb); this.reverb.connect(this.comp);
+    this.white = this._noise('white'); this.pink = this._noise('pink'); this.brown = this._noise('brown');
+    this.applyVolumes();
+    this._ambience();
+    this._musicInit();
+    this.ready = true;
+  }
+  applyVolumes() {
+    if (!this.ctx) return;
+    this.master.gain.value = this.vol.master; this.music.gain.value = this.vol.music * 0.55;
+    this.sfx.gain.value = this.vol.sfx; this.amb.gain.value = this.vol.amb;
+  }
+  _impulse(sec, decay) {
+    const c = this.ctx, n = c.sampleRate * sec, b = c.createBuffer(2, n, c.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, decay); }
+    return b;
+  }
+  _noise(kind) {
+    const c = this.ctx, n = c.sampleRate * 3, b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
+    let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0, last = 0;
+    for (let i = 0; i < n; i++) {
+      const w = Math.random() * 2 - 1;
+      if (kind === 'white') d[i] = w;
+      else if (kind === 'pink') { b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759; b2 = 0.969 * b2 + w * 0.153852; b3 = 0.8665 * b3 + w * 0.3104856; b4 = 0.55 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.016898; d[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11; b6 = w * 0.115926; }
+      else { last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; }
+    }
+    return b;
+  }
+  _loop(buf, dest) { const s = this.ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.loopStart = Math.random(); s.connect(dest); s.start(0, Math.random() * 2); return s; }
+  _ambience() {
+    const c = this.ctx;
+    const mk = (buf, type, f, q) => { const g = c.createGain(); g.gain.value = 0; const flt = c.createBiquadFilter(); flt.type = type; flt.frequency.value = f; flt.Q.value = q; this._loop(buf, flt); flt.connect(g); g.connect(this.amb); return { g, flt }; };
+    this.windA = mk(this.brown, 'bandpass', 420, 0.6);
+    this.windB = mk(this.pink, 'bandpass', 1400, 1.4);
+    this.shore = mk(this.pink, 'lowpass', 900, 0.4);
+    this.fall = mk(this.white, 'lowpass', 2400, 0.3);
+    this.rain = mk(this.white, 'highpass', 2600, 0.2);
+    this.fireLoop = mk(this.brown, 'lowpass', 300, 0.8);
+    this.nextBird = 2; this.nextCricket = 1; this.t = 0;
+  }
+  // called every frame with what the listener hears around them
+  update(dt, env, cam) {
+    if (!this.ready) return;
+    const c = this.ctx, now = c.currentTime; this.t += dt;
+    const L = c.listener;
+    if (cam) {
+      const p = cam.position, f = cam.getWorldDirection(this._f || (this._f = cam.position.clone()));
+      if (L.positionX) { L.positionX.setTargetAtTime(p.x, now, 0.05); L.positionY.setTargetAtTime(p.y, now, 0.05); L.positionZ.setTargetAtTime(p.z, now, 0.05); L.forwardX.setTargetAtTime(f.x, now, 0.05); L.forwardY.setTargetAtTime(f.y, now, 0.05); L.forwardZ.setTargetAtTime(f.z, now, 0.05); L.upX.value = 0; L.upY.value = 1; L.upZ.value = 0; }
+      else { L.setPosition(p.x, p.y, p.z); L.setOrientation(f.x, f.y, f.z, 0, 1, 0); }
+    }
+    const set = (n, v, tc = 0.4) => n.g.gain.setTargetAtTime(v, now, tc);
+    const gust = 0.5 + 0.5 * Math.sin(this.t * 0.31) * Math.sin(this.t * 0.17 + 1);
+    set(this.windA, (0.05 + env.wind * 0.18 + env.altitude * 0.004) * (0.6 + gust * 0.6));
+    this.windB.flt.frequency.setTargetAtTime(900 + gust * 900 + env.speed * 40, now, 0.3);
+    set(this.windB, (0.01 + env.wind * 0.05 + Math.min(env.speed, 20) * 0.006) * (0.4 + gust));
+    set(this.shore, clamp(1 - env.waterDist / 40, 0, 1) * 0.16);
+    set(this.fall, clamp(1 - env.fallDist / 110, 0, 1) ** 2 * 0.5);
+    set(this.rain, env.rain * 0.22, 1.2);
+    set(this.fireLoop, clamp(env.fire, 0, 1) * 0.35, 0.2);
+    // birds by day, crickets by night
+    this.nextBird -= dt;
+    if (this.nextBird < 0) { this.nextBird = rand(1.5, 6) / Math.max(0.2, env.day); if (env.day > 0.35 && env.rain < 0.5) this._bird(); }
+    this.nextCricket -= dt;
+    if (this.nextCricket < 0) { this.nextCricket = rand(0.4, 1.6); if (env.day < 0.25) this._cricket(); }
+    // music
+    this.combat += ((env.combat ? 1 : 0) - this.combat) * Math.min(1, dt * 0.6);
+    this._musicTick(dt, env);
+  }
+  _bird() {
+    const c = this.ctx, t = c.currentTime, o = c.createOscillator(), g = c.createGain(), p = this._pan(rand(-1, 1));
+    const base = rand(2200, 4200), n = (rand(2, 6)) | 0;
+    o.type = 'sine'; g.gain.value = 0;
+    for (let i = 0; i < n; i++) {
+      const s = t + i * rand(0.08, 0.16);
+      o.frequency.setValueAtTime(base * rand(0.9, 1.1), s); o.frequency.exponentialRampToValueAtTime(base * rand(1.2, 1.6), s + 0.06);
+      g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(0.03, s + 0.015); g.gain.linearRampToValueAtTime(0, s + 0.07);
+    }
+    o.connect(g); g.connect(p); p.connect(this.amb); g.connect(this.revSend); o.start(t); o.stop(t + n * 0.2 + 0.2);
+  }
+  _cricket() {
+    const c = this.ctx, t = c.currentTime, o = c.createOscillator(), g = c.createGain(), p = this._pan(rand(-1, 1));
+    o.frequency.value = rand(4200, 4800); g.gain.value = 0;
+    for (let i = 0; i < 4; i++) { const s = t + i * 0.05; g.gain.setValueAtTime(0.012, s); g.gain.setValueAtTime(0, s + 0.025); }
+    o.connect(g); g.connect(p); p.connect(this.amb); o.start(t); o.stop(t + 0.3);
+  }
+  _pan(v) { const p = this.ctx.createStereoPanner ? this.ctx.createStereoPanner() : this.ctx.createGain(); if (p.pan) p.pan.value = v; return p; }
+  // a 3D positioned output node (sound coming from a place in the world)
+  _at(pos) {
+    if (!pos) return this.sfx;
+    const p = this.ctx.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = 4; p.rolloffFactor = 1.1; p.maxDistance = 300;
+    if (p.positionX) { p.positionX.value = pos.x; p.positionY.value = pos.y; p.positionZ.value = pos.z; } else p.setPosition(pos.x, pos.y, pos.z);
+    p.connect(this.sfx); p.connect(this.revSend); return p;
+  }
+  _burst(buf, { type = 'lowpass', f = 1000, f2 = null, q = 1, dur = 0.3, vol = 0.5, attack = 0.005, pos = null, rate = 1 }) {
+    const c = this.ctx, t = c.currentTime, s = c.createBufferSource(), flt = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = buf; s.playbackRate.value = rate; flt.type = type; flt.frequency.setValueAtTime(f, t); flt.Q.value = q;
+    if (f2) flt.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+    s.connect(flt); flt.connect(g); g.connect(this._at(pos)); s.start(t, Math.random() * 2); s.stop(t + dur + 0.05);
+  }
+  _tone({ type = 'sine', f = 440, f2 = null, dur = 0.3, vol = 0.2, pos = null, attack = 0.01, delay = 0 }) {
+    const c = this.ctx, t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+    o.connect(g); g.connect(this._at(pos)); o.start(t); o.stop(t + dur + 0.05);
+  }
+  play(name, pos = null, k = 1) {
+    if (!this.ready) return;
+    const W = this.white, P = this.pink, B = this.brown;
+    switch (name) {
+      case 'step': this._burst(k > 1.5 ? P : B, { f: k > 1.5 ? 1800 : 700, q: 0.7, dur: 0.12, vol: 0.18 * Math.min(1.4, k), pos }); break; // k: surface (1 grass, 2 stone, 3 sand)
+      case 'stepWater': this._burst(W, { type: 'bandpass', f: 1200, f2: 500, q: 1, dur: 0.25, vol: 0.2, pos }); break;
+      case 'jump': this._burst(P, { type: 'bandpass', f: 600, f2: 1200, dur: 0.18, vol: 0.12, pos }); break;
+      case 'land': this._burst(B, { f: 500, dur: 0.22, vol: 0.35 * k, pos }); break;
+      case 'splash': this._burst(W, { type: 'bandpass', f: 2200, f2: 400, q: 0.6, dur: 0.7 * k, vol: 0.4 * k, pos }); this._burst(B, { f: 300, dur: 0.4, vol: 0.3 * k, pos }); break;
+      case 'waterCast': this._burst(W, { type: 'bandpass', f: 600, f2: 2400, q: 1.5, dur: 0.6, vol: 0.25, attack: 0.15, pos }); break;
+      case 'waterStream': this._burst(P, { type: 'bandpass', f: 1600, f2: 800, q: 0.8, dur: 0.9, vol: 0.3, attack: 0.05, pos }); break;
+      case 'ice': for (let i = 0; i < 6; i++) this._tone({ type: 'triangle', f: rand(1800, 4200), f2: rand(900, 1600), dur: 0.25, vol: 0.05, pos, delay: i * 0.04 }); this._burst(W, { type: 'highpass', f: 3500, dur: 0.5, vol: 0.2, pos }); break;
+      case 'shield': this._burst(P, { type: 'bandpass', f: 300, f2: 900, q: 2, dur: 1.2, vol: 0.25, attack: 0.3, pos }); break;
+      case 'fireCast': this._burst(B, { f: 200, f2: 1600, dur: 0.5, vol: 0.5, attack: 0.04, pos }); this._burst(W, { type: 'bandpass', f: 900, f2: 300, dur: 0.6, vol: 0.15, pos }); break;
+      case 'fireBoom': this._burst(B, { f: 900, f2: 60, dur: 1.4, vol: 0.9, pos }); this._burst(W, { f: 3000, f2: 200, dur: 0.8, vol: 0.3, pos }); for (let i = 0; i < 8; i++) this._burst(W, { type: 'highpass', f: 3000, dur: 0.04, vol: 0.12, pos, attack: 0.002 + i * 0.03 }); break;
+      case 'fireWave': this._burst(B, { f: 150, f2: 1200, dur: 1.3, vol: 0.6, attack: 0.2, pos }); break;
+      case 'dash': this._burst(P, { type: 'bandpass', f: 400, f2: 2500, q: 1, dur: 0.35, vol: 0.4, pos }); break;
+      case 'earthRise': this._burst(B, { f: 120, f2: 60, dur: 1.2, vol: 0.9, attack: 0.1, pos }); this._burst(P, { f: 500, dur: 0.8, vol: 0.2, pos }); break;
+      case 'earthHit': this._burst(B, { f: 600, f2: 50, dur: 0.9, vol: 1.0, pos }); this._burst(W, { f: 1500, dur: 0.25, vol: 0.25, pos }); break;
+      case 'airBlast': this._burst(P, { type: 'bandpass', f: 300, f2: 3000, q: 0.7, dur: 0.6, vol: 0.55, attack: 0.03, pos }); break;
+      case 'airJump': this._burst(P, { type: 'bandpass', f: 500, f2: 2000, q: 0.8, dur: 0.4, vol: 0.4, pos }); break;
+      case 'glide': this._burst(P, { type: 'bandpass', f: 800, f2: 500, dur: 0.8, vol: 0.15, attack: 0.2, pos }); break;
+      case 'lightning': this._burst(W, { f: 6000, f2: 300, dur: 0.6, vol: 0.7, pos }); this._burst(B, { f: 200, f2: 40, dur: 1.8, vol: 0.8, pos, attack: 0.05 }); break;
+      case 'hit': this._burst(B, { f: 900, f2: 120, dur: 0.25, vol: 0.5, pos }); break;
+      case 'hurt': this._tone({ type: 'sawtooth', f: 180, f2: 90, dur: 0.25, vol: 0.12 }); break;
+      case 'enemy': this._tone({ type: 'sawtooth', f: rand(70, 90), f2: 40, dur: 1.2, vol: 0.2, pos }); this._burst(W, { type: 'bandpass', f: 500, q: 6, dur: 1, vol: 0.15, pos, attack: 0.3 }); break;
+      case 'enemyDie': this._tone({ type: 'sine', f: 200, f2: 1600, dur: 0.9, vol: 0.18, pos }); this._burst(W, { type: 'highpass', f: 2000, f2: 8000, dur: 0.9, vol: 0.15, pos }); break;
+      case 'ui': this._tone({ type: 'sine', f: 880, dur: 0.08, vol: 0.06 }); break;
+      case 'uiOpen': this._tone({ type: 'sine', f: 520, f2: 780, dur: 0.15, vol: 0.06 }); break;
+      case 'pickup': [0, 4, 7].forEach((s, i) => this._tone({ type: 'sine', f: 660 * 2 ** (s / 12), dur: 0.35, vol: 0.07, delay: i * 0.06 })); break;
+      case 'quest': [0, 7, 12, 16].forEach((s, i) => this._tone({ type: 'triangle', f: 392 * 2 ** (s / 12), dur: 1.2, vol: 0.09, delay: i * 0.12 })); break;
+      case 'level': [0, 4, 7, 12, 16, 19].forEach((s, i) => this._tone({ type: 'triangle', f: 330 * 2 ** (s / 12), dur: 1.6, vol: 0.08, delay: i * 0.09 })); break;
+      case 'nope': this._tone({ type: 'square', f: 160, dur: 0.12, vol: 0.05 }); break;
+      case 'swimStroke': this._burst(W, { type: 'bandpass', f: 900, f2: 400, q: 1, dur: 0.4, vol: 0.13, pos }); break;
+      case 'thunder': this._burst(B, { f: 300, f2: 30, dur: 4, vol: 0.9, attack: 0.1 }); break;
+    }
+  }
+  // ---------- generative music ----------
+  _musicInit() {
+    // D dorian, slow chord changes; harp-like arpeggios; drums only in combat
+    this.chords = [[50, 57, 62, 65], [48, 55, 60, 64], [53, 60, 65, 69], [55, 62, 67, 70], [45, 52, 57, 60]];
+    this.chordI = 0; this.nextChord = 0; this.nextNote = 1; this.nextBeat = 0; this.beat = 0;
+    this.padBus = this.ctx.createGain(); this.padBus.gain.value = 0.5;
+    const lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400; this.padBus.connect(lp); lp.connect(this.music); lp.connect(this.revSend);
+  }
+  _mtof(m) { return 440 * 2 ** ((m - 69) / 12); }
+  _pad(notes, dur) {
+    const c = this.ctx, t = c.currentTime;
+    for (const n of notes) for (const det of [-6, 6]) {
+      const o = c.createOscillator(), g = c.createGain(); o.type = 'sawtooth'; o.frequency.value = this._mtof(n); o.detune.value = det;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.018, t + dur * 0.35); g.gain.linearRampToValueAtTime(0, t + dur);
+      o.connect(g); g.connect(this.padBus); o.start(t); o.stop(t + dur + 0.1);
+    }
+  }
+  _pluck(m, vol = 0.06) {
+    const c = this.ctx, t = c.currentTime, o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain();
+    o.type = 'triangle'; o.frequency.value = this._mtof(m); o2.type = 'sine'; o2.frequency.value = this._mtof(m + 12);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0005, t + 2.2);
+    o.connect(g); o2.connect(g); g.connect(this.music); g.connect(this.revSend); o.start(t); o2.start(t); o.stop(t + 2.3); o2.stop(t + 2.3);
+  }
+  _drum(kind) {
+    if (kind === 'kick') this._tone({ type: 'sine', f: 120, f2: 40, dur: 0.35, vol: 0.35 * this.combat });
+    else this._burst(this.white, { type: 'bandpass', f: 1800, q: 0.8, dur: 0.12, vol: 0.12 * this.combat });
+  }
+  _musicTick(dt, env) {
+    if (this.vol.music <= 0) return;
+    this.nextChord -= dt; this.nextNote -= dt; this.nextBeat -= dt;
+    const spd = this.combat > 0.3 ? 0.5 : 1;
+    if (this.nextChord <= 0) { this.chordI = (this.chordI + 1 + ((Math.random() * 2) | 0)) % this.chords.length; this.nextChord = 9 * spd; this._pad(this.chords[this.chordI], 10 * spd); }
+    if (this.nextNote <= 0) {
+      const ch = this.chords[this.chordI];
+      this._pluck(pick(ch) + (Math.random() < 0.5 ? 12 : 24), env.day > 0.3 ? 0.045 : 0.03);
+      this.nextNote = (this.combat > 0.3 ? rand(0.18, 0.35) : rand(0.6, 2.4));
+    }
+    if (this.combat > 0.05 && this.nextBeat <= 0) { this.beat++; this._drum(this.beat % 2 ? 'snare' : 'kick'); this.nextBeat = 0.32; }
+  }
+}

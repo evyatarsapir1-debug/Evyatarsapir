@@ -1,0 +1,60 @@
+// WebGL renderer + post-processing chain: HDR scene -> bloom (glowing fire, sparks, lightning) -> ACES filmic tone
+// mapping -> anti-aliasing. Quality presets scale resolution, shadows, grass density and effects.
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
+
+export const QUALITY = {
+  low:    { pixelRatio: 0.75, bloom: false, aa: 'fxaa', grass: 0.35, trees: 0.5, viewDist: 0.6 },
+  medium: { pixelRatio: 1.0, bloom: true, aa: 'fxaa', grass: 0.7, trees: 0.8, viewDist: 0.85 },
+  high:   { pixelRatio: 1.5, bloom: true, aa: 'fxaa', grass: 1.0, trees: 1.0, viewDist: 1 },
+};
+// a gentle colour grade + vignette (cinematic look)
+const GradeShader = {
+  uniforms: { tDiffuse: { value: null }, uVig: { value: 0.32 }, uSat: { value: 1.08 }, uHurt: { value: 0 }, uFlash: { value: 0 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uVig, uSat, uHurt, uFlash; varying vec2 vUv;
+    void main(){ vec4 c = texture2D(tDiffuse, vUv); float l = dot(c.rgb, vec3(0.299,0.587,0.114)); c.rgb = mix(vec3(l), c.rgb, uSat);
+      c.rgb = mix(c.rgb, c.rgb * vec3(1.03, 1.0, 0.96), 0.5);
+      vec2 d = vUv - 0.5; float v = 1.0 - dot(d, d) * uVig * 2.2; c.rgb *= v;
+      c.rgb = mix(c.rgb, vec3(0.6, 0.05, 0.03), uHurt * smoothstep(0.15, 0.7, length(d)));
+      c.rgb += uFlash * vec3(0.8, 0.85, 1.0);
+      gl_FragColor = c; }`,
+};
+
+export function createRenderer(canvas, quality) {
+  const Q = QUALITY[quality] || QUALITY.medium;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, Q.pixelRatio));
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.55;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  return renderer;
+}
+
+export class Post {
+  constructor(renderer, scene, camera, quality) {
+    this.renderer = renderer; this.Q = QUALITY[quality] || QUALITY.medium;
+    const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+    const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: quality === 'high' ? 4 : 0 });
+    this.composer = new EffectComposer(renderer, rt);
+    this.render = new RenderPass(scene, camera); this.composer.addPass(this.render);
+    if (this.Q.bloom) { this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.35, 0.55, 0.92); this.composer.addPass(this.bloom); }
+    this.composer.addPass(new OutputPass());
+    this.grade = new ShaderPass(GradeShader); this.composer.addPass(this.grade);
+    if (this.Q.aa === 'fxaa' && quality !== 'high') { this.fxaa = new ShaderPass(FXAAShader); this._fx(size); this.composer.addPass(this.fxaa); }
+    addEventListener('resize', () => this.resize());
+  }
+  _fx(size) { if (this.fxaa) this.fxaa.material.uniforms.resolution.value.set(1 / size.x, 1 / size.y); }
+  resize() {
+    const r = this.renderer; r.setSize(innerWidth, innerHeight); this.composer.setSize(innerWidth, innerHeight);
+    this._fx(r.getDrawingBufferSize(new THREE.Vector2()));
+  }
+  setCamera(cam) { this.render.camera = cam; }
+  draw() { this.composer.render(); }
+}

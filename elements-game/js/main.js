@@ -1,0 +1,456 @@
+// ELEMENTS - main: boots the engine and the world, runs the title screen, the character creator and the game loop,
+// and connects the systems (player, people, spells, quests, story events, interface, sound, saving).
+import * as THREE from 'three';
+import { createRenderer, Post } from './render/renderer.js';
+import { Textures } from './render/textures.js';
+import { SkySystem } from './render/sky.js';
+import { Terrain } from './world/terrain.js';
+import { Water } from './world/water.js';
+import { Vegetation } from './world/vegetation.js';
+import { Village, ELEMENT_COLORS } from './world/village.js';
+import { Collision } from './world/collision.js';
+import * as layout from './world/layout.js';
+import { Input } from './core/input.js';
+import { Audio } from './core/audio.js';
+import { CameraRig } from './core/camera.js';
+import { Humans, HEADS, BODIES } from './actors/humans.js';
+import { Player } from './actors/player.js';
+import { NPC, Companion } from './actors/npc.js';
+import { Hollow } from './actors/hollow.js';
+import { Particles } from './elements/particles.js';
+import { Magic } from './elements/magic.js';
+import { Progress } from './elements/progress.js';
+import { ELEMENTS, ORDER, ABILITIES } from './elements/defs.js';
+import { Quests, Inventory } from './game/quests.js';
+import { CAST, DIALOGUES, QUESTS, routineFor } from './game/story.js';
+import { Voice, Dialogue } from './game/dialogue.js';
+import { Save } from './game/save.js';
+import { HUD, CAPE_COLORS } from './ui/hud.js';
+import { setupTouch } from './ui/touch.js';
+import { clamp, rand, pick, damp } from './core/util.js';
+
+const $ = (s) => document.querySelector(s);
+const PL = layout.PLACES;
+
+class Game {
+  constructor() {
+    window.__game = this; this.layout = layout;
+    this.settings = this._loadSettings();
+    this.state = { phase: 'loading', hero: { name: 'Arin', gender: 'male', head: HEADS.male[0], body: BODIES.male[0][0], bodyName: BODIES.male[0][1], cape: CAPE_COLORS[0], height: 1.78 }, flags: {}, affinity: 0, day: 1 };
+    this.enemies = []; this.enemyProj = []; this.npcs = []; this.npcById = {}; this.flash = 0;
+    this.boot().catch((e) => { console.error(e); $('#loadText').textContent = 'שגיאה בטעינה: ' + e.message; });
+  }
+  _loadSettings() {
+    let s = {}; try { s = JSON.parse(localStorage.getItem('elements_settings') || '{}'); } catch {}
+    const touch = matchMedia('(pointer: coarse)').matches;
+    return { quality: s.quality || (touch ? 'low' : 'medium'), vol: s.vol, voice: s.voice ?? true, sens: s.sens ?? 1, invertY: !!s.invertY };
+  }
+  saveSettings() { try { localStorage.setItem('elements_settings', JSON.stringify(this.settings)); } catch {} }
+  async step(p, text) { $('#loadBar').style.width = p + '%'; $('#loadText').textContent = text; await new Promise((r) => setTimeout(r, 16)); }
+  async boot() {
+    const canvas = $('#game'), q = this.settings.quality;
+    await this.step(4, 'מכין את מנוע הגרפיקה…');
+    this.renderer = createRenderer(canvas, q);
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 9000);
+    addEventListener('resize', () => { this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); });
+    this.input = new Input(canvas); this.audio = new Audio(); if (this.settings.vol) Object.assign(this.audio.vol, this.settings.vol);
+    await this.step(10, 'יוצר טקסטורות…');
+    this.textures = new Textures(q); for (const k of ['grass', 'dirt', 'rock', 'sand']) this.textures.get(k);
+    await this.step(22, 'מעצב את עמק סנוויל…');
+    this.terrain = new Terrain(this.scene, this.textures, q);
+    this.collision = new Collision(this.terrain);
+    await this.step(36, 'שמיים, אור ומזג אוויר…');
+    this.sky = new SkySystem(this);
+    await this.step(44, 'אגם מירומיר ומפל הכסף…');
+    this.water = new Water(this);
+    await this.step(52, 'בונה את הכפר ואת מעגל הארבעה…');
+    this.village = new Village(this);
+    await this.step(60, 'מגדל עצים, דשא ופרחים…');
+    this.vegetation = new Vegetation(this);
+    await this.step(70, 'מערכת היסודות…');
+    this.particles = new Particles(this);
+    this.magic = new Magic(this);
+    this.progress = new Progress(this);
+    this.inv = new Inventory(this);
+    this.quests = new Quests(this, QUESTS);
+    this.voice = new Voice(this); this.voice.enabled = this.settings.voice;
+    this.dialogue = new Dialogue(this);
+    this.save = new Save(this);
+    this.cam = new CameraRig(this); this.cam.sens = this.settings.sens; this.cam.invertY = this.settings.invertY;
+    this.post = new Post(this.renderer, this.scene, this.camera, q);
+    await this.step(78, 'טוען אנימציות של בני אדם…');
+    this.humans = new Humans(this);
+    await this.humans.init();
+    await this.step(88, 'מכין את הדמויות…');
+    await Promise.all([this.humans.load(this.state.hero.head), this.humans.load(this.state.hero.body)]);
+    this._moonpetals(); this._marker(); this._birds();
+    this.hud = new HUD(this);
+    setupTouch(this);
+    await this.step(96, 'מחמם את המעיינות…');
+    // warm up shaders
+    this.cam.setOrbit(new THREE.Vector3(PL.lake.x - 40, 8, PL.lake.z - 10), 80, 30);
+    this.sky.time = 17.6; this.sky.update(0.016, this.camera.position); this.water.update(0.016);
+    this.renderer.compile(this.scene, this.camera);
+    await this.step(100, '');
+    $('#loading').classList.remove('show');
+    this._title();
+    this.last = performance.now();
+    this.renderer.setAnimationLoop(() => this.frame());
+    this._keys();
+  }
+  // ---------------- title & creator ----------------
+  _title() {
+    this.state.phase = 'title'; $('#title').classList.add('show');
+    this.cam.setOrbit(new THREE.Vector3(PL.lake.x - 30, 6, PL.lake.z - 20), 95, 26);
+    $('#btnContinue').disabled = !this.save.exists();
+    $('#btnContinue').onclick = () => { this.audio.start(); this.continueGame(); };
+    $('#btnNew').onclick = () => { this.audio.start(); this.audio.play('uiOpen'); this._creator(); };
+    $('#btnSettings').onclick = () => { this.audio.start(); this.openMenu('settings'); };
+    $('#btnCredits').onclick = () => $('#credits').classList.add('show');
+  }
+  async _creator() {
+    $('#title').classList.remove('show'); $('#creator').classList.add('show'); this.state.phase = 'creator';
+    const H = this.state.hero, C = PL.circle, spot = new THREE.Vector3(C.x + 2, C.h + 0.8, C.z + 3);
+    this.sky.time = 17.2; this.sky.envTimer = 0; this.sky.setWeather('clear'); this.sky.cur.cover = 0.25; this.sky.weatherTimer = 9999;
+    this.cam.setOrbit(spot.clone().setY(spot.y + 1.0), 3.4, 0.25); this.cam.orbit.a = 0.4;
+    this.input.dragLook = false;
+    const cv = $('#game'); let drag = false;
+    cv.onpointerdown = () => { drag = true; this.input.dragLook = true; }; addEventListener('pointerup', () => { drag = false; this.input.dragLook = false; });
+    let hi = 0, bi = 0, el = 'water';
+    const rebuild = async () => {
+      const heads = HEADS[H.gender], bodies = BODIES[H.gender];
+      H.head = heads[hi % heads.length]; H.body = bodies[bi % bodies.length][0]; H.bodyName = bodies[bi % bodies.length][1];
+      $('#crHead').textContent = `${(hi % heads.length) + 1} / ${heads.length}`; $('#crBody').textContent = H.bodyName;
+      const token = (this._crTok = (this._crTok || 0) + 1);
+      const ch = await this.humans.make(H.head, H.body, { cape: H.cape, height: H.height });
+      if (token !== this._crTok) return;
+      if (this.preview) this.preview.removeFrom(this.scene);
+      this.preview = ch; ch.addTo(this.scene); ch.root.position.copy(spot); ch.root.rotation.y = 0.2; ch.footIK = false;
+    };
+    $('#crGender').querySelectorAll('button').forEach((b) => b.onclick = () => { $('#crGender').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); H.gender = b.dataset.v; hi = bi = 0; H.height = H.gender === 'male' ? 1.78 : 1.68; $('#crHeight').value = Math.round(H.height * 100); $('#crHeightV').textContent = $('#crHeight').value + ' ס״מ'; if (!$('#crName').dataset.touched) $('#crName').value = H.gender === 'male' ? 'Arin' : 'Lyra'; rebuild(); this.audio.play('ui'); });
+    document.querySelectorAll('#creator .arr').forEach((b) => b.onclick = () => { const d = +b.dataset.d; if (b.dataset.k === 'head') hi = (hi + d + 100) % HEADS[H.gender].length; else bi = (bi + d + 100) % BODIES[H.gender].length; rebuild(); this.audio.play('ui'); });
+    $('#crName').oninput = () => { $('#crName').dataset.touched = 1; };
+    $('#crHeight').oninput = () => { H.height = $('#crHeight').value / 100; $('#crHeightV').textContent = $('#crHeight').value + ' ס״מ'; clearTimeout(this._hT); this._hT = setTimeout(rebuild, 250); };
+    const sw = $('#crCape'); sw.innerHTML = '';
+    for (const c of CAPE_COLORS) { const b = document.createElement('button'); b.style.background = '#' + c.toString(16).padStart(6, '0'); if (c === H.cape) b.className = 'on'; b.onclick = () => { H.cape = c; sw.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); this.preview?.cape?.setColor(c); this.audio.play('ui'); }; sw.appendChild(b); }
+    const ce = $('#crEl'); ce.innerHTML = '';
+    for (const e of ORDER) { const E = ELEMENTS[e], b = document.createElement('button'); b.style.setProperty('--c', E.color); b.innerHTML = `<span class="g">${E.glyph}</span>${E.he}`; b.onclick = () => { el = e; ce.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); $('#crElDesc').innerHTML = `<b style="color:${E.color}">${E.he} · ${E.en}</b><br>${E.style}<br>יתרון: ${E.perk}`; this._previewElement(e); this.audio.play('ui'); }; ce.appendChild(b); if (e === el) b.click(); }
+    $('#crStart').onclick = () => { H.name = ($('#crName').value || 'Arin').trim().slice(0, 16); cv.onpointerdown = null; this.newGame(el); };
+    $('#crBack').onclick = () => { $('#creator').classList.remove('show'); if (this.preview) { this.preview.removeFrom(this.scene); this.preview = null; } this._title(); };
+    await rebuild();
+  }
+  _previewElement(e) {
+    if (!this.preview) return; const ch = this.preview, caster = { pos: ch.root.position, yaw: ch.root.rotation.y, char: ch, team: 'preview', power: 1, cds: {}, aim: () => { const f = new THREE.Vector3(Math.sin(ch.root.rotation.y), 0, Math.cos(ch.root.rotation.y)); const from = ch.root.position.clone().setY(ch.root.position.y + 1.3); return { from, dir: f, point: from.clone().addScaledVector(f, 12), target: null }; } };
+    const id = { water: 'water_shield', fire: 'heat_shield', earth: 'stone_armor', air: 'wind_shield' }[e];
+    this.magic.cast(caster, id);
+  }
+  // ---------------- starting / continuing ----------------
+  async newGame(el) {
+    this.save.clear();
+    this.progress.reset(el); this.state.flags = {}; this.state.affinity = 0;
+    $('#creator').classList.remove('show');
+    await this._enterWorld();
+    const s = layout.SPAWN; this.player.place(s.x, s.z, s.yaw); this.cam.yaw = s.yaw + Math.PI; this.cam.pitch = 0.15;
+    this.sky.time = 8.5; this.sky.setWeather('clear'); this.sky.cur = { ...this.sky.cur, cover: 0.3, rain: 0, fog: 0.00055 }; this.sky.envTimer = 0;
+    this.quests.start('main1');
+    this.hud.banner(`${this.state.hero.name}`, 'Lumenreach · Sennvale — Chapter One', 5);
+    setTimeout(() => this.hud.toast('WASD לתנועה · עכבר להסתכל · E לדבר · Esc לתפריט', 7), 1500);
+    this.save.write();
+  }
+  async continueGame() {
+    const S = this.save.read(); if (!S) return this._creator();
+    $('#title').classList.remove('show');
+    Object.assign(this.state, S.state); this.state.phase = 'loading';
+    this.progress.fromJSON(S.progress); this.inv.items = S.inv || {};
+    await this._enterWorld();
+    this.quests.fromJSON(S.quests);
+    this.player.place(S.pos[0], S.pos[2], S.pos[3]); this.player.pos.y = Math.max(this.player.pos.y, S.pos[1]); this.player.hp = S.hp || 100;
+    this.cam.yaw = S.pos[3] + Math.PI;
+    this.sky.time = S.time ?? 9; this.sky.setWeather(S.weather || 'clear'); this.sky.envTimer = 0;
+    for (const [k, lit] of Object.entries(S.monoliths || {})) if (lit) this.lightMonolith(k, true);
+    if (S.heart) this._heartGlow();
+    if (this.state.flags.rheaMet) { if (S.companion?.inParty) { this.companion.join(); this.companion.teleportNear(); } }
+    this.bringIvo(S.ivo || 'village');
+    for (const f of this.petals) if (this.state.flags['petal' + f.i]) { f.taken = true; this.scene.remove(f.g); }
+    this.hud.questUpdate(); this.hud.elementChanged();
+    this.hud.banner('ברוכים השבים', `${this.state.hero.name} · ${ELEMENTS[this.progress.active].en}`, 3);
+  }
+  async _enterWorld() {
+    $('#loading').classList.add('show'); await this.step(30, 'מכין את הגיבור/ה…');
+    const H = this.state.hero;
+    if (this.preview) { this.preview.removeFrom(this.scene); this.preview = null; }
+    const ch = await this.humans.make(H.head, H.body, { cape: H.cape, height: H.height, footIK: true });
+    ch.addTo(this.scene);
+    this.player = new Player(this, ch);
+    await this.step(60, 'אנשי לומנריץ׳ מתעוררים…');
+    await this._spawnCast();
+    await this.step(100, '');
+    $('#loading').classList.remove('show'); this.hud.show(true); document.body.classList.add('playing');
+    this.state.phase = 'playing'; this.input.wantLock = true; this.input.requestLock();
+    this.cam.mode = 'follow'; this.cam.orbit = null; this.sky.weatherTimer = rand(200, 400);
+    this.hud.elementChanged(); this.hud.questUpdate();
+  }
+  async _spawnCast() {
+    const R = routineFor(this), V = PL.village;
+    // the main characters first, villagers afterwards (in the background)
+    const make = async (o) => {
+      const ch = await this.humans.make(o.head, o.body, { cape: o.cape, capeLen: o.capeLen, height: o.height || (o.head.includes('Female') ? rand(1.6, 1.72) : rand(1.72, 1.88)) });
+      ch.addTo(this.scene);
+      const npc = o.companion ? new Companion(this, ch, o) : new NPC(this, ch, { ...o, routine: o.villager ? R : [], home: o.villager ? this.village.houses[this.npcs.length % this.village.houses.length].door : null });
+      this.npcs.push(npc); this.npcById[o.id] = npc; if (o.companion) this.companion = npc;
+      return npc;
+    };
+    for (const o of CAST.filter((c) => !c.villager)) await make(o);
+    CAST.filter((c) => c.villager).reduce((p, o) => p.then(() => make(o)), Promise.resolve()).catch((e) => console.warn('villager', e));
+  }
+  // ---------------- systems API used by the modules ----------------
+  hittables(team) {
+    if (team === 'enemy') return [this.player, this.companion?.inParty ? this.companion : null].filter(Boolean);
+    const L = this.enemies.filter((e) => e.alive);
+    if (team === 'player') { for (const t of this.village.targets) { t.hit ||= (d, el, dir, k, src) => this._targetHit(t, el, dir, src); t.radius = 0.75; L.push(t); } L.push(...this._monolithTargets()); }
+    return L;
+  }
+  _monolithTargets() {
+    return this._monoT ||= Object.values(this.village.monoliths).map((m) => ({ pos: m.pos.clone().setY(m.pos.y - 2.5), center: m.pos.clone().setY(m.pos.y - 2.5), radius: 1.6, isMonolith: true, hit: (d, el, dir, k, src) => { if (src?.isPlayer && !m.lit && this.progress.el[el]?.learned && el === m.el) { this.lightMonolith(m.el); this.quests.event('light', { el }); } } }));
+  }
+  _targetHit(t, el, dir, src) {
+    t.wobV += 9 * (Math.random() < 0.5 ? 1 : -1); t.ringMat.emissive?.setHex?.(0xff5020);
+    if (!src?.isPlayer) return;
+    t.hits++; this.audio.play('hit', t.pos);
+    this.quests.event('hits', { el });
+    this.progress.addXP(this.progress.active, 3);
+    if (this.trialOn) { this.trialHits.add(t); const s = this.quests.state.bram_trial; if (s) { s.n = this.trialHits.size; if (s.n >= 8) this.quests.advance('bram_trial'); } }
+  }
+  enemyBolt(from, dir, dmg, owner) {
+    const self = this, core = new THREE.Mesh(this.magic.sphere, new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 0.8, 3.5) })); core.scale.setScalar(0.22); this.scene.add(core);
+    const b = { pos: from.clone(), vel: dir.clone().multiplyScalar(15), t: 0, mesh: core, alive: true };
+    this.enemyProj.push(b);
+    b.update = (dt) => {
+      b.t += dt; b.pos.addScaledVector(b.vel, dt); core.position.copy(b.pos);
+      this.particles.emit({ pos: b.pos, count: 2, spread: 0.08, life: [0.2, 0.4], size: [0.35, 0.05], color: 0xb070ff, intensity: 2.5, alpha: [1, 0], sprite: 'glow', add: true, exact: true });
+      let hit = null; for (const t of this.hittables('enemy')) if (t.center.distanceTo(b.pos) < 0.7) hit = t;
+      if (hit || b.t > 3 || b.pos.y < this.terrain.heightAt(b.pos.x, b.pos.z) || this.magic._solidAt(b.pos, null)) {
+        if (hit) hit.hurt(dmg, 'shadow', b.vel.clone().setY(0).normalize());
+        this.particles.emit({ pos: b.pos, count: 16, spread: 0.2, radial: 3, life: [0.3, 0.6], size: [0.4, 0.05], color: 0xb070ff, intensity: 2, alpha: [1, 0], sprite: 'glow', add: true, drag: 3 });
+        b.alive = false;
+      }
+      if (!b.alive) this.scene.remove(core);
+      return b.alive;
+    };
+  }
+  enemyProjectilesNear(p, r, destroy) { for (const b of this.enemyProj) if (b.alive && b.pos.distanceTo(p) < r) { if (destroy) { b.alive = false; this.scene.remove(b.mesh); this.particles.emit({ pos: b.pos, count: 10, spread: 0.2, radial: 2, life: [0.3, 0.5], size: [0.3, 0.05], color: 0xffffff, alpha: [0.8, 0], sprite: 'streak', exact: true }); } } }
+  spawnHollows(center, n, tag, stalkers = 0) {
+    for (let i = 0; i < n + stalkers; i++) {
+      const a = (i / (n + stalkers)) * Math.PI * 2, p = new THREE.Vector3(center.x + Math.cos(a) * rand(4, 9), 0, center.z + Math.sin(a) * rand(4, 9));
+      const h = new Hollow(this, i < stalkers ? 'stalker' : 'wisp', p); h.tag = tag; this.enemies.push(h);
+      this.particles.emit({ pos: p.clone().setY(this.terrain.heightAt(p.x, p.z) + 1.5), count: 30, spread: 0.5, radial: 2, life: [0.6, 1.2], size: [1, 2.5], color: 0x1a1024, alpha: [0.8, 0], sprite: 'smoke', drag: 2 });
+    }
+    this.audio.play('enemy', center);
+  }
+  spawnShrineHollows() { if (this.enemies.some((e) => e.tag === 'shrine' && e.alive)) return; const s = this.quests.state.main1; const left = 4 - (s?.n || 0); if (left <= 0) return; this.spawnHollows(new THREE.Vector3(PL.shrine.x, 0, PL.shrine.z), Math.max(0, left - 1), 'shrine', left >= 1 ? 1 : 0); this.hud.toast('⚠ חלולים מגיחים מהצללים!'); }
+  onEnemyKilled(e) { this.quests.event('kill', { tag: e.tag }); this.player.combatT = 0; }
+  healAround(c, r, n) { for (const t of [this.player, this.companion]) if (t && t.pos.distanceTo(c.pos) < r) { t.hp = Math.min(t.maxHp, t.hp + n); } this.hud.toast(`✚ ריפוי +${n}`); }
+  flag(k, v) { if (v === undefined) return this.state.flags[k]; this.state.flags[k] = v; }
+  affinity(n) { this.state.affinity = (this.state.affinity || 0) + n; }
+  reflectionHide() { const L = [this.vegetation.grass, ...this.particles.points, this.sky.rainPts]; const out = []; for (const o of L) if (o.visible) { o.visible = false; out.push(o); } return out; }
+  lookAtForPlayer() { let best = null, bd = 4; for (const n of this.npcs) { if (n.hidden) continue; const d = n.pos.distanceTo(this.player.pos); if (d < bd) { bd = d; best = n; } } return best ? best.char.headPos : null; }
+  setFP(on) { this.cam.setFP(on); this.player.char.visible = !on; }
+  // ---------------- story events ----------------
+  talkTo(id, dlg, after) {
+    const npc = this.npcById[id]; if (!npc) return;
+    const go = () => this.dialogue.run({ ...DIALOGUES[dlg], onEnd: () => after?.() }, { [id]: npc, rhea: this.companion, ivo: this.npcById.ivo });
+    if (this.dialogue.active) { const w = setInterval(() => { if (!this.dialogue.active) { clearInterval(w); go(); } }, 300); } else go();
+  }
+  bringIvo(where) {
+    const ivo = this.npcById.ivo; if (!ivo) return; this.ivoAt = where;
+    const p = where === 'circle' ? this.village.spots.circleMentor : new THREE.Vector3(PL.village.x - 4, 0, PL.village.z - 19.5);
+    ivo.pos.set(p.x, this.collision.groundAt(p.x, p.z, 1e9), p.z); ivo.o.yaw = where === 'circle' ? Math.atan2(this.player.pos.x - p.x, this.player.pos.z - p.z) : 0; ivo.faceYaw = ivo.yaw = ivo.o.yaw; ivo.char.cape?.reset();
+  }
+  lightMonolith(el, silent = false) {
+    const m = this.village.monoliths[el]; if (m.lit) return; m.lit = true; m.runeMat.emissiveIntensity = 3;
+    if (!silent) { this.audio.play('level', m.pos); this.magic.shake(0.3, m.pos); this.hud.banner(`המונולית של ה${ELEMENTS[el].he} התעורר`, `The ${ELEMENTS[el].en} monolith awakens`); }
+    const l = new THREE.PointLight(ELEMENT_COLORS[el], 6, 14, 2); l.position.copy(m.pos).setY(m.pos.y + 0.6); this.scene.add(l);
+    m.effect = () => {
+      const P = this.particles, p = m.pos.clone().setY(m.pos.y - 0.2);
+      if (el === 'fire') P.emit({ pos: p, count: 3, radius: 0.5, spread: 0.1, vel: new THREE.Vector3(0, 2.2, 0), life: [0.4, 0.8], size: [0.9, 0.2], color: 0xffd080, color1: 0xc0300a, intensity: 3, alpha: [1, 0], sprite: 'flame', add: true, gravity: -2, exact: true });
+      else if (el === 'water') P.emit({ pos: p.clone().setY(p.y + 0.8), count: 2, radius: 0.6, spread: 0.1, life: [0.8, 1.4], size: [0.1, 0.04], color: 0xcfeaff, alpha: [0.9, 0], sprite: 'drop', swirl: 4, swirlC: p, vel: new THREE.Vector3(0, 0.6, 0), exact: true });
+      else if (el === 'earth') P.emit({ pos: p.clone().setY(p.y + 0.6), count: 1, radius: 0.7, life: [1.2, 2], size: [0.12, 0.12], color: 0x8a7a62, alpha: [1, 1], sprite: 'chip', swirl: 2.5, swirlC: p, vel: new THREE.Vector3(0, 0.4, 0), exact: true });
+      else P.emit({ pos: p.clone().setY(p.y + 0.4), count: 2, radius: 0.8, life: [0.6, 1.1], size: [0.08, 0.6], color: 0xffffff, alpha: [0.5, 0], sprite: 'streak', swirl: 8, swirlC: p, vel: new THREE.Vector3(0, 1.5, 0), exact: true });
+    };
+    if (el === 'water') { const orb = new THREE.Mesh(new THREE.SphereGeometry(0.5, 32, 24), this.magic.mat.water); orb.position.copy(m.pos).setY(m.pos.y + 0.5); this.scene.add(orb); m.orb = orb; }
+  }
+  ritual() {
+    const e = this.progress.start, P = this.progress, E = P.el[e];
+    if (E.lvl < 2) P.addXP(e, Math.max(0, 1 + (60 * Math.pow(1, 1.55)) - E.xp));
+    const second = Object.entries(ABILITIES).find(([id, A]) => A.el === e && A.lvl === 2 && A.kind !== 'passive');
+    if (second && !P.has(second[0])) { if (E.points < 1) E.points = 1; P.learn(second[0]); }
+    if (e === 'air' && !P.has('glide')) P.known.glide = 1;
+    this.hud.elementChanged();
+    setTimeout(() => this.hud.banner('למדת יכולת חדשה', second ? `${second[1].he} · ${second[1].en} — מוכנה בחריץ Q` : ''), 1200);
+  }
+  heartVision() {
+    this.flash = 1.2; this.audio.play('lightning'); this.audio.play('level');
+    this.dialogue.run({ ...DIALOGUES.vision, onEnd: () => this._chooseElement() }, { rhea: this.companion });
+  }
+  _chooseElement() {
+    const box = $('#choose'), els = $('#chooseEls'); els.innerHTML = ''; box.classList.add('show'); this.uiBlocking = true; this.input.releaseLock();
+    for (const e of ORDER.filter((x) => !this.progress.el[x].learned)) {
+      const E = ELEMENTS[e], b = document.createElement('button'); b.style.setProperty('--c', E.color);
+      b.innerHTML = `<span class="g">${E.glyph}</span>${E.he}<span class="d">${E.style}</span>`;
+      b.onclick = () => { box.classList.remove('show'); this.uiBlocking = false; this.progress.learnElement(e); this.flag('second', e); this._heartGlow(); this.hud.elementChanged(); this.input.requestLock(); this.hud.toast('החלף/י יסוד עם 1-4 או Tab'); this.save.auto(); };
+      els.appendChild(b);
+    }
+  }
+  _heartGlow() { this.state.flags.heartLit = 1; const m = this.village.heartMat; m.emissive.setHex(0xffd27a); m.emissiveIntensity = 2.5; m.color.setHex(0xfff2d0); if (!this._heartL) { this._heartL = new THREE.PointLight(0xffd27a, 8, 16, 2); this._heartL.position.copy(this.village.heart.position); this.scene.add(this._heartL); } }
+  startTrial() { delete this.quests.state.bram_trial; this.trialOn = true; this.trialHits = new Set(); this.quests.start('bram_trial'); }
+  // talking to someone: which conversation depends on the story
+  _talk(npc) {
+    const Q = this.quests, id = npc.id;
+    if (id === 'ivo') {
+      if (Q.is('main1', 0)) return this.talkTo('ivo', 'ivo_intro', () => Q.advance('main1'));
+      if (Q.is('main1', 7)) return this.talkTo('ivo', 'ivo_return', () => Q.advance('main1'));
+      return npc.say(pick([["Trust the amulet, {name}.", 'סמוך/סמכי על הקמע, {name}.'], ['The Wellsprings will not wait forever.', 'המעיינות לא יחכו לנצח.'], ['Train well. The Circle teaches those who listen.', 'התאמן/י היטב. המעגל מלמד את מי שמקשיב.']]));
+    }
+    if (id === 'rhea') { if (!this.flag('rheaMet')) return npc.say(["You must be the one the Keeper sent. Come to the plaza!", 'את/ה בטח זה/זו שהשומר שלח. בוא/י לרחבה!']); return this.talkTo('rhea', 'rhea_chat'); }
+    if (id === 'mira') { if (Q.is('mira_herbs', 1)) return this.talkTo('mira', 'mira_done', () => Q.advance('mira_herbs')); if (!Q.started('mira_herbs')) return this.talkTo('mira', 'mira_offer'); return this.talkTo('mira', 'mira_idle'); }
+    if (id === 'bram') return this.talkTo('bram', Q.done('bram_trial') || Q.started('bram_trial') ? 'bram_idle' : 'bram_offer');
+    if (id === 'tobin') return this.talkTo('tobin', 'tobin_talk');
+    npc.say(pick(npc.o.greet || [['Hello.', 'שלום.']]));
+  }
+  // ---------------- world bits ----------------
+  _moonpetals() {
+    const G = PL.grove, r = mulberry(7); this.petals = [];
+    const stemM = new THREE.MeshStandardMaterial({ color: 0x3a6a2a, roughness: 0.8 }), petM = new THREE.MeshStandardMaterial({ color: 0xe8f0ff, emissive: 0x9fb8ff, emissiveIntensity: 0.6, roughness: 0.4, side: THREE.DoubleSide });
+    for (let i = 0; i < 9; i++) {
+      const a = r() * Math.PI * 2, d = 8 + r() * 30, x = G.x + Math.cos(a) * d, z = G.z + Math.sin(a) * d, y = this.terrain.heightAt(x, z);
+      const g = new THREE.Group(); const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.02, 0.5, 5), stemM); stem.position.y = 0.25; g.add(stem);
+      for (let k = 0; k < 6; k++) { const p = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 5), petM); p.scale.set(1, 0.25, 0.5); const pa = (k / 6) * Math.PI * 2; p.position.set(Math.cos(pa) * 0.08, 0.52, Math.sin(pa) * 0.08); p.rotation.y = -pa; p.rotation.z = 0.4; g.add(p); }
+      g.position.set(x, y, z); this.scene.add(g); this.petals.push({ g, pos: new THREE.Vector3(x, y + 0.5, z), taken: false, i });
+    }
+  }
+  _marker() {
+    const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.35, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.9, 0.9), transparent: true, opacity: 0.85, depthTest: false }));
+    m.scale.set(0.8, 1.4, 0.8); m.renderOrder = 20; this.scene.add(m); this.markerMesh = m;
+  }
+  _birds() {
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.25, -0.6, 0, -0.1, 0, 0, -0.15, 0, 0, 0.25, 0.6, 0, -0.1, 0, 0, -0.15], 3)); geo.computeVertexNormals();
+    const mat = new THREE.MeshBasicMaterial({ color: 0x1a1a1e, side: THREE.DoubleSide }); this.birds = [];
+    for (let i = 0; i < 14; i++) { const b = new THREE.Mesh(geo.clone(), mat); b.scale.setScalar(rand(0.8, 1.2)); this.scene.add(b); this.birds.push({ m: b, a: rand(0, 6.28), r: rand(30, 70), h: rand(35, 60), s: rand(0.15, 0.25), ph: rand(0, 6) }); }
+  }
+  _ambient(dt) {
+    const sky = this.sky, p = this.player?.pos || this.camera.position;
+    // birds circle over the lake by day
+    for (const b of this.birds) {
+      b.a += b.s * dt; b.ph += dt * 9; const x = PL.lake.x + Math.cos(b.a) * b.r, z = PL.lake.z + Math.sin(b.a) * b.r;
+      b.m.position.set(x, b.h + Math.sin(b.a * 3) * 3, z); b.m.rotation.set(0, -b.a, 0); b.m.visible = sky.dayFactor > 0.3 && sky.cur.rain < 0.5;
+      const pos = b.m.geometry.attributes.position, f = Math.sin(b.ph) * 0.35; pos.setY(1, f); pos.setY(4, f); pos.needsUpdate = true;
+    }
+    // fireflies at night near grass
+    if (sky.isNight && sky.cur.rain < 0.3 && Math.random() < 0.5) {
+      const a = Math.random() * 6.28, d = rand(3, 25), x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d, y = this.terrain.heightAt(x, z);
+      if (y > 1.5) this.particles.emit({ pos: new THREE.Vector3(x, y + rand(0.4, 1.8), z), count: 1, life: [2, 4], size: [0.09, 0.09], color: 0xd8ff70, intensity: 3, alpha: [1, 0], sprite: 'glow', add: true, velSpread: 0.3, drag: 0.5, exact: true });
+    }
+    // mist and spray at the bottom of the waterfall
+    if (this.water.fallBase.distanceTo(p) < 160) {
+      this.particles.emit({ pos: this.water.fallBase, count: 3, spread: 3, vel: new THREE.Vector3(0, 1.5, 1.5), velSpread: 1.5, life: [1.5, 3], size: [2, 6], color: 0xeef6ff, alpha: [0.35, 0], sprite: 'smoke', drag: 0.8, gravity: -0.3 });
+      this.particles.emit({ pos: this.water.fallBase.clone().setY(1.5), count: 4, spread: 3, vel: new THREE.Vector3(0, 4, 2), velSpread: 2.5, life: [0.6, 1.2], size: [0.1, 0.05], color: 0xf0f8ff, alpha: [0.8, 0], sprite: 'drop', gravity: 9 });
+      if (Math.random() < 0.3) this.water.ripple(this.water.fallBase.x + rand(-4, 4), this.water.fallBase.z + rand(0, 4), 0.8);
+    }
+    // chimney smoke
+    if (this.village.smokes && Math.random() < 0.5) { const s = pick(this.village.smokes); if (s.distanceTo(p) < 200) this.particles.emit({ pos: s, count: 1, spread: 0.2, vel: new THREE.Vector3(0.3, 1.2, 0.1), life: [3, 6], size: [0.6, 3], color: 0x9a9690, alpha: [0.35, 0], sprite: 'smoke', drag: 0.4 }); }
+    // lit monoliths
+    for (const m of Object.values(this.village.monoliths)) if (m.lit && m.effect && m.pos.distanceTo(p) < 120) { m.effect(); if (m.orb) { m.orb.position.y = m.pos.y + 0.6 + Math.sin(performance.now() * 0.002) * 0.15; m.orb.rotation.y += dt; } }
+    // night wisps (random encounter) after the first fight
+    this._wispT = (this._wispT ?? 90) - dt;
+    if (this._wispT < 0 && this.quests.done('main1') && sky.isNight) { this._wispT = rand(120, 240); const a = Math.random() * 6.28, c = new THREE.Vector3(p.x + Math.cos(a) * 45, 0, p.z + Math.sin(a) * 45); if (this.terrain.waterAt(c.x, c.z) === null && Math.hypot(c.x, c.z) < 300 && this.enemies.filter((e) => e.alive).length < 3) { this.spawnHollows(c, 2, 'night'); this.hud.toast('⚠ חלולים מסתובבים בחושך בקרבת מקום'); } }
+  }
+  // what can be interacted with right now
+  _interactables() {
+    const p = this.player.pos; let best = null, bd = 2.8;
+    const fw = this.cam.dir(new THREE.Vector3()).setY(0).normalize();
+    for (const n of this.npcs) { if (n.hidden) continue; const d = n.pos.distanceTo(p); if (d >= bd) continue;
+      // the companion walks beside you: only offer to talk when you look at her
+      if (n === this.companion && n.inParty && (d > 2.2 || fw.dot(n.pos.clone().sub(p).setY(0).normalize()) < 0.7)) continue;
+      bd = d; best = { label: `דבר/י עם ${n.name}`, act: () => this._talk(n) }; }
+    for (const f of this.petals) if (!f.taken && f.pos.distanceTo(p) < 2.2) { best = { label: 'קטוף/קטפי עלה ירח', act: () => { f.taken = true; this.scene.remove(f.g); this.inv.add('moonpetal'); this.state.flags['petal' + f.i] = 1; } }; }
+    if (this.quests.is('main1', 6) && this.village.heart.position.distanceTo(p) < 4.2) best = { label: 'גע/י באבן־הלב', act: () => this.quests.event('interact', { id: 'heartstone' }) };
+    return best;
+  }
+  _keys() {
+    addEventListener('keydown', (e) => {
+      if (this.state.phase !== 'playing') return;
+      if (e.code === 'Escape') { if ($('#menu').classList.contains('show')) this.closeMenu(); else if (!this.dialogue.active && !this.uiBlocking) this.openMenu('map'); }
+      if (this.dialogue.active || this.uiBlocking) return;
+      const map = { KeyM: 'map', KeyJ: 'quests', KeyK: 'skills', KeyI: 'inv' };
+      if (map[e.code]) { if ($('#menu').classList.contains('show') && this.hud.curTab === map[e.code]) this.closeMenu(); else this.openMenu(map[e.code]); }
+      if (e.code === 'KeyV' && !$('#menu').classList.contains('show')) this.setFP(this.cam.mode !== 'fp');
+      if (e.code === 'KeyH') { if (!this.inv.use('draught')) this.hud.toast('אין שיקויי ריפוי'); }
+    });
+    document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && this.state.phase === 'playing' && !this.dialogue.active && !this.uiBlocking && !$('#menu').classList.contains('show') && !this.input.isTouch) this.openMenu('map'); });
+  }
+  openMenu(t) { $('#menu').classList.add('show'); this.hud.tab(t); this.uiBlocking = this.state.phase === 'playing'; this.input.releaseLock(); this.audio.play('uiOpen'); if (this.state.phase === 'playing') this.paused = true; }
+  closeMenu() { $('#menu').classList.remove('show'); this.uiBlocking = false; this.paused = false; if (this.state.phase === 'playing') this.input.requestLock(); }
+  // ---------------- the frame ----------------
+  frame() {
+    const now = performance.now(); let dt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
+    if (this.__fixedDt) dt = this.__fixedDt;
+    this.tick(dt);
+  }
+  tick(dt) {
+    const I = this.input, playing = this.state.phase === 'playing' && this.player;
+    if (this.paused) dt = 0;
+    const focus = playing ? this.player.pos : this.cam.orbit ? this.cam.orbit.center : this.camera.position;
+    this.sky.update(dt, focus);
+    this.renderer.toneMappingExposure = damp(this.renderer.toneMappingExposure, this.sky.exposure || 0.55, 2, Math.max(dt, 0.016));
+    this.water.update(dt);
+    if (playing && dt > 0) {
+      if (!this.dialogue.active && !this.uiBlocking) {
+        this.interactable = this._interactables();
+        if (I.hit('KeyE') && this.interactable) { this.interactable.act(); this.audio.play('ui'); }
+      } else this.interactable = null;
+      this.player.update(dt, I);
+      for (const n of this.npcs) n.update(dt, this.player);
+      for (let i = this.enemies.length - 1; i >= 0; i--) if (!this.enemies[i].update(dt)) this.enemies.splice(i, 1);
+      for (let i = this.enemyProj.length - 1; i >= 0; i--) if (!this.enemyProj[i].update(dt)) this.enemyProj.splice(i, 1);
+      this.quests.update(dt);
+      this.save.update(dt);
+      this._companionContext(dt);
+      // NPCs react to spells near them
+      for (const z of this.magic.zones) if (z.owner === this.player) for (const n of this.npcs) if (n !== this.companion) n.react?.(z.pos, z.el);
+      // quest marker in the world
+      const m = this.quests.marker(); const mm = this.markerMesh;
+      if (m && m.distanceTo(this.player.pos) > 7 && !this.dialogue.active) { mm.visible = true; mm.position.set(m.x, m.y + 3.2 + Math.sin(now() * 0.003) * 0.25, m.z); mm.rotation.y += dt * 1.5; const d = m.distanceTo(this.camera.position); mm.scale.set(0.8, 1.4, 0.8).multiplyScalar(Math.max(1, d / 25)); } else mm.visible = false;
+    }
+    if (this.preview && this.state.phase === 'creator') { this.preview.speed = 0; this.preview.grounded = true; this.preview.lookTarget = this.camera.position; this.preview.update(dt, this.camera); }
+    this.magic.update(dt);
+    this.particles.update(dt);
+    this.vegetation.update(dt, playing ? this.player.pos : this.camera.position, playing ? this.player.pos : null);
+    this.village.update(dt, now() / 1000, focus);
+    this._ambient(dt);
+    this.cam.update(dt || 0.016, playing ? this.player : null, (playing && !this.uiBlocking && !this.dialogue.active) || this.state.phase === 'creator' ? I : null);
+    if (playing && this.hud) this.hud.update(dt);
+    // audio environment
+    const p = playing ? this.player.pos : this.camera.position;
+    const L = PL.lake, wd = Math.max(0, Math.hypot(p.x - L.x, p.z - L.z) - L.r);
+    let fire = 0; for (const z of this.magic.zones) if (z.el === 'fire' && z.pos.distanceTo(p) < 10) fire += 0.5;
+    this.audio.update(dt, { ...this.sky.env(), waterDist: wd, fallDist: this.water.fallBase.distanceTo(p), altitude: Math.max(0, p.y - 10), speed: playing ? this.player.vel.length() : 0, fire, combat: this.enemies.some((e) => e.alive && e.state === 'hunt') }, this.camera);
+    // post effects
+    this.flash = Math.max(0, this.flash - dt * 2);
+    const G = this.post.grade.uniforms; G.uFlash.value = Math.max(this.flash, this.sky.flash * 0.25); G.uHurt.value = playing ? clamp(1 - this.player.hp / 40, 0, 0.8) : 0;
+    if (!this.__noRender) this.post.draw();
+    I.endFrame();
+  }
+  _companionContext(dt) {
+    const c = this.companion; if (!c?.inParty) return; const p = this.player.pos;
+    this._ctxT = (this._ctxT || 0) - dt; if (this._ctxT > 0) return; this._ctxT = 3;
+    if (Math.hypot(p.x - PL.lake.x, p.z - PL.lake.z) < PL.lake.r + 8) c.bark('lake');
+    if (this.water.fallBase.distanceTo(p) < 40) c.bark('falls');
+    if (this.sky.isNight) c.bark('night');
+    if (this.sky.cur.rain > 0.5) c.bark('rain');
+  }
+}
+const now = () => performance.now();
+function mulberry(seed) { let a = seed; return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+new Game();

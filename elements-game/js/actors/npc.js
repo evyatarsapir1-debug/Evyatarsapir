@@ -1,0 +1,162 @@
+// People of the world. NPCs follow daily routines (walk between places, chat in pairs, sit on benches, work at the
+// market, go home at night, hurry when it rains), turn their head to look at you, greet you, react to spells cast near
+// them (surprised, they step back and comment), and can be talked to. The companion follows you through the world
+// (never lost or stuck: it paths around obstacles and catches up), fights beside you with her own element, and comments
+// on what happens.
+import * as THREE from 'three';
+import { clamp, damp, dampAngle, rand, pick } from '../core/util.js';
+
+const _v = new THREE.Vector3(), _v2 = new THREE.Vector3();
+
+export class NPC {
+  constructor(game, char, o) {
+    this.game = game; this.char = char; this.o = o; this.id = o.id; this.name = o.name; this.nameEn = o.nameEn || o.name;
+    this.pos = new THREE.Vector3(o.x, 0, o.z); this.pos.y = game.collision.groundAt(o.x, o.z, 1e9); this.yaw = o.yaw || 0;
+    this.vel = new THREE.Vector3(); this.speed = 0; this.path = []; this.wait = rand(1, 4); this.mode = 'idle';
+    this.voice = o.voice || {}; this.home = o.home ? o.home.clone() : this.pos.clone(); this.routine = o.routine || [];
+    this.reactT = 0; this.barkCD = 0; this.hidden = false; this.talking = false; this.team = 'npc';
+    char.root.position.copy(this.pos); char.root.rotation.y = this.yaw; char.ground = (x, z) => game.collision.groundAt(x, z, this.pos.y + 0.6); char.footIK = true;
+    this.alive = true;
+  }
+  get center() { return _c.copy(this.pos).setY(this.pos.y + 1); }
+  goTo(p, run = false) { this.path = [p.clone()]; this.run = run; this.mode = 'walk'; }
+  // routine step: pick the next activity
+  _next() {
+    const g = this.game, night = g.sky.isNight, rain = g.sky.cur.rain > 0.4, R = this.routine;
+    if (this.o.stay) { this.mode = 'idle'; this.wait = 6; this._face(this.o.yaw); this.char.play(this.o.idleClip || null); return; }
+    if ((night || rain) && this.o.home && !this.atHome) { this.goTo(this.o.home, rain); this.toHome = true; return; }
+    if (!night && !rain && this.atHome) { this.atHome = false; this.hidden = false; this.char.visible = true; }
+    if (!R.length) { this.mode = 'idle'; this.wait = rand(3, 8); return; }
+    const a = pick(R);
+    if (a.type === 'go') { this.goTo(new THREE.Vector3(a.x + rand(-1.5, 1.5), 0, a.z + rand(-1.5, 1.5))); this.after = a.then; }
+    else if (a.type === 'sit' && g.village.benches?.length) { const b = pick(g.village.benches); this.goTo(new THREE.Vector3(b.x + Math.sin(b.yaw) * 0.7, 0, b.z + Math.cos(b.yaw) * 0.7)); this.after = { clip: 'sit', yaw: b.yaw, t: rand(10, 25), y: b.y }; }
+    else if (a.type === 'chat') { const other = g.npcs.find((n) => n !== this && n.o.chatty && !n.talking && n.mode === 'idle' && !n.hidden && n.pos.distanceTo(this.pos) < 30); if (other) { const mid = this.pos.clone().lerp(other.pos, 0.5); const d = _v.copy(other.pos).sub(this.pos).setY(0).normalize(); this.goTo(mid.clone().addScaledVector(d, -0.75)); this.after = { clip: 'talk', face: other, t: rand(8, 16) }; other.goTo(mid.clone().addScaledVector(d, 0.75)); other.after = { clip: 'look', face: this, t: rand(8, 16) }; } else { this.mode = 'idle'; this.wait = 3; } }
+    else { this.mode = 'idle'; this.wait = rand(4, 10); this.char.play(pick([null, 'look', null])); }
+  }
+  _face(y) { if (y !== undefined) this.faceYaw = y; }
+  react(pos, el) {
+    if (this.reactT > 0 || this.hidden || this.o.calm) return;
+    if (pos.distanceTo(this.pos) > 12) return;
+    this.reactT = 5; this.char.play('nervous', 0.2); this.lookAt = pos.clone();
+    const d = _v.copy(this.pos).sub(pos).setY(0).normalize(); this.path = [this.pos.clone().addScaledVector(d, 2.5)]; this.mode = 'walk'; this.run = false;
+    if (this.barkCD <= 0) { this.barkCD = 12; this.say(pick(REACT[el] || REACT.any)); }
+  }
+  say(line) { this.game.voice.bark(this, line[0], line[1]); }
+  update(dt, player) {
+    const g = this.game, ch = this.char;
+    this.reactT -= dt; this.barkCD -= dt;
+    if (this.hidden) { this.wait -= dt; if (this.wait < 0) this._next(); return; }
+    const near = player.pos.distanceTo(this.pos);
+    // far away: animate at a lower rate (cheap)
+    this.skip = (this.skip || 0) + dt; const far = near > 45; if (far && this.skip < 0.1) { return; } const sdt = far ? this.skip : dt; this.skip = 0;
+    if (this.talking) { this.speed = 0; this._face(Math.atan2(player.pos.x - this.pos.x, player.pos.z - this.pos.z)); }
+    else if (this.mode === 'walk' && this.path.length) {
+      const t = this.path[0], d = _v.copy(t).sub(this.pos).setY(0), dist = d.length();
+      if (dist < 0.4) { this.path.shift(); if (!this.path.length) this._arrive(); }
+      else { const sp = this.run ? 3.6 : this.o.walkSpeed || 1.35; d.normalize(); this.vel.lerp(d.multiplyScalar(sp), 1 - Math.exp(-6 * sdt)); this._face(Math.atan2(this.vel.x, this.vel.z)); ch.play(null); }
+    } else if (this.mode === 'busy') { this.wait -= sdt; this.vel.multiplyScalar(0.8); if (this.wait < 0) { this.mode = 'idle'; ch.play(null); this.wait = rand(2, 5); this.pos.y = g.collision.groundAt(this.pos.x, this.pos.z, this.pos.y + 1); } }
+    else { this.vel.multiplyScalar(Math.exp(-8 * sdt)); this.wait -= sdt; if (this.wait < 0) this._next(); }
+    if (this.mode !== 'busy' || !this.sitting) {
+      this.pos.addScaledVector(this.vel, sdt);
+      const before = this.pos.clone(); g.collision.resolve(this.pos, 0.3, 1.7, 0.5);
+      if (this.mode === 'walk' && before.distanceTo(this.pos) > 0.01) { this.stuckT = (this.stuckT || 0) + sdt; if (this.stuckT > 1.5) { this.stuckT = 0; const side = _v2.set(-this.vel.z, 0, this.vel.x).normalize().multiplyScalar(rand(-2.5, 2.5)); this.path.unshift(this.pos.clone().add(side)); } } else this.stuckT = 0;
+      this.pos.y = damp(this.pos.y, g.collision.groundAt(this.pos.x, this.pos.z, this.pos.y + 0.6), 20, sdt);
+    }
+    // look at the player when close (people notice you)
+    const look = this.talking ? player.char.headPos : this.lookAt && this.reactT > 2 ? this.lookAt : near < 6 && !this.sitting ? player.char.headPos : null;
+    ch.lookTarget = look;
+    if (near < 4 && !this.greeted && !this.talking && this.o.greet && !g.dialogue.active && !g.quests.stageOf('main1')?.npc?.includes?.(this.id)) { this.greeted = true; this.say(pick(this.o.greet)); }
+    if (near > 15) this.greeted = false;
+    if (this.faceYaw !== undefined) this.yaw = dampAngle(this.yaw, this.faceYaw, 6, sdt);
+    ch.root.position.copy(this.pos); ch.root.rotation.y = this.yaw;
+    ch.speed = Math.hypot(this.vel.x, this.vel.z); ch.grounded = true;
+    ch.update(sdt, g.camera);
+  }
+  _arrive() {
+    this.vel.set(0, 0, 0); const a = this.after; this.after = null;
+    if (this.toHome) { this.toHome = false; this.atHome = true; this.hidden = true; this.char.visible = false; this.wait = 20; return; }
+    if (a?.clip) {
+      this.mode = 'busy'; this.wait = a.t || 8; this.char.play(a.clip);
+      if (a.clip === 'sit') { this.sitting = true; this._face(a.yaw); this.pos.y = a.y - 0.45; setTimeout(() => { this.sitting = false; }, (a.t || 8) * 1000); }
+      if (a.face) this._face(Math.atan2(a.face.pos.x - this.pos.x, a.face.pos.z - this.pos.z));
+      return;
+    }
+    this.mode = 'idle'; this.wait = rand(2, 6);
+  }
+}
+const REACT = {
+  fire: [['Careful with that flame!', 'זהירות עם האש הזאת!'], ['By the Four, that was close!', 'בשם הארבעה, זה היה קרוב!']],
+  water: [['Hey! I just dried off!', 'היי! רק התייבשתי!'], ['The water listens to you…', 'המים מקשיבים לך…']],
+  earth: [['The ground is shaking!', 'האדמה רועדת!'], ['Mind the cobblestones!', 'תיזהר על אבני הריצוף!']],
+  air: [['Whoa, what a gust!', 'וואו, איזה משב!'], ['Hold on to your hats!', 'תחזיקו את הכובעים!']],
+  any: [['Impressive… and terrifying.', 'מרשים… ומפחיד.']],
+};
+
+// ---------------- companion ----------------
+export class Companion extends NPC {
+  constructor(game, char, o) {
+    super(game, char, o);
+    this.inParty = false; this.hp = 100; this.maxHp = 100; this.team = 'player'; this.el = o.el || 'fire'; this.cd = 0; this.affinity = 0;
+    this.yv = 0; this.lostT = 0; this.barks = o.barks || {}; this.lastBark = {}; this.shield = null; this.power = 1; this.cds = {};
+    char.cape && (char.cape.mesh.visible = true);
+  }
+  join() { this.inParty = true; this.o.stay = false; this.mode = 'follow'; }
+  leave() { this.inParty = false; this.mode = 'idle'; }
+  bark(kind) {
+    const L = this.barks[kind]; if (!L || !this.inParty) return;
+    const now = performance.now(); if (now - (this.lastBark[kind] || 0) < 25000 || this.game.dialogue.active) return;
+    this.lastBark[kind] = now; this.say(pick(L));
+  }
+  teleportNear() {
+    const p = this.game.player; const back = _v.set(-Math.sin(p.yaw), 0, -Math.cos(p.yaw)).multiplyScalar(2.5).add(p.pos);
+    this.pos.set(back.x, this.game.collision.groundAt(back.x, back.z, p.pos.y + 2), back.z); this.vel.set(0, 0, 0); this.char.cape?.reset();
+  }
+  hurt(d) { this.hp = Math.max(1, this.hp - d * (this.shield ? 0.5 : 1)); if (this.hp < 40) this.bark('lowhp'); }
+  aim() { const t = this.target; const from = this.pos.clone().setY(this.pos.y + 1.35); const point = t ? (t.center || t.pos).clone() : from.clone().add(new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw)).multiplyScalar(10)); return { from, dir: point.clone().sub(from).normalize(), point, target: t }; }
+  update(dt, player) {
+    if (!this.inParty) return super.update(dt, player);
+    const g = this.game, ch = this.char;
+    this.hp = Math.min(this.maxHp, this.hp + dt * 3); this.cd -= dt; for (const k in this.cds) this.cds[k] -= dt;
+    // combat: pick the nearest enemy near the player and use her element
+    const enemies = g.enemies.filter((e) => e.alive && e.pos.distanceTo(player.pos) < 22);
+    this.target = enemies.sort((a, b) => a.pos.distanceTo(this.pos) - b.pos.distanceTo(this.pos))[0] || null;
+    let goal;
+    const behind = _v.set(-Math.sin(player.yaw), 0, -Math.cos(player.yaw)), side = _v2.set(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
+    if (this.target) {
+      const tp = this.target.pos, d = tp.distanceTo(this.pos);
+      goal = d > 11 ? tp.clone().lerp(this.pos, 9 / d) : d < 5 ? this.pos.clone().add(this.pos.clone().sub(tp).setY(0).normalize().multiplyScalar(2)) : this.pos.clone();
+      if (this.cd <= 0 && d < 16) { this.cd = rand(1.6, 2.6); this.yaw = Math.atan2(tp.x - this.pos.x, tp.z - this.pos.z); this.faceYaw = this.yaw; g.magic.cast(this, this.el === 'fire' ? (Math.random() < 0.25 && !this.cds.fire_wave ? 'fire_wave' : 'fireball') : 'water_whip'); }
+      if (!this.fightBarked) { this.fightBarked = true; this.bark('combat'); }
+    } else {
+      this.fightBarked = false;
+      goal = player.pos.clone().addScaledVector(behind, 2.4).addScaledVector(side, -1.6);
+    }
+    const toGoal = _v.copy(goal).sub(this.pos).setY(0), dist = toGoal.length(), pd = player.pos.distanceTo(this.pos);
+    // catch up if left behind or stuck (out of the camera's view)
+    if (pd > 40 || (this.lostT > 3 && pd > 8)) { this.teleportNear(); this.lostT = 0; }
+    const want = dist > 0.8 ? Math.min(dist * 1.6, pd > 10 ? 7.5 : player.vel.length() > 5 ? 7 : 4.3) : 0;
+    if (dist > 0.01) toGoal.normalize();
+    this.vel.x = damp(this.vel.x, toGoal.x * want, 7, dt); this.vel.z = damp(this.vel.z, toGoal.z * want, 7, dt);
+    if (this.dash) { this.vel.copy(this.dash.dir).multiplyScalar(this.dash.speed); this.dash.t -= dt; if (this.dash.t <= 0) this.dash = null; }
+    const before = this.pos.clone(); this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt;
+    g.collision.resolve(this.pos, 0.32, 1.7, 0.55);
+    const moved = before.distanceTo(this.pos), wanted = want * dt;
+    if (wanted > 0.02 && moved < wanted * 0.3) { this.lostT += dt; const s = _v2.set(-toGoal.z, 0, toGoal.x).multiplyScalar(this.sideSign ||= 1); this.pos.addScaledVector(s, dt * 3); if (this.lostT > 1.2) this.sideSign *= -1; } else this.lostT = Math.max(0, this.lostT - dt);
+    // jump / fall like the player (follows over walls and pillars)
+    const gy = g.collision.groundAt(this.pos.x, this.pos.z, this.pos.y + 0.6), wy = g.terrain.waterAt(this.pos.x, this.pos.z);
+    this.yv -= 21 * dt; this.pos.y += this.yv * dt;
+    const swim = wy !== null && wy - gy > 1.35;
+    if (swim) { this.pos.y = damp(this.pos.y, wy - 1.28, 6, dt); this.yv = 0; }
+    else if (this.pos.y <= gy) { this.pos.y = gy; this.yv = 0; } else if (this.pos.y - gy < 0.45 && this.yv <= 0) { this.pos.y = gy; this.yv = 0; }
+    if (gy > this.pos.y + 0.5 && gy < this.pos.y + 3 && want > 0) this.yv = 8;
+    const sp = Math.hypot(this.vel.x, this.vel.z);
+    if (!this.target || sp > 1) this.yaw = dampAngle(this.yaw, sp > 0.3 ? Math.atan2(this.vel.x, this.vel.z) : this.faceYaw ?? this.yaw, 8, dt);
+    ch.root.position.copy(this.pos); ch.root.rotation.y = this.yaw; ch.speed = sp; ch.grounded = this.yv === 0; ch.vy = this.yv; ch.vel = this.vel;
+    ch.swimK = damp(ch.swimK, swim ? 1 : 0, 6, dt); if (ch.swimK < 0.01) ch.swimK = 0;
+    ch.windV.set(g.sky.cur.wind * 3, 0, g.sky.cur.wind * 1.5);
+    ch.lookTarget = this.talking ? player.char.headPos : this.target ? this.target.center : pd < 5 && sp < 0.5 ? player.char.headPos : null;
+    ch.update(dt, g.camera);
+    this.energy = 100;
+  }
+}
+const _c = new THREE.Vector3();

@@ -1,0 +1,144 @@
+// Conversations as scenes: English voice acting (the browser's speech synthesis, a different voice / pitch / pace for
+// each character), subtitles (English + Hebrew translation), lips and jaw moving with the words, expressions and
+// gestures, cinematic over-the-shoulder camera shots that cut between speakers, letterbox bars, and answer choices that
+// change what happens next (flags, relationships, story choices).
+export class Voice {
+  constructor(game) {
+    this.game = game; this.ok = 'speechSynthesis' in window; this.voices = []; this.enabled = true;
+    if (this.ok) { const load = () => { this.voices = speechSynthesis.getVoices().filter((v) => /^en/i.test(v.lang)); }; load(); speechSynthesis.onvoiceschanged = load; }
+  }
+  _pick(gender, idx = 0) {
+    const V = this.voices; if (!V.length) return null;
+    const fem = /female|samantha|victoria|karen|moira|tessa|fiona|zira|susan|serena|allison|ava|kate|libby|sonia|hazel|aria|jenny|emma|amy/i;
+    const mal = /male|daniel|alex|fred|george|oliver|ryan|guy|david|mark|james|thomas|arthur|rishi|aaron|brian|christopher|eric/i;
+    let L = V.filter((v) => (gender === 'f' ? fem : mal).test(v.name) && !(gender === 'f' ? /\bmale\b/i : /female/i).test(v.name));
+    if (!L.length) L = V;
+    const pref = L.filter((v) => /natural|neural|online|google|premium|enhanced/i.test(v.name)); if (pref.length) L = pref.concat(L.filter((v) => !pref.includes(v)));
+    return L[idx % L.length];
+  }
+  // speak a line as a character; resolves when finished (or after a reading-time estimate without speech)
+  speak(actor, text, { volume = 1, interrupt = true } = {}) {
+    const ch = actor?.char, V = actor?.voice || {}, words = text.split(/\s+/).length, est = 900 + words * 330 / (V.rate || 1);
+    if (ch) ch.speaking = true;
+    const done = () => { if (ch) ch.speaking = false; };
+    if (!this.ok || !this.enabled || !this.voices.length || this.game.audio.vol.master === 0) {
+      return new Promise((res) => { this._timer = setTimeout(() => { done(); res(); }, est); this._cancelRes = () => { clearTimeout(this._timer); done(); res(); }; });
+    }
+    if (interrupt) speechSynthesis.cancel();
+    return new Promise((res) => {
+      const u = new SpeechSynthesisUtterance(text);
+      u.voice = this._pick(V.g || 'm', V.idx || 0); u.pitch = V.pitch ?? 1; u.rate = V.rate ?? 1; u.volume = Math.min(1, volume * this.game.audio.vol.master * 1.1);
+      let finished = false; const fin = () => { if (finished) return; finished = true; clearTimeout(guard); done(); res(); };
+      u.onend = fin; u.onerror = fin;
+      u.onboundary = () => { if (ch) ch.wordPulse = 0.18; };
+      const guard = setTimeout(fin, est * 2.2 + 2000);
+      this._cancelRes = () => { speechSynthesis.cancel(); fin(); };
+      speechSynthesis.speak(u);
+    });
+  }
+  stop() { this._cancelRes?.(); }
+  // a short remark heard in the world (subtitle at the bottom, voice by distance)
+  bark(actor, en, he) {
+    const g = this.game; if (g.dialogue.active) return;
+    const d = actor.pos ? actor.pos.distanceTo(g.player.pos) : 0; if (d > 25) return;
+    g.hud?.subtitle(actor.name, en, he, 3.5 + en.split(' ').length * 0.25);
+    if (!this._barking) { this._barking = true; this.speak(actor, en, { volume: Math.max(0.15, 1 - d / 25), interrupt: false }).then(() => { this._barking = false; }); }
+  }
+}
+
+export class Dialogue {
+  constructor(game) { this.game = game; this.active = false; this.el = document.getElementById('dialogue'); }
+  // tree: { start, nodes: { id: { who, en, he, next, choices:[{en,he,next,do,if}], anim, face, do, cam } } }; actors: { id: npc|player }
+  async run(tree, actors) {
+    const g = this.game; if (this.active) return; this.active = true; g.input.releaseLock();
+    document.body.classList.add('cinematic'); g.cam.prevMode = g.cam.mode;
+    const hero = g.player;
+    let id = tree.start, last = null;
+    for (const a of Object.values(actors)) if (a && a !== hero && a.talking !== undefined) a.talking = true;
+    // face each other
+    try {
+      while (id && id !== 'end') {
+        const N = tree.nodes[id]; if (!N) break;
+        if (N.if && !N.if(g)) { id = N.else || N.next; continue; }
+        N.do?.(g);
+        const who = N.who === 'hero' ? hero : actors[N.who] || null;
+        const listener = who === hero ? (actors[tree.focus] || Object.values(actors).find((a) => a && a !== hero)) : hero;
+        if (who) this._shot(who, listener, N.cam);
+        if (who?.char) { who.char.play(N.anim === undefined ? (who === hero ? null : 'talk') : N.anim, 0.4); who.char.smile = N.face === 'smile' ? 1 : 0; who.char.browUp = N.face === 'surprised' || N.face === 'concern' ? 1 : 0; }
+        if (last && last !== who && last.char) { last.char.play(null); }
+        last = who;
+        if (N.en) {
+          const en = this._fmt(N.en), he = this._fmt(N.he || '');
+          const name = who === hero ? g.state.hero.name : who?.name || N.name || '';
+          this._show(name, en, he, null);
+          const spoken = g.voice.speak(who || { voice: N.voice || { g: 'f', pitch: 0.8, rate: 0.85 } }, en);
+          const skip = this._waitSkip();
+          await Promise.race([spoken.then(() => this._delay(N.choices ? 0 : 450)), skip]);
+          g.voice.stop();
+        }
+        if (N.choices) {
+          const opts = N.choices.filter((c) => !c.if || c.if(g));
+          const pick = await this._choose(opts);
+          pick.do?.(g);
+          if (pick.say !== false && pick.en) {   // the hero says the chosen line
+            this._shot(hero, actors[tree.focus] || listener);
+            this._show(g.state.hero.name, this._fmt(pick.en), this._fmt(pick.he || ''), null);
+            await Promise.race([g.voice.speak(hero, this._fmt(pick.en)).then(() => this._delay(300)), this._waitSkip()]); g.voice.stop();
+          }
+          id = pick.next;
+        } else id = N.next;
+      }
+    } finally {
+      for (const a of Object.values(actors)) { if (a && a.talking !== undefined) a.talking = false; if (a?.char) { a.char.play(null); a.char.smile = 0; a.char.browUp = 0; a.char.speaking = false; } }
+      this.el.classList.remove('show'); document.body.classList.remove('cinematic');
+      g.cam.endCine(); this.active = false; g.input.wantLock && g.input.requestLock();
+      tree.onEnd?.(g);
+    }
+  }
+  _fmt(s) { const st = this.game.state, e = this.game.progress?.start; return String(s || '').replace(/\{name\}/g, st.hero.name).replace(/\{element\}/g, ELN[e]?.en || '').replace(/\{elementHe\}/g, ELN[e]?.he || ''); }
+  _shot(who, listener, kind) {
+    const g = this.game; if (!who?.char || !listener?.char) return;
+    const sh = who.char.headPos, lh = listener.char.headPos;
+    const d = sh.clone().sub(lh).setY(0); const dist = d.length(); d.normalize();
+    const right = { x: -d.z, z: d.x };
+    const wide = kind === 'wide' || dist > 6;
+    const pos = lh.clone().addScaledVector(d, wide ? -2.5 : -0.75); pos.x += right.x * (wide ? 1.6 : 0.5); pos.z += right.z * (wide ? 1.6 : 0.5); pos.y += wide ? 0.6 : 0.12;
+    const look = sh.clone(); look.y -= 0.05;
+    if (pos.y < g.terrain.heightAt(pos.x, pos.z) + 0.4) pos.y = g.terrain.heightAt(pos.x, pos.z) + 0.4;
+    g.cam.setCine(pos, look);
+    // turn the two to face each other
+    if (listener.yaw !== undefined && listener !== g.player) listener.faceYaw = Math.atan2(sh.x - lh.x, sh.z - lh.z);
+    if (who.yaw !== undefined && who !== g.player) who.faceYaw = Math.atan2(lh.x - sh.x, lh.z - sh.z);
+    if (who === g.player || listener === g.player) { const o = who === g.player ? listener : who; if (o?.pos) g.player.yaw = Math.atan2(o.pos.x - g.player.pos.x, o.pos.z - g.player.pos.z); }
+  }
+  _show(name, en, he) {
+    const el = this.el; el.classList.add('show');
+    el.querySelector('.d-name').textContent = name; el.querySelector('.d-en').textContent = en; el.querySelector('.d-he').textContent = he;
+    el.querySelector('.d-choices').innerHTML = ''; el.querySelector('.d-next').style.display = 'block';
+  }
+  _delay(ms) { return new Promise((r) => setTimeout(r, ms)); }
+  _waitSkip() {
+    this._cleanupSkip?.();
+    return new Promise((res) => {
+      const t0 = performance.now();
+      const h = (e) => { if (performance.now() - t0 < 250) return; if (e.type === 'keydown' && !['Space', 'Enter', 'KeyE'].includes(e.code)) return; cleanup(); res(); };
+      const cleanup = () => { removeEventListener('keydown', h); this.el.removeEventListener('pointerdown', h); document.getElementById('game').removeEventListener('pointerdown', h); };
+      addEventListener('keydown', h); this.el.addEventListener('pointerdown', h); document.getElementById('game').addEventListener('pointerdown', h);
+      this._cleanupSkip = cleanup;
+    });
+  }
+  _choose(opts) {
+    const box = this.el.querySelector('.d-choices'); box.innerHTML = ''; this.el.querySelector('.d-next').style.display = 'none';
+    return new Promise((res) => {
+      const done = (o) => { removeEventListener('keydown', key); box.innerHTML = ''; this.game.audio.play('ui'); res(o); };
+      opts.forEach((o, i) => {
+        const b = document.createElement('button'); b.className = 'choice';
+        b.innerHTML = `<span class="ck">${i + 1}</span><span class="cen">${this._fmt(o.en)}</span><span class="che">${this._fmt(o.he || '')}</span>`;
+        b.onclick = (e) => { e.stopPropagation(); done(o); }; box.appendChild(b);
+      });
+      const key = (e) => { const n = parseInt(e.key, 10); if (n >= 1 && n <= opts.length) done(opts[n - 1]); };
+      addEventListener('keydown', key);
+    });
+  }
+}
+const ELN = { water: { en: 'water', he: 'מים' }, fire: { en: 'fire', he: 'אש' }, earth: { en: 'earth', he: 'אדמה' }, air: { en: 'air', he: 'אוויר' } };

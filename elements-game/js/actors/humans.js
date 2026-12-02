@@ -1,0 +1,466 @@
+// Real human characters: rigged, textured people (Microsoft Rocketbox library, MIT licence) driven by motion-captured
+// clips. On top of the clips:
+//  - locomotion blending idle -> walk -> run -> sprint with phase sync and playback matched to the real ground speed
+//    (no foot sliding), foot IK on slopes and steps
+//  - a pose layer (two-bone IK for arms and legs) for everything the clips don't have: casting each element, jumping,
+//    landing, gliding, swimming, holding a shield
+//  - a face layer: blinking, eyes and head looking at a target, jaw / lips moving while speaking
+//  - garments simulated as cloth (a cape with verlet physics that reacts to running, jumping, wind and air spells)
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
+import { clamp, lerp, damp } from '../core/util.js';
+
+const BASE = './assets/people/web/';
+export const HEADS = {   // face + hair choices for the hero (and the NPC cast)
+  male: ['Male_Adult_05', 'Male_Adult_04', 'Male_Adult_06', 'Male_Adult_09', 'Male_Adult_12', 'Male_Adult_14', 'Male_Adult_02', 'Male_Adult_10'],
+  female: ['Female_Adult_01', 'Female_Adult_04', 'Female_Adult_06', 'Female_Adult_09', 'Female_Adult_11', 'Female_Adult_13', 'Female_Adult_02', 'Female_Adult_07'],
+};
+export const BODIES = {   // clothes (a body from the library) - the most "traveller" looking outfits
+  male: [['Male_Adult_09', 'בגדי מסע כהים'], ['Male_Adult_14', 'חולצת פשתן ומכנסי שטח'], ['Male_Adult_02', 'סוודר צמר ומכנס כהה'], ['Male_Adult_13', 'סוודר רקום'], ['Male_Adult_12', 'ז׳קט עבודה'], ['Male_Adult_05', 'בגדי כפר']],
+  female: [['Female_Adult_04', 'בגדי מסע'], ['Female_Adult_09', 'שמלת כפר'], ['Female_Adult_13', 'ז׳קט וחגורה'], ['Female_Adult_06', 'בגדי אימונים'], ['Female_Adult_01', 'בגדי שוק'], ['Female_Adult_11', 'מעיל צמר']],
+};
+const CLIPS = {
+  idle: ['m_idle_neutral_01', 'f_idle_neutral_01'], walk: ['m_walk_neutral_01', 'f_walk_neutral_01'], run: ['m_run_neutral', 'f_run_neutral'], sprint: ['m_run_fast_01', 'm_run_fast_01'],
+  look: ['m_idle_look_around_01', 'f_idle_look_around_01'], talk: ['m_gestic_talk_neutral_01', 'f_gestic_talk_neutral_01'], sit: ['m_sit_chair_idle_neutral_01', 'f_sit_chair_idle_neutral_01'],
+  nervous: ['m_idle_nervous_01', 'f_idle_nervous_01'], crouch: ['m_crouch_idle', 'm_crouch_idle'], wave: ['m_wave_01', 'f_wave_01'], phone: ['m_cell_phone_talk_01', 'm_cell_phone_talk_01'],
+};
+const LOCO = ['idle', 'walk', 'run', 'sprint'];
+
+// hosted pages can block fetch(): glTF data is shipped as JS modules and re-packed into a GLB in memory
+async function loadGltf(loader, url) {
+  const mod = await import(new URL(url, document.baseURI).href);
+  const J = { ...mod.default, buffers: (mod.default.buffers || []).map((b) => ({ ...b })) };
+  let bin = null; const buf = J.buffers[0];
+  if (buf?.uri?.startsWith('data:')) { const s = atob(buf.uri.slice(buf.uri.indexOf(',') + 1)); bin = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) bin[i] = s.charCodeAt(i); delete buf.uri; }
+  const js = new TextEncoder().encode(JSON.stringify(J)), jl = (js.length + 3) & ~3, bl = bin ? (bin.length + 3) & ~3 : 0;
+  const out = new Uint8Array(20 + jl + (bin ? 8 + bl : 0)), dv = new DataView(out.buffer);
+  dv.setUint32(0, 0x46546c67, true); dv.setUint32(4, 2, true); dv.setUint32(8, out.length, true); dv.setUint32(12, jl, true); dv.setUint32(16, 0x4e4f534a, true);
+  out.fill(0x20, 20, 20 + jl); out.set(js, 20);
+  if (bin) { const o = 20 + jl; dv.setUint32(o, bl, true); dv.setUint32(o + 4, 0x004e4942, true); out.set(bin, o + 8); }
+  const base = url.slice(0, url.lastIndexOf('/') + 1);
+  return new Promise((res, rej) => loader.parse(out.buffer, base, res, rej));
+}
+// measure how fast a clip travels (from its root motion), then remove the travel (the game moves people itself)
+function rootSpeed(clip) {
+  for (const t of clip.tracks) {
+    if (t.name !== 'Bip01.position') continue;
+    const v = t.values, n = t.times.length; if (n < 2) return 0;
+    const dx = v[(n - 1) * 3] - v[0], dz = v[(n - 1) * 3 + 2] - v[2], dy = v[(n - 1) * 3 + 1] - v[1];
+    return Math.max(Math.hypot(dx, dz), Math.hypot(dx, dy), Math.hypot(dy, dz)) * 0.01 / (t.times[n - 1] - t.times[0]);
+  }
+  return 0;
+}
+function stripRootMotion(clip) {
+  for (const t of clip.tracks) {
+    if (t.name !== 'Bip01.position') continue;
+    const v = t.values, T = t.times, n = T.length; if (n < 2) continue;
+    const span = (T[n - 1] - T[0]) || 1, d = [v[(n - 1) * 3] - v[0], v[(n - 1) * 3 + 1] - v[1], v[(n - 1) * 3 + 2] - v[2]];
+    // the travel axis is the largest displacement that isn't the vertical bounce
+    const s = [v[0], v[1], v[2]];
+    for (let i = 0; i < n; i++) { const k = (T[i] - T[0]) / span; for (let a = 0; a < 3; a++) if (Math.abs(d[a]) > 20) v[i * 3 + a] -= s[a] + d[a] * k; }
+  }
+}
+
+const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3(), _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
+const _s = new THREE.Vector3(), _e = new THREE.Vector3(), _h = new THREE.Vector3(), _t = new THREE.Vector3(), _d1 = new THREE.Vector3(), _d2 = new THREE.Vector3();
+function aimBone(bone, from, to) {
+  if (from.lengthSq() < 1e-8 || to.lengthSq() < 1e-8) return;
+  _q1.setFromUnitVectors(from.normalize(), to.normalize());
+  bone.getWorldQuaternion(_q2); _q2.premultiply(_q1);
+  bone.parent.getWorldQuaternion(_q1); _q1.invert();
+  bone.quaternion.copy(_q1.multiply(_q2)); bone.updateMatrixWorld(true);
+}
+// two-bone IK: put the end (hand / foot) at target, the middle joint bending towards pole; w blends with the clip
+const _saveQ = [new THREE.Quaternion(), new THREE.Quaternion()];
+export function reach(chain, target, pole, w = 1) {
+  const { a, b, c } = chain; if (!a || !b || !c || w <= 0.001) return;
+  _saveQ[0].copy(a.quaternion); _saveQ[1].copy(b.quaternion);
+  a.getWorldPosition(_s); b.getWorldPosition(_e); c.getWorldPosition(_h);
+  const la = _s.distanceTo(_e), lb = _e.distanceTo(_h), toT = _d2.copy(target).sub(_s), d = clamp(toT.length(), Math.abs(la - lb) + 0.01, la + lb - 0.002);
+  toT.setLength(d);
+  const ang = Math.acos(clamp((la * la + d * d - lb * lb) / (2 * la * d), -1, 1));
+  const axis = _d1.crossVectors(toT, pole).normalize(); if (axis.lengthSq() < 1e-6) return;
+  const mid = _t.copy(toT).normalize().applyAxisAngle(axis, ang).multiplyScalar(la).add(_s);
+  aimBone(a, _v1.copy(_e).sub(_s), _v2.copy(mid).sub(_s));
+  b.getWorldPosition(_e); c.getWorldPosition(_h);
+  aimBone(b, _v1.copy(_h).sub(_e), _v2.copy(target).add(_v3.set(0, 0, 0)).sub(_e));
+  if (w < 1) { a.quaternion.slerpQuaternions(_saveQ[0], a.quaternion, w); b.quaternion.slerpQuaternions(_saveQ[1], b.quaternion, w); a.updateMatrixWorld(true); }
+}
+
+// ---------- cloth (verlet) ----------
+class Cape {
+  constructor(color, length = 1.15, width = 0.62) {
+    this.cols = 9; this.rows = 13; this.len = length; this.w = width;
+    const n = this.cols * this.rows; this.p = new Float32Array(n * 3); this.o = new Float32Array(n * 3); this.init = false;
+    const geo = new THREE.PlaneGeometry(1, 1, this.cols - 1, this.rows - 1);
+    this.geo = geo;
+    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 128; i += 2) { g.fillStyle = `rgba(0,0,0,${0.04 + Math.random() * 0.05})`; g.fillRect(0, i, 128, 1); g.fillRect(i, 0, 1, 128); }
+    g.strokeStyle = 'rgba(255,230,160,0.9)'; g.lineWidth = 5; g.strokeRect(-4, 6, 136, 116);   // embroidered hem
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    this.mat = new THREE.MeshStandardMaterial({ color, map: t, roughness: 0.92, side: THREE.DoubleSide });
+    this.mesh = new THREE.Mesh(geo, this.mat); this.mesh.frustumCulled = false; this.mesh.castShadow = true; this.mesh.receiveShadow = true;
+  }
+  setColor(c) { this.mat.color.set(c); }
+  // anchors: left / right shoulder points (world) + back direction, body capsule for collision
+  step(dt, L, R, back, up, body, wind) {
+    const C = this.cols, Rw = this.rows, p = this.p, o = this.o, segL = this.len / (Rw - 1), segW = this.w / (C - 1);
+    if (!this.init) {
+      for (let j = 0; j < Rw; j++) for (let i = 0; i < C; i++) { const k = (j * C + i) * 3, t = i / (C - 1); const x = lerp(L.x, R.x, t) + back.x * 0.05, y = lerp(L.y, R.y, t) - j * segL, z = lerp(L.z, R.z, t) + back.z * 0.05; p[k] = o[k] = x; p[k + 1] = o[k + 1] = y; p[k + 2] = o[k + 2] = z; }
+      this.init = true;
+    }
+    const h = Math.min(dt, 1 / 30), g = -9.8 * h * h, damping = 0.985;
+    for (let j = 1; j < Rw; j++) for (let i = 0; i < C; i++) {
+      const k = (j * C + i) * 3;
+      for (let a = 0; a < 3; a++) { const cur = p[k + a], vel = (cur - o[k + a]) * damping; o[k + a] = cur; p[k + a] = cur + vel; }
+      p[k + 1] += g;
+      const flut = Math.sin(performance.now() * 0.004 + i * 0.7 + j * 0.5) * 0.4 + 1;
+      p[k] += wind.x * h * h * flut * (j / Rw); p[k + 2] += wind.z * h * h * flut * (j / Rw); p[k + 1] += wind.y * h * h * (j / Rw);
+    }
+    // pin the top row along the shoulders (curved behind the neck)
+    for (let i = 0; i < C; i++) { const t = i / (C - 1), k = i * 3, bulge = Math.sin(t * Math.PI) * 0.06; p[k] = lerp(L.x, R.x, t) + back.x * (0.04 + bulge); p[k + 1] = lerp(L.y, R.y, t) + 0.02; p[k + 2] = lerp(L.z, R.z, t) + back.z * (0.04 + bulge); }
+    const sat = (a, b, rest) => {
+      const ka = a * 3, kb = b * 3, dx = p[kb] - p[ka], dy = p[kb + 1] - p[ka + 1], dz = p[kb + 2] - p[ka + 2], d = Math.hypot(dx, dy, dz) || 1e-6, diff = (d - rest) / d;
+      const pa = a >= C ? 0.5 : 0, pb = b >= C ? 0.5 : 0, s = pa + pb; if (!s) return;
+      const fa = (pa / s) * diff, fb = (pb / s) * diff;
+      p[ka] += dx * fa; p[ka + 1] += dy * fa; p[ka + 2] += dz * fa; p[kb] -= dx * fb; p[kb + 1] -= dy * fb; p[kb + 2] -= dz * fb;
+    };
+    for (let it = 0; it < 4; it++) {
+      for (let j = 0; j < Rw; j++) for (let i = 0; i < C; i++) {
+        const a = j * C + i;
+        if (i < C - 1) sat(a, a + 1, segW);
+        if (j < Rw - 1) sat(a, a + C, segL);
+        if (i < C - 1 && j < Rw - 1) { sat(a, a + C + 1, Math.hypot(segL, segW)); sat(a + 1, a + C, Math.hypot(segL, segW)); }
+      }
+      // keep out of the body (capsule spine) and above the ground
+      for (let q = C; q < C * Rw; q++) {
+        const k = q * 3;
+        for (const cap of body) {
+          const ax = cap.a.x, ay = cap.a.y, az = cap.a.z, bx = cap.b.x - ax, by = cap.b.y - ay, bz = cap.b.z - az, ll = bx * bx + by * by + bz * bz || 1;
+          const t = clamp(((p[k] - ax) * bx + (p[k + 1] - ay) * by + (p[k + 2] - az) * bz) / ll, 0, 1);
+          const cx = ax + bx * t, cy = ay + by * t, cz = az + bz * t, dx = p[k] - cx, dy = p[k + 1] - cy, dz = p[k + 2] - cz, d = Math.hypot(dx, dy, dz);
+          if (d < cap.r) { const f = d > 1e-5 ? cap.r / d : 1; p[k] = cx + dx * f; p[k + 1] = cy + dy * f; p[k + 2] = cz + dz * f; if (d <= 1e-5) { p[k] += back.x * cap.r; p[k + 2] += back.z * cap.r; } }
+        }
+        if (p[k + 1] < body.ground + 0.03) p[k + 1] = body.ground + 0.03;
+      }
+    }
+    // long-range attachment (keeps the cloth from stretching under strong motion)
+    for (let j = 1; j < Rw; j++) for (let i = 0; i < C; i++) {
+      const k = (j * C + i) * 3, a = i * 3, dx = p[k] - p[a], dy = p[k + 1] - p[a + 1], dz = p[k + 2] - p[a + 2], d = Math.hypot(dx, dy, dz), max = segL * j * 1.02;
+      if (d > max) { const f = max / d; p[k] = p[a] + dx * f; p[k + 1] = p[a + 1] + dy * f; p[k + 2] = p[a + 2] + dz * f; }
+    }
+    const pos = this.geo.attributes.position;
+    for (let j = 0; j < Rw; j++) for (let i = 0; i < C; i++) { const k = (j * C + i) * 3; pos.setXYZ(j * C + i, p[k], p[k + 1], p[k + 2]); }
+    pos.needsUpdate = true; this.geo.computeVertexNormals(); this.geo.computeBoundingSphere();
+  }
+  reset() { this.init = false; }
+}
+
+export class Humans {
+  constructor(game) {
+    this.game = game;
+    this.loader = new GLTFLoader();
+    this.loader.register((parser) => { parser.textureLoader = new THREE.TextureLoader(parser.options.manager); parser.textureLoader.setCrossOrigin('anonymous'); return { name: 'imgTextures' }; });
+    this.tpl = new Map(); this.pending = new Map(); this.clips = null; this.speeds = {};
+  }
+  async init() {
+    const g = await loadGltf(this.loader, BASE + 'anims.js');
+    for (const c of g.animations) { c.tracks = c.tracks.filter((t) => !t.name.startsWith('MotionExtractionHelper')); this.speeds[c.name] = rootSpeed(c); stripRootMotion(c); }
+    this.clips = Object.fromEntries(g.animations.map((a) => [a.name, a]));
+  }
+  load(name) {
+    if (this.tpl.has(name)) return Promise.resolve(this.tpl.get(name));
+    if (this.pending.has(name)) return this.pending.get(name);
+    const p = loadGltf(this.loader, `${BASE}av/${name}.js`).then((g) => {
+      g.scene.traverse((o) => {
+        if (o.isMesh) {
+          o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+          for (const m of [o.material].flat()) { if (/opacity/.test(m.name)) { m.alphaTest = 0.4; m.transparent = false; m.side = THREE.DoubleSide; } m.envMapIntensity = 0.8; if (/head/.test(m.name)) m.roughness = Math.min(m.roughness ?? 0.6, 0.6); }
+        }
+      });
+      const hb = new THREE.Box3().setFromObject(g.scene), h = (hb.max.y - hb.min.y) * 0.01;
+      const T = { scene: g.scene, female: name.includes('Female'), k: h > 1 ? 1 / h : 1 };
+      this.tpl.set(name, T); return T;
+    });
+    this.pending.set(name, p); return p;
+  }
+  // a person: head (face + hair) from one model, clothes from another, height in metres
+  async make(head, body = head, opts = {}) {
+    await Promise.all([this.load(head), this.load(body)]);
+    return new Character(this, head, body, opts);
+  }
+}
+
+export class Character {
+  constructor(H, head, body, opts) {
+    this.H = H; this.head = head; this.body = body; this.opts = opts;
+    const T = H.tpl.get(body), model = skeletonClone(T.scene), root = new THREE.Group();
+    this.height = opts.height || (T.female ? 1.68 : 1.8);
+    model.scale.setScalar(0.01 * T.k * this.height); root.add(model);
+    this.root = root; this.model = model; this.female = T.female;
+    if (head !== body) this._swapHead(head);
+    this.mixer = new THREE.AnimationMixer(model);
+    const g = H.tpl.get(head).female ? 1 : 0; this.g = g;
+    this.actions = {}; this.nat = {};
+    for (const [k, pair] of Object.entries(CLIPS)) { const c = H.clips[pair[g]] || H.clips[pair[0]]; if (!c) continue; const a = this.mixer.clipAction(c); a.play(); a.setEffectiveWeight(0); this.actions[k] = a; this.nat[k] = H.speeds[c.name] || 0; }
+    this.nat.walk ||= 1.4; this.nat.run ||= 3.6; this.nat.sprint ||= 6;
+    this.w = { idle: 1 }; this.phase = 0; this.override = null; this.overrideW = 0;
+    const bone = (n) => model.getObjectByName(n);
+    this.bones = {
+      hips: bone('Bip01_Pelvis'), root: bone('Bip01'), spine: bone('Bip01_Spine1'), spine2: bone('Bip01_Spine2'), neck: bone('Bip01_Neck'), head: bone('Bip01_Head'),
+      jaw: bone('Bip01_MJaw'), lipB: bone('Bip01_MBottomLip'), eyeL: bone('Bip01_LEye'), eyeR: bone('Bip01_REye'),
+      blink: ['Bip01_LEyeBlinkTop', 'Bip01_REyeBlinkTop'].map(bone), blinkB: ['Bip01_LEyeBlinkBottom', 'Bip01_REyeBlinkBottom'].map(bone),
+      brows: ['Bip01_LInnerEyebrow', 'Bip01_RInnerEyebrow'].map(bone), corners: ['Bip01_LMouthCorner', 'Bip01_RMouthCorner'].map(bone),
+      clavL: bone('Bip01_L_Clavicle'), clavR: bone('Bip01_R_Clavicle'),
+    };
+    this.arm = { R: { a: bone('Bip01_R_UpperArm'), b: bone('Bip01_R_Forearm'), c: bone('Bip01_R_Hand') }, L: { a: bone('Bip01_L_UpperArm'), b: bone('Bip01_L_Forearm'), c: bone('Bip01_L_Hand') } };
+    this.leg = { R: { a: bone('Bip01_R_Thigh'), b: bone('Bip01_R_Calf'), c: bone('Bip01_R_Foot') }, L: { a: bone('Bip01_L_Thigh'), b: bone('Bip01_L_Calf'), c: bone('Bip01_L_Foot') } };
+    // face rest pose (the layer adds to it)
+    this.faceRest = new Map(); for (const b of [this.bones.jaw, this.bones.lipB, ...this.bones.blink, ...this.bones.blinkB, ...this.bones.brows, ...this.bones.corners]) if (b) this.faceRest.set(b, { q: b.quaternion.clone(), p: b.position.clone() });
+    this.blinkT = 2 + Math.random() * 3; this.blinkK = 0; this.talkK = 0; this.speaking = false; this.mouth = 0;
+    this.lookTarget = null; this.lookK = 0; this.headQ = new THREE.Quaternion();
+    this.pose = null;      // { kind, k, hand: 'R'|'L'|'both' }
+    this.airK = 0; this.swimK = 0; this.glideK = 0; this.landK = 0; this.leanK = 0; this.crouchK = 0;
+    this.speed = 0; this.grounded = true; this.vy = 0;
+    this.footIK = !!opts.footIK; this.ground = null;
+    if (opts.cape) { this.cape = new Cape(opts.cape, opts.capeLen || (this.female ? 1.0 : 1.12)); }
+    this.windV = new THREE.Vector3();
+  }
+  _swapHead(head) {
+    const H = this.H.tpl.get(head);
+    const isHead = (m) => /_head|_opacity/.test([m.material].flat()[0]?.name || '');
+    const bodyMeshes = []; this.model.traverse((o) => { if (o.isSkinnedMesh) bodyMeshes.push(o); });
+    for (const m of bodyMeshes) if (isHead(m)) m.visible = false;
+    const host = bodyMeshes.find((m) => !isHead(m)) || bodyMeshes[0];
+    const src = skeletonClone(H.scene), bones = {}; this.model.traverse((o) => { if (o.isBone) bones[o.name] = o; });
+    const add = []; src.traverse((o) => { if (o.isSkinnedMesh && isHead(o)) add.push(o); });
+    for (const m of add) {
+      const sk = m.skeleton, nb = sk.bones.map((b) => bones[b.name] || b);
+      m.removeFromParent(); (host?.parent || this.model).add(m);
+      m.bind(new THREE.Skeleton(nb, sk.boneInverses), m.bindMatrix);
+      m.castShadow = true; m.frustumCulled = false;
+    }
+  }
+  addTo(scene) { scene.add(this.root); if (this.cape) scene.add(this.cape.mesh); }
+  removeFrom(scene) { scene.remove(this.root); if (this.cape) scene.remove(this.cape.mesh); }
+  set visible(v) { this.root.visible = v; if (this.cape) this.cape.mesh.visible = v; }
+  get visible() { return this.root.visible; }
+  // play a full-body clip on top of locomotion (talk, wave, sit, look...) or null to go back
+  play(name, fade = 0.3) { if (this.override === name) return; this.prevOverride = this.override; this.override = name; this.overrideFade = fade; if (name && this.actions[name]) { this.actions[name].reset(); this.actions[name].play(); } }
+  get headPos() { return this.bones.head.getWorldPosition(new THREE.Vector3()); }
+  handPos(side = 'R', out = new THREE.Vector3()) { return this.arm[side].c.getWorldPosition(out); }
+  // ---------- per-frame ----------
+  update(dt, cam) {
+    const A = this.actions, s = this.speed;
+    // locomotion weights by speed
+    const nw = this.nat.walk, nr = this.nat.run, ns = this.nat.sprint;
+    let w = { idle: 0, walk: 0, run: 0, sprint: 0 };
+    if (s < 0.15) w.idle = 1;
+    else if (s < nw) { const t = clamp((s - 0.15) / (nw * 0.6), 0, 1); w.idle = 1 - t; w.walk = t; }
+    else if (s < nr) { const t = clamp((s - nw) / (nr - nw), 0, 1); w.walk = 1 - t; w.run = t; }
+    else { const t = clamp((s - nr) / (ns - nr), 0, 1); w.run = 1 - t; w.sprint = t; }
+    if (!this.grounded && !this.swimK) { w = { idle: 0, walk: 0, run: 1, sprint: 0 }; }
+    // phase sync: one shared step cycle, stride blended between the gaits
+    const strideOf = (k) => this.nat[k] * A[k].getClip().duration;
+    let stride = 0, sw = 0; for (const k of ['walk', 'run', 'sprint']) { stride += strideOf(k) * w[k]; sw += w[k]; }
+    stride = sw > 0 ? stride / sw : strideOf('walk');
+    if (this.grounded || this.swimK > 0.5) this.phase = (this.phase + dt * Math.max(s, this.swimK > 0.5 ? 0.9 : 0) / Math.max(0.3, stride)) % 1;
+    else if (this.phaseFreeze == null) this.phaseFreeze = this.phase;
+    if (this.grounded) this.phaseFreeze = null;
+    const ph = this.grounded || this.swimK > 0.5 ? this.phase : (this.phaseFreeze ?? 0.3);
+    // overrides (talk, sit...) fade over locomotion
+    const ow = this.override ? 1 : 0; this.overrideW = damp(this.overrideW, ow, 1 / Math.max(0.05, this.overrideFade || 0.3) * 1.5, dt);
+    for (const k of LOCO) {
+      this.w[k] = damp(this.w[k] || 0, w[k], 10, dt);
+      const a = A[k]; a.timeScale = 0; a.time = k === 'idle' ? (a.time + dt) % a.getClip().duration : ph * a.getClip().duration;
+      a.setEffectiveWeight(this.w[k] * (1 - this.overrideW));
+    }
+    if (A.idle) A.idle.time = (this._idleT = ((this._idleT || 0) + dt) % A.idle.getClip().duration);
+    if (this.override) this.shown = this.override;
+    for (const k of Object.keys(A)) {
+      if (LOCO.includes(k)) continue;
+      const a = A[k]; a.timeScale = 1; a.setEffectiveWeight(this.shown === k ? this.overrideW : 0);
+    }
+    // landing crouch
+    if (A.crouch && !this.override) { A.crouch.timeScale = 1; A.crouch.setEffectiveWeight(clamp(this.landK + this.crouchK, 0, 1)); }
+    this.mixer.update(dt);
+    this.landK = Math.max(0, this.landK - dt * 3.5);
+    this.root.updateMatrixWorld(true);
+    this._bodyLayer(dt);
+    this._poseLayer(dt);
+    this._faceLayer(dt, cam);
+    if (this.footIK && this.grounded && !this.swimK && this.ground) this._footIK();
+    if (this.cape) { this.cape.mesh.visible = this.visible && this.swimK < 0.4; if (this.cape.mesh.visible) this._cape(dt); else this.cape.reset(); }
+  }
+  // whole-body tilts: swimming (horizontal), gliding (leaning forward), leaning into turns / sprint
+  _bodyLayer(dt) {
+    const m = this.model, sw = this.swimK, gl = this.glideK;
+    m.rotation.order = 'YXZ';
+    m.rotation.x = sw * 1.25 + gl * 0.55 + this.leanK;
+    m.position.y = sw * 0.9 - (this.pose?.kind === 'lift' ? Math.sin(Math.min(1, this.pose.k) * Math.PI) * 0.12 : 0);
+    m.position.z = -sw * 0.2;
+    m.rotation.z = this.turnLean || 0;
+    if (sw || gl || this.leanK) this.root.updateMatrixWorld(true);
+  }
+  _frame() {
+    const yaw = this.root.rotation.y;
+    return { f: _F.set(Math.sin(yaw), 0, Math.cos(yaw)), r: _R.set(-Math.cos(yaw), 0, Math.sin(yaw)), u: _U.set(0, 1, 0) };
+  }
+  _poseLayer(dt) {
+    const P = this.pose, { f, r, u } = this._frame();
+    const sR = this.arm.R.a.getWorldPosition(_PA), sL = this.arm.L.a.getWorldPosition(_PB);
+    const chest = _PC.copy(sR).add(sL).multiplyScalar(0.5);
+    const T = (base, df, du, dr) => _PT.copy(base).addScaledVector(f, df).addScaledVector(u, du).addScaledVector(r, dr);
+    const poleR = _PR.copy(r).multiplyScalar(0.6).addScaledVector(u, -1).addScaledVector(f, -0.3), poleL = _PL.copy(r).multiplyScalar(-0.6).addScaledVector(u, -1).addScaledVector(f, -0.3);
+    // swimming: arms stroke in turns
+    if (this.swimK > 0.3) {
+      const ph = this.phase * Math.PI * 2, wv = this.swimK;
+      const fw = this.model.rotation.x;   // body pitched: forward of the body is "down" now
+      const fwd = _PD.copy(f).multiplyScalar(Math.cos(fw * 0.4)).addScaledVector(u, 0.1);
+      reach(this.arm.R, T(sR, 0.45 * Math.cos(ph), -0.15 + 0.15 * Math.sin(ph), 0.05).addScaledVector(fwd, 0.15), poleR, wv);
+      reach(this.arm.L, T(sL, 0.45 * Math.cos(ph + Math.PI), -0.15 + 0.15 * Math.sin(ph + Math.PI), -0.05).addScaledVector(fwd, 0.15), poleL, wv);
+      return;
+    }
+    if (this.glideK > 0.3) {
+      reach(this.arm.R, T(sR, 0.1, 0.05, 0.6), _PR.copy(u).addScaledVector(f, -0.5), this.glideK);
+      reach(this.arm.L, T(sL, 0.1, 0.05, -0.6), _PL.copy(u).addScaledVector(f, -0.5), this.glideK);
+    }
+    // jump / fall: legs tucked (IK), arms out for balance
+    if (!this.grounded && !this.glideK) {
+      const hips = this.bones.hips.getWorldPosition(_PE), up = this.vy > 0;
+      const k = clamp(Math.abs(this.vy) / 6, 0.3, 1);
+      const lr = _PF.copy(r);
+      reach(this.leg.R, _PT.copy(hips).addScaledVector(lr, 0.12).addScaledVector(u, up ? -0.55 : -0.75).addScaledVector(f, up ? 0.28 : 0.12), _PG.copy(f), k);
+      reach(this.leg.L, _PT.copy(hips).addScaledVector(lr, -0.12).addScaledVector(u, up ? -0.82 : -0.7).addScaledVector(f, up ? -0.18 : -0.05), _PG.copy(f), k);
+      if (!P) { reach(this.arm.R, T(sR, 0.15, -0.25, 0.32), poleR, 0.7 * k); reach(this.arm.L, T(sL, -0.05, -0.25, -0.32), poleL, 0.7 * k); }
+    }
+    if (!P) return;
+    P.k += dt / (P.dur || 0.5);
+    const k = Math.min(1, P.k), out = P.hold ? 1 : Math.min(1, (1 - Math.max(0, P.k - 1) * 3));
+    if (P.k > 1 && !P.hold && out <= 0) { this.pose = null; return; }
+    const w = Math.min(1, P.k * 6) * Math.max(0, out);
+    const aim = P.aim ? _PD.copy(P.aim) : _PD.copy(f).addScaledVector(u, 0.05);
+    const ease = 1 - Math.pow(1 - k, 3);
+    switch (P.kind) {
+      case 'push': {     // both palms thrust forward (fire / air blast)
+        const d = 0.18 + ease * 0.42;
+        reach(this.arm.R, _PT.copy(chest).addScaledVector(aim, d).addScaledVector(r, 0.12).addScaledVector(u, -0.05), poleR, w);
+        reach(this.arm.L, _PT.copy(chest).addScaledVector(aim, d).addScaledVector(r, -0.12).addScaledVector(u, -0.05), poleL, w);
+        break;
+      }
+      case 'throw': {    // one-handed: draw back then whip forward (water / fireball / rock)
+        const back = k < 0.35, kk = back ? k / 0.35 : (k - 0.35) / 0.65;
+        const tgt = back ? T(sR, -0.25 * kk, 0.2 * kk, 0.15) : _PT.copy(sR).addScaledVector(aim, 0.25 + 0.4 * kk).addScaledVector(u, 0.12 - 0.15 * kk);
+        reach(this.arm.R, tgt, poleR, w);
+        reach(this.arm.L, T(sL, 0.3, -0.15, 0.1), poleL, w * 0.8);
+        break;
+      }
+      case 'lift': {     // earth: palms up, raising from low to high
+        const yy = -0.55 + ease * 0.95;
+        reach(this.arm.R, T(chest, 0.42, yy, 0.22), poleR, w); reach(this.arm.L, T(chest, 0.42, yy, -0.22), poleL, w);
+        break;
+      }
+      case 'slam': {     // earth wall / pillar: arms up then driven down
+        const yy = k < 0.4 ? 0.1 + k * 1.2 : 0.58 - (k - 0.4) * 1.9;
+        reach(this.arm.R, T(chest, 0.45, yy, 0.2), poleR, w); reach(this.arm.L, T(chest, 0.45, yy, -0.2), poleL, w);
+        break;
+      }
+      case 'sweep': {    // water: both hands draw a circle in front of the body
+        const a = k * Math.PI * 2 * (P.turns || 1);
+        reach(this.arm.R, T(chest, 0.38 + Math.cos(a) * 0.08, -0.05 + Math.sin(a) * 0.22, 0.18 + Math.cos(a) * 0.12), poleR, w);
+        reach(this.arm.L, T(chest, 0.38 + Math.cos(a + 1) * 0.08, -0.05 + Math.sin(a + 1) * 0.22, -0.18 - Math.cos(a) * 0.12), poleL, w);
+        break;
+      }
+      case 'shield': {   // forearms raised in front
+        reach(this.arm.R, T(chest, 0.35, 0.2, 0.08), poleR, w); reach(this.arm.L, T(chest, 0.35, 0.2, -0.08), poleL, w);
+        break;
+      }
+      case 'raise': {    // both arms high (summon / call)
+        reach(this.arm.R, T(sR, 0.15, 0.55, 0.15), poleR, w); reach(this.arm.L, T(sL, 0.15, 0.55, -0.15), poleL, w);
+        break;
+      }
+      case 'stomp': {    // earth: arms low and wide (pillar under the feet)
+        reach(this.arm.R, T(sR, 0.15, -0.35, 0.35), poleR, w); reach(this.arm.L, T(sL, 0.15, -0.35, -0.35), poleL, w);
+        break;
+      }
+      case 'channel': {  // hands held forward
+        reach(this.arm.R, _PT.copy(chest).addScaledVector(aim, 0.45).addScaledVector(r, 0.15), poleR, w); reach(this.arm.L, _PT.copy(chest).addScaledVector(aim, 0.45).addScaledVector(r, -0.15), poleL, w);
+        break;
+      }
+      case 'point': {
+        reach(this.arm.R, _PT.copy(sR).addScaledVector(aim, 0.6), poleR, w);
+        break;
+      }
+    }
+  }
+  _faceLayer(dt, cam) {
+    const B = this.bones;
+    // head / eyes towards the look target (limited)
+    if (B.head && B.neck) {
+      const want = this.lookTarget ? 1 : 0; this.lookK = damp(this.lookK, want, 4, dt);
+      if (this.lookK > 0.01 && this.lookTarget) {
+        const hp = B.head.getWorldPosition(_v4), to = _v1.copy(this.lookTarget).sub(hp); const { f } = this._frame();
+        const yawTo = Math.atan2(to.x, to.z) - this.root.rotation.y; let yd = Math.atan2(Math.sin(yawTo), Math.cos(yawTo));
+        yd = clamp(yd, -1.1, 1.1); const pitch = clamp(Math.atan2(to.y, Math.hypot(to.x, to.z)), -0.5, 0.5);
+        _q1.setFromEuler(_eul.set(-pitch * this.lookK * 0.7, yd * this.lookK * 0.6, 0, 'YXZ'));
+        B.head.getWorldQuaternion(_q2); _q2.premultiply(_q1);
+        B.head.parent.getWorldQuaternion(_q1); _q1.invert(); B.head.quaternion.copy(_q1.multiply(_q2));
+        B.neck.updateMatrixWorld(true);
+      }
+    }
+    // blinking
+    this.blinkT -= dt; if (this.blinkT < 0) { this.blinkT = 2 + Math.random() * 4; this.blinkK = 1; }
+    this.blinkK = Math.max(0, this.blinkK - dt * 9);
+    const bk = Math.sin(Math.min(1, this.blinkK) * Math.PI);
+    for (const b of B.blink) if (b) { const R = this.faceRest.get(b); b.position.copy(R.p); b.position.y -= bk * 0.55; }
+    for (const b of B.blinkB) if (b) { const R = this.faceRest.get(b); b.position.copy(R.p); b.position.y += bk * 0.15; }
+    // speaking: jaw and lower lip move with a syllable rhythm (or with the voice's word boundaries)
+    const target = this.speaking ? (0.35 + 0.65 * Math.abs(Math.sin(performance.now() * 0.018 + Math.sin(performance.now() * 0.007) * 2))) * (this.wordPulse > 0 ? 1 : 0.6) : 0;
+    this.wordPulse = Math.max(0, (this.wordPulse || 0) - dt);
+    this.mouth = damp(this.mouth, target, 18, dt);
+    if (B.jaw) { const R = this.faceRest.get(B.jaw); B.jaw.quaternion.copy(R.q).multiply(_q1.setFromAxisAngle(_AXZ, this.mouth * 0.22)); }
+    if (B.lipB) { const R = this.faceRest.get(B.lipB); B.lipB.position.copy(R.p); B.lipB.position.x += this.mouth * 0.25; }
+    for (const b of B.corners) if (b) { const R = this.faceRest.get(b); b.position.copy(R.p); b.position.y += (this.smile || 0) * 0.3; }
+    for (const b of B.brows) if (b) { const R = this.faceRest.get(b); b.position.copy(R.p); b.position.y += (this.browUp || 0) * 0.35; }
+  }
+  // feet on uneven ground: lower the hips to the lower foot, then plant each foot with IK
+  _footIK() {
+    const G = this.ground; if (!G) return;
+    const fr = this.leg.R.c.getWorldPosition(_v1), fl = this.leg.L.c.getWorldPosition(_v2), base = this.root.position.y;
+    const hr = G(fr.x, fr.z) - base, hl = G(fl.x, fl.z) - base;
+    const drop = Math.min(0, Math.min(hr, hl)); if (Math.abs(hr) < 0.02 && Math.abs(hl) < 0.02) return;
+    if (drop < -0.005) { this.model.position.y += Math.max(drop, -0.35); this.root.updateMatrixWorld(true); }
+    const { f } = this._frame();
+    for (const [side, h] of [['R', hr], ['L', hl]]) {
+      const c = this.leg[side].c.getWorldPosition(_v3);
+      const want = base + h + (c.y - base - this.model.position.y) ; // keep the clip's foot lift
+      if (Math.abs(want - c.y) > 0.01) reach(this.leg[side], _v4.set(c.x, Math.max(want, base + h + 0.08), c.z), f, 1);
+    }
+  }
+  _cape(dt) {
+    const B = this.bones, cl = B.clavL || this.arm.L.a, cr = B.clavR || this.arm.R.a;
+    const L = this.arm.L.a.getWorldPosition(_CA), R = this.arm.R.a.getWorldPosition(_CB);
+    const nk = B.neck.getWorldPosition(_CC);
+    // a little inwards from the shoulder joints, at collar height
+    L.lerp(nk, 0.25).y += 0.04; R.lerp(nk, 0.25).y += 0.04;
+    const { f } = this._frame();
+    const back = _CD.copy(f).negate();
+    if (this.swimK > 0.3) back.set(0, 1, 0);
+    const spineTop = B.spine2.getWorldPosition(_CE).addScaledVector(f, -0.02), hips = B.hips.getWorldPosition(_CF);
+    const kr = this.leg.R.b.getWorldPosition(_CG), kl = this.leg.L.b.getWorldPosition(_CH);
+    const body = [
+      { a: spineTop, b: hips, r: 0.2 },
+      { a: hips.clone().addScaledVector(this._frame().r, 0.1), b: kr, r: 0.13 },
+      { a: hips.clone().addScaledVector(this._frame().r, -0.1), b: kl, r: 0.13 },
+    ];
+    body.ground = this.root.position.y;
+    // relative wind = world wind - own velocity
+    const wind = _CI.copy(this.windV).addScaledVector(this.vel || _ZERO, -2.4);
+    this.cape.step(dt, L, R, back, _U, body, wind);
+  }
+}
+const _F = new THREE.Vector3(), _R = new THREE.Vector3(), _U = new THREE.Vector3(0, 1, 0), _ZERO = new THREE.Vector3(), _AXZ = new THREE.Vector3(0, 0, 1), _eul = new THREE.Euler();
+const _PA = new THREE.Vector3(), _PB = new THREE.Vector3(), _PC = new THREE.Vector3(), _PD = new THREE.Vector3(), _PE = new THREE.Vector3(), _PF = new THREE.Vector3(), _PG = new THREE.Vector3(), _PT = new THREE.Vector3(), _PR = new THREE.Vector3(), _PL = new THREE.Vector3();
+const _CA = new THREE.Vector3(), _CB = new THREE.Vector3(), _CC = new THREE.Vector3(), _CD = new THREE.Vector3(), _CE = new THREE.Vector3(), _CF = new THREE.Vector3(), _CG = new THREE.Vector3(), _CH = new THREE.Vector3(), _CI = new THREE.Vector3();

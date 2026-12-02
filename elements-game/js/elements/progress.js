@@ -1,0 +1,67 @@
+// Progression: which elements you have awakened, experience and level per element, skill points, learned abilities
+// and their ranks (each rank: more power, cheaper), the four equipped slots per element, unlocked combinations, and
+// mastery counters for the journal.
+import { ABILITIES, ELEMENTS, XP_CURVE, MAX_LEVEL, DEFAULT_SLOTS, COMBOS, ORDER } from './defs.js';
+
+export class Progress {
+  constructor(game) {
+    this.game = game;
+    this.reset('water');
+  }
+  reset(start) {
+    this.start = start; this.active = start;
+    this.el = {}; for (const e of ORDER) this.el[e] = { learned: e === start, xp: 0, lvl: 1, points: 0, uses: 0 };
+    this.known = {};          // ability id -> rank (1..3)
+    this.slots = JSON.parse(JSON.stringify(DEFAULT_SLOTS));
+    this.combosUsed = {};
+    this._grantFree(start);
+  }
+  _grantFree(e) { for (const [id, A] of Object.entries(ABILITIES)) if (A.el === e && A.lvl <= 1) this.known[id] ||= 1; }
+  learnElement(e) {
+    if (this.el[e].learned) return false;
+    this.el[e].learned = true; this._grantFree(e);
+    this.game.hud?.banner(`${ELEMENTS[e].glyph} התעורר יסוד חדש: ${ELEMENTS[e].he}`, `You awakened ${ELEMENTS[e].en}`);
+    this.game.audio.play('level'); this.game.save?.auto();
+    return true;
+  }
+  get learned() { return ORDER.filter((e) => this.el[e].learned); }
+  canLearn(id) { const A = ABILITIES[id]; const E = this.el[A.el]; return E.learned && !this.known[id] && E.lvl >= A.lvl && E.points > 0; }
+  canRankUp(id) { const A = ABILITIES[id], E = this.el[A.el]; return this.known[id] && this.known[id] < 3 && E.points > 0 && A.kind !== 'passive' && E.lvl >= A.lvl + this.known[id]; }
+  learn(id) {
+    const A = ABILITIES[id], E = this.el[A.el];
+    if (this.canLearn(id)) { E.points--; this.known[id] = 1; this.game.audio.play('pickup'); this.game.hud?.toast(`למדת: ${A.he}`); this._autoSlot(id); return true; }
+    if (this.canRankUp(id)) { E.points--; this.known[id]++; this.game.audio.play('pickup'); this.game.hud?.toast(`${A.he} שודרג לדרגה ${this.known[id]}`); return true; }
+    return false;
+  }
+  _autoSlot(id) {
+    const A = ABILITIES[id]; if (A.kind === 'passive') return;
+    const s = this.slots[A.el]; const free = s.findIndex((x, i) => i > 0 && (!x || !this.known[x]));
+    if (free > 0) s[free] = id;
+  }
+  equip(el, slot, id) { if (!this.known[id] || ABILITIES[id].el !== el || ABILITIES[id].kind === 'passive') return; const s = this.slots[el], o = s.indexOf(id); if (o >= 0) s[o] = s[slot]; s[slot] = id; }
+  slotAbility(slot) { const id = this.slots[this.active]?.[slot]; return id && this.known[id] ? id : null; }
+  has(id) { return !!this.known[id]; }
+  rank(id) { return this.known[id] || 0; }
+  power(id) { const A = ABILITIES[id], r = this.rank(id); let p = 1 + (r - 1) * 0.25 + (this.el[A.el].lvl - 1) * 0.06; if (A.el === 'fire' && this.start === 'fire') p *= 1.12; return p; }
+  cost(id) { return ABILITIES[id].cost * (1 - (this.rank(id) - 1) * 0.12); }
+  addXP(e, n) {
+    const E = this.el[e]; if (!E.learned || E.lvl >= MAX_LEVEL) return;
+    E.xp += n; let up = false;
+    while (E.lvl < MAX_LEVEL && E.xp >= XP_CURVE(E.lvl)) { E.xp -= XP_CURVE(E.lvl); E.lvl++; E.points++; up = true; }
+    this.game.hud?.xp(e, n);
+    if (up) {
+      this.game.hud?.banner(`${ELEMENTS[e].glyph} ${ELEMENTS[e].he} — רמה ${E.lvl}`, `${ELEMENTS[e].en} level ${E.lvl} · נקודת מיומנות חדשה (K)`);
+      this.game.audio.play('level'); this.game.companion?.bark('levelup');
+      const nowAvail = Object.entries(ABILITIES).filter(([, A]) => A.el === e && A.lvl === E.lvl).map(([, A]) => A.he);
+      if (nowAvail.length) setTimeout(() => this.game.hud?.toast(`יכולת חדשה זמינה ללימוד: ${nowAvail.join(', ')}`), 2500);
+      this.game.save?.auto();
+    }
+  }
+  useAbility(e) { this.el[e].uses++; if (this.el[e].uses % 5 === 0) this.addXP(e, 2); }
+  comboUnlocked(id) { const C = COMBOS[id]; return this.el[C.a].learned && this.el[C.b].learned && this.el[C.a].lvl >= 2 && this.el[C.b].lvl >= 2; }
+  comboUsed(id) { if (!this.combosUsed[id]) { this.combosUsed[id] = 1; this.addXP(COMBOS[id].a, 40); this.addXP(COMBOS[id].b, 40); } else this.combosUsed[id]++; }
+  setActive(e) { if (this.el[e]?.learned) { this.active = e; return true; } return false; }
+  cycle(dir = 1) { const L = this.learned; if (L.length < 2) return false; const i = L.indexOf(this.active); this.active = L[(i + dir + L.length) % L.length]; return true; }
+  toJSON() { return { start: this.start, active: this.active, el: this.el, known: this.known, slots: this.slots, combosUsed: this.combosUsed }; }
+  fromJSON(o) { Object.assign(this, JSON.parse(JSON.stringify(o))); }
+}

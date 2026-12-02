@@ -1,0 +1,34 @@
+// Touch controls for phones / tablets: a movement joystick, drag anywhere else to look around, buttons for jump,
+// the four ability slots, sprint, interact and switching element.
+export function setupTouch(game) {
+  const I = game.input, T = I.touch;
+  if (!I.isTouch) return;
+  document.body.classList.add('touch');
+  const joy = document.getElementById('joy'), knob = document.getElementById('joyKnob');
+  let joyId = null, cx = 0, cy = 0, lookId = null, lx = 0, ly = 0;
+  joy.addEventListener('pointerdown', (e) => { joyId = e.pointerId; const r = joy.getBoundingClientRect(); cx = r.left + r.width / 2; cy = r.top + r.height / 2; joy.setPointerCapture(e.pointerId); move(e); });
+  const move = (e) => { if (e.pointerId !== joyId) return; let dx = e.clientX - cx, dy = e.clientY - cy; const l = Math.hypot(dx, dy), m = 55; if (l > m) { dx *= m / l; dy *= m / l; } knob.style.transform = `translate(${dx}px,${dy}px)`; T.moveX = dx / m; T.moveY = -dy / m; T.active = true; };
+  joy.addEventListener('pointermove', move);
+  const end = (e) => { if (e.pointerId !== joyId) return; joyId = null; knob.style.transform = ''; T.moveX = T.moveY = 0; T.active = false; };
+  joy.addEventListener('pointerup', end); joy.addEventListener('pointercancel', end);
+  const cv = document.getElementById('game');
+  cv.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') return; if (lookId === null) { lookId = e.pointerId; lx = e.clientX; ly = e.clientY; } });
+  addEventListener('pointermove', (e) => { if (e.pointerId !== lookId) return; T.lookDX += e.clientX - lx; T.lookDY += e.clientY - ly; lx = e.clientX; ly = e.clientY; });
+  const lend = (e) => { if (e.pointerId === lookId) lookId = null; };
+  addEventListener('pointerup', lend); addEventListener('pointercancel', lend);
+  document.querySelectorAll('#tbtns .tb').forEach((b) => {
+    const k = b.dataset.b;
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation(); game.audio.start();
+      if (k === 'jump') { T.jump = true; T.jumpPressed = true; }
+      else if (k.startsWith('cast')) T[k] = true;
+      else if (k === 'sprint') { T.sprint = !T.sprint; b.style.background = T.sprint ? 'rgba(232,199,122,0.4)' : ''; }
+      else if (k === 'interact') I.pressed.add('KeyE');
+      else if (k === 'element') I.pressed.add('Tab');
+    });
+    b.addEventListener('pointerup', () => { if (k === 'jump') T.jump = false; });
+  });
+  // the per-frame "pressed" flags are cleared after each frame
+  const endFrame = I.endFrame.bind(I);
+  I.endFrame = () => { endFrame(); T.jumpPressed = false; T.cast0 = T.cast1 = T.cast2 = T.cast3 = false; };
+}
