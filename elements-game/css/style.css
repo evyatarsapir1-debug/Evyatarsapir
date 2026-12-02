@@ -336,3 +336,9 @@ body.touch #elBar { gap: 8px; } body.touch #elBar .eb { width: 46px; height: 46p
 #guide .garr { font-size: 24px; color: var(--gold); width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; filter: drop-shadow(0 0 6px rgba(232, 199, 122, 0.8)); transition: transform 0.12s linear; direction: ltr; }
 #guide .gt { font-size: 13px; font-weight: 600; line-height: 1.3; } #guide .gd { font-size: 11px; color: var(--gold); }
 body.touch #guide { padding: 4px 12px 4px 8px; } body.touch #guide .gt { font-size: 12px; }
+
+/* cut-scenes and conversations: an empty screen (only the words) */
+body.cinematic #touch, body.cinematic #actBtns, body.cinematic #elBar, body.cinematic #guide, body.cinematic #toasts, body.cinematic #crosshair, body.cinematic #banner, body.cinematic #qbanner, body.cinematic #prompt, body.cinematic .round { display: none !important; }
+body.cinematic #hud > *:not(#subtitle) { pointer-events: none !important; }
+/* phones: no crosshair in the middle of the picture (aiming locks on by itself) */
+body.touch #crosshair { display: none !important; }

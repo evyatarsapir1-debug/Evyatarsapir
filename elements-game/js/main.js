@@ -188,7 +188,7 @@ class Game {
     const H = this.state.hero = { ...HERO, name: this.state.hero?.name || HERO.name };   // the one fixed hero
     if (this.preview) { this.preview.removeFrom(this.scene); this.preview = null; }
     const ch = await this.humans.make(H.head, H.body, { height: H.height, footIK: true });
-    ch.addTo(this.scene); ch.youthful(1.07); ch.makeBald(); ch.recolorOutfit({ shirt: 0xc4532a }); ch.addCollar();
+    ch.addTo(this.scene); ch.youthful(1.07); ch.makeBald(); ch.recolorOutfit({ shirt: 0xc4532a }); ch.addCollar(); ch.broaden(1.13); ch.addHalfCape(this.scene, 0xe8962c);
     this.player = new Player(this, ch);
     this.avatar ||= new AvatarState(this);
     this._warmup();

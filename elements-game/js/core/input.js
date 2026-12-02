@@ -17,7 +17,9 @@ export class Input {
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => { this.keys.clear(); this.mouse.left = this.mouse.right = false; });
+    addEventListener('touchstart', () => { this.lastTouch = performance.now(); }, { passive: true, capture: true });
     canvas.addEventListener('mousedown', (e) => {
+      if (this.isTouch && (performance.now() - (this.lastTouch || -1e9) < 1500 || matchMedia('(pointer: coarse)').matches)) return;
       if (this.wantLock && !this.locked && !this.isTouch) { canvas.requestPointerLock?.(); }
       if (e.button === 0) { this.mouse.left = true; this.mouse.leftPressed = true; }
       if (e.button === 2) { this.mouse.right = true; this.mouse.rightPressed = true; }

@@ -266,7 +266,8 @@ export class Player {
     const idle = want.lengthSq() < 0.1;
     this.vel.x = this.flyV.x; this.vel.z = this.flyV.z; this.vy = this.flyV.y + (idle ? Math.sin(performance.now() * 0.0025) * 0.25 : 0);
     // ceiling: the air thins out high above the valley
-    const top = g.terrain.heightAt(this.pos.x, this.pos.z) + 150; if (this.pos.y > top && this.vy > 0) { this.vy = 0; this.flyV.y = 0; }
+    const top = g.terrain.heightAt(this.pos.x, this.pos.z) + (g.avatar?.active ? 150 : 10);   // only the Avatar State flies higher than 10 m
+    if (this.pos.y > top) { if (this.vy > 0) { this.vy = 0; this.flyV.y = Math.min(0, this.flyV.y); } this.pos.y = damp(this.pos.y, top, 4, dt); }
     // touching the ground while coming down = landing
     const gy = g.collision.groundAt(this.pos.x, this.pos.z, this.pos.y + 0.5);
     if (this.liftT <= 0 && this.vy <= 0.5 && this.pos.y - gy < 0.25) { this.land(true); return; }

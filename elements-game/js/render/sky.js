@@ -162,7 +162,8 @@ export class SkySystem {
     if (this.flash > 0) { this.hemi.intensity += this.flash * 2.5; }
     // environment map refresh
     this.envTimer -= dt;
-    if (this.envTimer <= 0) { this.envTimer = 6; this._env(); }
+    // rebuilding the lighting map is heavy (a cube render + blur): the light of the day changes slowly, so rarely
+    if (this.envTimer <= 0) { this.envTimer = matchMedia('(pointer: coarse)').matches ? 60 : 40; this._env(); }
   }
   _env() {
     const eu = this.envSky.material.uniforms, u = this.sky.material.uniforms;

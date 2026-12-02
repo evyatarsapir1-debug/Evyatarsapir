@@ -473,6 +473,10 @@ export class Character {
     });
   }
   // a younger build: slightly larger head for the body (the whole body is scaled down by the height)
+  // a sturdier build: wider and deeper, same height
+  broaden(k = 1.12) { this.root.scale.set(k, 1, k); this.root.updateMatrixWorld(true); }
+  // a short cape on the back only (shoulders to the small of the back), so it never gets in the way
+  addHalfCape(scene, color = 0xe8962c) { this.cape = new Cape(color, 0.5, 0.5); this.cape.mesh.castShadow = false; scene.add(this.cape.mesh); }
   youthful(k = 1.07) { if (this.bones.head) { this.bones.head.scale.setScalar(k); this.root.updateMatrixWorld(true); } }
   // Avatar State on the face: the arrow blazes, the skin takes a cool blue light
   // the hair volume modelled into the back of the head (a bump behind the head) is pressed onto a round skull

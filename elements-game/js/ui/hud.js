@@ -88,36 +88,26 @@ export class HUD {
   comboStep(n) { const b = $('#btnPower'); b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); if (n === 4) this.game.cam.shake = Math.max(this.game.cam.shake, 0.15); }
   pulseAvatar() { const b = $('#btnAvatar'); b.classList.remove('pulse'); void b.offsetWidth; b.classList.add('pulse'); }
   _bar() {
-    const P = this.game.progress, pl = this.game.player, bar = P.spellbar, key = bar.join() + P.selected + (this.game.avatar?.active ? 'A' : '');
+    const P = this.game.progress, pl = this.game.player, av = this.game.avatar;
     const SP = { air_blast: '🌬', wind_dash: '»', air_orb: '◯', flight: '🕊', wind_shield: '◍', cyclone: '🌪', water_whip: '〰', water_shield: '◍', ice_spear: '❄', mend: '✚', tide_step: '»', ice_wall: '▥', healing_tide: '✚', heal_zone: '◌', ice_path: '❅', tidal_wave: '🌊', bloodbend: '✋', fireball: '🔥', flame_dash: '»', fire_wave: '◥', heat_shield: '◍', lightning: 'ϟ', fire_wall: '▥', flame_ring: '◎', thunderstrike: '⚡', storm_call: '⛈', rock_throw: '🪨', stone_wall: '▥', rock_wave: '⛰', earth_step: '»', earth_pillar: '▲', metal_shards: '⟋', stone_armor: '◍', metal_pull: '🧲', quake: '◎', metal_shield: '🛡', metal_forge: '▦', lava_burst: '🌋' };
-    if (key !== this._barKey) {
-      const fresh = this._barKey != null ? bar.filter((id) => !(this._barKey || '').split(',').includes(id)) : [];
-      this._barKey = key;
-      let html = '', last = null;
-      bar.forEach((id, i) => { const A = ABILITIES[id]; if (last && A.el !== last) html += '<i class="sb-sep"></i>'; last = A.el;
-        html += `<button class="sp ${id === P.selected ? 'sel' : ''} ${fresh.includes(id) ? 'new' : ''}" data-id="${id}" style="--c:${ELEMENTS[A.el].color}" title="${A.he}">${SP[id] || ICON[A.kind] || '✦'}${i < 10 ? `<span class="n">${(i + 1) % 10}</span>` : ''}<span class="cd"></span></button>`; });
-      if (!this.game.avatar?.active) for (const e of P.elementOrder) if (!P.el[e].learned) html += `<i class="sb-sep"></i><button class="sp lock" style="--c:${ELEMENTS[e].color}" title="${ELEMENTS[e].he} — נעול">${ELEMENTS[e].glyph}<span class="lk">🔒 רמה ${P.unlockLevel(e)}</span></button>`;
-      const row = $('#spellbar .sb-row'); row.innerHTML = html;
-      row.querySelectorAll('.sp:not(.lock)').forEach((b) => b.onclick = (e) => { e.stopPropagation(); if (P.select(b.dataset.id)) { this.spellsChanged(); pl.stanceT = 1.5; this.game.audio.play('ui'); } });
-      const S = P.selected && ABILITIES[P.selected];
-      const nm = $('#spellbar .sb-name'); nm.style.setProperty('--c', S ? ELEMENTS[S.el].color : '#fff'); nm.innerHTML = S ? `<b>${S.he}</b> · ${ELEMENTS[S.el].he}` : '';
-      this.spEls = [...row.querySelectorAll('.sp:not(.lock)')];
-    }
-    for (const b of this.spEls || []) { const id = b.dataset.id, A = ABILITIES[id], cd = pl.cds[id] || 0; b.querySelector('.cd').style.transform = `scaleY(${cd > 0 ? Math.min(1, cd / A.cd) : 0})`; b.classList.toggle('low', pl.energy < P.cost(id)); }
-    // the two action buttons follow the chosen spell and its element
     if (!this._actInit) { this._actInit = true; const T = this.game.input.touch; const hold = (el, k) => el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.game.audio.start(); T[k] = true; }); hold($('#btnPower'), 'cast0'); hold($('#btnSpecial'), 'cast4'); hold($('#btnAvatar'), 'avatar'); hold($('#btnElement'), 'element'); }
-    const av = this.game.avatar, pid = BASIC_OF[P.active] || bar[0], sid = av?.active ? 'avatar_burst' : SPECIAL_OF[P.active];
-    const setBtn = (el, id) => { const A = id && ABILITIES[id]; el.style.setProperty('--c', A ? ELEMENTS[A.el].color : '#888'); el.querySelector('.ai').textContent = A ? (SP[id] || (id === 'avatar_burst' ? '✺' : ICON[A.kind]) || '✦') : '🔒'; el.classList.toggle('locked', !A || !P.canUse(id)); const cd = A ? pl.cds[id] || 0 : 0; el.querySelector('.cd').style.transform = `scaleY(${cd > 0 ? Math.min(1, cd / A.cd) : 0})`; el.title = A ? A.he : ''; };
-    setBtn($('#btnPower'), pid); setBtn($('#btnSpecial'), sid);
-    { const eb = $('#btnElement'), E = ELEMENTS[P.active]; eb.style.setProperty('--c', E.color); eb.querySelector('.ai').textContent = E.glyph; eb.querySelector('.al').textContent = E.he; eb.classList.toggle('locked', P.learned.length < 2); }
-    { const on = pl.lastPower && performance.now() - pl.lastPower < 1300 ? pl.combo : 0; $('#btnPower').querySelectorAll('.dots i').forEach((d, i) => d.classList.toggle('on', i < on)); }
-    $('#btnPower .al').textContent = pl.combo === 3 && pl.lastPower && performance.now() - pl.lastPower < 1300 ? 'חזק!' : 'כוח'; $('#btnPower .cd').style.transform = 'scaleY(0)'; $('#btnPower').classList.remove('locked');
-    $('#btnSpecial .al').textContent = sid === 'flight' && pl.flying ? 'נחיתה' : sid === 'avatar_burst' ? '4 יסודות' : sid && ABILITIES[sid] ? ABILITIES[sid].he : 'מיוחד';
-    // the Avatar State button: a ring that shows its energy (charging, or what is left while active)
-    if (av) { const b = $('#btnAvatar'), ch = av.charge / 100; b.querySelector('.ring').style.background = `conic-gradient(${av.active ? '#7fd0ff' : ch >= 0.35 ? '#5aa8ff' : '#55606e'} ${ch * 360}deg, rgba(255,255,255,0.08) 0)`; b.classList.toggle('on', av.active); b.classList.toggle('ready', !av.active && ch >= 0.35); b.querySelector('.al').textContent = av.active ? `${Math.ceil(av.charge / 100 * 28)}ש׳` : 'אווטאר'; }
-    $('#spellbar .sb-hp').style.setProperty('--w', (pl.hp / pl.maxHp * 100) + '%');
-    $('#spellbar .sb-en').style.setProperty('--w', (pl.energy / pl.maxEnergy * 100) + '%');
+    // the buttons are rewritten only when something they show has changed (no per-frame DOM work)
+    const now = performance.now(), live = pl.lastPower && now - pl.lastPower < 1300, combo = live ? pl.combo : 0;
+    const pid = BASIC_OF[P.active], sid = av?.active ? 'avatar_burst' : SPECIAL_OF[P.active];
+    const key = [P.active, sid, pl.flying ? 1 : 0, combo, av ? Math.round(av.charge) : 0, av?.active ? 1 : 0].join('|');
+    if (key !== this._btnKey) {
+      this._btnKey = key;
+    const setBtn = (el, id) => { const A = id && ABILITIES[id]; el.style.setProperty('--c', A ? ELEMENTS[A.el].color : '#888'); el.querySelector('.ai').textContent = A ? (SP[id] || (id === 'avatar_burst' ? '✺' : ICON[A.kind]) || '✦') : '🔒'; el.classList.toggle('locked', !A); el.querySelector('.cd').style.transform = 'scaleY(0)'; el.title = A ? A.he : ''; };
+      setBtn($('#btnPower'), pid); setBtn($('#btnSpecial'), sid);
+      $('#btnPower').querySelectorAll('.dots i').forEach((d, i) => d.classList.toggle('on', i < combo));
+      $('#btnPower .al').textContent = combo === 3 ? 'חזק!' : 'כוח'; $('#btnPower .cd').style.transform = 'scaleY(0)'; $('#btnPower').classList.remove('locked');
+      $('#btnSpecial .al').textContent = sid === 'flight' && pl.flying ? 'נחיתה' : sid === 'avatar_burst' ? '4 יסודות' : sid && ABILITIES[sid] ? ABILITIES[sid].he : 'מיוחד';
+      if (av) { const b = $('#btnAvatar'), ch = av.charge / 100; b.querySelector('.ring').style.background = `conic-gradient(${av.active ? '#7fd0ff' : ch >= 0.35 ? '#5aa8ff' : '#55606e'} ${ch * 360}deg, rgba(255,255,255,0.08) 0)`; b.classList.toggle('on', av.active); b.classList.toggle('ready', !av.active && ch >= 0.35); b.querySelector('.al').textContent = av.active ? `${Math.ceil(av.charge / 100 * 28)}ש׳` : 'אווטאר'; }
+    }
+    const vk = Math.round(pl.hp) + '|' + Math.round(pl.energy);
+    if (vk !== this._vitKey) { this._vitKey = vk; $('#spellbar .sb-hp').style.setProperty('--w', (pl.hp / pl.maxHp * 100) + '%'); $('#spellbar .sb-en').style.setProperty('--w', (pl.energy / pl.maxEnergy * 100) + '%'); }
   }
+
   // energy gauge for the special modes (how much healing / flight / storm power is left)
   _meter() {
     const P = this.game.progress, pl = this.game.player, el = $('#modeMeter'), m = P.activeMode;
@@ -179,44 +169,27 @@ export class HUD {
   _guide() {
     const g = this.game, pl = g.player, m = g.quests.marker(), box = $('#guide');
     const txt = g.quests.tracked ? g.quests.label(g.quests.tracked) : '';
-    if (!m || !txt || g.dialogue?.active) { box.style.display = 'none'; return; }
-    box.style.display = 'flex';
+    if (!m || !txt || g.dialogue?.active) { if (box.style.display !== 'none') box.style.display = 'none'; return; }
+    if (box.style.display !== 'flex') box.style.display = 'flex';
     const dx = m.x - pl.pos.x, dz = m.z - pl.pos.z, d = Math.hypot(dx, dz), yw = g.cam.yaw;
     const f = dx * -Math.sin(yw) + dz * -Math.cos(yw), r = dx * Math.cos(yw) + dz * -Math.sin(yw);
     box.querySelector('.garr').style.transform = `rotate(${Math.atan2(r, f) - Math.PI / 2}rad)`;
     if (txt !== this._gTxt) { this._gTxt = txt; box.querySelector('.gt').textContent = txt; }
-    box.querySelector('.gd').textContent = d < 8 ? 'כאן!' : `${Math.round(d)} מ׳`;
+    const dt = d < 8 ? 'כאן!' : `${Math.round(d)} מ׳`; if (dt !== this._gDist) { this._gDist = dt; box.querySelector('.gd').textContent = dt; }
   }
   update(dt) {
     this.t += dt; const g = this.game, pl = g.player;
-    $('.vbar.hp i').style.width = (pl.hp / pl.maxHp * 100) + '%';
-    $('.vbar.en i').style.width = (pl.energy / pl.maxEnergy * 100) + '%';
-    $('.vbar.sta i').style.width = pl.stamina + '%';
-    $('.vrow.st').style.opacity = pl.stamina < 99 ? 1 : 0;
     if (!this._elsDone) { this._els(); this._elsDone = true; }
     this._bar();
     this._elBar(); this._guide();
-    // crosshair
-    const ch = $('#crosshair'); ch.classList.toggle('aim', pl.aiming); ch.style.display = g.cam.mode === 'fp' || pl.aiming || pl.combatT < 3 ? 'block' : 'none';
-    // clock
-    const t = g.sky.time, hh = Math.floor(t), mm = Math.floor((t - hh) * 60);
-    $('#clock').textContent = `${g.sky.isNight ? '☾' : '☀'} ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} · ${WEATHER_HE[g.sky.weather]}`;
-    // compass
-    const yawDeg = ((Math.atan2(-Math.sin(g.cam.yaw), Math.cos(g.cam.yaw)) * 180 / Math.PI) + 360) % 360;   // heading: 0 = north (-z), clockwise
-    const cwrap = $('#compass').clientWidth;
-    $('#compassStrip').style.left = (cwrap / 2 - yawDeg * (this.cw / 360)) + 'px';
-    const m = g.quests.marker(), mk = $('#compassMark');
-    if (m) {
-      const a = (Math.atan2(m.x - pl.pos.x, -(m.z - pl.pos.z)) * 180 / Math.PI + 360) % 360;
-      let d = a - yawDeg; d = ((d + 540) % 360) - 180;
-      mk.style.display = 'block'; mk.style.left = Math.max(0, Math.min(cwrap, cwrap / 2 + d * (this.cw / 360))) + 'px';
-      mk.textContent = `◆ ${Math.round(Math.hypot(m.x - pl.pos.x, m.z - pl.pos.z))}m`;
-    } else mk.style.display = 'none';
-    this._minimap();
-    // prompt
-    const it = g.interactable; const pr = $('#prompt');
-    if (it && !g.dialogue.active) { pr.style.display = 'block'; pr.innerHTML = `<b>${g.input.isTouch ? 'E' : 'E'}</b>${it.label}`; } else pr.style.display = 'none';
+    // crosshair (desktop only; on phones it is hidden by the stylesheet)
+    if (!g.input.isTouch) { const ch = $('#crosshair'), show = g.cam.mode === 'fp' || pl.aiming || pl.combatT < 3 ? 'block' : 'none'; if (ch.style.display !== show) ch.style.display = show; if (ch.classList.contains('aim') !== !!pl.aiming) ch.classList.toggle('aim', pl.aiming); }
+    // (the minimap, compass, clock and side vitals are hidden in this interface: nothing is drawn for them each frame)
+    // prompt: touched only when it changes, so the page does not re-layout every frame
+    const it = !g.dialogue.active && g.interactable, label = it ? it.label : '';
+    if (label !== this._prLabel) { this._prLabel = label; const pr = $('#prompt'); if (it) { pr.style.display = 'block'; pr.innerHTML = `<b>E</b>${label}`; } else pr.style.display = 'none'; }
   }
+
   _minimap() {
     const c = this.mm, g = this.game, pl = g.player, S = 180, scale = 1.4;   // pixels per metre
     c.save(); c.clearRect(0, 0, S, S); c.beginPath(); c.arc(S / 2, S / 2, S / 2, 0, Math.PI * 2); c.clip();
