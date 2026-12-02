@@ -184,7 +184,7 @@ class Game {
     const H = this.state.hero;
     if (this.preview) { this.preview.removeFrom(this.scene); this.preview = null; }
     const ch = await this.humans.make(H.head, H.body, { cape: H.cape, height: H.height, footIK: true });
-    ch.addTo(this.scene);
+    ch.addTo(this.scene); ch.makeBald();
     this.player = new Player(this, ch);
     this.avatar ||= new AvatarState(this);
     await this.step(60, 'אנשי לומנריץ׳ מתעוררים…');

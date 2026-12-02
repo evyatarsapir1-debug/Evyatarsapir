@@ -109,8 +109,8 @@ export const LADDER = {
 ABILITIES.avatar_burst = { el: 'air', he: 'מכת ארבעת היסודות', en: 'Four-Element Strike', lvl: 1, cost: 0, cd: 5, dmg: 34, kind: 'aoe', pose: 'raise', dur: 0.9, mode: 'special', desc: 'רק במצב האווטאר: אש, מים, אדמה ואוויר מתפרצים יחד סביבך.' };
 export const SPECIAL_OF = { air: 'flight', water: 'mend', fire: 'lightning', earth: 'metal_shards' };
 // the other elements are locked at first and awaken as the starting element levels up
-export const UNLOCK_LEVELS = [3, 5, 7];
-export const XP_CURVE = (lvl) => Math.round(60 * Math.pow(lvl, 1.55));   // xp needed for lvl -> lvl+1
+export const UNLOCK_LEVELS = [2, 3, 4];
+export const XP_CURVE = (lvl) => Math.round(40 * Math.pow(lvl, 1.45));   // xp needed for lvl -> lvl+1
 export const MAX_LEVEL = 10;
 // combinations: two elements meeting in the world make something new (unlocked through the story / levels)
 export const COMBOS = {

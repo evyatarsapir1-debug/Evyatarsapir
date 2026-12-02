@@ -111,7 +111,7 @@ export class AvatarState {
     if (!P.el[P.active].learned) P.active = P.start;
     g.hud?.toast('מצב האווטאר הסתיים'); g.hud?.spellsChanged?.();
   }
-  _hide() { for (const r of [...Object.values(this.lines), ...Object.values(this.glows), ...Object.values(this.arrows)]) r.visible = false; for (const e of [...this.eyes, ...this.flares]) e.visible = false; for (const o of this.orbs) o.m.visible = false; this.faceLight.intensity = 0; this.bodyLight.intensity = 0; }
+  _hide() { this.player?.char?.setTattooGlow?.(0); for (const r of [...Object.values(this.lines), ...Object.values(this.glows), ...Object.values(this.arrows)]) r.visible = false; for (const e of [...this.eyes, ...this.flares]) e.visible = false; for (const o of this.orbs) o.m.visible = false; this.faceLight.intensity = 0; this.bodyLight.intensity = 0; }
   update(dt) {
     const g = this.game, p = this.player; if (!p) return;
     this.t += dt; this.intro = Math.max(0, this.intro - dt);
@@ -136,9 +136,11 @@ export class AvatarState {
     const c = head.clone().addScaledVector(up, 0.075), R = 0.128, hp = [];
     for (let i = 0; i <= 20; i++) { const th = (-95 + (i / 20) * 165) * Math.PI / 180; hp.push(c.clone().addScaledVector(up, Math.cos(th) * R).addScaledVector(fwd, Math.sin(th) * R)); }
     const showHead = !fp;
-    this.lines.head.set(hp, cam, this.reveal); this.glows.head.set(hp, cam, this.reveal); this.lines.head.visible = this.glows.head.visible = showHead;
+    // with the tattooed scalp the head arrow is lit on the skin itself; the floating line is only a fallback
+    const tattoo = !!ch.cap; ch.setTattooGlow?.(this.reveal * pulse);
+    this.lines.head.set(hp, cam, this.reveal); this.glows.head.set(hp, cam, this.reveal); this.lines.head.visible = this.glows.head.visible = showHead && !tattoo;
     const hTip = hp[hp.length - 1], hDir = hTip.clone().sub(hp[hp.length - 3]).normalize();
-    this.arrows.head.set(hTip, hDir, 0.032, cam); this.arrows.head.visible = showHead && this.reveal > 0.95;
+    this.arrows.head.set(hTip, hDir, 0.032, cam); this.arrows.head.visible = showHead && !tattoo && this.reveal > 0.95;
     // ---- arms: from the upper arm, over the elbow and forearm, to an arrowhead on the back of the hand ----
     for (const side of ['R', 'L']) {
       const A = ch.arm[side], sh = A.a.getWorldPosition(new THREE.Vector3()), el = A.b.getWorldPosition(new THREE.Vector3()), hd = A.c.getWorldPosition(new THREE.Vector3());

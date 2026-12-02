@@ -507,17 +507,20 @@ export class Magic {
   }
   // ================= AIR =================
   _air_blast(c, A, aim) {
-    this.later(0.15, () => {
+    const heavy = !!c.airHeavy; c.airHeavy = false; const H = heavy ? 2.2 : 1;
+    if (heavy) { c.char && (c.char.pose = { kind: 'orb', k: 0.3, dur: 0.6 }); this.audio.play('airJump', c.pos); }
+    this.later(heavy ? 0.22 : 0.15, () => {
       const self = this, from = this._from(c).lerp(this._from(c, 'L'), 0.5), dir = this._dirTo(from, aim);
+      if (heavy) { this.audio.play('airBlast', from); this.shake(0.35, from); this.P.emit({ pos: from, count: 30, spread: 0.1, radial: 4, life: [0.3, 0.6], size: [0.1, 0.8], color: 0xffffff, alpha: [0.7, 0], sprite: 'streak', drag: 3 }); this.P.emit({ pos: from, count: 2, life: [0.4, 0.5], size: [0.5, 4], color: 0xffffff, alpha: [0.6, 0], sprite: 'ring' }); }
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.12, 8, 32), this._swirlMat(new THREE.Color(1, 1, 1), 0.6));
       const cone = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.6, 24, 1, true), this._swirlMat(new THREE.Color(0.95, 0.97, 1), 0.35)); cone.rotation.x = -Math.PI / 2;
       const grp = new THREE.Group(); grp.add(ring); grp.add(cone);
       this.audio.play('airBlast', from);
       this.projectile(c, {
-        el: 'air', from, dir, speed: 32, dmg: A.dmg * c.power, radius: 0.7, mesh: grp, life: 1.2, target: aim.target, homing: 2, tags: { air: true },
-        animate: (m, dt, p) => { m.lookAt(_v.copy(p.pos).add(p.vel)); const k = 1 + p.t * 2.5; m.scale.setScalar(k); ring.rotation.z += dt * 10; ring.material.uniforms.uOpacity.value = 0.6 * (1 - p.t / 1.2); cone.material.uniforms.uOpacity.value = 0.35 * (1 - p.t / 1.2); self.game.vegetation.push(p.pos.x, p.pos.z, 2.5, 0.8); },
+        el: 'air', from, dir, speed: heavy ? 26 : 32, dmg: A.dmg * c.power * H, radius: 0.7 * (heavy ? 1.8 : 1), mesh: grp, life: heavy ? 1.5 : 1.2, target: aim.target, homing: 2, tags: { air: true },
+        animate: (m, dt, p) => { m.lookAt(_v.copy(p.pos).add(p.vel)); const k = (1 + p.t * 2.5) * (heavy ? 2 : 1); m.scale.setScalar(k); ring.rotation.z += dt * 10; ring.material.uniforms.uOpacity.value = 0.6 * (1 - p.t / 1.2); cone.material.uniforms.uOpacity.value = 0.35 * (1 - p.t / 1.2); self.game.vegetation.push(p.pos.x, p.pos.z, 2.5, 0.8); },
         trail: (pos, vel) => { self.P.emit({ pos, vel: vel.clone().multiplyScalar(0.3), count: 3, spread: 0.4, life: [0.2, 0.5], size: [0.08, 0.5], color: 0xffffff, alpha: [0.5, 0], sprite: 'streak', drag: 4, exact: true }); if (pos.y - self.ground(pos.x, pos.z) < 2) self.P.emit({ pos: _v.copy(pos).setY(self.ground(pos.x, pos.z) + 0.2), count: 2, spread: 0.6, vel: vel.clone().multiplyScalar(0.4).setY(1.5), life: [0.6, 1.2], size: [0.14, 0.1], color: 0x5a7a30, alpha: [1, 0], sprite: 'leaf', rotV: 8, drag: 1.5, gravity: 2, exact: true }); },
-        onHit: (where, t) => { self.P.emit({ pos: where, count: 20, spread: 0.3, radial: 4, life: [0.4, 0.9], size: [0.15, 0.1], color: 0x5a7a30, alpha: [1, 0], sprite: 'leaf', rotV: 8, drag: 1.5, gravity: 2 }); self.P.emit({ pos: where, count: 8, spread: 0.3, radial: 3, life: [0.5, 1], size: [0.6, 2], color: 0xd8d4c8, alpha: [0.35, 0], sprite: 'dust', drag: 2 }); if (t) t.hit?.(A.dmg * c.power, 'air', dir.clone().setY(0).normalize(), A.knock, c); self.game.vegetation.push(where.x, where.z, 3, 1); },
+        onHit: (where, t) => { self.P.emit({ pos: where, count: 20, spread: 0.3, radial: 4, life: [0.4, 0.9], size: [0.15, 0.1], color: 0x5a7a30, alpha: [1, 0], sprite: 'leaf', rotV: 8, drag: 1.5, gravity: 2 }); self.P.emit({ pos: where, count: 8, spread: 0.3, radial: 3, life: [0.5, 1], size: [0.6, 2], color: 0xd8d4c8, alpha: [0.35, 0], sprite: 'dust', drag: 2 }); if (t) t.hit?.(A.dmg * c.power * H, 'air', dir.clone().setY(0).normalize(), A.knock * (heavy ? 2 : 1), c, heavy ? { lift: 5 } : {}); if (heavy) { self.hitSphere(where, 3.5, A.dmg * c.power, 'air', c, 12, { falloff: true, lift: 4 }); self.P.emit({ pos: where, count: 40, spread: 0.3, radial: 7, life: [0.5, 1], size: [0.8, 2.6], color: 0xe0e4e8, alpha: [0.45, 0], sprite: 'swirl', drag: 3 }); self.shake(0.4, where); } self.game.vegetation.push(where.x, where.z, heavy ? 6 : 3, 1); },
       });
     });
   }

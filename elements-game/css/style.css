@@ -291,3 +291,5 @@ body.touch #bottomBar { left: 50%; transform: translateX(-50%) scale(0.85); tran
 body.touch .sb-row { max-width: calc(100vw - 2 * 190px); }
 
 body.touch #toasts { top: max(12px, env(safe-area-inset-top, 0px)); right: 50%; transform: translateX(50%); align-items: center; }
+
+.act.pw.primed { box-shadow: 0 0 0 3px #fff, 0 0 30px 6px rgba(255,255,255,0.7); animation: pop 0.3s; }

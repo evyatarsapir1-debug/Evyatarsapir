@@ -20,7 +20,7 @@ export class Progress {
   }
   // spells open by level along the element's ladder: level L knows the first L+1 (air also always has the double jump)
   _grantFree(e) {
-    const L = LADDER[e], n = Math.min(L.length, this.el[e].lvl + 1), fresh = [];
+    const L = LADDER[e], n = Math.min(L.length, this.el[e].lvl + 2), fresh = [];
     for (let i = 0; i < n; i++) if (!this.known[L[i]]) { this.known[L[i]] = 1; fresh.push(L[i]); }
     if (e === 'air') this.known.air_jump ||= 1;
     this.known[SPECIAL_OF[e]] ||= 1;
