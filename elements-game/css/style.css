@@ -244,3 +244,21 @@ body.touch #modeMeter { bottom: auto; top: 140px; left: auto; right: 20px; }
 .sb-name b { color: var(--c); }
 body.touch #bottomBar { top: auto; bottom: 8px; transform: translateX(-50%) scale(0.85); }
 body.touch .sp { width: 44px; height: 44px; }
+
+/* ---- two action buttons on the right: Special and Power ---- */
+#actBtns { position: absolute; right: max(22px, env(safe-area-inset-right, 0px)); bottom: max(26px, env(safe-area-inset-bottom, 0px)); display: flex; align-items: flex-end; gap: 14px; direction: ltr; pointer-events: auto; }
+.act { position: relative; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--c, #fff) 70%, transparent); background: radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--c, #fff) 45%, transparent), rgba(8, 11, 18, 0.85) 72%); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45), 0 0 22px -6px var(--c, #fff); transition: transform 0.1s; }
+.act:active { transform: scale(0.92); }
+.act.pw { width: 92px; height: 92px; } .act.sp2 { width: 66px; height: 66px; margin-bottom: 40px; }
+.act .ai { font-size: 30px; line-height: 1; } .act.sp2 .ai { font-size: 22px; }
+.act .al { font-size: 12px; font-weight: 700; margin-top: 2px; } .act .ak { font-size: 9px; color: var(--gold); }
+.act .cd { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.6); transform-origin: bottom; transform: scaleY(0); }
+.act.locked { filter: grayscale(1) brightness(0.6); }
+body.touch .act .ak { display: none; }
+.sp.lock { filter: grayscale(1) brightness(0.55); cursor: default; } .sp.lock .lk { position: absolute; bottom: 1px; left: 0; right: 0; font-size: 9px; text-align: center; color: #ddd; }
+/* touch: joystick, jump and run only (the two action buttons sit above them) */
+#tbtns { width: 120px; height: 70px; right: auto; left: 200px; bottom: 30px; }
+.tb[data-b=jump] { right: auto; left: 0; bottom: 0; width: 58px; height: 58px; } .tb[data-b=sprint] { right: auto; left: 66px; bottom: 0; width: 58px; height: 58px; }
+.tb small { display: block; font-size: 9px; }
+body:not(.touch) #tbtns { display: none; }
+#prompt { pointer-events: auto; cursor: pointer; }

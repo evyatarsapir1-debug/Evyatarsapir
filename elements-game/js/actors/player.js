@@ -4,7 +4,7 @@
 // interacting with people and things, and the element "stance" effects on the hands.
 import * as THREE from 'three';
 import { clamp, damp, dampAngle, lerp, angleDiff, rand } from '../core/util.js';
-import { ABILITIES, ELEMENTS } from '../elements/defs.js';
+import { ABILITIES, ELEMENTS, SPECIAL_OF } from '../elements/defs.js';
 
 const WALK = 1.7, RUN = 4.3, SPRINT = 7.2, SWIM = 2.4, GRAV = 21, JUMP = 7.4;
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _f = new THREE.Vector3();
@@ -78,19 +78,10 @@ export class Player {
     if (canSprint && this.grounded) this.stamina = Math.max(0, this.stamina - dt * 14); else this.stamina = Math.min(100, this.stamina + dt * 18);
     // ---------- casting ----------
     if (!locked) {
-      // five roles: primary (click), secondary (Q), defense (F), dodge (C), special (R); X switches mode
+      // two buttons only: POWER (click / the big button) casts the chosen spell, SPECIAL (R / its button) the element's special
       const T = input.touch;
-      const roleKeys = [input.mouse.leftPressed || T.cast0, input.hit('KeyQ') || T.cast1, input.hit('KeyF') || T.cast2, input.hit('KeyC') || T.cast3, input.hit('KeyR') || T.cast4];
-      roleKeys.forEach((pressed, i) => {
-        if (!pressed) return; const id = i === 0 ? (P.known[P.selected] ? P.selected : P.slotAbility(0)) : P.slotAbility(i);
-        if (!id) {
-          if (i === 3 && this.stamina > 25 && !this.dash) { this.stamina -= 25; const dir = mag > 0.1 ? wish.clone() : new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw)); this.dash = { dir, speed: 14, t: 0.18, el: null }; g.audio.play('dash', this.pos); }
-          else if (i !== 3) g.hud?.toast('אין יכולת בכפתור הזה — בחר/י יכולת בגלגל (Tab) או בעץ היכולות (K)');
-          return;
-        }
-        this.castId(id);
-      });
-      if (input.hit('KeyX') || T.modePressed) this.switchMode();
+      if (input.mouse.leftPressed || T.cast0) { const id = P.known[P.selected] ? P.selected : P.spellbar[0]; if (id) this.castId(id); }
+      if (input.hit('KeyR') || T.cast4) { const id = SPECIAL_OF[P.active]; if (id && P.known[id]) this.castId(id); else g.hud?.toast('היסוד הזה עוד נעול'); }
       // number keys pick a spell from the spell bar (1-9, 0 = tenth)
       const bar = P.spellbar;
       for (let k = 0; k < 10; k++) if (input.hit('Digit' + ((k + 1) % 10)) && bar[k] && P.select(bar[k])) { g.hud?.spellsChanged(); this.stanceT = 1.5; g.audio.play('ui'); }

@@ -100,11 +100,15 @@ export const TRIALS = {
 };
 // spell ladder: the order in which each element's spells open. Level 1 = the first two, then one new spell per level.
 export const LADDER = {
-  air: ['air_blast', 'wind_dash', 'air_orb', 'flight', 'wind_shield', 'cyclone', 'glide'],
-  water: ['water_whip', 'water_shield', 'ice_spear', 'mend', 'tide_step', 'ice_wall', 'healing_tide', 'heal_zone', 'ice_path', 'tidal_wave'],
-  fire: ['fireball', 'flame_dash', 'fire_wave', 'heat_shield', 'lightning', 'fire_wall', 'flame_ring', 'thunderstrike', 'storm_call'],
-  earth: ['rock_throw', 'stone_wall', 'rock_wave', 'earth_step', 'earth_pillar', 'metal_shards', 'stone_armor', 'metal_pull', 'quake', 'metal_shield', 'metal_forge', 'lava_burst'],
+  air: ['air_blast', 'wind_dash', 'air_orb', 'wind_shield', 'cyclone', 'glide'],
+  water: ['water_whip', 'water_shield', 'ice_spear', 'tide_step', 'ice_wall', 'healing_tide', 'heal_zone', 'ice_path', 'tidal_wave'],
+  fire: ['fireball', 'flame_dash', 'fire_wave', 'heat_shield', 'fire_wall', 'flame_ring', 'thunderstrike', 'storm_call'],
+  earth: ['rock_throw', 'stone_wall', 'rock_wave', 'earth_step', 'earth_pillar', 'stone_armor', 'metal_pull', 'quake', 'metal_shield', 'metal_forge', 'lava_burst'],
 };
+// the "special" button of each element (its signature power, there from the moment the element awakens)
+export const SPECIAL_OF = { air: 'flight', water: 'mend', fire: 'lightning', earth: 'metal_shards' };
+// the other elements are locked at first and awaken as the starting element levels up
+export const UNLOCK_LEVELS = [3, 5, 7];
 export const XP_CURVE = (lvl) => Math.round(60 * Math.pow(lvl, 1.55));   // xp needed for lvl -> lvl+1
 export const MAX_LEVEL = 10;
 // combinations: two elements meeting in the world make something new (unlocked through the story / levels)

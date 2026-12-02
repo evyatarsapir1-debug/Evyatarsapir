@@ -2,7 +2,7 @@
 // with quest marker, minimap, quest tracker, interaction prompt, toasts, banners, subtitles, combo / damage popups)
 // and the pause menu (world map, quests & journal, skill tree with equip slots, inventory, companions, settings, saves).
 import * as THREE from 'three';
-import { ELEMENTS, ORDER, ABILITIES, XP_CURVE, COMBOS, MAX_LEVEL, MODES, ROLES, TRIALS } from '../elements/defs.js';
+import { ELEMENTS, ORDER, ABILITIES, XP_CURVE, COMBOS, MAX_LEVEL, MODES, ROLES, TRIALS, SPECIAL_OF } from '../elements/defs.js';
 import { ITEMS } from '../game/quests.js';
 import { PLACES, WORLD_HALF } from '../world/layout.js';
 
@@ -94,13 +94,20 @@ export class HUD {
       let html = '', last = null;
       bar.forEach((id, i) => { const A = ABILITIES[id]; if (last && A.el !== last) html += '<i class="sb-sep"></i>'; last = A.el;
         html += `<button class="sp ${id === P.selected ? 'sel' : ''} ${fresh.includes(id) ? 'new' : ''}" data-id="${id}" style="--c:${ELEMENTS[A.el].color}" title="${A.he}">${SP[id] || ICON[A.kind] || '✦'}${i < 10 ? `<span class="n">${(i + 1) % 10}</span>` : ''}<span class="cd"></span></button>`; });
+      for (const e of P.elementOrder) if (!P.el[e].learned) html += `<i class="sb-sep"></i><button class="sp lock" style="--c:${ELEMENTS[e].color}" title="${ELEMENTS[e].he} — נעול">${ELEMENTS[e].glyph}<span class="lk">🔒 רמה ${P.unlockLevel(e)}</span></button>`;
       const row = $('#spellbar .sb-row'); row.innerHTML = html;
-      row.querySelectorAll('.sp').forEach((b) => b.onclick = (e) => { e.stopPropagation(); if (P.select(b.dataset.id)) { this.spellsChanged(); pl.stanceT = 1.5; this.game.audio.play('ui'); } });
+      row.querySelectorAll('.sp:not(.lock)').forEach((b) => b.onclick = (e) => { e.stopPropagation(); if (P.select(b.dataset.id)) { this.spellsChanged(); pl.stanceT = 1.5; this.game.audio.play('ui'); } });
       const S = P.selected && ABILITIES[P.selected];
       const nm = $('#spellbar .sb-name'); nm.style.setProperty('--c', S ? ELEMENTS[S.el].color : '#fff'); nm.innerHTML = S ? `<b>${S.he}</b> · ${ELEMENTS[S.el].he}` : '';
-      this.spEls = [...row.querySelectorAll('.sp')];
+      this.spEls = [...row.querySelectorAll('.sp:not(.lock)')];
     }
     for (const b of this.spEls || []) { const id = b.dataset.id, A = ABILITIES[id], cd = pl.cds[id] || 0; b.querySelector('.cd').style.transform = `scaleY(${cd > 0 ? Math.min(1, cd / A.cd) : 0})`; b.classList.toggle('low', pl.energy < P.cost(id)); }
+    // the two action buttons follow the chosen spell and its element
+    if (!this._actInit) { this._actInit = true; const T = this.game.input.touch; const hold = (el, k) => el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.game.audio.start(); T[k] = true; }); hold($('#btnPower'), 'cast0'); hold($('#btnSpecial'), 'cast4'); }
+    const pid = P.known[P.selected] ? P.selected : bar[0], sid = SPECIAL_OF[P.active];
+    const setBtn = (el, id) => { const A = id && ABILITIES[id]; el.style.setProperty('--c', A ? ELEMENTS[A.el].color : '#888'); el.querySelector('.ai').textContent = A ? (SP[id] || ICON[A.kind] || '✦') : '🔒'; el.classList.toggle('locked', !A || !P.known[id]); const cd = A ? pl.cds[id] || 0 : 0; el.querySelector('.cd').style.transform = `scaleY(${cd > 0 ? Math.min(1, cd / A.cd) : 0})`; el.title = A ? A.he : ''; };
+    setBtn($('#btnPower'), pid); setBtn($('#btnSpecial'), sid);
+    $('#btnSpecial .al').textContent = sid === 'flight' && pl.flying ? 'נחיתה' : sid && ABILITIES[sid] ? ABILITIES[sid].he : 'מיוחד';
     $('#spellbar .sb-hp').style.setProperty('--w', (pl.hp / pl.maxHp * 100) + '%');
     $('#spellbar .sb-en').style.setProperty('--w', (pl.energy / pl.maxEnergy * 100) + '%');
   }

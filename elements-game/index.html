@@ -31,7 +31,7 @@
     <button id="btnSettings" class="mbtn">הגדרות</button>
     <button id="btnCredits" class="mbtn">קרדיטים</button>
   </div>
-  <div class="foot">WASD תנועה · עכבר מצלמה · לחיצה/Q/F/C/R יכולות · X החלפת מצב · Tab גלגל יכולות · E דיבור · Esc תפריט</div>
+  <div class="foot">WASD תנועה · עכבר מצלמה · לחיצה כוח · R מיוחד · מספרים לבחירת כשף · רווח קפיצה · Shift ריצה · E דיבור</div>
 </div>
 
 <!-- character creator -->
@@ -68,6 +68,7 @@
     <div id="hotbar"></div>
     <div id="spellbar"><div class="sb-vit"><i class="sb-hp"></i><i class="sb-en"></i></div><div class="sb-row"></div><div class="sb-name"></div></div>
   </div>
+  <div id="actBtns"><button id="btnSpecial" class="act sp2"><span class="ai">✦</span><span class="al">מיוחד</span><span class="ak">R</span><span class="cd"></span></button><button id="btnPower" class="act pw"><span class="ai">✦</span><span class="al">כוח</span><span class="ak">לחיצה</span><span class="cd"></span></button></div>
   <div id="modeMeter"><div class="ring"><div class="in"><span class="mv">100</span><span class="ml"></span></div></div></div>
   <div id="crosshair"><i></i></div>
   <div id="prompt"></div>
@@ -118,10 +119,8 @@
 <div id="touch">
   <div id="joy"><div id="joyKnob"></div></div>
   <div id="tbtns">
-    <button data-b="jump" class="tb big">⤒</button>
-    <button data-b="cast0" class="tb big cast">✦</button>
-    <button data-b="cast1" class="tb">Q</button><button data-b="cast2" class="tb">🛡</button><button data-b="cast3" class="tb">»</button><button data-b="cast4" class="tb">R</button>
-    <button data-b="sprint" class="tb">⇧</button><button data-b="interact" class="tb">E</button><button data-b="mode" class="tb">⇄</button><button data-b="wheel" class="tb">◎</button>
+    <button data-b="jump" class="tb">⤒<small>קפיצה</small></button>
+    <button data-b="sprint" class="tb">⇧<small>ריצה</small></button>
   </div>
 </div>
 

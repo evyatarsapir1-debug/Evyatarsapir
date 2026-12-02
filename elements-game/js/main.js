@@ -155,7 +155,7 @@ class Game {
     this.sky.time = 8.5; this.sky.setWeather('clear'); this.sky.cur = { ...this.sky.cur, cover: 0.3, rain: 0, fog: 0.00055 }; this.sky.envTimer = 0;
     this.quests.start('main1');
     this.hud.banner(`${this.state.hero.name}`, 'Lumenreach · Sennvale — Chapter One', 5);
-    setTimeout(() => this.hud.toast('WASD לתנועה · עכבר להסתכל · E לדבר · Esc לתפריט', 7), 1500);
+    setTimeout(() => this.hud.toast('WASD תנועה · לחיצה = כוח · R = מיוחד · רווח קפיצה · Shift ריצה', 7), 1500);
     this.save.write();
   }
   async continueGame() {
@@ -393,7 +393,7 @@ class Game {
     addEventListener('keydown', (e) => {
       if (this.state.phase !== 'playing') return;
       // Tab: tap = next element, hold = ability wheel (slow motion)
-      if (e.code === 'Tab' && !e.repeat && !this.dialogue.active && !this.uiBlocking) { clearTimeout(this._tabT); this._tabT = setTimeout(() => this.hud.openWheel(), 200); return; }
+
       if (e.code === 'Escape' && this.hud.wheelOpen) { this.hud.closeWheel(false); return; }
       if (e.code === 'Escape') { if ($('#menu').classList.contains('show')) this.closeMenu(); else if (!this.dialogue.active && !this.uiBlocking) this.openMenu('map'); }
       if (this.dialogue.active || this.uiBlocking) return;
@@ -403,7 +403,7 @@ class Game {
       if (e.code === 'KeyH') { if (!this.inv.use('draught')) this.hud.toast('אין שיקויי ריפוי'); }
     });
     addEventListener('keyup', (e) => {
-      if (e.code !== 'Tab' || this.state.phase !== 'playing') return;
+      if (e.code !== 'Tab' || this.state.phase !== 'playing') return; e.preventDefault(); return;
       clearTimeout(this._tabT);
       if (this.hud.wheelOpen) this.hud.closeWheel(true);
       else if (!this.dialogue.active && !this.uiBlocking && this.progress.cycle(1)) { this.hud.elementChanged(); this.player.stanceT = 1.5; this.audio.play('ui'); }

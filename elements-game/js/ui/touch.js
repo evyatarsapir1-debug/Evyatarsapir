@@ -29,6 +29,8 @@ export function setupTouch(game) {
     });
     b.addEventListener('pointerup', () => { if (k === 'jump') T.jump = false; });
   });
+  // tapping the "talk to..." prompt = E
+  document.getElementById('prompt').addEventListener('pointerdown', (e) => { e.stopPropagation(); I.pressed.add('KeyE'); });
   // the per-frame "pressed" flags are cleared after each frame
   const endFrame = I.endFrame.bind(I);
   I.endFrame = () => { endFrame(); T.jumpPressed = false; T.cast0 = T.cast1 = T.cast2 = T.cast3 = T.cast4 = false; T.modePressed = false; };
