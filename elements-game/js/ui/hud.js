@@ -2,7 +2,7 @@
 // with quest marker, minimap, quest tracker, interaction prompt, toasts, banners, subtitles, combo / damage popups)
 // and the pause menu (world map, quests & journal, skill tree with equip slots, inventory, companions, settings, saves).
 import * as THREE from 'three';
-import { ELEMENTS, ORDER, ABILITIES, XP_CURVE, COMBOS, MAX_LEVEL, MODES, ROLES, TRIALS, SPECIAL_OF } from '../elements/defs.js';
+import { ELEMENTS, ORDER, ABILITIES, XP_CURVE, COMBOS, MAX_LEVEL, MODES, ROLES, TRIALS, SPECIAL_OF, BASIC_OF } from '../elements/defs.js';
 import { ITEMS } from '../game/quests.js';
 import { PLACES, WORLD_HALF } from '../world/layout.js';
 
@@ -85,6 +85,7 @@ export class HUD {
   }
   // ---------- the spell bar (bottom centre): every spell you have, pick one, it is what the click casts ----------
   spellsChanged() { this._barKey = null; this._bar(); }
+  comboStep(n) { const b = $('#btnPower'); b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); if (n === 4) this.game.cam.shake = Math.max(this.game.cam.shake, 0.15); }
   pulseAvatar() { const b = $('#btnAvatar'); b.classList.remove('pulse'); void b.offsetWidth; b.classList.add('pulse'); }
   _bar() {
     const P = this.game.progress, pl = this.game.player, bar = P.spellbar, key = bar.join() + P.selected + (this.game.avatar?.active ? 'A' : '');
@@ -104,11 +105,13 @@ export class HUD {
     }
     for (const b of this.spEls || []) { const id = b.dataset.id, A = ABILITIES[id], cd = pl.cds[id] || 0; b.querySelector('.cd').style.transform = `scaleY(${cd > 0 ? Math.min(1, cd / A.cd) : 0})`; b.classList.toggle('low', pl.energy < P.cost(id)); }
     // the two action buttons follow the chosen spell and its element
-    if (!this._actInit) { this._actInit = true; const T = this.game.input.touch; const hold = (el, k) => el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.game.audio.start(); T[k] = true; }); hold($('#btnPower'), 'cast0'); hold($('#btnSpecial'), 'cast4'); hold($('#btnAvatar'), 'avatar'); }
-    const av = this.game.avatar, pid = P.canUse(P.selected) ? P.selected : bar[0], sid = av?.active ? 'avatar_burst' : SPECIAL_OF[P.active];
+    if (!this._actInit) { this._actInit = true; const T = this.game.input.touch; const hold = (el, k) => el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.game.audio.start(); T[k] = true; }); hold($('#btnPower'), 'cast0'); hold($('#btnSpecial'), 'cast4'); hold($('#btnAvatar'), 'avatar'); hold($('#btnElement'), 'element'); }
+    const av = this.game.avatar, pid = BASIC_OF[P.active] || bar[0], sid = av?.active ? 'avatar_burst' : SPECIAL_OF[P.active];
     const setBtn = (el, id) => { const A = id && ABILITIES[id]; el.style.setProperty('--c', A ? ELEMENTS[A.el].color : '#888'); el.querySelector('.ai').textContent = A ? (SP[id] || (id === 'avatar_burst' ? '✺' : ICON[A.kind]) || '✦') : '🔒'; el.classList.toggle('locked', !A || !P.canUse(id)); const cd = A ? pl.cds[id] || 0 : 0; el.querySelector('.cd').style.transform = `scaleY(${cd > 0 ? Math.min(1, cd / A.cd) : 0})`; el.title = A ? A.he : ''; };
     setBtn($('#btnPower'), pid); setBtn($('#btnSpecial'), sid);
-    { const primed = pid === 'air_blast' && pl.airPrimed && performance.now() - pl.airPrimed < 1300; $('#btnPower').classList.toggle('primed', !!primed); $('#btnPower .al').textContent = primed ? 'שוב — חזק!' : 'כוח'; } $('#btnPower .cd').style.transform = 'scaleY(0)'; $('#btnPower').classList.remove('locked');
+    { const eb = $('#btnElement'), E = ELEMENTS[P.active]; eb.style.setProperty('--c', E.color); eb.querySelector('.ai').textContent = E.glyph; eb.querySelector('.al').textContent = E.he; eb.classList.toggle('locked', P.learned.length < 2); }
+    { const on = pl.lastPower && performance.now() - pl.lastPower < 1300 ? pl.combo : 0; $('#btnPower').querySelectorAll('.dots i').forEach((d, i) => d.classList.toggle('on', i < on)); }
+    $('#btnPower .al').textContent = pl.combo === 3 && pl.lastPower && performance.now() - pl.lastPower < 1300 ? 'חזק!' : 'כוח'; $('#btnPower .cd').style.transform = 'scaleY(0)'; $('#btnPower').classList.remove('locked');
     $('#btnSpecial .al').textContent = sid === 'flight' && pl.flying ? 'נחיתה' : sid === 'avatar_burst' ? '4 יסודות' : sid && ABILITIES[sid] ? ABILITIES[sid].he : 'מיוחד';
     // the Avatar State button: a ring that shows its energy (charging, or what is left while active)
     if (av) { const b = $('#btnAvatar'), ch = av.charge / 100; b.querySelector('.ring').style.background = `conic-gradient(${av.active ? '#7fd0ff' : ch >= 0.35 ? '#5aa8ff' : '#55606e'} ${ch * 360}deg, rgba(255,255,255,0.08) 0)`; b.classList.toggle('on', av.active); b.classList.toggle('ready', !av.active && ch >= 0.35); b.querySelector('.al').textContent = av.active ? `${Math.ceil(av.charge / 100 * 28)}ש׳` : 'אווטאר'; }

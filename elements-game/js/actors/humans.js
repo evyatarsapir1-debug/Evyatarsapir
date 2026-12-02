@@ -326,8 +326,8 @@ export class Character {
     for (const m of hair) {
       m.geometry = m.geometry.clone(); const g = m.geometry, idx = g.index; if (!idx) continue;
       const above = new Uint8Array(g.attributes.position.count);
-      const eyesF = eyes.clone().sub(head).dot(fwd);
-      for (let i = 0; i < above.length; i++) { m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); const d = v.sub(head), h = d.dot(up); above[i] = h > eyeH + 0.032 || (d.dot(fwd) < eyesF - 0.035 && h > eyeH - 0.4) ? 1 : 0; }
+      const bL = eL.clone().addScaledVector(up, 0.028), bR = eR.clone().addScaledVector(up, 0.028);
+      for (let i = 0; i < above.length; i++) { m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); const keep = v.distanceTo(eL) < 0.045 || v.distanceTo(eR) < 0.045 || v.distanceTo(bL) < 0.045 || v.distanceTo(bR) < 0.045; above[i] = keep ? 0 : 1; }
       const a = idx.array; for (let t = 0; t < a.length; t += 3) if (above[a[t]] || above[a[t + 1]] || above[a[t + 2]]) a[t] = a[t + 1] = a[t + 2] = a[t];
       idx.needsUpdate = true;
     }
@@ -347,57 +347,87 @@ export class Character {
     let skin = new THREE.Color(0xc89a7c);
     try { const img = skinMap?.image; if (img && skinUV) { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0); const px = x.getImageData(Math.floor(skinUV[0] * (img.width - 1)), Math.floor((skinMap.flipY ? 1 - skinUV[1] : skinUV[1]) * (img.height - 1)), 3, 3).data; let r = 0, gg = 0, b = 0; for (let k = 0; k < 9; k++) { r += px[k * 4]; gg += px[k * 4 + 1]; b += px[k * 4 + 2]; } skin = new THREE.Color(`rgb(${r / 9 | 0},${gg / 9 | 0},${b / 9 | 0})`); } } catch (e) { /* keep the default tone */ }
     // the hair painted into the head texture (back and sides of the head) is repainted in skin tone, triangle by triangle
-    try { this._repaintScalp(heads, head, up, fwd, eyeH, (fmin + fmax) / 2, skin); } catch (e) { console.warn('scalp repaint', e); }
+    try { this._repaintScalp(heads, head, up, fwd, eyeH, (fmin + fmax) / 2, skin, side, smax); } catch (e) { console.warn('scalp repaint', e); }
+    // the ponytail modelled into the head mesh (skinned to the head bone, hanging behind the neck) is cut away
+    for (const m of heads) {
+      const g = m.geometry, idx = g.index; if (!idx) continue; const si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
+      const tail = new Uint8Array(g.attributes.position.count);
+      for (const i of new Set(idx.array)) {
+        m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); { const d = v.clone().sub(head), h = d.dot(up) - eyeH, f = d.dot(fwd); if (h < -0.15 && f < -0.068) { tail[i] = 1; continue; } }
+        let bw = 0, bb = 0; for (let j = 0; j < 4; j++) { const w = sw.getComponent(i, j); if (w > bw) { bw = w; bb = si.getComponent(i, j); } }
+        if (m.skeleton.bones[bb] !== B.head) continue;
+        m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); const d = v.sub(head), h = d.dot(up) - eyeH, f = d.dot(fwd);
+        if (h < -0.13 && f < -0.06) tail[i] = 1;
+      }
+      const a = idx.array.slice(); for (let t = 0; t < a.length; t += 3) if (tail[a[t]] || tail[a[t + 1]] || tail[a[t + 2]]) a[t] = a[t + 1] = a[t + 2] = a[t];
+      g.setIndex(new THREE.BufferAttribute(a, 1));
+    }
+    try { this._smoothBackOfHead(heads, head, up, fwd, side, eyeH, (fmin + fmax) / 2, smax, (fmax - fmin) / 2, hmax); } catch (e) { console.warn('head smoothing', e); }
+    this.skinMats = heads.map((m) => m.material);
     const ch = eyeH + 0.004, cf = (fmin + fmax) / 2, rs = smax * 1.045, ry = (hmax - ch) * 1.045, rf = (fmax - fmin) / 2 * 1.06;
     // scalp texture: skin with fine pores; the tattoo (map) and its light (emissive map) share one drawing
+    const TH = 2.25, K = 1.5 / TH;   // the cap spans 0..TH from the crown; K maps the old 0..1.5 layout onto it
     const W = 512, H = 256, cm = document.createElement('canvas'); cm.width = W; cm.height = H; const x = cm.getContext('2d');
     x.fillStyle = `#${skin.getHexString()}`; x.fillRect(0, 0, W, H);
     for (let i = 0; i < 2600; i++) { x.fillStyle = `rgba(${Math.random() < 0.5 ? '0,0,0' : '255,255,255'},${Math.random() * 0.04})`; x.fillRect(Math.random() * W, Math.random() * H, 2, 2); }
     const g2 = x.createLinearGradient(0, 0, 0, H); g2.addColorStop(0, 'rgba(255,255,255,0.05)'); g2.addColorStop(1, 'rgba(0,0,0,0.08)'); x.fillStyle = g2; x.fillRect(0, 0, W, H);
     const drawArrow = (ctx, col, glow) => {
       ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineCap = 'round'; if (glow) { ctx.shadowColor = col; ctx.shadowBlur = 10; }
-      ctx.lineWidth = 11; ctx.beginPath(); ctx.moveTo(W * 0.25, 2); ctx.lineTo(W * 0.25, H * 0.5); ctx.stroke();      // front half: crown to forehead
-      ctx.beginPath(); ctx.moveTo(W * 0.75, 2); ctx.lineTo(W * 0.75, H * 0.62); ctx.stroke();                         // back half: crown to the back of the head
-      ctx.beginPath(); ctx.moveTo(W * 0.25, H * 0.76); ctx.lineTo(W * 0.25 - 30, H * 0.47); ctx.lineTo(W * 0.25 + 30, H * 0.47); ctx.closePath(); ctx.fill();   // arrowhead on the forehead
+      ctx.lineWidth = 11; ctx.beginPath(); ctx.moveTo(W * 0.25, 2); ctx.lineTo(W * 0.25, H * 0.5 * K); ctx.stroke();      // front half: crown to forehead
+      ctx.lineWidth = 13; ctx.beginPath(); ctx.moveTo(W * 0.75, 2); ctx.lineTo(W * 0.75, H * 0.93); ctx.stroke();                         // back half: crown down the back of the head to the nape
+      ctx.beginPath(); ctx.moveTo(W * 0.25, H * 0.8 * K); ctx.lineTo(W * 0.25 - 50, H * 0.42 * K); ctx.lineTo(W * 0.25, H * 0.5 * K); ctx.lineTo(W * 0.25 + 50, H * 0.42 * K); ctx.closePath(); ctx.fill();   // arrowhead on the forehead
     };
     x.filter = 'blur(1.2px)'; drawArrow(x, 'rgba(44,70,108,0.78)'); x.filter = 'none';
-    for (let i = 0; i < 900; i++) { const px = (Math.random() < 0.5 ? 0.25 : 0.75) * W + (Math.random() - 0.5) * 14, py = Math.random() * H * 0.76; x.fillStyle = `rgba(${Math.random() < 0.5 ? '20,30,50' : '255,230,210'},${Math.random() * 0.12})`; x.fillRect(px, py, 2, 2); }
+    for (let i = 0; i < 900; i++) { const px = (Math.random() < 0.5 ? 0.25 : 0.75) * W + (Math.random() - 0.5) * 14, py = Math.random() * H * 0.9; x.fillStyle = `rgba(${Math.random() < 0.5 ? '20,30,50' : '255,230,210'},${Math.random() * 0.12})`; x.fillRect(px, py, 2, 2); }
     const ce = document.createElement('canvas'); ce.width = W; ce.height = H; const xe = ce.getContext('2d'); xe.fillStyle = '#000'; xe.fillRect(0, 0, W, H); drawArrow(xe, '#ffffff', true);
     const tMap = new THREE.CanvasTexture(cm); tMap.colorSpace = THREE.SRGBColorSpace; const tE = new THREE.CanvasTexture(ce); tE.colorSpace = THREE.SRGBColorSpace;
-    const mat = new THREE.MeshStandardMaterial({ map: tMap, emissiveMap: tE, emissive: new THREE.Color(0.5, 1.7, 4), emissiveIntensity: 0, roughness: 0.5, metalness: 0 });
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24, 0, Math.PI * 2, 0, 1.5), mat); cap.castShadow = true; cap.receiveShadow = true;
+    // the cap's lower edge fades into the real skin so no seam shows around the head
+    const ca = document.createElement('canvas'); ca.width = 8; ca.height = 256; const xa = ca.getContext('2d'); const ga = xa.createLinearGradient(0, 0, 0, 256); ga.addColorStop(0, '#fff'); ga.addColorStop(0.86, '#fff'); ga.addColorStop(1, '#000'); xa.fillStyle = ga; xa.fillRect(0, 0, 8, 256);
+    const tA = new THREE.CanvasTexture(ca);
+    const mat = new THREE.MeshStandardMaterial({ alphaMap: tA, transparent: true, map: tMap, emissiveMap: tE, emissive: new THREE.Color(0.5, 1.7, 4), emissiveIntensity: 0, roughness: 0.5, metalness: 0 });
+    // below the equator the cap only continues at the back, down over the skull to the nape
+    const capG = new THREE.SphereGeometry(1, 48, 32, 0, Math.PI * 2, 0, TH), cp = capG.attributes.position, stretch = Math.max(1, 0.14 / ry);
+    for (let i = 0; i < cp.count; i++) { const y = cp.getY(i); if (y >= 0) continue; const r = Math.hypot(cp.getX(i), cp.getZ(i)) || 1, back = THREE.MathUtils.smoothstep(-cp.getZ(i) / r, 0.05, 0.75); cp.setY(i, y * back * stretch); }
+    capG.computeVertexNormals();
+    const cap = new THREE.Mesh(capG, mat); cap.castShadow = true; cap.receiveShadow = true;
     const M = new THREE.Matrix4().makeBasis(side.clone().multiplyScalar(rs), up.clone().multiplyScalar(ry), fwd.clone().multiplyScalar(rf));
     M.setPosition(head.clone().addScaledVector(up, ch).addScaledVector(fwd, cf));
     M.premultiply(new THREE.Matrix4().copy(B.head.matrixWorld).invert());
     M.decompose(cap.position, cap.quaternion, cap.scale);
     B.head.add(cap); this.cap = cap;
   }
-  _repaintScalp(heads, head, up, fwd, eyeH, fmid, skin) {
+  _repaintScalp(heads, head, up, fwd, eyeH, fmid, skin, side, smax) {
     const v = new THREE.Vector3(), done = new Map();
+    // colour goes to skin, and the normal map (which carries the hair strands' relief) goes flat
+    const slots = [['map', `#${skin.getHexString()}`], ['normalMap', 'rgb(128,128,255)']];
     for (const m of heads) {
-      const mat = [m.material].flat()[0], map = mat.map, img = map?.image; if (!img) continue;
-      let entry = done.get(map);
-      if (!entry) {
-        const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0);
-        entry = { c, x }; done.set(map, entry);
-        const t = new THREE.CanvasTexture(c); t.colorSpace = map.colorSpace; t.flipY = map.flipY; t.wrapS = map.wrapS; t.wrapT = map.wrapT; t.anisotropy = map.anisotropy;
-        entry.tex = t;
-      }
+      const mat = [m.material].flat()[0];
+      if (!m.material.__cloned) { m.material = mat.clone(); m.material.__cloned = true; }
       const g = m.geometry, uv = g.attributes.uv, idx = g.index; if (!uv || !idx) continue;
       const scalp = new Uint8Array(g.attributes.position.count);
       for (let i = 0; i < scalp.length; i++) {
         m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); const d = v.sub(head), h = d.dot(up), f = d.dot(fwd);
         // top of the head above the brows, and the back of the head down to the nape (but never the face)
-        scalp[i] = (h > eyeH + 0.022) || (f < fmid + 0.012 && h > eyeH - 0.2) ? 1 : 0;
+        // ...and the sideburns in front of the ears
+        const sd = Math.abs(d.dot(side));
+        scalp[i] = (h > eyeH + 0.022) || (f < fmid + 0.012 && h > eyeH - 0.32) || (sd > smax * 0.78 && h > eyeH - 0.06 && f < fmid + 0.05) ? 1 : 0;
       }
-      const { c, x } = entry, W = c.width, H = c.height, a = idx.array, Y = (t) => (map.flipY ? 1 - t : t) * H;
-      x.fillStyle = `#${skin.getHexString()}`; x.strokeStyle = x.fillStyle; x.lineWidth = 2;
-      for (let t = 0; t < a.length; t += 3) {
-        const i0 = a[t], i1 = a[t + 1], i2 = a[t + 2]; if (!(scalp[i0] && scalp[i1] && scalp[i2])) continue;
-        x.beginPath(); x.moveTo(uv.getX(i0) * W, Y(uv.getY(i0))); x.lineTo(uv.getX(i1) * W, Y(uv.getY(i1))); x.lineTo(uv.getX(i2) * W, Y(uv.getY(i2))); x.closePath(); x.fill(); x.stroke();
+      for (const [slot, fill] of slots) {
+        const map = mat[slot], img = map?.image; if (!img) continue;
+        let entry = done.get(map);
+        if (!entry) {
+          const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+          const t = new THREE.CanvasTexture(c); t.colorSpace = map.colorSpace; t.flipY = map.flipY; t.wrapS = map.wrapS; t.wrapT = map.wrapT; t.anisotropy = map.anisotropy;
+          entry = { c, x, tex: t }; done.set(map, entry);
+        }
+        const { c, x } = entry, W = c.width, H = c.height, a = idx.array, Y = (t) => (map.flipY ? 1 - t : t) * H;
+        x.fillStyle = fill; x.strokeStyle = fill; x.lineWidth = 2;
+        for (let t = 0; t < a.length; t += 3) {
+          const i0 = a[t], i1 = a[t + 1], i2 = a[t + 2]; if (!(scalp[i0] && scalp[i1] && scalp[i2])) continue;
+          x.beginPath(); x.moveTo(uv.getX(i0) * W, Y(uv.getY(i0))); x.lineTo(uv.getX(i1) * W, Y(uv.getY(i1))); x.lineTo(uv.getX(i2) * W, Y(uv.getY(i2))); x.closePath(); x.fill(); x.stroke();
+        }
+        m.material[slot] = entry.tex; entry.tex.needsUpdate = true; m.material.needsUpdate = true;
       }
-      if (!m.material.__cloned) { m.material = mat.clone(); m.material.__cloned = true; }
-      m.material.map = entry.tex; entry.tex.needsUpdate = true; m.material.needsUpdate = true;
     }
   }
   // clothes: the body texture is recoloured part by part (shirt / trousers / boots), keeping the fabric's own shading
@@ -444,7 +474,61 @@ export class Character {
   }
   // a younger build: slightly larger head for the body (the whole body is scaled down by the height)
   youthful(k = 1.07) { if (this.bones.head) { this.bones.head.scale.setScalar(k); this.root.updateMatrixWorld(true); } }
-  setTattooGlow(k) { if (this.cap) this.cap.material.emissiveIntensity = k * 2.2; }
+  // Avatar State on the face: the arrow blazes, the skin takes a cool blue light
+  // the hair volume modelled into the back of the head (a bump behind the head) is pressed onto a round skull
+  _smoothBackOfHead(heads, head, up, fwd, side, eyeH, fmid, rs, rf, hmax) {
+    const v = new THREE.Vector3(), si = new THREE.Vector4(), sw = new THREE.Vector4(), S = new THREE.Matrix4(), A = new THREE.Matrix4(), T = new THREE.Matrix4(), e = new Float32Array(16);
+    // a shell just inside the scalp cap (above eye level) and a round skull below it at the back
+    const ch = eyeH + 0.004, ryUp = (hmax - ch) * 0.985, ryDown = 0.125;
+    for (const m of heads) {
+      m.geometry = m.geometry.clone(); const g = m.geometry, P = g.attributes.position; let moved = 0;
+      for (let i = 0; i < P.count; i++) {
+        m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); const d = v.clone().sub(head), h = d.dot(up), f = d.dot(fwd), sd = d.dot(side);
+        const top = h > eyeH + 0.022; if (h < eyeH - 0.2 || (!top && f > fmid - 0.005)) continue;
+        const ry = h > ch ? ryUp : ryDown, nx = sd / (rs * 0.985), ny = (h - ch) / ry, nz = (f - fmid) / (rf * 0.985), q = nx * nx + ny * ny + nz * nz;
+        if (q <= 1) continue;
+        const k = 1 / Math.sqrt(q), target = head.clone().addScaledVector(side, sd * k).addScaledVector(up, ch + (h - ch) * k).addScaledVector(fwd, fmid + (f - fmid) * k);
+        // invert this vertex's skinning (world = W * Binv * sum(w * bone * boneInv) * B * p) to move it in bind space
+        si.fromBufferAttribute(g.attributes.skinIndex, i); sw.fromBufferAttribute(g.attributes.skinWeight, i); e.fill(0);
+        for (let j = 0; j < 4; j++) { const w = sw.getComponent(j); if (!w) continue; const b = si.getComponent(j); T.multiplyMatrices(m.skeleton.bones[b].matrixWorld, m.skeleton.boneInverses[b]); for (let q2 = 0; q2 < 16; q2++) e[q2] += T.elements[q2] * w; }
+        S.fromArray(e); A.copy(m.matrixWorld).multiply(m.bindMatrixInverse).multiply(S).multiply(m.bindMatrix);
+        target.applyMatrix4(A.invert()); P.setXYZ(i, target.x, target.y, target.z); moved++;
+      }
+      if (moved) { P.needsUpdate = true; g.computeVertexNormals(); }
+    }
+  }
+  setTattooGlow(k) {
+    if (this.cap) { this.cap.material.emissiveIntensity = k * 3.4; this.cap.material.emissive.setRGB(0.7, 1.9, 4); }
+    for (const m of this.skinMats || []) { if (!m.userData.av) { m.userData.av = 1; m.emissive = new THREE.Color(0.18, 0.42, 1); } m.emissiveIntensity = k * 0.035; }
+    if (this.cap) { this.cap.material.color.setRGB(1 - 0.42 * k, 1 - 0.24 * k, 1 - 0.04 * k); }
+    for (const m of this.skinMats || []) m.color.setRGB(1 - 0.42 * k, 1 - 0.24 * k, 1 - 0.04 * k);
+  }
+  // a high stand collar (red-orange outside, ochre lining) and three toggle buttons down the chest
+  addCollar(outer = 0xc4532a, inner = 0xc99a3a) {
+    const B = this.bones; if (!B.neck || !B.spine2) return; this.root.updateMatrixWorld(true);
+    const k = this.height / 1.55, nk = B.neck.getWorldPosition(new THREE.Vector3()), hd = B.head.getWorldPosition(new THREE.Vector3());
+    const up = hd.clone().sub(nk).normalize(), eL = (B.eyeL || B.head).getWorldPosition(new THREE.Vector3()), eR = (B.eyeR || B.head).getWorldPosition(new THREE.Vector3());
+    const fwd = eL.add(eR).multiplyScalar(0.5).sub(hd); fwd.addScaledVector(up, -fwd.dot(up)).normalize(); const side = new THREE.Vector3().crossVectors(up, fwd).normalize();
+    // the toggles follow the torso (chest bone to neck), each one set on the chest surface at its own height
+    const sp = B.spine2.getWorldPosition(new THREE.Vector3()), tUp = nk.clone().sub(sp).normalize(), tF = fwd.clone().addScaledVector(tUp, -fwd.dot(tUp)).normalize();
+    const ys = [0, 1, 2].map((t) => -0.07 * k - t * 0.042 * k), depth = ys.map(() => 0.06 * k), v = new THREE.Vector3();
+    this.model.traverse((m) => { if (!m.isSkinnedMesh || !/_body/.test([m.material].flat()[0]?.name || '')) return; for (const i of new Set(m.geometry.index ? m.geometry.index.array : [])) { m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); const d = v.sub(nk); if (Math.abs(d.dot(side)) > 0.02) continue; const h = d.dot(tUp); ys.forEach((y, t) => { if (Math.abs(h - y) < 0.014 * k) depth[t] = Math.max(depth[t], d.dot(tF)); }); } });
+    const grp = new THREE.Group(), mo = new THREE.MeshStandardMaterial({ color: outer, roughness: 0.85, side: THREE.FrontSide }), mi = new THREE.MeshStandardMaterial({ color: inner, roughness: 0.8, side: THREE.BackSide });
+    const geo = new THREE.CylinderGeometry(0.083 * k, 0.07 * k, 0.07 * k, 28, 1, true, 0.42, Math.PI * 2 - 0.84);
+    const o = new THREE.Mesh(geo, mo), i2 = new THREE.Mesh(geo, mi); i2.scale.setScalar(0.97); o.castShadow = true; grp.add(o, i2);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.083 * k, 0.005 * k, 6, 28, Math.PI * 2 - 0.84), new THREE.MeshStandardMaterial({ color: inner, roughness: 0.7 })); rim.rotation.x = Math.PI / 2; rim.rotation.z = Math.PI / 2 + 0.42; rim.position.y = 0.035 * k; grp.add(rim);
+    const knotM = new THREE.MeshStandardMaterial({ color: 0xd4a246, roughness: 0.55, metalness: 0.2 }), loopM = new THREE.MeshStandardMaterial({ color: 0xc28a34, roughness: 0.7 });
+    for (let t = 0; t < 3; t++) {
+      const y = ys[t], bar = new THREE.Mesh(new THREE.CapsuleGeometry(0.006 * k, 0.036 * k, 3, 6), loopM); bar.rotation.z = Math.PI / 2; bar.position.set(0, y, depth[t] + 0.003); grp.add(bar);
+      const knot = new THREE.Mesh(new THREE.SphereGeometry(0.009 * k, 10, 8), knotM); knot.position.set(0, y, depth[t] + 0.008); grp.add(knot);
+    }
+    grp.traverse((m) => { if (m.isMesh) m.castShadow = true; });
+    // frame: X side, Y up, Z forward, at the base of the neck; then hung on the chest bone so it follows the body
+    const side2 = new THREE.Vector3().crossVectors(tUp, tF).normalize(), M = new THREE.Matrix4().makeBasis(side2, tUp, tF); M.setPosition(nk.clone().addScaledVector(tUp, -0.012 * k));
+    M.premultiply(new THREE.Matrix4().copy(B.spine2.matrixWorld).invert()); M.decompose(grp.position, grp.quaternion, grp.scale);
+    // the toggles were placed relative to the neck; chestF is measured from the neck too, so they sit on the chest
+    B.spine2.add(grp); this.collar = grp;
+  }
   addTo(scene) { scene.add(this.root); if (this.cape) scene.add(this.cape.mesh); if (this.mantle) scene.add(this.mantle.mesh); }
   removeFrom(scene) { scene.remove(this.root); if (this.cape) scene.remove(this.cape.mesh); if (this.mantle) scene.remove(this.mantle.mesh); }
   set visible(v) { this.root.visible = v; if (this.cape) this.cape.mesh.visible = v; if (this.mantle) this.mantle.mesh.visible = v; }

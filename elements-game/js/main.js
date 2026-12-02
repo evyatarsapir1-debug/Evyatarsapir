@@ -32,7 +32,7 @@ import { clamp, rand, pick, damp } from './core/util.js';
 
 const $ = (s) => document.querySelector(s);
 // the hero: a boy of about 13-14 - shaved head with an arrow tattoo, orange shirt, yellow trousers, long brown boots, a saffron cape
-const HERO = { name: 'Arin', gender: 'male', head: 'Male_Adult_09', body: 'Male_Adult_09', bodyName: 'גלימת כתפיים אדומה־כתומה, חולצה ומכנסיים צהובים ומגפיים חומים', mantle: 0xb03a1c, height: 1.55 };
+const HERO = { name: 'Arin', gender: 'male', head: 'Male_Adult_09', body: 'Male_Adult_09', bodyName: 'חולצה אדומה־כתומה עם צווארון גבוה וכפתורי לולאה, מכנסיים צהובים ומגפיים חומים', height: 1.55 };
 const PL = layout.PLACES;
 
 class Game {
@@ -185,8 +185,8 @@ class Game {
     $('#loading').classList.add('show'); await this.step(30, 'מכין את הגיבור/ה…');
     const H = this.state.hero = { ...HERO, name: this.state.hero?.name || HERO.name };   // the one fixed hero
     if (this.preview) { this.preview.removeFrom(this.scene); this.preview = null; }
-    const ch = await this.humans.make(H.head, H.body, { mantle: HERO.mantle, height: H.height, footIK: true });
-    ch.addTo(this.scene); ch.youthful(1.07); ch.makeBald(); ch.recolorOutfit();
+    const ch = await this.humans.make(H.head, H.body, { height: H.height, footIK: true });
+    ch.addTo(this.scene); ch.youthful(1.07); ch.makeBald(); ch.recolorOutfit({ shirt: 0xc4532a }); ch.addCollar();
     this.player = new Player(this, ch);
     this.avatar ||= new AvatarState(this);
     this._warmup();
@@ -209,7 +209,8 @@ class Game {
       return npc;
     };
     for (const o of CAST.filter((c) => !c.villager)) await make(o);
-    CAST.filter((c) => c.villager).reduce((p, o) => p.then(() => make(o)), Promise.resolve()).catch((e) => console.warn('villager', e));
+    // everyone is loaded before play starts (loading them during play caused stalls)
+    for (const o of CAST.filter((c) => c.villager)) { try { await make(o); } catch (e) { console.warn('villager', e); } }
   }
   // ---------------- systems API used by the modules ----------------
   hittables(team) {
@@ -429,6 +430,7 @@ class Game {
       const av = this.avatar, keep = [...Object.values(av.lines), ...Object.values(av.glows), ...Object.values(av.arrows)].map((r) => r.mesh).concat(av.eyes, av.flares, av.orbs.map((o) => o.m));
       for (const o of keep) o.visible = true; if (this.player.char.cap) this.player.char.setTattooGlow(0.01);
       this.renderer.compile(this.scene, this.camera);
+      this.avatar.k = 1; this.avatar.reveal = 1; this.avatar.active = true; this.avatar.update(0.016); this.post.draw(); this.avatar.active = false; this.avatar.k = 0; this.avatar.reveal = 0;   // a real draw uploads every texture now, not on the first use
       for (const o of keep) o.visible = false; this.scene.remove(grp);
     } catch (e) { console.warn('warmup', e); }
   }
@@ -437,7 +439,8 @@ class Game {
     if (this.state.phase !== 'playing') return; const P = this._perf ||= { t: 0, sum: 0, n: 0, pr: this.renderer.getPixelRatio(), max: this.renderer.getPixelRatio() };
     P.sum += realDt; P.n++; P.t += realDt; if (P.t < 2.5) return;
     const avg = P.sum / P.n; P.t = P.sum = P.n = 0;
-    let pr = P.pr; if (avg > 0.042) pr = Math.max(0.5, pr - 0.12); else if (avg < 0.022) pr = Math.min(P.max, pr + 0.06);
+    // only ever step down (changing the resolution reallocates buffers, which itself stalls), and rarely
+    let pr = P.pr; if (avg > 0.045 && (P.last = (P.last || 0) + 1) >= 2) { pr = Math.max(0.55, pr - 0.15); P.last = 0; } else if (avg <= 0.045) P.last = 0;
     if (Math.abs(pr - P.pr) > 0.01) { P.pr = pr; this.renderer.setPixelRatio(pr); this.post.resize(); }
   }
   frame() {

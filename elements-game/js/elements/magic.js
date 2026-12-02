@@ -321,17 +321,17 @@ export class Magic {
     if (Math.random() < 0.5) P.emit({ pos, count: 1, spread: 0.1, velSpread: 2, life: [0.4, 0.9], size: [0.06, 0.02], color: 0xffd080, intensity: 4, alpha: [1, 0], sprite: 'spark', add: true, gravity: -1, drag: 1, exact: true });
   }
   _fireball(c, A, aim) {
-    const self = this;
+    const self = this, big = !!c.bigShot; c.bigShot = false;
     // flame gathers in the hand first
     const hand = () => this._from(c);
     let t0 = 0; this.add({ update: (dt) => { t0 += dt; this.P.emit({ pos: hand(), count: 3, spread: 0.05, life: [0.15, 0.3], size: [0.35, 0.1], color: FIRE.core, color1: FIRE.hot, intensity: 3, alpha: [1, 0], sprite: 'flame', add: true, gravity: -2, exact: true }); return t0 < 0.15; } });
     this.audio.play('fireCast', c.pos);
     this.later(0.17, () => {
-      const from = hand(), dir = this._dirTo(from, aim), core = new THREE.Mesh(this.sphere, this.mat.fireCore); core.scale.setScalar(0.18);
+      const from = hand(), dir = this._dirTo(from, aim), core = new THREE.Mesh(this.sphere, this.mat.fireCore); const cs = big ? 0.34 : 0.18; core.scale.setScalar(cs);
       const molten = { v: false };
       this.projectile(c, {
-        el: 'fire', from, dir, speed: 26, dmg: A.dmg * c.power, radius: 0.35, mesh: core, target: aim.target, homing: 3, lightColor: 0xff8030, lightI: 10, tags: { fire: true, fireball: true },
-        animate: (m) => m.scale.setScalar(0.18 + Math.random() * 0.05),
+        el: 'fire', from, dir, speed: big ? 20 : 26, dmg: A.dmg * c.power * (big ? 2.4 : 1), radius: big ? 0.6 : 0.35, mesh: core, target: aim.target, homing: 3, lightColor: 0xff8030, lightI: big ? 22 : 10, tags: { fire: true, fireball: true, big },
+        animate: (m) => m.scale.setScalar(cs + Math.random() * cs * 0.3),
         trail: (pos, vel, dt, p) => self.fireTrail(pos, vel, p.tags.big ? 2 : 1),
         onHit: (where, t, p) => { const k = (p.tags.big ? 1.8 : 1) * (c.fxK || 1); self.explosion(where, k); self.hitSphere(where, 2.6 * k, A.dmg * c.power * k, 'fire', c, 5, { falloff: true }); },
       });
@@ -440,7 +440,8 @@ export class Magic {
   _rock_throw(c, A, aim) {
     const self = this, f = aim.dir.clone().setY(0).normalize(), start = c.pos.clone().addScaledVector(f, 1.6);
     start.y = this.ground(start.x, start.z);
-    const rock = new THREE.Mesh(this.rockGeos[(Math.random() * 4) | 0], this.rockMat); const s = 0.42 * (c.fxK || 1); rock.scale.setScalar(s); rock.position.copy(start).setY(start.y - 0.6); rock.castShadow = true; this.game.scene.add(rock);
+    const big = !!c.bigShot; c.bigShot = false;
+    const rock = new THREE.Mesh(this.rockGeos[(Math.random() * 4) | 0], this.rockMat); const s = 0.42 * (c.fxK || 1) * (big ? 1.9 : 1); rock.scale.setScalar(s); rock.position.copy(start).setY(start.y - 0.6); rock.castShadow = true; this.game.scene.add(rock);
     this.decal(this.mat.crack, start, 1.8, 10); this.dust(start, 0.6); this.audio.play('earthRise', start, 0.6); this.shake(0.12, start);
     this.P.emit({ pos: start, count: 10, spread: 0.3, vel: new THREE.Vector3(0, 3, 0), velSpread: 1.5, life: [0.5, 1], size: [0.1, 0.07], color: 0x6a5a48, alpha: [1, 0.8], sprite: 'chip', gravity: 12, bounce: true });
     let t = 0; const hoverY = c.pos.y + 1.35;
@@ -454,10 +455,10 @@ export class Magic {
       const m = rock.clone(); const spin = new THREE.Vector3(rand(-6, 6), rand(-6, 6), rand(-6, 6));
       this.audio.play('dash', from);
       this.projectile(c, {
-        el: 'earth', from, dir, speed: 24, dmg: A.dmg * c.power, radius: 0.5, mesh: m, target: aim.target, homing: 2.5, gravity: 2, tags: { rock: true },
+        el: 'earth', from, dir, speed: 24, dmg: A.dmg * c.power * (big ? 2.4 : 1), radius: big ? 0.9 : 0.5, mesh: m, target: aim.target, homing: 2.5, gravity: 2, tags: { rock: true, big },
         animate: (mm, dt2, p) => { mm.rotation.x += spin.x * dt2; mm.rotation.y += spin.y * dt2; if (p.tags.molten && !p.tags.mset) { p.tags.mset = true; mm.material = self.mat.lava; } },
         trail: (pos, vel, dt2, p) => { if (p.tags.molten) self.fireTrail(pos, vel, 1); else if (Math.random() < 0.4) self.P.emit({ pos, count: 1, spread: 0.2, life: [0.3, 0.6], size: [0.3, 0.8], color: 0x8a7a62, alpha: [0.3, 0], sprite: 'smoke', drag: 2, exact: true }); },
-        onHit: (where, tt, p) => { const molten = p.tags.molten; self.debris(where, molten ? 1.6 : 1.2, molten); self.dust(where, 0.9); if (molten) self.explosion(where, 1.2); self.audio.play('earthHit', where); self.shake(0.35, where); self.hitSphere(where, molten ? 3 : 1.8, A.dmg * c.power * (molten ? 1.8 : 1), molten ? 'fire' : 'earth', c, 7, { falloff: true }); },
+        onHit: (where, tt, p) => { const molten = p.tags.molten; if (p.tags.big) { self.debris(where, 2.4); self.dust(where, 2); self.shake(0.7, where); self.hitSphere(where, 3.5, A.dmg * c.power, 'earth', c, 10, { falloff: true, lift: 5 }); } self.debris(where, molten ? 1.6 : 1.2, molten); self.dust(where, 0.9); if (molten) self.explosion(where, 1.2); self.audio.play('earthHit', where); self.shake(0.35, where); self.hitSphere(where, molten ? 3 : 1.8, A.dmg * c.power * (molten ? 1.8 : 1), molten ? 'fire' : 'earth', c, 7, { falloff: true }); },
       });
       return false;
     } });
@@ -909,6 +910,35 @@ export class Magic {
     const G = c.grip; if (!G || G.released) return; G.released = true; c.grip = null;
     if (c.char?.pose?.kind === 'claw') c.char.pose.hold = false;
     this.audio.play('glide', G.target.pos);
+  }
+  // ================= POWER COMBO: the third press - a rapid volley of small shots =================
+  barrage(c, el, aim) {
+    const self = this, n = 6;
+    this.audio.play(el === 'fire' ? 'fireCast' : el === 'water' ? 'waterStream' : el === 'earth' ? 'earthRise' : 'airBlast', c.pos);
+    for (let i = 0; i < n; i++) this.later(0.05 + i * 0.09, () => {
+      const side = i % 2 ? 'L' : 'R', from = this._from(c, side), a = c.aim ? c.aim() : aim, dir = this._dirTo(from, a).add(new THREE.Vector3(rand(-0.04, 0.04), rand(-0.02, 0.03), rand(-0.04, 0.04))).normalize();
+      if (c.char) c.char.pose = { kind: i % 2 ? 'push' : 'throw', k: 0.3, dur: 0.25 };
+      let mesh = null;
+      if (el === 'fire') { mesh = new THREE.Mesh(this.sphere, this.mat.fireCore); mesh.scale.setScalar(0.09); }
+      else if (el === 'water') { mesh = new THREE.Mesh(this.sphere, this.mat.water); mesh.scale.set(0.1, 0.1, 0.2); }
+      else if (el === 'earth') { mesh = new THREE.Mesh(this.rockGeos[i % 4], this.rockMat); mesh.scale.setScalar(0.13); }
+      this.projectile(c, { el, from, dir, speed: 34, dmg: 7 * (c.power || 1), radius: 0.3, mesh, target: a.target, homing: 3, life: 1.4, tags: { [el]: true },
+        animate: (m, dt, p) => { if (el === 'water') m.lookAt(_v.copy(p.pos).add(p.vel)); if (el === 'earth') { m.rotation.x += dt * 9; m.rotation.y += dt * 7; } },
+        trail: (pos, vel) => {
+          if (el === 'fire') self.fireTrail(pos, vel, 0.5);
+          else if (el === 'water') self.P.emit({ pos, count: 1, spread: 0.05, life: [0.2, 0.4], size: [0.05, 0.02], color: 0xdff2ff, alpha: [0.8, 0], sprite: 'drop', gravity: 5, exact: true });
+          else if (el === 'air') self.P.emit({ pos, vel: vel.clone().multiplyScalar(0.2), count: 2, spread: 0.12, life: [0.15, 0.3], size: [0.05, 0.45], color: 0xffffff, alpha: [0.55, 0], sprite: 'streak', exact: true });
+          else if (Math.random() < 0.4) self.P.emit({ pos, count: 1, life: [0.2, 0.4], size: [0.2, 0.5], color: 0x8a7a62, alpha: [0.3, 0], sprite: 'smoke', exact: true });
+        },
+        onHit: (where, t) => {
+          if (el === 'fire') self.P.emit({ pos: where, count: 14, spread: 0.1, radial: 2.5, life: [0.2, 0.45], size: [0.5, 0.1], color: 0xffd080, color1: 0xc0300a, intensity: 3, alpha: [1, 0], sprite: 'flame', add: true, drag: 3 });
+          else if (el === 'water') self.splash(where, 0.35);
+          else if (el === 'air') self.P.emit({ pos: where, count: 8, spread: 0.2, radial: 3, life: [0.3, 0.6], size: [0.1, 0.07], color: 0x5a7a30, alpha: [1, 0], sprite: 'leaf', rotV: 8, drag: 2 });
+          else self.debris(where, 0.4);
+          if (t) t.hit?.(7 * (c.power || 1), el, dir.clone().setY(0).normalize(), el === 'air' ? 3 : 1, c);
+        },
+      });
+    });
   }
   // ================= AVATAR STATE =================
   // every spell cast in the state flares blue-white with its element's colour at the hands

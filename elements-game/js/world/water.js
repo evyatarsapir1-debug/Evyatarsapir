@@ -72,13 +72,13 @@ export class Water {
     const lake = this.lake = new Reflector(geo, { textureWidth: res, textureHeight: res, clipBias: 0.003, shader: LakeShader, multisample: 0 });
     lake.rotation.x = -Math.PI / 2; lake.position.set(L.x, 0, L.z);
     const U = this.U = lake.material.uniforms;
-    U.tNormal.value = tn; U.tHeight.value = game.terrain.heightTex; U.uReflect.value = q === 'low' ? 0 : 1;
+    U.tNormal.value = tn; U.tHeight.value = game.terrain.heightTex; U.uReflect.value = q === 'low' || game.input?.isTouch ? 0 : 1;   // phones: no second render of the world for the mirror
     lake.material.transparent = true; lake.material.depthWrite = true;
     lake.renderOrder = 2;
     // the reflection skips the grass and particles (much cheaper, and invisible in waves anyway)
     const orig = lake.onBeforeRender, self = this;
     lake.onBeforeRender = function (r, s, c) {
-      if (q === 'low' || self._skip) return;
+      if (q === 'low' || game.input?.isTouch || self._skip) return;
       self._skip = true; const hidden = game.reflectionHide?.() || [];
       orig.call(this, r, s, c);
       for (const o of hidden) o.visible = true; self._skip = false;

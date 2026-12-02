@@ -28,7 +28,7 @@ export class SkySystem {
     const q = game.settings.quality;
     this.sun = new THREE.DirectionalLight(0xffffff, 3);
     this.sun.castShadow = q !== 'low' || true;
-    const ss = q === 'high' ? 4096 : q === 'medium' ? 2048 : 1024;
+    const ss = game.input?.isTouch ? 1024 : q === 'high' ? 4096 : q === 'medium' ? 2048 : 1024;
     this.sun.shadow.mapSize.set(ss, ss);
     const sc = this.sun.shadow.camera; sc.left = -70; sc.right = 70; sc.top = 70; sc.bottom = -70; sc.near = 1; sc.far = 600;
     this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.6;

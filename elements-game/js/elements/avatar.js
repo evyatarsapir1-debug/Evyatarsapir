@@ -58,7 +58,7 @@ export class AvatarState {
     const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
     gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(160,220,255,0.9)'); gr.addColorStop(1, 'rgba(40,120,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
     const tex = new THREE.CanvasTexture(c);
-    this.eyes = [0, 1].map(() => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: new THREE.Color(1.6, 2.6, 4), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); sp.renderOrder = 10; s.add(sp); return sp; });
+    this.eyes = [0, 1].map(() => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: new THREE.Color(2.4, 3.4, 5), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); sp.renderOrder = 10; s.add(sp); return sp; });
     this.flares = [0, 1].map(() => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: new THREE.Color(0.4, 1.2, 3), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.6 })); sp.renderOrder = 10; s.add(sp); return sp; });
     // lights exist from the start (no shader recompiles when the state begins): face and body
     this.faceLight = new THREE.PointLight(0x5ab8ff, 0, 2.2, 2); s.add(this.faceLight);
@@ -168,13 +168,13 @@ export class AvatarState {
     }
     // ---- eyes: blazing blue ----
     [eL, eR].forEach((e, i) => {
-      const pe = e.clone().addScaledVector(fwd, 0.016);
-      this.eyes[i].position.copy(pe); this.eyes[i].scale.setScalar(0.04 * (0.7 + 0.3 * k) * pulse); this.eyes[i].material.opacity = clamp(k * 1.2, 0, 1); this.eyes[i].visible = !fp && k > 0.02;
-      this.flares[i].position.copy(pe); this.flares[i].scale.set(0.16 * k, 0.025 * k, 1); this.flares[i].material.opacity = 0.55 * k; this.flares[i].visible = !fp && k > 0.02;
+      const pe = e.clone().addScaledVector(fwd, 0.03);
+      this.eyes[i].position.copy(pe); this.eyes[i].scale.setScalar(0.078 * (0.7 + 0.3 * k) * pulse); this.eyes[i].material.opacity = clamp(k * 1.2, 0, 1); this.eyes[i].visible = !fp && k > 0.02;
+      this.flares[i].position.copy(pe); this.flares[i].scale.set(0.15 * k, 0.034 * k, 1); this.flares[i].material.opacity = 0.85 * k; this.flares[i].visible = !fp && k > 0.02;
     });
     // ---- light on the face and body ----
-    this.faceLight.position.copy(eyes).addScaledVector(fwd, 0.25); this.faceLight.intensity = 2.2 * inten;
-    this.bodyLight.position.copy(p.pos).add(_v.set(0, 1.1, 0)); this.bodyLight.intensity = 5 * inten;
+    this.faceLight.position.copy(eyes).addScaledVector(fwd, 0.25); this.faceLight.intensity = 0.45 * inten;
+    this.bodyLight.position.copy(p.pos).add(_v.set(0, 1.1, 0)); this.bodyLight.intensity = 2.2 * inten;
     // ---- aura and the four elements in orbit ----
     const P = g.particles, base = p.pos;
     if (k > 0.05 && Math.random() < 0.9) {

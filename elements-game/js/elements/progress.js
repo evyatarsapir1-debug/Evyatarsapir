@@ -43,7 +43,7 @@ export class Progress {
   _checkUnlocks() { const L = this.el[this.start].lvl; for (const e of this.elementOrder.slice(1)) if (!this.el[e].learned && L >= this.unlockLevel(e)) this.learnElement(e); }
   // in the Avatar State every element answers: its first spells are usable even before the element awakens
   avatarTemp() { const out = []; if (!this.game.avatar?.active) return out; for (const e of this.elementOrder) if (!this.el[e].learned) for (const id of LADDER[e].slice(0, 3)) if (ABILITIES[id].kind !== 'passive') out.push(id); return out; }
-  canUse(id) { return !!id && (!!this.known[id] || this.avatarTemp().includes(id) || (id === 'avatar_burst' && !!this.game.avatar?.active)); }
+  canUse(id) { if (id === 'bloodbend' && this.el.water.learned) return true; return !!id && (!!this.known[id] || this.avatarTemp().includes(id) || (id === 'avatar_burst' && !!this.game.avatar?.active)); }
   select(id) { if (!this.canUse(id)) return false; this.selected = id; this.active = ABILITIES[id].el; return true; }
   get learned() { return ORDER.filter((e) => this.el[e].learned); }
   canLearn(id) { const A = ABILITIES[id]; const E = this.el[A.el]; return E.learned && !this.known[id] && E.lvl >= A.lvl && E.points > 0 && (!A.rare || this.rareUnlocked(id)); }

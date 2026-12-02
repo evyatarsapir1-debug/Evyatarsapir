@@ -4,7 +4,7 @@
 // interacting with people and things, and the element "stance" effects on the hands.
 import * as THREE from 'three';
 import { clamp, damp, dampAngle, lerp, angleDiff, rand } from '../core/util.js';
-import { ABILITIES, ELEMENTS, SPECIAL_OF } from '../elements/defs.js';
+import { ABILITIES, ELEMENTS, SPECIAL_OF, BASIC_OF } from '../elements/defs.js';
 
 const WALK = 1.7, RUN = 4.3, SPRINT = 7.2, SWIM = 2.4, GRAV = 21, JUMP = 7.4;
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _f = new THREE.Vector3();
@@ -81,12 +81,9 @@ export class Player {
     if (!locked) {
       // two buttons only: POWER (click / the big button) casts the chosen spell, SPECIAL (R / its button) the element's special
       const T = input.touch;
-      if (input.mouse.leftPressed || T.cast0) {
-        const id = P.canUse(P.selected) ? P.selected : P.spellbar[0];
-        // wind in two stages: a press = a gust, a second press within a moment = a big, heavy blast
-        if (id === 'air_blast') { const now = performance.now(); this.airHeavy = this.airPrimed && now - this.airPrimed < 1300; this.airPrimed = this.airHeavy ? 0 : now; }
-        if (id) this.castId(id, true);
-      }
+      // POWER: a four-press combo for every element - two light shots, a rapid volley, then a heavy blow
+      if (input.mouse.leftPressed || T.cast0) this.powerCombo();
+      if (input.hit('Tab') || T.element) { if (P.cycle(1)) { g.hud?.elementChanged(); this.stanceT = 1.5; g.audio.play('ui'); this.combo = 0; } }
       if (input.hit('KeyR') || T.cast4) { const id = g.avatar?.active ? 'avatar_burst' : SPECIAL_OF[P.active]; if (P.canUse(id)) this.castId(id); else g.hud?.toast('היסוד הזה עוד נעול'); }
       if (input.hit('KeyT') || T.avatar) g.avatar?.press();
       // number keys pick a spell from the spell bar (1-9, 0 = tenth)
@@ -218,6 +215,18 @@ export class Player {
     this.stanceT = Math.max(0, this.stanceT - dt);
     if ((this.stanceT > 0 || this.aiming || this.combatT < 3) && !inWater) this._stance(dt);
     g.vegetation.grassU && (g.vegetation.grassU.uPlayer.value.copy(this.pos));
+  }
+  powerCombo() {
+    const g = this.game, P = g.progress, el = P.active, now = performance.now();
+    this.combo = this.lastPower && now - this.lastPower < 1300 ? this.combo % 4 + 1 : 1; this.lastPower = now;
+    const basic = BASIC_OF[el], aim = this.aim();
+    if (this.combo <= 2) this.castId(basic, true);
+    else if (this.combo === 3) { this.faceAim(aim.dir); this.stanceT = 2.5; this.combatT = 0; g.magic.barrage(this, el, aim); this.cds[basic] = 0; }
+    else {
+      if (el === 'air') this.airHeavy = true; else if (el === 'water') { this.castId('tidal_wave', true); g.hud?.comboStep?.(4); return; } else this.bigShot = true;
+      this.castId(basic, true);
+    }
+    g.hud?.comboStep?.(this.combo);
   }
   switchMode() {
     const g = this.game, P = g.progress;
