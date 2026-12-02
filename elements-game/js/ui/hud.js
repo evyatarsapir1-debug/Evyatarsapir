@@ -50,7 +50,7 @@ export class HUD {
     strip.innerHTML = html; this.cw = W;
   }
   // ---------- hud elements ----------
-  elementChanged() { this._els(); this._hot(true); this._modeChip(); }
+  elementChanged() { this._els(); this._hot(true); this._modeChip(); this.spellsChanged?.(); }
   modeChanged() { this._hot(true); this._modeChip(true); }
   _els() {
     const P = this.game.progress, el = $('#elements');
@@ -82,6 +82,27 @@ export class HUD {
       s.querySelector('.cd').style.transform = `scaleY(${cd > 0 ? Math.min(1, cd / A.cd) : 0})`; s.querySelector('.cdt').textContent = cd > 0.5 ? Math.ceil(cd) : '';
       s.classList.toggle('low', pl.energy < P.cost(id));
     });
+  }
+  // ---------- the spell bar (bottom centre): every spell you have, pick one, it is what the click casts ----------
+  spellsChanged() { this._barKey = null; this._bar(); }
+  _bar() {
+    const P = this.game.progress, pl = this.game.player, bar = P.spellbar, key = bar.join() + P.selected;
+    const SP = { air_blast: '🌬', wind_dash: '»', air_orb: '◯', flight: '🕊', wind_shield: '◍', cyclone: '🌪', water_whip: '〰', water_shield: '◍', ice_spear: '❄', mend: '✚', tide_step: '»', ice_wall: '▥', healing_tide: '✚', heal_zone: '◌', ice_path: '❅', tidal_wave: '🌊', bloodbend: '✋', fireball: '🔥', flame_dash: '»', fire_wave: '◥', heat_shield: '◍', lightning: 'ϟ', fire_wall: '▥', flame_ring: '◎', thunderstrike: '⚡', storm_call: '⛈', rock_throw: '🪨', stone_wall: '▥', rock_wave: '⛰', earth_step: '»', earth_pillar: '▲', metal_shards: '⟋', stone_armor: '◍', metal_pull: '🧲', quake: '◎', metal_shield: '🛡', metal_forge: '▦', lava_burst: '🌋' };
+    if (key !== this._barKey) {
+      const fresh = this._barKey != null ? bar.filter((id) => !(this._barKey || '').split(',').includes(id)) : [];
+      this._barKey = key;
+      let html = '', last = null;
+      bar.forEach((id, i) => { const A = ABILITIES[id]; if (last && A.el !== last) html += '<i class="sb-sep"></i>'; last = A.el;
+        html += `<button class="sp ${id === P.selected ? 'sel' : ''} ${fresh.includes(id) ? 'new' : ''}" data-id="${id}" style="--c:${ELEMENTS[A.el].color}" title="${A.he}">${SP[id] || ICON[A.kind] || '✦'}${i < 10 ? `<span class="n">${(i + 1) % 10}</span>` : ''}<span class="cd"></span></button>`; });
+      const row = $('#spellbar .sb-row'); row.innerHTML = html;
+      row.querySelectorAll('.sp').forEach((b) => b.onclick = (e) => { e.stopPropagation(); if (P.select(b.dataset.id)) { this.spellsChanged(); pl.stanceT = 1.5; this.game.audio.play('ui'); } });
+      const S = P.selected && ABILITIES[P.selected];
+      const nm = $('#spellbar .sb-name'); nm.style.setProperty('--c', S ? ELEMENTS[S.el].color : '#fff'); nm.innerHTML = S ? `<b>${S.he}</b> · ${ELEMENTS[S.el].he}` : '';
+      this.spEls = [...row.querySelectorAll('.sp')];
+    }
+    for (const b of this.spEls || []) { const id = b.dataset.id, A = ABILITIES[id], cd = pl.cds[id] || 0; b.querySelector('.cd').style.transform = `scaleY(${cd > 0 ? Math.min(1, cd / A.cd) : 0})`; b.classList.toggle('low', pl.energy < P.cost(id)); }
+    $('#spellbar .sb-hp').style.setProperty('--w', (pl.hp / pl.maxHp * 100) + '%');
+    $('#spellbar .sb-en').style.setProperty('--w', (pl.energy / pl.maxEnergy * 100) + '%');
   }
   // energy gauge for the special modes (how much healing / flight / storm power is left)
   _meter() {
@@ -128,7 +149,7 @@ export class HUD {
     $('.vbar.sta i').style.width = pl.stamina + '%';
     $('.vrow.st').style.opacity = pl.stamina < 99 ? 1 : 0;
     if (!this._elsDone) { this._els(); this._elsDone = true; }
-    this._hot(); this._meter();
+    this._bar();
     // crosshair
     const ch = $('#crosshair'); ch.classList.toggle('aim', pl.aiming); ch.style.display = g.cam.mode === 'fp' || pl.aiming || pl.combatT < 3 ? 'block' : 'none';
     // clock

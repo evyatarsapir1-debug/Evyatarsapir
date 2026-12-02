@@ -82,7 +82,7 @@ export class Player {
       const T = input.touch;
       const roleKeys = [input.mouse.leftPressed || T.cast0, input.hit('KeyQ') || T.cast1, input.hit('KeyF') || T.cast2, input.hit('KeyC') || T.cast3, input.hit('KeyR') || T.cast4];
       roleKeys.forEach((pressed, i) => {
-        if (!pressed) return; const id = P.slotAbility(i);
+        if (!pressed) return; const id = i === 0 ? (P.known[P.selected] ? P.selected : P.slotAbility(0)) : P.slotAbility(i);
         if (!id) {
           if (i === 3 && this.stamina > 25 && !this.dash) { this.stamina -= 25; const dir = mag > 0.1 ? wish.clone() : new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw)); this.dash = { dir, speed: 14, t: 0.18, el: null }; g.audio.play('dash', this.pos); }
           else if (i !== 3) g.hud?.toast('אין יכולת בכפתור הזה — בחר/י יכולת בגלגל (Tab) או בעץ היכולות (K)');
@@ -91,7 +91,9 @@ export class Player {
         this.castId(id);
       });
       if (input.hit('KeyX') || T.modePressed) this.switchMode();
-      for (let k = 0; k < 4; k++) if (input.hit('Digit' + (k + 1))) { const e = P.learned[k]; if (e && P.setActive(e)) { g.hud?.elementChanged(); this.stanceT = 1.5; g.audio.play('ui'); } }
+      // number keys pick a spell from the spell bar (1-9, 0 = tenth)
+      const bar = P.spellbar;
+      for (let k = 0; k < 10; k++) if (input.hit('Digit' + ((k + 1) % 10)) && bar[k] && P.select(bar[k])) { g.hud?.spellsChanged(); this.stanceT = 1.5; g.audio.play('ui'); }
     }
     for (const k in this.cds) this.cds[k] = Math.max(0, this.cds[k] - dt);
     this.energy = Math.min(this.maxEnergy, this.energy + dt * (this.combatT < 4 ? 6 : 11));

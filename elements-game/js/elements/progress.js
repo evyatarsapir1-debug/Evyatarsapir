@@ -1,7 +1,7 @@
 // Progression: which elements you have awakened, experience and level per element, skill points, learned abilities
 // and their ranks (each rank: more power, cheaper), the four equipped slots per element, unlocked combinations, and
 // mastery counters for the journal.
-import { ABILITIES, ELEMENTS, XP_CURVE, MAX_LEVEL, LOADOUTS, COMBOS, ORDER, MODES, ROLES, TRIALS } from './defs.js';
+import { ABILITIES, ELEMENTS, XP_CURVE, MAX_LEVEL, LOADOUTS, COMBOS, ORDER, MODES, ROLES, TRIALS, LADDER } from './defs.js';
 
 export class Progress {
   constructor(game) {
@@ -18,7 +18,14 @@ export class Progress {
     this.combosUsed = {};
     this._grantFree(start);
   }
-  _grantFree(e) { for (const [id, A] of Object.entries(ABILITIES)) if (A.el === e && A.lvl <= 1) this.known[id] ||= 1; }
+  // spells open by level along the element's ladder: level L knows the first L+1 (air also always has the double jump)
+  _grantFree(e) {
+    const L = LADDER[e], n = Math.min(L.length, this.el[e].lvl + 1), fresh = [];
+    for (let i = 0; i < n; i++) if (!this.known[L[i]]) { this.known[L[i]] = 1; fresh.push(L[i]); }
+    if (e === 'air') this.known.air_jump ||= 1;
+    if (!this.selected || !this.known[this.selected]) this.selected = L[0];
+    return fresh;
+  }
   learnElement(e) {
     if (this.el[e].learned) return false;
     this.el[e].learned = true; this._grantFree(e);
@@ -26,6 +33,9 @@ export class Progress {
     this.game.audio.play('level'); this.game.save?.auto();
     return true;
   }
+  // the spells shown in the bar: every known active spell, element by element, in ladder order
+  get spellbar() { const out = []; for (const e of ORDER) if (this.el[e].learned) for (const id of LADDER[e]) if (this.known[id] && ABILITIES[id].kind !== 'passive') out.push(id); return out; }
+  select(id) { if (!this.known[id]) return false; this.selected = id; this.active = ABILITIES[id].el; return true; }
   get learned() { return ORDER.filter((e) => this.el[e].learned); }
   canLearn(id) { const A = ABILITIES[id]; const E = this.el[A.el]; return E.learned && !this.known[id] && E.lvl >= A.lvl && E.points > 0 && (!A.rare || this.rareUnlocked(id)); }
   // Bloodbending: only after the first chapter (the vision at the heartstone) and water level 5
@@ -65,8 +75,9 @@ export class Progress {
     if (up) {
       this.game.hud?.banner(`${ELEMENTS[e].glyph} ${ELEMENTS[e].he} — רמה ${E.lvl}`, `${ELEMENTS[e].en} level ${E.lvl} · נקודת מיומנות חדשה (K)`);
       this.game.audio.play('level'); this.game.companion?.bark('levelup');
-      const nowAvail = Object.entries(ABILITIES).filter(([, A]) => A.el === e && A.lvl === E.lvl).map(([, A]) => A.he);
-      if (nowAvail.length) setTimeout(() => this.game.hud?.toast(`יכולת חדשה זמינה ללימוד: ${nowAvail.join(', ')}`), 2500);
+      // a new spell joins the spell bar
+      const fresh = this._grantFree(e).filter((id) => ABILITIES[id].kind !== 'passive');
+      if (fresh.length) { this.selected = fresh[0]; this.active = e; setTimeout(() => this.game.hud?.banner(`כשף חדש: ${fresh.map((id) => ABILITIES[id].he).join(', ')}`, 'נוסף לשורת הכשפים למטה — לחץ/י עליו או על המספר שלו'), 1800); this.game.hud?.spellsChanged?.(); }
       this.game.save?.auto();
     }
   }
@@ -82,7 +93,7 @@ export class Progress {
     t.n = Math.min(T.goal, t.n + n);
     if (t.n >= T.goal) { t.done = true; this.el[e].points++; this.addXP(e, 80); this.game.hud?.banner(`אימון הושלם: ${T.he}`, `+1 נקודת מיומנות ב${ELEMENTS[e].he}`); this.game.audio.play('quest'); }
   }
-  toJSON() { return { start: this.start, active: this.active, el: this.el, known: this.known, slots: this.slots, mode: this.mode, combosUsed: this.combosUsed, trials: this.trials }; }
+  toJSON() { return { selected: this.selected, start: this.start, active: this.active, el: this.el, known: this.known, slots: this.slots, mode: this.mode, combosUsed: this.combosUsed, trials: this.trials }; }
   fromJSON(o) {
     Object.assign(this, JSON.parse(JSON.stringify(o)));
     // saves from before the mode system: 4 slots per element -> two loadouts of 5

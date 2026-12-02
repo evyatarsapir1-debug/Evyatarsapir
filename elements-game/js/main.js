@@ -117,7 +117,7 @@ class Game {
     this.input.dragLook = false;
     const cv = $('#game'); let drag = false;
     cv.onpointerdown = () => { drag = true; this.input.dragLook = true; }; addEventListener('pointerup', () => { drag = false; this.input.dragLook = false; });
-    let hi = 0, bi = 0, el = 'water';
+    let hi = 0, bi = 0, el = 'air';   // everyone starts with air (another element can still be chosen)
     const rebuild = async () => {
       const heads = HEADS[H.gender], bodies = BODIES[H.gender];
       H.head = heads[hi % heads.length]; H.body = bodies[bi % bodies.length][0]; H.bodyName = bodies[bi % bodies.length][1];
@@ -135,7 +135,7 @@ class Game {
     const sw = $('#crCape'); sw.innerHTML = '';
     for (const c of CAPE_COLORS) { const b = document.createElement('button'); b.style.background = '#' + c.toString(16).padStart(6, '0'); if (c === H.cape) b.className = 'on'; b.onclick = () => { H.cape = c; sw.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); this.preview?.cape?.setColor(c); this.audio.play('ui'); }; sw.appendChild(b); }
     const ce = $('#crEl'); ce.innerHTML = '';
-    for (const e of ORDER) { const E = ELEMENTS[e], b = document.createElement('button'); b.style.setProperty('--c', E.color); b.innerHTML = `<span class="g">${E.glyph}</span>${E.he}`; b.onclick = () => { el = e; ce.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); $('#crElDesc').innerHTML = `<b style="color:${E.color}">${E.he} · ${E.en}</b><br>${E.style}<br>יתרון: ${E.perk}`; this._previewElement(e); this.audio.play('ui'); }; ce.appendChild(b); if (e === el) b.click(); }
+    for (const e of ['air', ...ORDER.filter((x) => x !== 'air')]) { const E = ELEMENTS[e], b = document.createElement('button'); b.style.setProperty('--c', E.color); b.innerHTML = `<span class="g">${E.glyph}</span>${E.he}`; b.onclick = () => { el = e; ce.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); $('#crElDesc').innerHTML = `<b style="color:${E.color}">${E.he} · ${E.en}</b><br>${E.style}<br>יתרון: ${E.perk}`; this._previewElement(e); this.audio.play('ui'); }; ce.appendChild(b); if (e === el) b.click(); }
     $('#crStart').onclick = () => { H.name = ($('#crName').value || 'Arin').trim().slice(0, 16); cv.onpointerdown = null; this.newGame(el); };
     $('#crBack').onclick = () => { $('#creator').classList.remove('show'); if (this.preview) { this.preview.removeFrom(this.scene); this.preview = null; } this._title(); };
     await rebuild();
