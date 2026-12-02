@@ -26,6 +26,8 @@ import { Voices } from './game/voice.js';
 import { Police, POLICE_STATION, HOSPITAL } from './game/police.js';
 import { CarSystems, fuelOf } from './vehicles/carSystems.js';
 import { Services } from './game/services.js';
+import { Ambience } from './core/ambience.js';
+import { TestPark } from './world/testPark.js';
 import { VEHICLE_TYPES } from './vehicles/vehicleTypes.js';
 import { ShopUI, shopKind, JEWELS } from './game/shops.js';
 import { WeaponSystem, WEAPONS, WEAPON_ORDER } from './game/weapons.js';
@@ -115,6 +117,8 @@ class Game {
     this.police = new Police(this);
     this.carSys = new CarSystems(this);
     this.services = new Services(this);
+    this.ambience = new Ambience(this);
+    this.testPark = new TestPark(this);
     this.jewels = JEWELS;
     this.flight = new Flight(this);
     this.heist = new Heists(this);
@@ -348,6 +352,7 @@ class Game {
     const find = (cells, pred) => { for (const [i, j] of cells) { const b = WG.cellData(i, j).buildings.find(pred); if (b) return b; } return null; };
     const door = (b) => b && { x: b.door.x + (b.door.x - b.x) * 0.15, z: b.door.z + (b.door.z - b.z) * 0.15 };
     const list = [
+      { short: 'הפארק העירוני', name: 'הפארק העירוני', icon: '🌳', color: '#2e7d32', x: 650, z: 750 },
       { short: 'הבית שלי', name: 'הבית שלי — וילה עם בריכה', icon: '🏠', color: '#e0533b', x: VILLA.door.x, z: VILLA.door.z - 1 },
       { short: 'נמל תעופה', name: 'נמל התעופה לוס אנטוס — טרמינל', icon: '✈', color: '#1f5fa8', x: -300, z: 514 },
       { short: 'מרינה', name: 'מרינה מזרח', icon: '⚓', color: '#0e7c86', x: 2500, z: 510 },
@@ -1203,6 +1208,9 @@ class Game {
     }
     this.mats.water.map.offset.x = (this.time * 0.01) % 1;
     this.audio.update(v, p.controls?.throttle || 0, input.isHeld('horn'));
+    { const W = this.mats.foliage?.userData.wind; if (W) { W.uTime.value = this.time; W.uWind.value = 1 + (this.env.w?.rain || 0) * 1.6; } }   // wind in the leaves and the grass
+    this.testPark.update(dt);
+    try { this.ambience.update(dt, LI.night); } catch (e) { if (!this._ambErr) { this._ambErr = true; console.warn('ambience', e); } }
     this.audio.wind?.(p.state === 'foot' && p.skydive ? Math.min(1, Math.abs(p.vy) / 50) : p.state === 'foot' && p.parachute ? 0.25 : v && v.isAir && v.airborne ? Math.min(0.35, Math.abs(v.speed) / 200) : 0);
     // the jump button opens the parachute while you are falling
     const jb = this._jumpBtn ||= document.querySelector('[data-btn="jump"]');

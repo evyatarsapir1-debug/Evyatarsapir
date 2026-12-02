@@ -75,6 +75,7 @@ export const OUTFITS = [
 ];
 const SOLDIER = ['Military_Male_01'];   // (Military_Male_02's textures use another naming the converter doesn't pick up yet)
 // pose of the pedestrian AI -> motion clip (m_ / f_ versions picked by the model)
+const FOOT_PHASE = {};   // clip name -> phase (0..1) where the left foot is furthest forward
 const CLIP = { walk: 'walk', phoneWalk: 'walk', run: 'run', idle: 'idle', guard: 'idle', talk: 'talk', phone: 'phone', sit: 'sit', surprised: 'nervous', hide: 'crouch' };
 const NAMES = {
   walk: ['m_walk_neutral_01', 'f_walk_neutral_01'], run: ['m_run_neutral', 'f_run_neutral'], idle: ['m_idle_neutral_01', 'f_idle_neutral_01'],
@@ -197,6 +198,97 @@ export class RealPeople {
     I.name = head + '+' + body; return I;
   }
   _drain() { if (!this.queue?.size) return; const n = this.queue.values().next().value; this.queue.delete(n); this._load(n); }
+  // ---- locomotion ---------------------------------------------------------------------------------------------------
+  // idle / walk / run / sprint blended by speed; the three gaits share one step phase that advances with the distance
+  // you actually cover (so the feet stay planted - no sliding, no pops between gaits), aligned so that every clip has
+  // its left foot forward at the same phase. Jumping bends the knees (a crouch blended in) and a landing compresses
+  // the body by how hard you came down. The body leans into turns and a little forward when you speed up.
+  _footPhase(I, name) {
+    const clip = I.actions[name]?.getClip(); if (!clip) return 0;
+    FOOT_PHASE[clip.name] ??= (() => {
+      const mx = new THREE.AnimationMixer(I.model), act = mx.clipAction(clip); act.play();
+      const lf = I.model.getObjectByName('Bip01_L_Foot'), rf = I.model.getObjectByName('Bip01_R_Foot'), v1 = new THREE.Vector3(), v2 = new THREE.Vector3();
+      // also the clip's real speed: while a foot is planted (at its lowest) it slides back under the body exactly at the
+      // speed the body moves forward
+      let best = -1e9, at = 0;
+      const M = 60, S = [];
+      for (let i = 0; i <= M; i++) {
+        mx.setTime((i / M) * clip.duration); I.root.updateMatrixWorld(true);
+        if (!lf || !rf) break;
+        lf.getWorldPosition(v1); rf.getWorldPosition(v2); I.root.worldToLocal(v1); I.root.worldToLocal(v2);
+        if (i < M && v1.z - v2.z > best) { best = v1.z - v2.z; at = i / M; }
+        S.push([v1.y, v1.z, v2.y, v2.z]);
+      }
+      let sum = 0, n = 0;
+      for (const f of [0, 2]) {
+        const minY = Math.min(...S.map((q) => q[f]));
+        for (let i = 1; i < S.length; i++) if (S[i][f] < minY + 0.025 && S[i - 1][f] < minY + 0.025) { sum += Math.abs(S[i][f + 1] - S[i - 1][f + 1]) / (clip.duration / M); n++; }
+      }
+      const speed = n ? sum / n : 0;
+      act.stop(); mx.uncacheRoot(I.model);
+      return { at, speed };
+    })();
+    return FOOT_PHASE[clip.name];
+  }
+  _loco(I, P, sp, dt) {
+    const L = I.loco ||= { phase: 0, w: { idle: 0, walk: 0, run: 0, sprint: 0, crouch: 0 }, lean: 0, pitch: 0, air: 0, vyMin: 0, land: 0, prevYaw: P.object.rotation.y, prevSp: 0 };
+    const A = I.actions;
+    if (I.cur !== 'loco') {
+      // coming in from another clip: it fades out while the gaits fade in
+      const old = I.cur && A[I.cur]; if (old) old.fadeOut(0.2);
+      for (const k of ['idle', 'walk', 'run', 'sprint', 'crouch']) if (A[k]) { A[k].reset(); A[k].play(); A[k].setEffectiveWeight(0); }
+      L.w = { idle: 0, walk: 0, run: 0, sprint: 0, crouch: 0 }; I.cur = 'loco';
+      const fw = this._footPhase(I, 'walk'), fr = this._footPhase(I, 'run'), fs = this._footPhase(I, 'sprint');
+      L.off = { walk: fw?.at || 0, run: fr?.at || 0, sprint: fs?.at || 0 };
+      // each gait's real speed measured from its own footsteps (falls back to typical values)
+      L.N = { walk: fw?.speed > 0.5 && fw.speed < 3 ? fw.speed : 1.45, run: fr?.speed > 1.5 && fr.speed < 8 ? fr.speed : 3.8, sprint: fs?.speed > 2 && fs.speed < 11 ? Math.max(fs.speed, (fr?.speed || 0) + 0.5) : 6.2 };
+    }
+    const N = L.N || { walk: 1.45, run: 3.8, sprint: 6.2 };   // the speed each clip was recorded at (m/s), measured
+    const air = !P.grounded && !P.swimming;
+    // gait weights from the speed (on the ground; in the air the gait you jumped from stays)
+    const t = { idle: 0, walk: 0, run: 0, sprint: 0 };
+    const s2 = air ? L.prevSp : sp;
+    // standing below ~0.3 m/s; from there the full walk, slowed down (blending standing into walking would shorten the
+    // steps and make the feet slide)
+    if (s2 < 0.2) t.idle = 1;
+    else if (s2 < 0.4) { const k = (s2 - 0.2) / 0.2; t.idle = 1 - k; t.walk = k; }
+    else if (s2 < N.walk) t.walk = 1;
+    else if (s2 < N.run) { const k = (s2 - N.walk) / (N.run - N.walk); t.walk = 1 - k; t.run = k; }
+    else if (s2 < N.sprint) { const k = (s2 - N.run) / (N.sprint - N.run); t.run = 1 - k; t.sprint = k; }
+    else t.sprint = 1;
+    for (const k of ['idle', 'walk', 'run', 'sprint']) L.w[k] = THREE.MathUtils.damp(L.w[k], t[k], 9, dt);
+    // jump / landing: knees bent in the air, a crouch on landing as deep as the fall was hard
+    if (air) { L.air += dt; L.vyMin = Math.min(L.vyMin, P.vy || 0); }
+    else if (L.air > 0.12) { const hard = Math.min(1, Math.max(0, (-L.vyMin - 2.5) / 9)); L.land = Math.max(L.land, 0.25 + hard * 0.75); P.landed = { k: hard, t: performance.now() }; L.air = 0; L.vyMin = 0; }
+    else { L.air = 0; L.vyMin = 0; }
+    L.land = Math.max(0, L.land - dt * 2.6);
+    const crouchW = air ? (L.air < 0.1 ? 0.25 : 0.42) : L.land * 0.85;
+    L.w.crouch = THREE.MathUtils.damp(L.w.crouch, crouchW, air ? 10 : 18, dt);
+    // one step phase for all gaits: it advances with the distance covered (a cycle = clip length x its speed)
+    const gaitW = L.w.walk + L.w.run + L.w.sprint;
+    let cycle = 0;
+    for (const k of ['walk', 'run', 'sprint']) cycle += L.w[k] * N[k] * (A[k]?.getClip().duration || 1);
+    cycle = gaitW > 0.01 ? cycle / gaitW : N.walk * (A.walk?.getClip().duration || 1);
+    if (!air) L.phase = (L.phase + (sp * dt) / Math.max(0.4, cycle)) % 1;
+    else L.phase = (L.phase + dt * 0.4) % 1;   // in the air the legs move on slowly
+    P.stepPhase = L.phase; P.gaitW = gaitW;
+    // drive the actions
+    const total = L.w.idle + gaitW + 0.0001, rest = 1 - L.w.crouch;
+    for (const k of ['walk', 'run', 'sprint']) { const a = A[k]; if (!a) continue; a.enabled = true; a.timeScale = 0; a.time = (((L.phase + (L.off?.[k] || 0)) % 1) + 1) % 1 * a.getClip().duration; a.setEffectiveWeight(L.w[k] / total * rest); }
+    if (A.idle) { A.idle.enabled = true; A.idle.timeScale = 1; A.idle.setEffectiveWeight(L.w.idle / total * rest); }
+    if (A.crouch) { A.crouch.enabled = true; A.crouch.timeScale = 1; A.crouch.setEffectiveWeight(L.w.crouch); }
+    // lean into turns, a little forward when speeding up / back when stopping
+    const yaw = P.object.rotation.y; let dy = yaw - L.prevYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); L.prevYaw = yaw;
+    const turn = dt > 0 ? dy / dt : 0, acc = dt > 0 ? (sp - L.prevSp) / dt : 0;
+    if (!air) L.prevSp = sp;
+    L.lean = THREE.MathUtils.damp(L.lean, THREE.MathUtils.clamp(-turn * sp * 0.035, -0.16, 0.16), 6, dt);
+    L.pitch = THREE.MathUtils.damp(L.pitch, THREE.MathUtils.clamp(acc * 0.012, -0.06, 0.08) + Math.min(0.06, sp * 0.008), 5, dt);
+  }
+  _locoOff(I) {
+    for (const k of ['idle', 'walk', 'run', 'sprint', 'crouch']) { const a = I.actions[k]; if (a && a.getEffectiveWeight() > 0) { a.timeScale = 1; a.fadeOut(0.2); } }
+    if (I.loco) { I.loco.lean = 0; I.loco.pitch = 0; }
+    I.cur = null;
+  }
   _make(name) {
     const spare = this.free.get(name)?.pop(); if (spare) { spare.root.visible = true; this.game.scene.add(spare.root); return spare; }
     const T = this.tpl.get(name), model = skeletonClone(T.scene), root = new THREE.Group();
@@ -330,16 +422,22 @@ export class RealPeople {
     const gunKind = W && P.state === 'foot' ? ({ pistol: 'pistol', rifle: 'rifle', long: 'long', heavy: 'launcher' })[W.kind] || null : null;
     const ph = P.seq?.phase, inSeat = inCar && (P.state === 'driving' || P.attached || (P.state === 'entering' && (ph === 'sit' || ph === 'close')));
     const seated = inSeat || !!P.seat;
-    const key = seated ? 'sit' : inCar && ph === 'walk' ? 'walk' : inCar ? 'idle' : P.skydive ? 'idle' : !P.grounded && !P.parachute ? (I.cur && I.cur !== 'sit' ? I.cur : 'idle') : sp < 0.3 ? 'idle' : sp < 3.3 ? 'walk' : sp < 5 ? 'run' : 'sprint';
-    if (I.cur !== key) { const a = I.actions[key], old = I.cur && I.actions[I.cur]; if (a) { a.reset(); a.play(); if (old) a.crossFadeFrom(old, 0.2, false); } I.cur = key; }
-    const a = I.actions[key];
-    if (a) a.timeScale = !P.grounded && !seated ? 0.25 : key === 'walk' ? Math.max(0.7, Math.min(1.6, sp / 1.45)) : key === 'run' ? Math.max(0.85, Math.min(1.3, sp / 3.8)) : key === 'sprint' ? Math.max(0.85, Math.min(1.25, sp / 6.2)) : 1;
+    // on foot (standing, walking, running, sprinting, jumping): one blended locomotion instead of hard clip switches
+    const loco = !seated && !inCar && !P.skydive && !P.parachute && P.state === 'foot';
+    if (loco) this._loco(I, P, sp, dt);
+    else {
+      if (I.cur === 'loco') this._locoOff(I);
+      const key = seated ? 'sit' : inCar && ph === 'walk' ? 'walk' : inCar ? 'idle' : P.skydive ? 'idle' : !P.grounded && !P.parachute ? (I.cur && I.cur !== 'sit' ? I.cur : 'idle') : sp < 0.3 ? 'idle' : sp < 3.3 ? 'walk' : sp < 5 ? 'run' : 'sprint';
+      if (I.cur !== key) { const a = I.actions[key], old = I.cur && I.cur !== 'loco' && I.actions[I.cur]; if (a) { a.reset(); a.play(); if (old) a.crossFadeFrom(old, 0.2, false); else a.fadeIn(0.2); } I.cur = key; }
+      const a = I.actions[key];
+      if (a) a.timeScale = !P.grounded && !seated ? 0.25 : key === 'walk' ? Math.max(0.7, Math.min(1.6, sp / 1.45)) : key === 'run' ? Math.max(0.85, Math.min(1.3, sp / 3.8)) : key === 'sprint' ? Math.max(0.85, Math.min(1.25, sp / 6.2)) : 1;
+    }
     I.root.visible = true;
     // where you are: the old figure's place (it is positioned in the seat when you drive)
     P.object.updateWorldMatrix(true, false);
     P.object.getWorldPosition(I.root.position);
     if (inCar && P.attached) { P.object.getWorldQuaternion(_q); I.root.quaternion.copy(_q); }
-    else { I.root.rotation.order = 'YXZ'; I.root.rotation.set(P.skydive ? Math.PI / 2 * 0.9 : 0, inCar ? (P.facing ?? P.object.rotation.y) : P.object.rotation.y, 0); }
+    else { I.root.rotation.order = 'YXZ'; I.root.rotation.set(P.skydive ? Math.PI / 2 * 0.9 : (I.loco?.pitch || 0), inCar ? (P.facing ?? P.object.rotation.y) : P.object.rotation.y, I.cur === 'loco' ? (I.loco?.lean || 0) : 0); }
     I.mixer.update(dt);
     // in the car: the hips sit exactly on the seat (the seat point is where the hips go; the sitting clip has its root
     // on the floor), blended in while you climb in, so the head stays under the roof

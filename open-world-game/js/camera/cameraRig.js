@@ -62,12 +62,26 @@ export class CameraRig {
       }
       if (this.ceiling !== null) { dist = Math.min(dist, 3.2); this.pitch = Math.min(this.pitch, 0.42); }
       tx = player.x; ty = player.y + 1.55; tz = player.z;
+      // follow the ground, not every hop: while you are in the air the camera rises only part of the way, so a jump
+      // reads as a jump instead of the whole view bouncing; a landing dips it a little (more after a big fall)
+      if (player.state === 'foot' && !player.swimming && !player.parachute && !player.skydive) {
+        if (player.grounded) this.groundY = player.y; else this.groundY ??= player.y;
+        const up = player.y - this.groundY;
+        if (!player.grounded && up > 0 && up < 6) ty = this.groundY + 1.55 + up * 0.45;
+        if (player.landed && player.landed.t !== this._landT) { this._landT = player.landed.t; this.dip = Math.max(this.dip || 0, 0.12 + player.landed.k * 0.35); }
+        // a little look-ahead where you are heading, and a slightly wider, further lens when you sprint
+        const sp = Math.hypot(player.vx || 0, player.vz || 0);
+        tx += (player.vx || 0) * 0.12; tz += (player.vz || 0) * 0.12;
+        this.runK = damp(this.runK || 0, sp > 4.5 ? Math.min(1, (sp - 4.5) / 2) : 0, 3, dt);
+        dist += this.runK * 0.6;
+      } else this.groundY = null;
+      if (this.dip > 0) { ty -= this.dip; this.dip = damp(this.dip, 0, 7, dt); if (this.dip < 0.005) this.dip = 0; }
       if (player.state === 'sitting') ty -= 0.45;
       if (player.state === 'riding') { ty -= 0.45; dist = Math.max(dist, 7); lam = 30; this.ceiling = null; }
       // aiming a weapon: over-the-right-shoulder camera, the body turns with the crosshair
       this.aimK = damp(this.aimK || 0, player.armed && player.aimT > 0 && player.state === 'foot' ? 1 : 0, 8, dt);
       this.scopeK = damp(this.scopeK || 0, this.aimMode === 'scope' ? 1 : 0, 10, dt);
-      const fovWant = this.aimMode === 'scope' ? 14 : this.aimMode === 'aim' ? 44 : 62 + 8 * (this.skyK || 0);   // wider while skydiving
+      const fovWant = this.aimMode === 'scope' ? 14 : this.aimMode === 'aim' ? 44 : 62 + 8 * (this.skyK || 0) + 5 * (this.runK || 0);   // wider while skydiving / sprinting
       if (Math.abs(this.camera.fov - fovWant) > 0.05) { this.camera.fov = damp(this.camera.fov, fovWant, 10, dt); this.camera.updateProjectionMatrix(); }
       if (this.aimK > 0.01) {
         const k = this.aimK, rx = -Math.cos(this.yaw), rz = Math.sin(this.yaw);
@@ -143,9 +157,10 @@ export class CameraRig {
     py = Math.max(py, heightAt(px, pz, py) + 0.3);
     if (!v && this.ceiling !== null) py = Math.min(py, this.ceiling - 0.25);
     if (this.shake > 0) {
+      // a smooth tremor (layered waves), not random jitter every frame
       this.shake = Math.max(0, this.shake - dt * 2.5);
-      const s = this.shake * 0.25;
-      px += (Math.random() - 0.5) * s; py += (Math.random() - 0.5) * s; pz += (Math.random() - 0.5) * s;
+      const s = this.shake * 0.22, t = performance.now() / 1000;
+      px += (Math.sin(t * 31) * 0.6 + Math.sin(t * 57 + 1.3) * 0.4) * s; py += (Math.sin(t * 27 + 2.1) * 0.6 + Math.sin(t * 61) * 0.4) * s; pz += (Math.sin(t * 35 + 0.7) * 0.6 + Math.sin(t * 49 + 2.9) * 0.4) * s;
     }
     if (!v && this.scopeK > 0.5 && player.state === 'foot') {
       const cp2 = Math.cos(this.pitch);

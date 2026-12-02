@@ -14,10 +14,16 @@ import { interiorSpec, garageSpec, doorFor } from './interiors.js';
 const CH = 200;               // render chunk size (2x2 cells)
 const STYLES = ['glass', 'office', 'concrete', 'plaster', 'brick', 'industrial', 'storefront'];
 
+// push the vertices of a sphere in and out with a few overlapping waves: a natural, clumpy leaf mass
+function lumpy(g, amt) {
+  const p = g.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = Math.sin(v.x * 5.1 + v.y * 2.3) * 0.5 + Math.sin(v.y * 6.7 - v.z * 3.9) * 0.3 + Math.sin(v.z * 8.3 + v.x * 4.4) * 0.2; v.multiplyScalar(1 + n * amt); p.setXYZ(i, v.x, v.y, v.z); }
+  g.computeVertexNormals(); return g;
+}
 const G = {
   trunk: new THREE.CylinderGeometry(0.13, 0.27, 3.4, 7).translate(0, 1.7, 0),
   branch: new THREE.CylinderGeometry(0.05, 0.1, 1.6, 5).translate(0, 0.8, 0),
-  crown: new THREE.IcosahedronGeometry(1, 1),
+  crown: lumpy(new THREE.IcosahedronGeometry(1, 2), 0.16),   // leaf clusters: an irregular, lumpy surface (not a smooth ball)
   leaf: new THREE.IcosahedronGeometry(1.9, 0),
   leafSmall: new THREE.IcosahedronGeometry(1.4, 0),
   box: new THREE.BoxGeometry(1, 1, 1),
@@ -39,7 +45,8 @@ const G = {
 };
 
 // ---------------------------------------------------------------------------- props
-function addProp(pb, p, lampB) {
+function addProp(pb, p, lampB, folB) {
+  const fb = folB || pb;   // leaves go to the wind-swaying foliage mesh
   const y = p.y ?? CURB_H;
   switch (p.kind) {
     case 'tree': {
@@ -52,9 +59,9 @@ function addProp(pb, p, lampB) {
       for (let k = 0; k < n; k++) {
         const a = (k / n) * 6.28 + h(k + 3) * 0.8, r = (0.7 + h(k + 11) * 0.6) * s, cy = (3.6 + h(k + 21) * 1.4) * s;
         const sz = (1.0 + h(k + 31) * 0.55) * s;
-        pb.addGeometry(G.crown, mat(p.x + Math.sin(a) * r, y + cy, p.z + Math.cos(a) * r, a, sz * 1.15, sz * 0.9, sz * 1.15), greens[(k + Math.floor(h(5) * 5)) % 5]);
+        fb.addGeometry(G.crown, mat(p.x + Math.sin(a) * r, y + cy, p.z + Math.cos(a) * r, a, sz * 1.15, sz * 0.9, sz * 1.15), greens[(k + Math.floor(h(5) * 5)) % 5]);
       }
-      pb.addGeometry(G.crown, mat(p.x, y + 5.0 * s, p.z, h(6), 1.35 * s, 1.1 * s, 1.35 * s), greens[Math.floor(h(7) * 5)]);
+      fb.addGeometry(G.crown, mat(p.x, y + 5.0 * s, p.z, h(6), 1.35 * s, 1.1 * s, 1.35 * s), greens[Math.floor(h(7) * 5)]);
       break;
     }
     case 'palm': {
@@ -82,8 +89,8 @@ function addProp(pb, p, lampB) {
       pb.addGeometry(G.box, mat(p.x, y + 0.015, p.z, 0, 1.0, 0.02, 1.0), 0x4a3a2a);
       pb.addGeometry(G.cyl, mat(p.x, y + 1.6 * s, p.z, 0, 0.16 * s, 3.2 * s, 0.16 * s), 0x6b5038);
       const greens = [0x3f7a35, 0x4a8a3c, 0x356b2e, 0x55913f];
-      for (let k = 0; k < 4; k++) { const a = k * 1.7 + h(k) * 2, r = 0.55 * s; pb.addGeometry(G.crown, mat(p.x + Math.sin(a) * r, y + (3.4 + h(k + 4) * 0.6) * s, p.z + Math.cos(a) * r, a, 1.25 * s, 1.0 * s, 1.25 * s), greens[k]); }
-      pb.addGeometry(G.crown, mat(p.x, y + 4.2 * s, p.z, 0, 1.3 * s, 1.0 * s, 1.3 * s), greens[Math.floor(h(9) * 4)]);
+      for (let k = 0; k < 4; k++) { const a = k * 1.7 + h(k) * 2, r = 0.55 * s; fb.addGeometry(G.crown, mat(p.x + Math.sin(a) * r, y + (3.4 + h(k + 4) * 0.6) * s, p.z + Math.cos(a) * r, a, 1.25 * s, 1.0 * s, 1.25 * s), greens[k]); }
+      fb.addGeometry(G.crown, mat(p.x, y + 4.2 * s, p.z, 0, 1.3 * s, 1.0 * s, 1.3 * s), greens[Math.floor(h(9) * 4)]);
       break;
     }
     case 'hydrant':
@@ -779,7 +786,7 @@ function buildCellNear(cd, B, bulbs) {
   }
   // buildings, props, garage, ridge
   for (const b of cd.buildings) buildBuilding(b, B.fac, B);
-  for (const p of cd.props) addProp(B.props, p, B.lamp);
+  for (const p of cd.props) addProp(B.props, p, B.lamp, B.foliage);
   if (cd.garage) buildGarage(cd.garage, B);
   if (cd.ridge) buildRidge(cd, B);
 }
@@ -900,7 +907,7 @@ export class ChunkManager {
   // built a piece at a time (one cell, then the meshes in a few groups) so a new chunk never freezes a frame
   *_buildNearGen(cx, cz) {
     const B = {};
-    for (const k of ['road', 'asphalt', 'cross', 'tiles', 'grass', 'field', 'sand', 'plaza', 'lot', 'curb', 'water', 'props', 'interior', 'rock', 'glass', 'signs', 'lamp']) B[k] = new GeoBuilder();
+    for (const k of ['road', 'asphalt', 'cross', 'tiles', 'grass', 'field', 'sand', 'plaza', 'lot', 'curb', 'water', 'props', 'foliage', 'interior', 'rock', 'glass', 'signs', 'lamp']) B[k] = new GeoBuilder();
     B.fac = {};
     const bulbs = [];
     for (const cd of this._chunkCells(cx, cz)) { buildCellNear(cd, B, bulbs); yield; }
@@ -920,7 +927,7 @@ export class ChunkManager {
     for (const s of STYLES) add(B.fac[s], M['f_' + s], true);
     yield;
     add(B.fac.roof, M.roof, false); add(B.fac.houseRoof, M.houseRoof, true);
-    add(B.props, M.props, true); add(B.interior, M.interior, false); add(B.rock, M.rock, true);
+    add(B.props, M.props, true); add(B.foliage, M.foliage || M.props, true); add(B.interior, M.interior, false); add(B.rock, M.rock, true);
     add(B.glass, M.glass, false, false); add(B.signs, M.signs, false); add(B.lamp, M.lamp, false);
     let bulbMesh = null;
     if (bulbs.length) {

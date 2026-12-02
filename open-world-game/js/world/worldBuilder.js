@@ -19,6 +19,21 @@ export function makeMaterials() {
     roof: std({ map: T.getRoof(), vertexColors: true }),
     houseRoof: std({ map: T.getHouseRoof(), vertexColors: true, roughness: 0.75 }),
     props: std({ vertexColors: true, roughness: 0.8 }),
+    // tree leaves: their own material so they can move in the wind (a gentle sway that grows with height and with the
+    // weather; every tree sways a little differently, by where it stands)
+    foliage: (() => {
+      const m = std({ vertexColors: true, roughness: 0.85 });
+      m.userData.wind = { uTime: { value: 0 }, uWind: { value: 1 } };
+      m.onBeforeCompile = (sh) => {
+        Object.assign(sh.uniforms, m.userData.wind);
+        sh.vertexShader = 'uniform float uTime; uniform float uWind;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+          { float h = max(0.0, transformed.y - 1.8);
+            float ph = transformed.x * 0.31 + transformed.z * 0.23;
+            float sway = sin(uTime * 1.6 + ph) * 0.05 + sin(uTime * 2.9 + ph * 2.7) * 0.022 + sin(uTime * 7.0 + transformed.y * 3.0 + ph * 5.0) * 0.008;
+            transformed.x += sway * h * 0.22 * uWind; transformed.z += sway * h * 0.15 * uWind; }`);
+      };
+      return m;
+    })(),
     interior: std({ vertexColors: true, roughness: 0.9 }),
     rock: std({ map: T.getRock(), vertexColors: true, roughness: 1 }),
     glass: new THREE.MeshStandardMaterial({ color: 0xbfd9e6, transparent: true, opacity: 0.35, roughness: 0.03, metalness: 0.6, envMapIntensity: 1.3, depthWrite: false }),
