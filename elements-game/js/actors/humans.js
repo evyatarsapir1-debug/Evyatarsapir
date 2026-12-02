@@ -158,6 +158,71 @@ class Cape {
   reset() { this.init = false; }
 }
 
+
+// ---------- a short mantle (poncho) over the shoulders: a ring of cloth hung from the collar, simulated with
+// verlet physics, draping over the shoulders and arms and swinging with every move ----------
+class Mantle {
+  constructor(color, length = 0.44) {
+    this.cols = 22; this.rows = 9; this.len = length;
+    const n = this.cols * this.rows; this.p = new Float32Array(n * 3); this.o = new Float32Array(n * 3); this.init = false;
+    // geometry has one extra seam column (same particles as the first) so the texture wraps cleanly
+    this.geo = new THREE.PlaneGeometry(1, 1, this.cols, this.rows - 1);
+    const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, 512, 256);
+    for (let y = 0; y < 256; y += 2) { g.fillStyle = `rgba(0,0,0,${0.03 + Math.random() * 0.04})`; g.fillRect(0, y, 512, 1); }
+    for (let x = 0; x < 512; x += 2) { g.fillStyle = `rgba(0,0,0,${0.02 + Math.random() * 0.03})`; g.fillRect(x, 0, 1, 256); }
+    g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(0, 0, 512, 7); g.fillRect(0, 246, 512, 10);            // collar band and hem
+    // small yellow clasps down the front of the collar (front = both ends of the texture)
+    const clasp = (x, y) => { g.fillStyle = '#f2c23a'; g.fillRect(x - 13, y, 26, 6); g.fillRect(x - 3, y - 3, 6, 12); g.fillStyle = 'rgba(120,70,0,0.6)'; g.fillRect(x - 13, y + 5, 26, 1); };
+    for (const x of [8, 504]) for (const y of [14, 32, 50]) clasp(x, y);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    this.mat = new THREE.MeshStandardMaterial({ color, map: t, roughness: 0.9, side: THREE.DoubleSide });
+    this.mesh = new THREE.Mesh(this.geo, this.mat); this.mesh.frustumCulled = false; this.mesh.castShadow = true; this.mesh.receiveShadow = true;
+  }
+  reset() { this.init = false; }
+  // ring: collar points (world, cols of them, starting at the front), down: body down direction, body: capsules
+  step(dt, ring, down, body, wind) {
+    const C = this.cols, R = this.rows, p = this.p, o = this.o, segL = this.len / (R - 1);
+    const neckC = ring.reduce((a, q) => a.add(q), new THREE.Vector3()).divideScalar(C);
+    if (!this.init) {
+      for (let j = 0; j < R; j++) for (let i = 0; i < C; i++) { const k = (j * C + i) * 3, q = ring[i], out = new THREE.Vector3().subVectors(q, neckC).normalize().multiplyScalar(j * 0.03); p[k] = o[k] = q.x + out.x + down.x * j * segL; p[k + 1] = o[k + 1] = q.y + down.y * j * segL; p[k + 2] = o[k + 2] = q.z + out.z + down.z * j * segL; }
+      this.init = true;
+    }
+    const h = Math.min(dt, 1 / 30), gy = -9.8 * h * h;
+    for (let j = 1; j < R; j++) for (let i = 0; i < C; i++) {
+      const k = (j * C + i) * 3;
+      for (let a = 0; a < 3; a++) { const cur = p[k + a], vel = (cur - o[k + a]) * 0.97; o[k + a] = cur; p[k + a] = cur + vel; }
+      p[k + 1] += gy; const fl = (j / R) * h * h; p[k] += wind.x * fl; p[k + 1] += wind.y * fl; p[k + 2] += wind.z * fl;
+    }
+    for (let i = 0; i < C; i++) { const k = i * 3; p[k] = ring[i].x; p[k + 1] = ring[i].y; p[k + 2] = ring[i].z; }
+    const per0 = ring.reduce((s, q, i) => s + q.distanceTo(ring[(i + 1) % C]), 0) / C;
+    const sat = (a, b, rest, maxOnly) => {
+      const ka = a * 3, kb = b * 3, dx = p[kb] - p[ka], dy = p[kb + 1] - p[ka + 1], dz = p[kb + 2] - p[ka + 2], d = Math.hypot(dx, dy, dz) || 1e-6;
+      if (maxOnly && d < rest) return; const diff = (d - rest) / d, wa = a >= C ? 0.5 : 0, wb = b >= C ? 0.5 : 0, s = wa + wb; if (!s) return;
+      const fa = wa / s * diff, fb = wb / s * diff; p[ka] += dx * fa; p[ka + 1] += dy * fa; p[ka + 2] += dz * fa; p[kb] -= dx * fb; p[kb + 1] -= dy * fb; p[kb + 2] -= dz * fb;
+    };
+    for (let it = 0; it < 4; it++) {
+      for (let j = 0; j < R; j++) {
+        const around = per0 * (1 + j * 0.42);   // the mantle flares out towards the hem
+        for (let i = 0; i < C; i++) { const a = j * C + i, b = j * C + (i + 1) % C; sat(a, b, around, true); if (j < R - 1) { sat(a, a + C, segL); sat(a, j * C + C + (i + 1) % C, Math.hypot(segL, around), true); } }
+      }
+      for (let q = C; q < C * R; q++) {
+        const k = q * 3;
+        for (const cap of body) {
+          const ax = cap.a.x, ay = cap.a.y, az = cap.a.z, bx = cap.b.x - ax, by = cap.b.y - ay, bz = cap.b.z - az, ll = bx * bx + by * by + bz * bz || 1;
+          const t = clamp(((p[k] - ax) * bx + (p[k + 1] - ay) * by + (p[k + 2] - az) * bz) / ll, 0, 1);
+          const cx = ax + bx * t, cy = ay + by * t, cz = az + bz * t, dx = p[k] - cx, dy = p[k + 1] - cy, dz = p[k + 2] - cz, d = Math.hypot(dx, dy, dz);
+          if (d < cap.r) { const f = d > 1e-5 ? cap.r / d : 1; p[k] = cx + dx * f; p[k + 1] = cy + dy * f; p[k + 2] = cz + dz * f; }
+        }
+      }
+    }
+    for (let j = 1; j < R; j++) for (let i = 0; i < C; i++) { const k = (j * C + i) * 3, a = i * 3, dx = p[k] - p[a], dy = p[k + 1] - p[a + 1], dz = p[k + 2] - p[a + 2], d = Math.hypot(dx, dy, dz), mx = segL * j * 1.04; if (d > mx) { const f = mx / d; p[k] = p[a] + dx * f; p[k + 1] = p[a + 1] + dy * f; p[k + 2] = p[a + 2] + dz * f; } }
+    const pos = this.geo.attributes.position;
+    for (let j = 0; j < R; j++) for (let i = 0; i <= C; i++) { const k = (j * C + (i % C)) * 3; pos.setXYZ(j * (C + 1) + i, p[k], p[k + 1], p[k + 2]); }
+    pos.needsUpdate = true; this.geo.computeVertexNormals(); this.geo.computeBoundingSphere();
+  }
+}
+
 export class Humans {
   constructor(game) {
     this.game = game;
@@ -226,6 +291,7 @@ export class Character {
     this.speed = 0; this.grounded = true; this.vy = 0;
     this.footIK = !!opts.footIK; this.ground = null;
     if (opts.cape) { this.cape = new Cape(opts.cape, opts.capeLen || (this.female ? 1.0 : 1.12)); }
+    if (opts.mantle) { this.mantle = new Mantle(opts.mantle, opts.mantleLen || 0.42 * (this.height / 1.55)); }
     this.windV = new THREE.Vector3();
   }
   _swapHead(head) {
@@ -335,7 +401,7 @@ export class Character {
     }
   }
   // clothes: the body texture is recoloured part by part (shirt / trousers / boots), keeping the fabric's own shading
-  recolorOutfit({ shirt = 0xf8a62c, pants = 0xf2c230, boots = 0x8a5630 } = {}) {
+  recolorOutfit({ shirt = 0xf2c040, pants = 0xf0c038, boots = 0x6e4428 } = {}) {
     this.root.updateMatrixWorld(true);
     const lf = this.leg.L.c.getWorldPosition(new THREE.Vector3()), lc = this.leg.L.b.getWorldPosition(new THREE.Vector3());
     const bootTop = lf.y + (lc.y - lf.y) * 0.62, v = new THREE.Vector3(), si = new THREE.Vector4(), sw = new THREE.Vector4();
@@ -350,7 +416,7 @@ export class Character {
         const n = bones[bi]?.name || ''; m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld);
         if (/Foot|Toe/.test(n) || (/Calf/.test(n) && v.y < bootTop)) cls[i] = 3;
         else if (/Pelvis|Thigh|Calf/.test(n) || (/^Bip01$/.test(n))) cls[i] = 2;
-        else if (/Spine|Clavicle|UpperArm/.test(n)) cls[i] = 1;
+        else if (/Spine|Clavicle|UpperArm|Forearm/.test(n)) cls[i] = 1;   // long sleeves down to the wrists
         else if (/Neck/.test(n)) cls[i] = 4;   // neck: skin, but the dark collar of the shirt is recoloured
       }
       // a mask per part, painted triangle by triangle in texture space
@@ -379,9 +445,10 @@ export class Character {
   // a younger build: slightly larger head for the body (the whole body is scaled down by the height)
   youthful(k = 1.07) { if (this.bones.head) { this.bones.head.scale.setScalar(k); this.root.updateMatrixWorld(true); } }
   setTattooGlow(k) { if (this.cap) this.cap.material.emissiveIntensity = k * 2.2; }
-  addTo(scene) { scene.add(this.root); if (this.cape) scene.add(this.cape.mesh); }
-  removeFrom(scene) { scene.remove(this.root); if (this.cape) scene.remove(this.cape.mesh); }
-  set visible(v) { this.root.visible = v; if (this.cape) this.cape.mesh.visible = v; }
+  addTo(scene) { scene.add(this.root); if (this.cape) scene.add(this.cape.mesh); if (this.mantle) scene.add(this.mantle.mesh); }
+  removeFrom(scene) { scene.remove(this.root); if (this.cape) scene.remove(this.cape.mesh); if (this.mantle) scene.remove(this.mantle.mesh); }
+  set visible(v) { this.root.visible = v; if (this.cape) this.cape.mesh.visible = v; if (this.mantle) this.mantle.mesh.visible = v; }
+  resetCloth() { this.cape?.reset(); this.mantle?.reset(); }
   get visible() { return this.root.visible; }
   // play a full-body clip on top of locomotion (talk, wave, sit, look...) or null to go back
   play(name, fade = 0.3) { if (this.override === name) return; this.prevOverride = this.override; this.override = name; this.overrideFade = fade; if (name && this.actions[name]) { this.actions[name].reset(); this.actions[name].play(); } }
@@ -428,6 +495,7 @@ export class Character {
     this._poseLayer(dt);
     this._faceLayer(dt, cam);
     if (this.footIK && this.grounded && !this.swimK && this.ground) this._footIK();
+    if (this.mantle) { this.mantle.mesh.visible = this.visible; this._mantle(dt); }
     if (this.cape) { this.cape.mesh.visible = this.visible && this.swimK < 0.4; if (this.cape.mesh.visible) this._cape(dt); else this.cape.reset(); }
   }
   // whole-body tilts: swimming (horizontal), gliding (leaning forward), leaning into turns / sprint
@@ -635,6 +703,24 @@ export class Character {
       const want = base + h + (c.y - base - this.model.position.y) ; // keep the clip's foot lift
       if (Math.abs(want - c.y) > 0.01) reach(this.leg[side], _v4.set(c.x, Math.max(want, base + h + 0.08), c.z), f, 1);
     }
+  }
+  _mantle(dt) {
+    const B = this.bones, nk = B.neck.getWorldPosition(_CC), hd = B.head.getWorldPosition(_CE), sp = B.spine2.getWorldPosition(_CF);
+    const up = _CA.copy(hd).sub(nk).normalize(), down = _CB.copy(up).negate();
+    const eL = (B.eyeL || B.head).getWorldPosition(new THREE.Vector3()), eR = (B.eyeR || B.head).getWorldPosition(new THREE.Vector3());
+    const fwd = eL.add(eR).multiplyScalar(0.5).sub(hd); fwd.addScaledVector(up, -fwd.dot(up)).normalize();
+    const side = new THREE.Vector3().crossVectors(up, fwd).normalize(), C = this.mantle.cols, k = this.height / 1.55;
+    const base = nk.clone().addScaledVector(down, 0.03 * k).addScaledVector(fwd, -0.005);
+    const ring = []; for (let i = 0; i < C; i++) { const a = (i / C) * Math.PI * 2; ring.push(base.clone().addScaledVector(fwd, Math.cos(a) * 0.09 * k).addScaledVector(side, Math.sin(a) * 0.1 * k)); }
+    const sR = this.arm.R.a.getWorldPosition(new THREE.Vector3()), sL = this.arm.L.a.getWorldPosition(new THREE.Vector3()), eRb = this.arm.R.b.getWorldPosition(new THREE.Vector3()), eLb = this.arm.L.b.getWorldPosition(new THREE.Vector3()), hips = B.hips.getWorldPosition(new THREE.Vector3());
+    const body = [
+      { a: nk.clone().addScaledVector(down, 0.07 * k), b: hips.clone().addScaledVector(up, 0.1 * k), r: 0.175 * k },
+      { a: sp.clone().addScaledVector(fwd, 0.05 * k), b: hips.clone().addScaledVector(fwd, 0.04 * k).addScaledVector(up, 0.12 * k), r: 0.15 * k },
+      { a: nk.clone().addScaledVector(down, 0.02 * k), b: sR.clone().addScaledVector(side, -0.03 * k), r: 0.1 * k }, { a: nk.clone().addScaledVector(down, 0.02 * k), b: sL.clone().addScaledVector(side, 0.03 * k), r: 0.1 * k },
+      { a: sR, b: eRb, r: 0.09 * k }, { a: sL, b: eLb, r: 0.09 * k },
+    ];
+    const wind = _CI.copy(this.windV).addScaledVector(this.vel || _ZERO, -2.6);
+    this.mantle.step(dt, ring, down, body, wind);
   }
   _cape(dt) {
     const B = this.bones, cl = B.clavL || this.arm.L.a, cr = B.clavR || this.arm.R.a;

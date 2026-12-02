@@ -32,7 +32,7 @@ import { clamp, rand, pick, damp } from './core/util.js';
 
 const $ = (s) => document.querySelector(s);
 // the hero: a boy of about 13-14 - shaved head with an arrow tattoo, orange shirt, yellow trousers, long brown boots, a saffron cape
-const HERO = { name: 'Arin', gender: 'male', head: 'Male_Adult_09', body: 'Male_Adult_09', bodyName: 'חולצה כתומה, מכנסיים צהובים ומגפיים חומים', cape: 0xd9901c, height: 1.55 };
+const HERO = { name: 'Arin', gender: 'male', head: 'Male_Adult_09', body: 'Male_Adult_09', bodyName: 'גלימת כתפיים אדומה־כתומה, חולצה ומכנסיים צהובים ומגפיים חומים', mantle: 0xb03a1c, height: 1.55 };
 const PL = layout.PLACES;
 
 class Game {
@@ -185,7 +185,7 @@ class Game {
     $('#loading').classList.add('show'); await this.step(30, 'מכין את הגיבור/ה…');
     const H = this.state.hero = { ...HERO, name: this.state.hero?.name || HERO.name };   // the one fixed hero
     if (this.preview) { this.preview.removeFrom(this.scene); this.preview = null; }
-    const ch = await this.humans.make(H.head, H.body, { cape: H.cape, height: H.height, footIK: true });
+    const ch = await this.humans.make(H.head, H.body, { mantle: HERO.mantle, height: H.height, footIK: true });
     ch.addTo(this.scene); ch.youthful(1.07); ch.makeBald(); ch.recolorOutfit();
     this.player = new Player(this, ch);
     this.avatar ||= new AvatarState(this);

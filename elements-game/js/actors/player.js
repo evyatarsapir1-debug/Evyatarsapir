@@ -22,7 +22,7 @@ export class Player {
   }
   get center() { return _c.copy(this.pos).setY(this.pos.y + 1.0); }
   get radius() { return 0.4; }
-  place(x, z, yaw = 0) { this.pos.set(x, this.game.collision.groundAt(x, z, 1e9), z); this.yaw = yaw; this.vel.set(0, 0, 0); this.vy = 0; this.char.root.position.copy(this.pos); this.char.root.rotation.y = yaw; this.char.cape?.reset(); }
+  place(x, z, yaw = 0) { this.pos.set(x, this.game.collision.groundAt(x, z, 1e9), z); this.yaw = yaw; this.vel.set(0, 0, 0); this.vy = 0; this.char.root.position.copy(this.pos); this.char.root.rotation.y = yaw; this.char.resetCloth?.(); }
   moveDir() { const v = _v2.set(this.vel.x, 0, this.vel.z); if (v.lengthSq() > 0.5) return v.normalize().clone(); return new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw)); }
   faceAim(dir) { this.yaw = Math.atan2(dir.x, dir.z); this.castFace = 0.6; }
   launch(v) { if (this.ride === null) { this.vy = v; this.grounded = false; this.state = 'air'; } }
