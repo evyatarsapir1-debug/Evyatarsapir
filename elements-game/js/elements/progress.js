@@ -40,7 +40,7 @@ export class Progress {
   get elementOrder() { const rest = ['water', 'earth', 'fire', 'air'].filter((e) => e !== this.start); return [this.start, ...rest]; }
   // level of the starting element at which each locked element awakens
   unlockLevel(e) { const i = this.elementOrder.indexOf(e) - 1; return i >= 0 ? UNLOCK_LEVELS[i] : 1; }
-  _checkUnlocks() { const L = this.el[this.start].lvl; for (const e of this.elementOrder.slice(1)) if (!this.el[e].learned && L >= this.unlockLevel(e)) this.learnElement(e); }
+  _checkUnlocks() { return; /* elements are now awakened by their teachers along the journey */ const L = this.el[this.start].lvl; for (const e of this.elementOrder.slice(1)) if (!this.el[e].learned && L >= this.unlockLevel(e)) this.learnElement(e); }
   // in the Avatar State every element answers: its first spells are usable even before the element awakens
   avatarTemp() { const out = []; if (!this.game.avatar?.active) return out; for (const e of this.elementOrder) if (!this.el[e].learned) for (const id of LADDER[e].slice(0, 3)) if (ABILITIES[id].kind !== 'passive') out.push(id); return out; }
   canUse(id) { if (id === 'bloodbend' && this.el.water.learned) return true; return !!id && (!!this.known[id] || this.avatarTemp().includes(id) || (id === 'avatar_burst' && !!this.game.avatar?.active)); }
@@ -87,7 +87,7 @@ export class Progress {
       this._checkUnlocks();
       // a new spell joins the spell bar
       const fresh = this._grantFree(e).filter((id) => ABILITIES[id].kind !== 'passive');
-      if (fresh.length) { this.selected = fresh[0]; this.active = e; setTimeout(() => this.game.hud?.banner(`כשף חדש: ${fresh.map((id) => ABILITIES[id].he).join(', ')}`, 'נוסף לשורת הכשפים למטה — לחץ/י עליו או על המספר שלו'), 1800); this.game.hud?.spellsChanged?.(); }
+      if (fresh.length) { this.selected = fresh[0]; this.active = e; setTimeout(() => this.game.hud?.banner(`כשף חדש: ${fresh.map((id) => ABILITIES[id].he).join(', ')}`, 'עכשיו הוא המכה הרביעית בקומבו של כפתור הכוח'), 1800); this.game.hud?.spellsChanged?.(); }
       this.game.save?.auto();
     }
   }

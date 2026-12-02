@@ -15,10 +15,13 @@ export const QUALITY = {
 };
 // a gentle colour grade + vignette (cinematic look)
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, uVig: { value: 0.32 }, uSat: { value: 1.08 }, uHurt: { value: 0 }, uFlash: { value: 0 }, uAvatar: { value: 0 } },
+  uniforms: { tDiffuse: { value: null }, uTexel: { value: new THREE.Vector2(1 / 1024, 1 / 1024) }, uSharp: { value: 0.35 }, uVig: { value: 0.32 }, uSat: { value: 1.08 }, uHurt: { value: 0 }, uFlash: { value: 0 }, uAvatar: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float uVig, uSat, uHurt, uFlash, uAvatar; varying vec2 vUv;
-    void main(){ vec4 c = texture2D(tDiffuse, vUv); float l = dot(c.rgb, vec3(0.299,0.587,0.114)); c.rgb = mix(vec3(l), c.rgb, uSat);
+  fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uTexel; uniform float uSharp, uVig, uSat, uHurt, uFlash, uAvatar; varying vec2 vUv;
+    void main(){ vec4 c = texture2D(tDiffuse, vUv);
+      // light sharpening: crisper detail after the upscale
+      vec3 nb = texture2D(tDiffuse, vUv + vec2(uTexel.x, 0.0)).rgb + texture2D(tDiffuse, vUv - vec2(uTexel.x, 0.0)).rgb + texture2D(tDiffuse, vUv + vec2(0.0, uTexel.y)).rgb + texture2D(tDiffuse, vUv - vec2(0.0, uTexel.y)).rgb;
+      c.rgb = max(c.rgb + (c.rgb - nb * 0.25) * uSharp, 0.0); float l = dot(c.rgb, vec3(0.299,0.587,0.114)); c.rgb = mix(vec3(l), c.rgb, uSat);
       c.rgb = mix(c.rgb, c.rgb * vec3(1.03, 1.0, 0.96), 0.5);
       vec2 d = vUv - 0.5; float v = 1.0 - dot(d, d) * uVig * 2.2; c.rgb *= v;
       c.rgb = mix(c.rgb, vec3(0.6, 0.05, 0.03), uHurt * smoothstep(0.15, 0.7, length(d)));
@@ -32,7 +35,9 @@ const GradeShader = {
 export function createRenderer(canvas, quality) {
   const Q = QUALITY[quality] || QUALITY.medium;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, Q.pixelRatio));
+  // phones have dense screens: rendering at 1x CSS pixels looks blurry there, so they get more pixels
+  const coarse = matchMedia('(pointer: coarse)').matches, pr = coarse ? { low: 1.1, medium: 1.5, high: 1.9 }[quality] || 1.5 : Q.pixelRatio;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, pr));
   renderer.setSize(innerWidth, innerHeight);
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.55;
@@ -49,11 +54,11 @@ export class Post {
     this.render = new RenderPass(scene, camera); this.composer.addPass(this.render);
     if (this.Q.bloom) { this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.35, 0.55, 0.92); this.composer.addPass(this.bloom); }
     this.composer.addPass(new OutputPass());
-    this.grade = new ShaderPass(GradeShader); this.composer.addPass(this.grade);
+    this.grade = new ShaderPass(GradeShader); this.composer.addPass(this.grade); this.grade.uniforms.uTexel.value.set(1 / size.x, 1 / size.y);
     if (this.Q.aa === 'fxaa' && quality !== 'high') { this.fxaa = new ShaderPass(FXAAShader); this._fx(size); this.composer.addPass(this.fxaa); }
     addEventListener('resize', () => this.resize());
   }
-  _fx(size) { if (this.fxaa) this.fxaa.material.uniforms.resolution.value.set(1 / size.x, 1 / size.y); }
+  _fx(size) { if (this.fxaa) this.fxaa.material.uniforms.resolution.value.set(1 / size.x, 1 / size.y); this.grade?.uniforms.uTexel.value.set(1 / size.x, 1 / size.y); }
   resize() {
     const r = this.renderer; r.setSize(innerWidth, innerHeight); this.composer.setSize(innerWidth, innerHeight);
     this._fx(r.getDrawingBufferSize(new THREE.Vector2()));

@@ -42,7 +42,7 @@ export class Quests {
     for (const id of this.active) {
       const st = this.stageOf(id); if (!st || st.type !== type) continue;
       const s = this.state[id];
-      if (type === 'hits' && (st.el && data.el !== st.el)) continue;
+      if ((type === 'hits' || type === 'cast') && (st.el && data.el !== st.el)) continue;
       if (type === 'light' && data.el !== (st.el?.(this.game) ?? data.el)) continue;
       if (type === 'kill' && st.tag && data.tag !== st.tag) continue;
       if (type === 'collect' && data.item !== st.item) continue;

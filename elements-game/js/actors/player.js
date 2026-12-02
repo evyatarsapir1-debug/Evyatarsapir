@@ -4,9 +4,10 @@
 // interacting with people and things, and the element "stance" effects on the hands.
 import * as THREE from 'three';
 import { clamp, damp, dampAngle, lerp, angleDiff, rand } from '../core/util.js';
-import { ABILITIES, ELEMENTS, SPECIAL_OF, BASIC_OF } from '../elements/defs.js';
+import { ABILITIES, ELEMENTS, SPECIAL_OF, BASIC_OF, LADDER } from '../elements/defs.js';
 
-const WALK = 1.7, RUN = 4.3, SPRINT = 7.2, SWIM = 2.4, GRAV = 21, JUMP = 7.4;
+const FINISHERS = new Set(['cone', 'aoe', 'storm', 'bolt']);   // big area spells; before any is learned the finisher is a heavy version of the basic shot
+const WALK = 1.7, STROLL = 2.5, RUN = 4.3, SPRINT = 7.6, SWIM = 2.4, GRAV = 21, JUMP = 7.4;
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _f = new THREE.Vector3();
 
 export class Player {
@@ -71,8 +72,9 @@ export class Player {
     const wish = new THREE.Vector3().addScaledVector(fwd, my).addScaledVector(right, mx);
     const mag = Math.min(1, wish.length()); if (mag > 0.01) wish.normalize();
     const inWater = this.state === 'swim';
-    const canSprint = sprintHeld && this.stamina > 2 && mag > 0.5;
-    let target = inWater ? (canSprint ? SWIM * 1.6 : SWIM) : this.walkToggle || mag < 0.45 ? WALK : canSprint ? SPRINT : RUN;
+    // walking is the default; the run button (or Shift) makes it a fast run
+    const canSprint = sprintHeld && mag > 0.3;
+    let target = inWater ? (canSprint ? SWIM * 1.6 : SWIM) : this.walkToggle ? WALK : canSprint ? SPRINT : STROLL;
     if (P.start === 'air' && !inWater) target *= 1.06;
     if (g.avatar?.active) target *= 1.35;   // Avatar State: faster, lighter
     target *= mag;
@@ -84,11 +86,11 @@ export class Player {
       // POWER: a four-press combo for every element - two light shots, a rapid volley, then a heavy blow
       if (input.mouse.leftPressed || T.cast0) this.powerCombo();
       if (input.hit('Tab') || T.element) { if (P.cycle(1)) { g.hud?.elementChanged(); this.stanceT = 1.5; g.audio.play('ui'); this.combo = 0; } }
-      if (input.hit('KeyR') || T.cast4) { const id = g.avatar?.active ? 'avatar_burst' : SPECIAL_OF[P.active]; if (P.canUse(id)) this.castId(id); else g.hud?.toast('היסוד הזה עוד נעול'); }
+      if (input.hit('KeyR') || T.cast4) { const id = g.avatar?.active ? 'avatar_burst' : SPECIAL_OF[P.active]; this.castId(id, true); }   // the special always answers: no cost, no lock
       if (input.hit('KeyT') || T.avatar) g.avatar?.press();
       // number keys pick a spell from the spell bar (1-9, 0 = tenth)
-      const bar = P.spellbar;
-      for (let k = 0; k < 10; k++) if (input.hit('Digit' + ((k + 1) % 10)) && bar[k] && P.select(bar[k])) { g.hud?.spellsChanged(); this.stanceT = 1.5; g.audio.play('ui'); }
+      // keys 1-4 pick the element (air, fire, earth, water), like the bar at the bottom
+      ['air', 'fire', 'earth', 'water'].forEach((e, k) => { if (input.hit('Digit' + (k + 1))) g.hud?.pickElement?.(e); });
     }
     for (const k in this.cds) this.cds[k] = Math.max(0, this.cds[k] - dt);
     this.energy = Math.min(this.maxEnergy, this.energy + dt * (this.combatT < 4 ? 6 : 11));
@@ -127,13 +129,11 @@ export class Player {
       if (!this.grounded && jumpHeld && this.vy < 0 && P.has('glide') && this.jumpBuffer <= 0) { if (this.state !== 'glide') g.audio.play('glide', this.pos); this.state = 'glide'; }
       if (this.state === 'glide' && (!jumpHeld || this.grounded)) this.state = this.grounded ? 'ground' : 'air';
       if (this.state === 'glide') { this.vy = Math.max(this.vy - GRAV * 0.25 * dt, -2.0); if (Math.random() < 0.6) g.particles.emit({ pos: this.pos.clone().add(_v2.set(0, 1.2, 0)), vel: this.vel.clone().multiplyScalar(-0.3), count: 2, spread: 0.8, life: [0.3, 0.6], size: [0.06, 0.6], color: 0xffffff, alpha: [0.5, 0], sprite: 'streak', drag: 2, exact: true }); }
-      // holding jump keeps carrying you up on the wind: up to 10 m, or as high as you like in the Avatar State
-      else if (jumpHeld && this.jumpFrom != null && (this.jumpHold += dt) > 0.22 && (g.avatar?.active || this.pos.y - this.jumpFrom < 10)) {
-        if (!this.boosting) { this.boosting = true; this.superJump = true; g.audio.play('airJump', this.pos); }
-        // in normal play the lift eases off so the top of the climb is 10 m; in the Avatar State it keeps going
-        const room = 10 - (this.pos.y - this.jumpFrom), lift = g.avatar?.active ? 17 : Math.min(13, Math.sqrt(Math.max(0, 2 * GRAV * 1.25 * room)));
-        this.vy = g.avatar?.active ? Math.max(this.vy, lift) : lift;
-        if (Math.random() < 0.8) g.particles.emit({ pos: this.pos.clone(), count: 2, radius: 0.35, spread: 0.1, vel: new THREE.Vector3(0, -5, 0), life: [0.3, 0.6], size: [0.06, 0.7], color: g.avatar?.active ? 0x8fd0ff : 0xffffff, alpha: [0.6, 0], sprite: 'streak', swirl: 8, swirlC: this.pos, exact: true });
+      // holding jump launches you into real flight: you shoot up, then fly where the crosshair points
+      else if (jumpHeld && this.jumpFrom != null && (this.jumpHold += dt) > 0.28) {
+        this.takeOff(); this.flyV.y = 15; this.liftT = 0.45; this.superJump = true;
+        g.audio.play('airJump', this.pos); g.audio.play('glide', this.pos); g.magic._flight && g.magic.P.emit({ pos: this.pos.clone(), count: 40, radius: 0.6, spread: 0.1, radial: 6, vel: new THREE.Vector3(0, -1, 0), life: [0.4, 0.8], size: [0.1, 0.9], color: 0xffffff, alpha: [0.6, 0], sprite: 'streak', drag: 3 });
+        g.vegetation.push(this.pos.x, this.pos.z, 5, 1);
       }
       else { if (this.boosting && !jumpHeld) this.boosting = false; this.vy -= GRAV * dt * (this.vy < 0 ? 1.25 : jumpHeld ? 1 : 1.4); }   // snappier fall, variable jump height
     }
@@ -223,6 +223,9 @@ export class Player {
     if (this.combo <= 2) this.castId(basic, true);
     else if (this.combo === 3) { this.faceAim(aim.dir); this.stanceT = 2.5; this.combatT = 0; g.magic.barrage(this, el, aim); this.cds[basic] = 0; }
     else {
+      // the finisher: the strongest attack spell this element has learned (each new spell makes it bigger)
+      const fin = [...LADDER[el]].reverse().find((id) => P.known[id] && id !== basic && FINISHERS.has(ABILITIES[id].kind));
+      if (fin) { this.castId(fin, true); g.hud?.comboStep?.(4); return; }
       if (el === 'air') this.airHeavy = true; else if (el === 'water') { this.castId('tidal_wave', true); g.hud?.comboStep?.(4); return; } else this.bigShot = true;
       this.castId(basic, true);
     }
@@ -241,29 +244,34 @@ export class Player {
     this.flyV = new THREE.Vector3(this.vel.x, Math.max(6, this.vy), this.vel.z); this.flyDist = 0;
   }
   land(soft) {
-    if (!this.flying) return; this.flying = false; this.flyV?.set(0, 0, 0);
+    if (!this.flying) return; this.flying = false; this.flyV?.set(0, 0, 0); this.superJump = true; this.jumpFrom = null; this.jumpBuffer = 0;   // no fall damage after flying
     if (soft && this.pos.y - this.game.collision.groundAt(this.pos.x, this.pos.z, this.pos.y + 0.5) < 0.5) { this.grounded = true; this.state = 'ground'; this.vy = 0; this._land(-4); this.game.magic.landing(this); }
     else { this.state = 'air'; this.grounded = false; }
   }
   _fly(dt, input, locked, mx, my, sprintHeld) {
-    const g = this.game, cy = g.cam.yaw, cp = g.cam.pitch;
-    const look = _v2.set(-Math.sin(cy) * Math.cos(cp), -Math.sin(cp), -Math.cos(cy) * Math.cos(cp));
+    const g = this.game, cy = g.cam.yaw, cp = g.cam.pitch - 0.3;   // the follow camera looks a little down: level flight when it rests
+    const look = _v2.set(-Math.sin(cy) * Math.cos(cp), -Math.sin(cp), -Math.cos(cy) * Math.cos(cp)).normalize();
     const right = new THREE.Vector3(Math.cos(cy), 0, -Math.sin(cy));
-    const boost = !locked && sprintHeld && this.stamina > 2 && my > 0.1;
-    const speed = boost ? 20 : 9.5;
+    const boost = !locked && sprintHeld && my > 0.1;
+    const speed = boost ? 26 : 13;
     const want = new THREE.Vector3().addScaledVector(look, my).addScaledVector(right, mx);
     if (want.lengthSq() > 1) want.normalize(); want.multiplyScalar(speed);
-    if (!locked && (input.down('Space') || input.touch.jump)) want.y += 6;
-    if (!locked && (input.down('ControlLeft') || input.down('KeyZ'))) want.y -= 7;
-    this.flyV.lerp(want, 1 - Math.exp(-(boost ? 1.6 : 2.4) * dt));
+    const up = !locked && (input.down('Space') || input.touch.jump);
+    // a short tap on jump while flying lets go (you drop and land softly); holding it climbs
+    if (up) this.upHold = (this.upHold || 0) + dt; else { if (this.upHold > 0 && this.upHold < 0.2 && !(this.liftT > 0)) { this.upHold = 0; this.land(false); return; } this.upHold = 0; }
+    if (up) want.y += 9;
+    if (!locked && (input.down('ControlLeft') || input.down('KeyZ'))) want.y -= 9;
+    this.liftT = (this.liftT || 0) - dt;
+    if (this.liftT <= 0) this.flyV.lerp(want, 1 - Math.exp(-(boost ? 1.8 : 2.6) * dt));
     const idle = want.lengthSq() < 0.1;
     this.vel.x = this.flyV.x; this.vel.z = this.flyV.z; this.vy = this.flyV.y + (idle ? Math.sin(performance.now() * 0.0025) * 0.25 : 0);
     // ceiling: the air thins out high above the valley
     const top = g.terrain.heightAt(this.pos.x, this.pos.z) + 150; if (this.pos.y > top && this.vy > 0) { this.vy = 0; this.flyV.y = 0; }
-    this.energy -= dt * (boost ? 9 : 3.2); if (boost) this.stamina = Math.max(0, this.stamina - dt * 10);
+    // touching the ground while coming down = landing
+    const gy = g.collision.groundAt(this.pos.x, this.pos.z, this.pos.y + 0.5);
+    if (this.liftT <= 0 && this.vy <= 0.5 && this.pos.y - gy < 0.25) { this.land(true); return; }
     this.flyDist += Math.hypot(this.vel.x, this.vel.z, this.vy) * dt;
     if (this.flyDist > 25) { g.progress.trial('air.special', Math.floor(this.flyDist)); this.flyDist -= Math.floor(this.flyDist); }
-    if (this.energy <= 0) { this.energy = 0; this.land(false); g.hud?.toast('האנרגיה נגמרה — התעופה נפסקה'); }
     if (!locked && this.vel.lengthSq() > 1) this.yaw = Math.atan2(this.vel.x, this.vel.z);
     g.magic.flightFx(this, boost, dt);
   }
@@ -279,6 +287,7 @@ export class Player {
     const ok = g.magic.cast(this, id);
     A.cost = savedCost;
     if (ok && power) this.cds[id] = Math.min(this.cds[id], 0.28);   // just enough to stop one press firing twice
+    if (ok) g.quests?.event('cast', { el: A.el });
     if (ok) { this.stanceT = 2.5; this.combatT = Math.min(this.combatT, 2); if (av) { this.cds[id] *= 0.5; g.magic.avatarAccent(this, A.el); } }
   }
   _land(v) {

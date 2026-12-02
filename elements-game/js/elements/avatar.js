@@ -87,26 +87,23 @@ export class AvatarState {
   begin() {
     const g = this.game, p = this.player; this.active = true; this.intro = 1.6; this.t = 0;
     g.audio.play('avatarOn', p.pos);
-    // the transformation: time slows, the hero rises a little, arms thrown up, a shockwave rolls out
-    g.timeScale = 0.4; this._slow = 1.1;   // real seconds of slow motion
-    p.char.pose = { kind: 'raise', k: 0, dur: 1.4 };
-    p.vy = Math.max(p.vy, 5); p.grounded = false; if (p.state === 'ground') p.state = 'air';
-    g.cam.shake = Math.max(g.cam.shake, 0.5); g.flash = Math.max(g.flash, 0.3);
+    // the transformation happens right where the camera is: arms thrown up, the eyes and markings ignite at once,
+    // a pillar of light and a ring of wind burst out (no camera cut, no slow motion)
+    p.char.pose = { kind: 'raise', k: 0, dur: 0.9 };
+    p.vy = Math.max(p.vy, 3.2); p.grounded = false; if (p.state === 'ground') p.state = 'air';
+    g.cam.shake = Math.max(g.cam.shake, 0.45); g.flash = Math.max(g.flash, 0.45); this.k = Math.max(this.k, 0.35); this.reveal = Math.max(this.reveal, 0.4);
     const P = g.particles, at = p.pos.clone().add(_v.set(0, 1, 0));
-    setTimeout(() => {
-      P.emit({ pos: p.pos.clone().add(_v.set(0, 0.2, 0)), count: 80, radius: 0.5, spread: 0.1, radial: 12, life: [0.5, 1], size: [0.5, 0.1], color: 0x8fd0ff, intensity: 3, alpha: [1, 0], sprite: 'glow', add: true, drag: 3 });
-      P.emit({ pos: p.pos.clone(), count: 40, radius: 0.5, radial: 8, life: [0.8, 1.6], size: [1, 3], color: 0xd8e4f0, alpha: [0.45, 0], sprite: 'dust', drag: 2.5 });
-      P.emit({ pos: at, count: 4, life: [0.5, 0.7], size: [1, 7], color: 0x9fd8ff, intensity: 2, alpha: [0.9, 0], sprite: 'ring', add: true });
-      g.vegetation.push(p.pos.x, p.pos.z, 9, 1); g.magic.shake(0.6, p.pos); g.audio.play('airBlast', p.pos);
-      for (const t of g.hittables('player')) { if (t.isMonolith) continue; const tp = t.center || t.pos; const d = tp.distanceTo(p.pos); if (d < 7) t.hit?.(10, 'air', tp.clone().sub(p.pos).setY(0).normalize(), 9, p, { lift: 3 }); }
-    }, 700);
-    g.hud?.banner('מצב האווטאר', 'Avatar State — all four elements answer you', 3);
-    // the camera comes around to the hero's face for the awakening, then returns
-    if (!g.dialogue?.active && g.cam.mode !== 'fp') {
-      const shot = () => { const ch = p.char, B = ch.bones, hd = B.head.getWorldPosition(new THREE.Vector3()), f = new THREE.Vector3(Math.sin(p.yaw), 0, Math.cos(p.yaw)), r = new THREE.Vector3(Math.cos(p.yaw), 0, -Math.sin(p.yaw));
-        return [hd.clone().addScaledVector(f, 1.25).addScaledVector(r, 0.35).add(new THREE.Vector3(0, 0.05, 0)), hd.clone().add(new THREE.Vector3(0, -0.12, 0))]; };
-      const [cp, cl] = shot(); g.cam.prevMode = g.cam.mode; g.cam.setCine(cp, cl); this._cine = 2.0;
-    }
+    P.emit({ pos: p.pos.clone().add(_v.set(0, 0.2, 0)), count: 90, radius: 0.5, spread: 0.1, radial: 14, life: [0.4, 0.9], size: [0.5, 0.1], color: 0x8fd0ff, intensity: 3, alpha: [1, 0], sprite: 'glow', add: true, drag: 3 });
+    P.emit({ pos: p.pos.clone(), count: 46, radius: 0.6, radial: 9, life: [0.8, 1.6], size: [1, 3.2], color: 0xd8e4f0, alpha: [0.45, 0], sprite: 'dust', drag: 2.5 });
+    P.emit({ pos: at.clone().add(_v.set(0, 0.6, 0)), count: 3, life: [0.4, 0.6], size: [0.8, 4.2], color: 0x9fd8ff, intensity: 2.4, alpha: [0.9, 0], sprite: 'ring', add: true });
+    // pillar of light
+    P.emit({ pos: p.pos.clone().add(_v.set(0, 0.5, 0)), count: 50, radius: 0.35, spread: 0.05, vel: new THREE.Vector3(0, 14, 0), life: [0.35, 0.7], size: [0.12, 1.4], color: 0xbfe6ff, intensity: 3.5, alpha: [1, 0], sprite: 'streak', add: true, drag: 0.5 });
+    // a wind vortex rising round the body
+    P.emit({ pos: p.pos.clone().add(_v.set(0, 0.3, 0)), count: 60, radius: 1.3, spread: 0.05, vel: new THREE.Vector3(0, 3.5, 0), life: [0.6, 1.1], size: [0.06, 0.7], color: 0xffffff, alpha: [0.6, 0], sprite: 'streak', swirl: 10, swirlC: p.pos.clone(), drag: 0.6 });
+    g.vegetation.push(p.pos.x, p.pos.z, 9, 1); g.magic.shake(0.6, p.pos); g.audio.play('airBlast', p.pos);
+    for (const t of g.hittables('player')) { if (t.isMonolith) continue; const tp = t.center || t.pos; const d = tp.distanceTo(p.pos); if (d < 7) t.hit?.(10, 'air', tp.clone().sub(p.pos).setY(0).normalize(), 9, p, { lift: 3 }); }
+    g.hud?.banner('מצב האווטאר', 'כל ארבעת היסודות עונים לך', 2.5);
+    g.quests?.event('avatar');
     g.hud?.spellsChanged?.();
   }
   end() {
@@ -126,8 +123,8 @@ export class AvatarState {
     if (this._cine > 0) { this._cine -= rdt; const ch = p.char, hd = ch.bones.head.getWorldPosition(new THREE.Vector3()); if (g.cam.cine) g.cam.cine.look.copy(hd).add(_v.set(0, -0.1, 0)); if (this._cine <= 0 && g.cam.mode === 'cine' && !g.dialogue?.active) g.cam.endCine(); }
     if (this.active) { this.charge = Math.max(0, this.charge - dt * 100 / DUR); if (this.charge <= 0) this.end(); }
     else this.charge = Math.min(100, this.charge + dt * 100 / RECHARGE);
-    this.k = damp(this.k, this.active ? 1 : 0, this.active ? 2.2 : 1.5, dt);
-    this.reveal = this.active ? Math.min(1, this.reveal + dt * 1.1) : Math.max(0, this.reveal - dt * 0.9);
+    this.k = damp(this.k, this.active ? 1 : 0, this.active ? 5 : 1.5, dt);
+    this.reveal = this.active ? Math.min(1, this.reveal + dt * 3) : Math.max(0, this.reveal - dt * 0.9);
     const k = this.k, ch = p.char;
     // the grade of the whole picture shifts cool while the state lasts
     const G = g.post?.grade?.uniforms; if (G?.uAvatar) G.uAvatar.value = k;

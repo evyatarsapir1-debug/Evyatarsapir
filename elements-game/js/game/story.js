@@ -152,6 +152,38 @@ export const DIALOGUES = {
 };
 
 // ---------------- quests ----------------
+// ---------------- the teachers of the journey ----------------
+Object.assign(DIALOGUES, {
+  tobin_teach1: { start: 'a', focus: 'tobin', nodes: {
+    a: { who: 'tobin', en: 'So the Keeper finally sent you. I wasn\'t always a fisherman, {name}. Forty years I taught the water to listen.', he: 'אז השומר שלח אותך סוף סוף. לא תמיד הייתי דייג, {name}. ארבעים שנה לימדתי את המים להקשיב.', face: 'smile', next: 'b' },
+    b: { who: 'tobin', en: 'Water does not obey force. Breathe out, and let it follow your hands.', he: 'מים לא מצייתים לכוח. תנשוף/תנשפי, ותן/תני להם ללכת אחרי הידיים שלך.', next: 'c' },
+    c: { who: 'tobin', en: 'There. Feel it? Now show me — eight times, from the lake.', he: 'הנה. מרגיש/ה? עכשיו תראה/י לי — שמונה פעמים, מהאגם.', face: 'surprised', next: 'end' },
+  } },
+  tobin_teach2: { start: 'a', focus: 'tobin', nodes: {
+    a: { who: 'tobin', en: 'Ha! The lake hasn\'t moved like that in years. You have the gift.', he: 'הא! האגם לא זז ככה כבר שנים. יש לך את המתנה.', face: 'smile', next: 'b' },
+    b: { who: 'tobin', en: 'And one more thing — the deepest water is inside every living body. Use that power only when you must.', he: 'ועוד דבר — המים העמוקים ביותר נמצאים בתוך כל גוף חי. השתמש/י בכוח הזה רק כשאין ברירה.', next: 'c' },
+    c: { who: 'tobin', en: 'Now go to Bram at the Circle. Stone needs a stubborn teacher.', he: 'עכשיו לך/לכי לבראם במעגל. אבן צריכה מורה עקשן.', next: 'end' },
+  } },
+  bram_teach1: { start: 'a', focus: 'bram', nodes: {
+    a: { who: 'bram', en: 'Tobin sent you? Then you can already bend. Good. Earth is different — it does not flow. It waits.', he: 'טובין שלח אותך? אז את/ה כבר יודע/ת לכשף. טוב. אדמה זה אחרת — היא לא זורמת. היא מחכה.', next: 'b' },
+    b: { who: 'bram', en: 'Plant your feet. Feel the weight under you. Then lift it — all of it.', he: 'תעמוד/י יציב. תרגיש/י את המשקל מתחתיך. ואז תרים/י אותו — את כולו.', next: 'c' },
+    c: { who: 'bram', en: 'Ten stones. Throw them like you mean it.', he: 'עשרה סלעים. תזרוק/י אותם כאילו את/ה מתכוון/ת.', next: 'end' },
+  } },
+  bram_teach2: { start: 'a', focus: 'bram', nodes: {
+    a: { who: 'bram', en: 'Not bad. Not bad at all. Even metal will answer you now — it is only earth that forgot itself.', he: 'לא רע. בכלל לא רע. עכשיו גם מתכת תענה לך — היא רק אדמה ששכחה מי היא.', face: 'smile', next: 'b' },
+    b: { who: 'bram', en: 'Last is fire. Rhea has been waiting to teach you since the day you met.', he: 'האחרון הוא אש. ריאה מחכה ללמד אותך מאז היום שנפגשתם.', next: 'end' },
+  } },
+  rhea_teach1: { start: 'a', focus: 'rhea', nodes: {
+    a: { who: 'rhea', en: 'Finally! My turn! Fire isn\'t anger, {name}. It\'s breath. Life. Drive.', he: 'סוף סוף! התור שלי! אש היא לא כעס, {name}. היא נשימה. חיים. דחף.', face: 'smile', next: 'b' },
+    b: { who: 'rhea', en: 'Breathe in — hold it in your belly — and push it out through your fists. Like this!', he: 'תשאף/י — תחזיק/י בבטן — ותדחוף/י החוצה דרך האגרופים. ככה!', face: 'surprised', next: 'c' },
+    c: { who: 'rhea', en: 'Ten fireballs. Don\'t burn the village.', he: 'עשרה כדורי אש. אל תשרוף/י את הכפר.', next: 'end' },
+  } },
+  rhea_teach2: { start: 'a', focus: 'rhea', nodes: {
+    a: { who: 'rhea', en: 'You did it! And if you cut the fire in two — yin and yang — it becomes lightning. Try it.', he: 'הצלחת! ואם חוצים את האש לשניים — הופכים אותה לברק. תנסה/י.', face: 'smile', next: 'b' },
+    b: { who: 'rhea', en: 'All four answer you now. The Keeper said that at the top of Silverfall, the four become one. Let\'s go!', he: 'כל הארבעה עונים לך עכשיו. השומר אמר שבראש מפל הכסף, הארבעה נהיים אחד. בוא/י!', next: 'end' },
+  } },
+});
+
 export const QUESTS = {
   main1: { main: true, title: 'קול ארבעת היסודות', titleEn: 'The Call of the Four', reward: { xp: 120 },
     stages: [
@@ -165,13 +197,41 @@ export const QUESTS = {
       { type: 'interact', id: 'heartstone', text: 'גע/י באבן־הלב שעל המזבח (E)', marker: (g) => g.village.heart.position, journal: 'החלולים הובסו. אבן־הלב על המזבח עדיין חשוכה.', onDone: (g) => g.heartVision() },
       { type: 'talk', npc: 'ivo', text: 'חזור/י אל השומר איבו בכפר', marker: (g) => g.npcById.ivo.pos, journal: 'קול של אישה — סרן ואל — דיבר אליי מתוך אבן־הלב. הקמע התעורר, ועכשיו שני יסודות עונים לי.', onStart: (g) => g.bringIvo('village') },
     ],
-    onComplete: (g) => setTimeout(() => g.quests.start('main2'), 4000),
+    onComplete: (g) => setTimeout(() => g.quests.start('path_water'), 4000),
   },
   main2: { main: true, title: 'אל רמת הרוחות', titleEn: 'To Windmere Heights', reward: { xp: 60 },
     stages: [
       { type: 'reach', text: 'טפס/י לראש מפל הכסף, ברמת הרוחות', r: 14, marker: (g) => g.water.fallTop, journal: 'השומר אמר שמקדש האוויר נמצא מעל מפל הכסף. אולי השומר שם יודע מה קורה למעיינות.' },
       { type: 'custom', text: 'פרק 2 — בבנייה. המשך/י להתאמן ולחקור את העמק', marker: () => null, check: () => false, onStart: (g) => g.hud.banner('סוף הפרק הראשון', 'Chapter Two — Windmere Heights — is next in development') },
     ] },
+  // ---- the journey of the four: a teacher for each element, then the Avatar trial ----
+  path_water: { main: true, title: 'מורה המים', titleEn: 'The Water Teacher', reward: { xp: 80 },
+    stages: [
+      { type: 'talk', npc: 'tobin', dlg: 'tobin_teach1', text: 'לך/י אל טובין במזח — הוא מורה המים', marker: (g) => g.npcById.tobin.pos, journal: 'טובין הדייג הזקן היה פעם מורה המים.', onDone: (g) => g.learnFrom('water') },
+      { type: 'cast', el: 'water', count: 8, text: 'התאמן/י: הטל/י 8 כשפי מים', marker: (g) => g.npcById.tobin.pos, journal: 'טובין לימד אותי לנשום עם המים.' },
+      { type: 'talk', npc: 'tobin', dlg: 'tobin_teach2', text: 'חזור/י אל טובין', marker: (g) => g.npcById.tobin.pos, onDone: (g) => g.masterGift('water', 3) },
+    ],
+    onComplete: (g) => setTimeout(() => g.quests.start('path_earth'), 3000) },
+  path_earth: { main: true, title: 'מורה האדמה', titleEn: 'The Earth Teacher', reward: { xp: 100 },
+    stages: [
+      { type: 'talk', npc: 'bram', dlg: 'bram_teach1', text: 'לך/י אל בראם במעגל הארבעה — מורה האדמה', marker: (g) => g.npcById.bram.pos, onDone: (g) => g.learnFrom('earth') },
+      { type: 'cast', el: 'earth', count: 10, text: 'התאמן/י: הטל/י 10 כשפי אדמה', marker: (g) => g.npcById.bram.pos },
+      { type: 'talk', npc: 'bram', dlg: 'bram_teach2', text: 'חזור/י אל בראם', marker: (g) => g.npcById.bram.pos, onDone: (g) => g.masterGift('earth', 3) },
+    ],
+    onComplete: (g) => setTimeout(() => g.quests.start('path_fire'), 3000) },
+  path_fire: { main: true, title: 'מורת האש', titleEn: 'The Fire Teacher', reward: { xp: 120 },
+    stages: [
+      { type: 'talk', npc: 'rhea', dlg: 'rhea_teach1', text: 'דבר/י עם ריאה — מורת האש', marker: (g) => g.companion.pos, onDone: (g) => g.learnFrom('fire') },
+      { type: 'cast', el: 'fire', count: 10, text: 'התאמן/י: הטל/י 10 כשפי אש', marker: (g) => g.companion.pos },
+      { type: 'talk', npc: 'rhea', dlg: 'rhea_teach2', text: 'חזור/י אל ריאה', marker: (g) => g.companion.pos, onDone: (g) => { g.masterGift('fire', 3); g.masterGift('air', 3); } },
+    ],
+    onComplete: (g) => setTimeout(() => g.quests.start('path_avatar'), 3000) },
+  path_avatar: { main: true, title: 'הארבעה נהיים אחד', titleEn: 'The Four Become One', reward: { xp: 200 },
+    stages: [
+      { type: 'reach', text: 'טוס/י או טפס/י לראש מפל הכסף (לחיצה ארוכה על קפיצה = תעופה)', r: 14, marker: (g) => g.water.fallTop },
+      { type: 'avatar', text: 'היכנס/י למצב האווטאר בראש המפל', marker: (g) => g.water.fallTop, onStart: (g) => { g.avatar.charge = 100; } },
+    ],
+    onComplete: (g) => { for (const e of ['air', 'water', 'earth', 'fire']) g.masterGift(e, 5); g.hud.banner('המסע הושלם', 'שולט/ת בכל ארבעת היסודות · Master of the Four', 5); } },
   mira_herbs: { title: 'עלי ירח למרפאה', titleEn: 'Moonpetals for Mira', reward: { xp: 50, items: { draught: 2 } },
     stages: [
       { type: 'collect', item: 'moonpetal', count: 5, text: 'אסוף/י עלי ירח בחורשת אור־הירח', marker: () => V(P.grove.x, 6, P.grove.z), journal: 'מירה צריכה חמישה עלי ירח מהחורשה בצפון־מערב.', onStart: (g) => { const have = g.inv.count('moonpetal'); if (have) g.quests.state.mira_herbs.n = Math.min(4, have); } },

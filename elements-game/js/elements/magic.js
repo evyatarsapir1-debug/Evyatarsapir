@@ -868,6 +868,8 @@ export class Magic {
     // pick who is closest to the aim direction (horizontal, from the caster), within 18 m and a 35 degree cone
     const f = new THREE.Vector3(-Math.sin(g.cam.yaw), 0, -Math.cos(g.cam.yaw)); let best = null, bs = Infinity;
     for (const t of cand) { const to = _v.copy(t.pos).sub(c.pos).setY(0), d = to.length(); if (d > 18 || d < 1) continue; const cos = to.dot(f) / d; if (cos < 0.82) continue; const score = (1 - cos) * 40 + d; if (score < bs) { bs = score; best = t; } }
+    // nobody in the aim: take the nearest person around (within 30 m) so the power always answers
+    if (!best) for (const t of cand) { const d = t.pos.distanceTo(c.pos); if (d >= 1 && d < 30 && d < bs) { bs = d; best = t; } }
     if (!best) { c.cds.bloodbend = 0.3; c.energy += A.cost; g.hud?.toast('אין דמות בכוונת'); this.audio.play('nope'); c.char.pose = null; return; }
     const self = this, grip = c.grip = { t: 0, target: best, dist: Math.max(4, Math.min(12, best.pos.distanceTo(c.pos))), base: best.pos.clone(), lift: 0, released: false, side: 0 };
     best.bent = true; if (best.char) best.char.browUp = 1;

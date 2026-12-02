@@ -156,6 +156,37 @@ export class HUD {
     const o = this.wheelOpts[this.wheelSel], P = this.game.progress, pl = this.game.player;
     if (apply && o?.ok) { const changedEl = P.active !== o.e; P.setActive(o.e); P.setMode(o.m, o.e); this.elementChanged(); this.modeChanged(); pl.stanceT = 2; this.game.magic.modeFlourish(pl, o.e, o.m); if (changedEl || true) this.game.audio.play('ui'); }
   }
+  // the four elements at the bottom centre: tap to switch, locked ones show who teaches them
+  _elBar() {
+    const P = this.game.progress, key = ['air', 'fire', 'earth', 'water'].map((e) => (P.el[e].learned ? 1 : 0) + (P.active === e ? 2 : 0)).join('');
+    if (key === this._elKey) return; this._elKey = key;
+    const box = $('#elBar'); box.innerHTML = '';
+    for (const e of ['air', 'fire', 'earth', 'water']) {
+      const E = ELEMENTS[e], on = P.el[e].learned, b = document.createElement('button');
+      b.className = 'eb' + (on ? '' : ' lock') + (P.active === e ? ' on' : ''); b.style.setProperty('--c', E.color);
+      b.innerHTML = `<span class="g">${on ? E.glyph : '🔒'}</span><span class="n">${E.he}</span>`;
+      b.addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); this.game.audio.start(); this.pickElement(e); });
+      box.appendChild(b);
+    }
+  }
+  pickElement(e) {
+    const g = this.game, P = g.progress;
+    if (!P.el[e].learned) { this.toast(`🔒 ${ELEMENTS[e].he}: ${TEACHER_HE[e]} ילמד/תלמד אותך. עקוב/עקבי אחרי החץ`); g.audio.play('nope'); return; }
+    if (P.active === e) return;
+    P.setActive(e); g.player.combo = 0; g.player.stanceT = 1.5; this.elementChanged(); g.audio.play('ui'); g.magic.modeFlourish?.(g.player, e, 'combat');
+  }
+  // the guide: an arrow at the top that turns toward the next goal, with what to do and how far it is
+  _guide() {
+    const g = this.game, pl = g.player, m = g.quests.marker(), box = $('#guide');
+    const txt = g.quests.tracked ? g.quests.label(g.quests.tracked) : '';
+    if (!m || !txt || g.dialogue?.active) { box.style.display = 'none'; return; }
+    box.style.display = 'flex';
+    const dx = m.x - pl.pos.x, dz = m.z - pl.pos.z, d = Math.hypot(dx, dz), yw = g.cam.yaw;
+    const f = dx * -Math.sin(yw) + dz * -Math.cos(yw), r = dx * Math.cos(yw) + dz * -Math.sin(yw);
+    box.querySelector('.garr').style.transform = `rotate(${Math.atan2(r, f) - Math.PI / 2}rad)`;
+    if (txt !== this._gTxt) { this._gTxt = txt; box.querySelector('.gt').textContent = txt; }
+    box.querySelector('.gd').textContent = d < 8 ? 'כאן!' : `${Math.round(d)} מ׳`;
+  }
   update(dt) {
     this.t += dt; const g = this.game, pl = g.player;
     $('.vbar.hp i').style.width = (pl.hp / pl.maxHp * 100) + '%';
@@ -164,6 +195,7 @@ export class HUD {
     $('.vrow.st').style.opacity = pl.stamina < 99 ? 1 : 0;
     if (!this._elsDone) { this._els(); this._elsDone = true; }
     this._bar();
+    this._elBar(); this._guide();
     // crosshair
     const ch = $('#crosshair'); ch.classList.toggle('aim', pl.aiming); ch.style.display = g.cam.mode === 'fp' || pl.aiming || pl.combatT < 3 ? 'block' : 'none';
     // clock
@@ -333,4 +365,5 @@ export class HUD {
   }
 }
 export const CAPE_COLORS = [0x8a2a1c, 0x24324a, 0x2f5a3a, 0x5a3a6a, 0x6a5232, 0x2a2a2e, 0xb8a888, 0x1f5a6a];
+const TEACHER_HE = { air: 'השומר איבו', water: 'טובין, מורה המים במזח', earth: 'בראם, מורה האדמה במעגל', fire: 'ריאה, מורת האש' };
 const WEATHER_HE = { clear: 'בהיר', cloudy: 'מעונן', rain: 'גשם', storm: 'סערה', fog: 'ערפל' };

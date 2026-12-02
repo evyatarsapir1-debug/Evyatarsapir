@@ -169,6 +169,8 @@ class Game {
     this.progress.fromJSON(S.progress); this.inv.items = S.inv || {};
     await this._enterWorld();
     this.quests.fromJSON(S.quests);
+    // saves from before the journey: the old chapter-two quest becomes the teachers' path
+    if (this.quests.started('main2') && !this.quests.started('path_water')) { this.quests.state.main2.done = true; this.quests.start('path_water'); }
     if (S.avatarCharge != null) this.avatar.charge = S.avatarCharge;
     this.player.place(S.pos[0], S.pos[2], S.pos[3]); this.player.pos.y = Math.max(this.player.pos.y, S.pos[1]); this.player.hp = S.hp || 100;
     this.cam.yaw = S.pos[3] + Math.PI;
@@ -299,7 +301,7 @@ class Game {
   }
   heartVision() {
     this.flash = 1.2; this.audio.play('lightning'); this.audio.play('level');
-    this.dialogue.run({ ...DIALOGUES.vision, onEnd: () => this._chooseElement() }, { rhea: this.companion });
+    this.dialogue.run({ ...DIALOGUES.vision, onEnd: () => { this._heartGlow(); this.save.auto(); } }, { rhea: this.companion });   // the other elements are learned from their teachers
   }
   _chooseElement() {
     const box = $('#choose'), els = $('#chooseEls'); els.innerHTML = ''; box.classList.add('show'); this.uiBlocking = true; this.input.releaseLock();
@@ -311,10 +313,21 @@ class Game {
     }
   }
   _heartGlow() { this.state.flags.heartLit = 1; const m = this.village.heartMat; m.emissive.setHex(0xffd27a); m.emissiveIntensity = 2.5; m.color.setHex(0xfff2d0); if (!this._heartL) { this._heartL = new THREE.PointLight(0xffd27a, 8, 16, 2); this._heartL.position.copy(this.village.heart.position); this.scene.add(this._heartL); } }
+  // the journey: a teacher awakens an element in you, and when the training is done gives you its stronger spells
+  learnFrom(e) { const P = this.progress; P.learnElement(e); P.setActive(e); this.player.combo = 0; this.hud.elementChanged(); this.magic.modeFlourish?.(this.player, e, 'combat'); this.flash = Math.max(this.flash, 0.3); }
+  masterGift(e, lvl) {
+    const P = this.progress, E = P.el[e]; if (!E.learned) P.learnElement(e);
+    const before = new Set(Object.keys(P.known)); while (E.lvl < lvl) { E.lvl++; E.points++; }
+    const fresh = P._grantFree(e).filter((id) => !before.has(id) && ABILITIES[id].kind !== 'passive');
+    this.hud.banner(`${ELEMENTS[e].glyph} ${ELEMENTS[e].he} — רמה ${E.lvl}`, fresh.length ? `כשפים חדשים: ${fresh.map((id) => ABILITIES[id].he).join(', ')}` : 'הכוח שלך גדל', 4);
+    this.audio.play('level'); this.hud.spellsChanged?.(); this.save.auto();
+  }
   startTrial() { delete this.quests.state.bram_trial; this.trialOn = true; this.trialHits = new Set(); this.quests.start('bram_trial'); }
   // talking to someone: which conversation depends on the story
   _talk(npc) {
     const Q = this.quests, id = npc.id;
+    // a teacher (or anyone) the journey sends you to
+    for (const qid of Q.active) { const st = Q.stageOf(qid); if (st?.type === 'talk' && st.npc === id && st.dlg) return this.talkTo(id, st.dlg, () => Q.advance(qid)); }
     if (id === 'ivo') {
       if (Q.is('main1', 0)) return this.talkTo('ivo', 'ivo_intro', () => Q.advance('main1'));
       if (Q.is('main1', 7)) return this.talkTo('ivo', 'ivo_return', () => Q.advance('main1'));
@@ -440,7 +453,7 @@ class Game {
     P.sum += realDt; P.n++; P.t += realDt; if (P.t < 2.5) return;
     const avg = P.sum / P.n; P.t = P.sum = P.n = 0;
     // only ever step down (changing the resolution reallocates buffers, which itself stalls), and rarely
-    let pr = P.pr; if (avg > 0.045 && (P.last = (P.last || 0) + 1) >= 2) { pr = Math.max(0.55, pr - 0.15); P.last = 0; } else if (avg <= 0.045) P.last = 0;
+    let pr = P.pr; if (avg > 0.045 && (P.last = (P.last || 0) + 1) >= 2) { pr = Math.max(Math.min(1, P.max), pr - 0.1); /* never below 1x: lower than that the picture turns blurry */ P.last = 0; } else if (avg <= 0.045) P.last = 0;
     if (Math.abs(pr - P.pr) > 0.01) { P.pr = pr; this.renderer.setPixelRatio(pr); this.post.resize(); }
   }
   frame() {
