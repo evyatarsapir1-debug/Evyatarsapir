@@ -31,13 +31,15 @@ import { setupTouch } from './ui/touch.js';
 import { clamp, rand, pick, damp } from './core/util.js';
 
 const $ = (s) => document.querySelector(s);
+// the hero: a boy of about 13-14 - shaved head with an arrow tattoo, orange shirt, yellow trousers, long brown boots, a saffron cape
+const HERO = { name: 'Arin', gender: 'male', head: 'Male_Adult_09', body: 'Male_Adult_09', bodyName: 'חולצה כתומה, מכנסיים צהובים ומגפיים חומים', cape: 0xd9901c, height: 1.55 };
 const PL = layout.PLACES;
 
 class Game {
   constructor() {
     window.__game = this; this.layout = layout;
     this.settings = this._loadSettings();
-    this.state = { phase: 'loading', hero: { name: 'Arin', gender: 'male', head: HEADS.male[0], body: BODIES.male[0][0], bodyName: BODIES.male[0][1], cape: CAPE_COLORS[0], height: 1.78 }, flags: {}, affinity: 0, day: 1 };
+    this.state = { phase: 'loading', hero: { ...HERO }, flags: {}, affinity: 0, day: 1 };
     this.enemies = []; this.enemyProj = []; this.npcs = []; this.npcById = {}; this.flash = 0;
     this.boot().catch((e) => { console.error(e); $('#loadText').textContent = 'שגיאה בטעינה: ' + e.message; });
   }
@@ -181,10 +183,10 @@ class Game {
   }
   async _enterWorld() {
     $('#loading').classList.add('show'); await this.step(30, 'מכין את הגיבור/ה…');
-    const H = this.state.hero;
+    const H = this.state.hero = { ...HERO, name: this.state.hero?.name || HERO.name };   // the one fixed hero
     if (this.preview) { this.preview.removeFrom(this.scene); this.preview = null; }
     const ch = await this.humans.make(H.head, H.body, { cape: H.cape, height: H.height, footIK: true });
-    ch.addTo(this.scene); ch.makeBald();
+    ch.addTo(this.scene); ch.youthful(1.07); ch.makeBald(); ch.recolorOutfit();
     this.player = new Player(this, ch);
     this.avatar ||= new AvatarState(this);
     await this.step(60, 'אנשי לומנריץ׳ מתעוררים…');

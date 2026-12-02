@@ -108,7 +108,7 @@ class Cape {
   step(dt, L, R, back, up, body, wind) {
     const C = this.cols, Rw = this.rows, p = this.p, o = this.o, segL = this.len / (Rw - 1), segW = this.w / (C - 1);
     if (!this.init) {
-      for (let j = 0; j < Rw; j++) for (let i = 0; i < C; i++) { const k = (j * C + i) * 3, t = i / (C - 1); const x = lerp(L.x, R.x, t) + back.x * 0.05, y = lerp(L.y, R.y, t) - j * segL, z = lerp(L.z, R.z, t) + back.z * 0.05; p[k] = o[k] = x; p[k + 1] = o[k + 1] = y; p[k + 2] = o[k + 2] = z; }
+      for (let j = 0; j < Rw; j++) for (let i = 0; i < C; i++) { const k = (j * C + i) * 3, t = i / (C - 1); const bo = 0.14 + j * 0.012, x = lerp(L.x, R.x, t) + back.x * bo, y = lerp(L.y, R.y, t) - j * segL, z = lerp(L.z, R.z, t) + back.z * bo; p[k] = o[k] = x; p[k + 1] = o[k + 1] = y; p[k + 2] = o[k + 2] = z; }
       this.init = true;
     }
     const h = Math.min(dt, 1 / 30), g = -9.8 * h * h, damping = 0.985;
@@ -260,7 +260,8 @@ export class Character {
     for (const m of hair) {
       m.geometry = m.geometry.clone(); const g = m.geometry, idx = g.index; if (!idx) continue;
       const above = new Uint8Array(g.attributes.position.count);
-      for (let i = 0; i < above.length; i++) { m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); above[i] = v.sub(head).dot(up) > eyeH + 0.032 ? 1 : 0; }
+      const eyesF = eyes.clone().sub(head).dot(fwd);
+      for (let i = 0; i < above.length; i++) { m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); const d = v.sub(head), h = d.dot(up); above[i] = h > eyeH + 0.032 || (d.dot(fwd) < eyesF - 0.035 && h > eyeH - 0.4) ? 1 : 0; }
       const a = idx.array; for (let t = 0; t < a.length; t += 3) if (above[a[t]] || above[a[t + 1]] || above[a[t + 2]]) a[t] = a[t + 1] = a[t + 2] = a[t];
       idx.needsUpdate = true;
     }
@@ -293,7 +294,8 @@ export class Character {
       ctx.beginPath(); ctx.moveTo(W * 0.75, 2); ctx.lineTo(W * 0.75, H * 0.62); ctx.stroke();                         // back half: crown to the back of the head
       ctx.beginPath(); ctx.moveTo(W * 0.25, H * 0.76); ctx.lineTo(W * 0.25 - 30, H * 0.47); ctx.lineTo(W * 0.25 + 30, H * 0.47); ctx.closePath(); ctx.fill();   // arrowhead on the forehead
     };
-    drawArrow(x, 'rgba(38,58,92,0.88)');
+    x.filter = 'blur(1.2px)'; drawArrow(x, 'rgba(44,70,108,0.78)'); x.filter = 'none';
+    for (let i = 0; i < 900; i++) { const px = (Math.random() < 0.5 ? 0.25 : 0.75) * W + (Math.random() - 0.5) * 14, py = Math.random() * H * 0.76; x.fillStyle = `rgba(${Math.random() < 0.5 ? '20,30,50' : '255,230,210'},${Math.random() * 0.12})`; x.fillRect(px, py, 2, 2); }
     const ce = document.createElement('canvas'); ce.width = W; ce.height = H; const xe = ce.getContext('2d'); xe.fillStyle = '#000'; xe.fillRect(0, 0, W, H); drawArrow(xe, '#ffffff', true);
     const tMap = new THREE.CanvasTexture(cm); tMap.colorSpace = THREE.SRGBColorSpace; const tE = new THREE.CanvasTexture(ce); tE.colorSpace = THREE.SRGBColorSpace;
     const mat = new THREE.MeshStandardMaterial({ map: tMap, emissiveMap: tE, emissive: new THREE.Color(0.5, 1.7, 4), emissiveIntensity: 0, roughness: 0.5, metalness: 0 });
@@ -320,7 +322,7 @@ export class Character {
       for (let i = 0; i < scalp.length; i++) {
         m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); const d = v.sub(head), h = d.dot(up), f = d.dot(fwd);
         // top of the head above the brows, and the back of the head down to the nape (but never the face)
-        scalp[i] = (h > eyeH + 0.022) || (f < fmid + 0.012 && h > eyeH - 0.14) ? 1 : 0;
+        scalp[i] = (h > eyeH + 0.022) || (f < fmid + 0.012 && h > eyeH - 0.2) ? 1 : 0;
       }
       const { c, x } = entry, W = c.width, H = c.height, a = idx.array, Y = (t) => (map.flipY ? 1 - t : t) * H;
       x.fillStyle = `#${skin.getHexString()}`; x.strokeStyle = x.fillStyle; x.lineWidth = 2;
@@ -332,6 +334,50 @@ export class Character {
       m.material.map = entry.tex; entry.tex.needsUpdate = true; m.material.needsUpdate = true;
     }
   }
+  // clothes: the body texture is recoloured part by part (shirt / trousers / boots), keeping the fabric's own shading
+  recolorOutfit({ shirt = 0xf8a62c, pants = 0xf2c230, boots = 0x8a5630 } = {}) {
+    this.root.updateMatrixWorld(true);
+    const lf = this.leg.L.c.getWorldPosition(new THREE.Vector3()), lc = this.leg.L.b.getWorldPosition(new THREE.Vector3());
+    const bootTop = lf.y + (lc.y - lf.y) * 0.62, v = new THREE.Vector3(), si = new THREE.Vector4(), sw = new THREE.Vector4();
+    this.model.traverse((m) => {
+      if (!m.isSkinnedMesh || !m.visible) return; const mat = [m.material].flat()[0]; if (!/_body/.test(mat?.name || '') || !mat.map?.image) return;
+      const img = mat.map.image, W = img.width, H = img.height, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+      const g = m.geometry, uv = g.attributes.uv, idx = g.index; if (!uv || !idx) return;
+      const bones = m.skeleton.bones, cls = new Uint8Array(g.attributes.position.count);
+      for (let i = 0; i < cls.length; i++) {
+        si.fromBufferAttribute(g.attributes.skinIndex, i); sw.fromBufferAttribute(g.attributes.skinWeight, i);
+        let bi = si.x, bw = sw.x; if (sw.y > bw) { bi = si.y; bw = sw.y; } if (sw.z > bw) { bi = si.z; bw = sw.z; } if (sw.w > bw) { bi = si.w; }
+        const n = bones[bi]?.name || ''; m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld);
+        if (/Foot|Toe/.test(n) || (/Calf/.test(n) && v.y < bootTop)) cls[i] = 3;
+        else if (/Pelvis|Thigh|Calf/.test(n) || (/^Bip01$/.test(n))) cls[i] = 2;
+        else if (/Spine|Clavicle|UpperArm/.test(n)) cls[i] = 1;
+        else if (/Neck/.test(n)) cls[i] = 4;   // neck: skin, but the dark collar of the shirt is recoloured
+      }
+      // a mask per part, painted triangle by triangle in texture space
+      const masks = [1, 2, 3, 4].map(() => { const k = document.createElement('canvas'); k.width = W; k.height = H; return k; }), Y = (t) => (mat.map.flipY ? 1 - t : t) * H, a = idx.array;
+      for (let t = 0; t < a.length; t += 3) {
+        const c0 = cls[a[t]], c1 = cls[a[t + 1]], c2 = cls[a[t + 2]], cc = c0 === c1 || c0 === c2 ? c0 : c1 === c2 ? c1 : 0; if (!cc) continue;
+        const mx = masks[cc - 1].getContext('2d'); mx.fillStyle = '#fff'; mx.strokeStyle = '#fff'; mx.lineWidth = 2; mx.beginPath();
+        mx.moveTo(uv.getX(a[t]) * W, Y(uv.getY(a[t]))); mx.lineTo(uv.getX(a[t + 1]) * W, Y(uv.getY(a[t + 1]))); mx.lineTo(uv.getX(a[t + 2]) * W, Y(uv.getY(a[t + 2]))); mx.closePath(); mx.fill(); mx.stroke();
+      }
+      const D = x.getImageData(0, 0, W, H), px = D.data, cols = [shirt, pants, boots, shirt].map((h) => new THREE.Color(h).convertSRGBToLinear());
+      masks.forEach((mk, ci) => {
+        const md = mk.getContext('2d').getImageData(0, 0, W, H).data; let sum = 0, sum2 = 0, n = 0;
+        const only = ci === 3 ? (i) => (px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114) / 255 < 0.2 : () => true;   // collar: only the dark fabric
+        for (let i = 0; i < md.length; i += 4) if (md[i] > 128 && only(i)) { const L = (px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114) / 255; sum += L; sum2 += L * L; n++; }
+        if (!n) return; const mean = sum / n, sd = Math.max(0.025, Math.sqrt(Math.max(0, sum2 / n - mean * mean))), C = cols[ci], base = ci === 2 ? 0.85 : 0.86;
+        for (let i = 0; i < md.length; i += 4) if (md[i] > 128 && only(i)) {
+          const L = (px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114) / 255, s = Math.min(1.25, Math.max(0.35, base + (L - mean) / sd * 0.11));
+          px[i] = Math.min(255, Math.pow(C.r * s, 1 / 2.2) * 255); px[i + 1] = Math.min(255, Math.pow(C.g * s, 1 / 2.2) * 255); px[i + 2] = Math.min(255, Math.pow(C.b * s, 1 / 2.2) * 255);
+        }
+      });
+      x.putImageData(D, 0, 0);
+      const t2 = new THREE.CanvasTexture(c); t2.colorSpace = mat.map.colorSpace; t2.flipY = mat.map.flipY; t2.anisotropy = 8;
+      m.material = mat.clone(); m.material.map = t2; m.material.needsUpdate = true;
+    });
+  }
+  // a younger build: slightly larger head for the body (the whole body is scaled down by the height)
+  youthful(k = 1.07) { if (this.bones.head) { this.bones.head.scale.setScalar(k); this.root.updateMatrixWorld(true); } }
   setTattooGlow(k) { if (this.cap) this.cap.material.emissiveIntensity = k * 2.2; }
   addTo(scene) { scene.add(this.root); if (this.cape) scene.add(this.cape.mesh); }
   removeFrom(scene) { scene.remove(this.root); if (this.cape) scene.remove(this.cape.mesh); }
@@ -610,6 +656,8 @@ export class Character {
     // relative wind = world wind - own velocity
     const wind = _CI.copy(this.windV).addScaledVector(this.vel || _ZERO, -2.4);
     this.cape.step(dt, L, R, back, _U, body, wind);
+    // if a sudden turn left the cloth in front of the chest, let it fall again behind the back
+    { const p = this.cape.p, C = this.cape.cols, j = (this.cape.rows - 1) * C + (C >> 1), k = j * 3; const hp = B.hips.getWorldPosition(_CF); if ((p[k] - hp.x) * f.x + (p[k + 2] - hp.z) * f.z > 0.12) this.cape.reset(); }
   }
 }
 const _F = new THREE.Vector3(), _R = new THREE.Vector3(), _U = new THREE.Vector3(0, 1, 0), _ZERO = new THREE.Vector3(), _AXZ = new THREE.Vector3(0, 0, 1), _eul = new THREE.Euler();
