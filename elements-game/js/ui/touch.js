@@ -12,7 +12,12 @@ export function setupTouch(game) {
   const end = (e) => { if (e.pointerId !== joyId) return; joyId = null; knob.style.transform = ''; T.moveX = T.moveY = 0; T.active = false; };
   joy.addEventListener('pointerup', end); joy.addEventListener('pointercancel', end);
   const cv = document.getElementById('game');
-  cv.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') return; if (lookId === null) { lookId = e.pointerId; lx = e.clientX; ly = e.clientY; } });
+  // one finger on the picture turns the camera; two fingers pinch to zoom in / out
+  const pts = new Map(); let pinch = 0;
+  cv.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') return; pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); lookId = null; } else if (lookId === null) { lookId = e.pointerId; lx = e.clientX; ly = e.clientY; } });
+  addEventListener('pointermove', (e) => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 2 && pinch) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); game.cam.distWant = Math.min(9, Math.max(1.4, game.cam.distWant * pinch / Math.max(20, d))); pinch = d; } });
+  const pend = (e) => { pts.delete(e.pointerId); if (pts.size < 2) pinch = 0; };
+  addEventListener('pointerup', pend); addEventListener('pointercancel', pend);
   addEventListener('pointermove', (e) => { if (e.pointerId !== lookId) return; T.lookDX += e.clientX - lx; T.lookDY += e.clientY - ly; lx = e.clientX; ly = e.clientY; });
   const lend = (e) => { if (e.pointerId === lookId) lookId = null; };
   addEventListener('pointerup', lend); addEventListener('pointercancel', lend);

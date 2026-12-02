@@ -118,7 +118,7 @@ export class Player {
       if (this.jumpBuffer > 0 && wy !== null) { this.jumpBuffer = 0; this.vy = 5.5; this.state = 'air'; this.grounded = false; this.pos.y = wy - 0.9; g.magic.splash(this.pos.clone().setY(wy), 0.6); }
     } else {
       if (this.jumpBuffer > 0 && (this.grounded || this.coyote > 0)) {
-        this.jumpBuffer = 0; this.vy = (JUMP + (this.grounded && hv.length() > 6 ? 0.6 : 0)) * (g.avatar?.active ? 1.25 : 1); this.grounded = false; this.coyote = 0; this.jumpsUsed = 0; this.state = 'air';
+        this.jumpBuffer = 0; this.vy = (JUMP + (this.grounded && hv.length() > 6 ? 0.6 : 0)) * (g.avatar?.active ? 1.25 : 1); this.grounded = false; this.coyote = 0; this.jumpsUsed = 0; this.state = 'air'; this.jumpFrom = this.pos.y; this.jumpHold = 0; this.boosting = false;
         g.audio.play('jump', this.pos); this.char.landK = 0;
       } else if (this.jumpBuffer > 0 && !this.grounded && P.has('air_jump') && this.jumpsUsed < 1 && this.energy >= 6 && this.state !== 'glide') {
         this.jumpBuffer = 0; this.jumpsUsed++; this.energy -= 6; this.vy = JUMP * 1.05; P.useAbility('air');
@@ -130,7 +130,15 @@ export class Player {
       if (!this.grounded && jumpHeld && this.vy < 0 && P.has('glide') && this.jumpBuffer <= 0) { if (this.state !== 'glide') g.audio.play('glide', this.pos); this.state = 'glide'; }
       if (this.state === 'glide' && (!jumpHeld || this.grounded)) this.state = this.grounded ? 'ground' : 'air';
       if (this.state === 'glide') { this.vy = Math.max(this.vy - GRAV * 0.25 * dt, -2.0); if (Math.random() < 0.6) g.particles.emit({ pos: this.pos.clone().add(_v2.set(0, 1.2, 0)), vel: this.vel.clone().multiplyScalar(-0.3), count: 2, spread: 0.8, life: [0.3, 0.6], size: [0.06, 0.6], color: 0xffffff, alpha: [0.5, 0], sprite: 'streak', drag: 2, exact: true }); }
-      else this.vy -= GRAV * dt * (this.vy < 0 ? 1.25 : jumpHeld ? 1 : 1.4);   // snappier fall, variable jump height
+      // holding jump keeps carrying you up on the wind: up to 10 m, or as high as you like in the Avatar State
+      else if (jumpHeld && this.jumpFrom != null && (this.jumpHold += dt) > 0.22 && (g.avatar?.active || this.pos.y - this.jumpFrom < 10)) {
+        if (!this.boosting) { this.boosting = true; this.superJump = true; g.audio.play('airJump', this.pos); }
+        // in normal play the lift eases off so the top of the climb is 10 m; in the Avatar State it keeps going
+        const room = 10 - (this.pos.y - this.jumpFrom), lift = g.avatar?.active ? 17 : Math.min(13, Math.sqrt(Math.max(0, 2 * GRAV * 1.25 * room)));
+        this.vy = g.avatar?.active ? Math.max(this.vy, lift) : lift;
+        if (Math.random() < 0.8) g.particles.emit({ pos: this.pos.clone(), count: 2, radius: 0.35, spread: 0.1, vel: new THREE.Vector3(0, -5, 0), life: [0.3, 0.6], size: [0.06, 0.7], color: g.avatar?.active ? 0x8fd0ff : 0xffffff, alpha: [0.6, 0], sprite: 'streak', swirl: 8, swirlC: this.pos, exact: true });
+      }
+      else { if (this.boosting && !jumpHeld) this.boosting = false; this.vy -= GRAV * dt * (this.vy < 0 ? 1.25 : jumpHeld ? 1 : 1.4); }   // snappier fall, variable jump height
     }
     // ---------- integrate + collide ----------
     const prevY = this.pos.y, wasGrounded = this.grounded, fallV = this.vy;
@@ -268,7 +276,8 @@ export class Player {
     const g = this.game, k = clamp(-v / 14, 0, 1);
     this.char.landK = k * 0.9;
     if (v < -3) { g.audio.play('land', this.pos, 0.4 + k); g.particles.emit({ pos: this.pos.clone(), count: 10 * k + 2, radius: 0.3, radial: 1.5, vel: new THREE.Vector3(0, 0.3, 0), life: [0.5, 1], size: [0.4, 1.2], color: 0x8a7a62, alpha: [0.35 * k, 0], sprite: 'dust', drag: 2 }); }
-    if (v < -19) this.hurt((-v - 19) * 6, 'earth');
+    if (v < -19 && !this.superJump && !this.game.avatar?.active) this.hurt((-v - 19) * 6, 'earth');
+    this.superJump = false; this.jumpFrom = null; this.boosting = false;
     if (v < -9) g.cam.shake = Math.max(g.cam.shake, k * 0.3);
     this.jumpsUsed = 0;
   }

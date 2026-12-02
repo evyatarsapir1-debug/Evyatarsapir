@@ -40,6 +40,7 @@ export class Voice {
   stop() { this._cancelRes?.(); }
   // a short remark heard in the world (subtitle at the bottom, voice by distance)
   bark(actor, en, he) {
+    return;   // people's passing remarks are not shown or spoken: only real conversations
     const g = this.game; if (g.dialogue.active) return;
     const d = actor.pos ? actor.pos.distanceTo(g.player.pos) : 0; if (d > 25) return;
     g.hud?.subtitle(actor.name, en, he, 3.5 + en.split(' ').length * 0.25);
@@ -103,8 +104,16 @@ export class Dialogue {
     const d = sh.clone().sub(lh).setY(0); const dist = d.length(); d.normalize();
     const right = { x: -d.z, z: d.x };
     const wide = kind === 'wide' || dist > 6;
-    const pos = lh.clone().addScaledVector(d, wide ? -2.5 : -0.75); pos.x += right.x * (wide ? 1.6 : 0.5); pos.z += right.z * (wide ? 1.6 : 0.5); pos.y += wide ? 0.6 : 0.12;
-    const look = sh.clone(); look.y -= 0.05;
+    this._shotN = (this._shotN || 0) + 1;
+    let pos, look;
+    if (who !== g.player && listener === g.player && this._shotN % 2 === 0 && !wide) {
+      // a two-shot from the side: the other speaks, and we see the hero's face listening and reacting
+      const mid = sh.clone().lerp(lh, 0.5); pos = mid.clone(); pos.x += right.x * 1.25; pos.z += right.z * 1.25; pos.y += 0.05;
+      look = mid.clone().lerp(lh, 0.25); look.y -= 0.08;
+    } else {
+      pos = lh.clone().addScaledVector(d, wide ? -2.5 : -0.62); pos.x += right.x * (wide ? 1.6 : 0.42); pos.z += right.z * (wide ? 1.6 : 0.42); pos.y += wide ? 0.6 : 0.08;
+      look = sh.clone(); look.y -= 0.06;
+    }
     if (pos.y < g.terrain.heightAt(pos.x, pos.z) + 0.4) pos.y = g.terrain.heightAt(pos.x, pos.z) + 0.4;
     g.cam.setCine(pos, look);
     // turn the two to face each other

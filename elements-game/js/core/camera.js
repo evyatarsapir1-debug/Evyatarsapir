@@ -7,7 +7,7 @@ import { clamp, damp, dampAngle, lerp } from './util.js';
 export class CameraRig {
   constructor(game) {
     this.game = game; this.cam = game.camera;
-    this.yaw = Math.PI; this.pitch = 0.18; this.dist = 4.6; this.distWant = 4.6; this.mode = 'follow';
+    this.yaw = Math.PI; this.pitch = 0.18; this.dist = 3.4; this.distWant = 3.4; this.mode = 'follow';
     this.focus = new THREE.Vector3(); this.pos = new THREE.Vector3(); this.look = new THREE.Vector3();
     this.shake = 0; this.fov = 62; this.aimK = 0; this.cine = null; this.orbit = null;
     this.sens = 1; this.invertY = false;
@@ -25,7 +25,7 @@ export class CameraRig {
       this.yaw -= (input.mouse.dx + input.touch.lookDX * 2.2) * s;
       this.pitch += (input.mouse.dy + input.touch.lookDY * 2.2) * s * (this.invertY ? -1 : 1);
       this.pitch = clamp(this.pitch, -0.95, 1.2);
-      if (input.mouse.wheel) this.distWant = clamp(this.distWant + input.mouse.wheel * 0.6, 1.8, 9);
+      if (input.mouse.wheel) this.distWant = clamp(this.distWant + input.mouse.wheel * 0.5, 1.4, 9);
     }
     if (this.mode === 'orbit' && this.orbit) {
       const O = this.orbit; if (input && (input.mouse.dx || input.touch.lookDX)) O.auto = false;
@@ -49,7 +49,7 @@ export class CameraRig {
     // follow: focus a bit above the shoulders, lagging slightly behind fast motion
     const aim = player.aiming ? 1 : 0; this.aimK = damp(this.aimK, aim, 10, dt);
     const swim = player.state === 'swim' ? 0.6 : 0;
-    const fh = player.pos.y + 1.55 - swim;
+    const fh = player.pos.y + (player.char?.height || 1.8) * 0.88 - swim;
     this.focus.x = damp(this.focus.x, player.pos.x, 18, dt); this.focus.z = damp(this.focus.z, player.pos.z, 18, dt); this.focus.y = damp(this.focus.y, fh, 9, dt);
     if (this.focus.distanceTo(player.pos) > 8) this.focus.set(player.pos.x, fh, player.pos.z);
     this.dist = damp(this.dist, lerp(this.distWant, 2.3, this.aimK), 8, dt);

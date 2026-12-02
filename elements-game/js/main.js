@@ -189,6 +189,7 @@ class Game {
     ch.addTo(this.scene); ch.youthful(1.07); ch.makeBald(); ch.recolorOutfit();
     this.player = new Player(this, ch);
     this.avatar ||= new AvatarState(this);
+    this._warmup();
     await this.step(60, 'אנשי לומנריץ׳ מתעוררים…');
     await this._spawnCast();
     await this.step(100, '');
@@ -419,8 +420,29 @@ class Game {
   openMenu(t) { $('#menu').classList.add('show'); this.hud.tab(t); this.uiBlocking = this.state.phase === 'playing'; this.input.releaseLock(); this.audio.play('uiOpen'); if (this.state.phase === 'playing') this.paused = true; }
   closeMenu() { $('#menu').classList.remove('show'); this.uiBlocking = false; this.paused = false; if (this.state.phase === 'playing') this.input.requestLock(); }
   // ---------------- the frame ----------------
+  // draw every effect material once while loading, so the first fireball / shield / Avatar State never stalls
+  _warmup() {
+    try {
+      const grp = new THREE.Group(), geo = new THREE.SphereGeometry(0.1, 8, 6);
+      for (const m of Object.values(this.magic.mat)) if (m?.isMaterial) { const o = new THREE.Mesh(geo, m); o.position.copy(this.player.pos).add(new THREE.Vector3(0, -50, 0)); grp.add(o); }
+      this.scene.add(grp);
+      const av = this.avatar, keep = [...Object.values(av.lines), ...Object.values(av.glows), ...Object.values(av.arrows)].map((r) => r.mesh).concat(av.eyes, av.flares, av.orbs.map((o) => o.m));
+      for (const o of keep) o.visible = true; if (this.player.char.cap) this.player.char.setTattooGlow(0.01);
+      this.renderer.compile(this.scene, this.camera);
+      for (const o of keep) o.visible = false; this.scene.remove(grp);
+    } catch (e) { console.warn('warmup', e); }
+  }
+  // if a device cannot keep up, lower the render resolution a little (and raise it again when it can)
+  _adapt(realDt) {
+    if (this.state.phase !== 'playing') return; const P = this._perf ||= { t: 0, sum: 0, n: 0, pr: this.renderer.getPixelRatio(), max: this.renderer.getPixelRatio() };
+    P.sum += realDt; P.n++; P.t += realDt; if (P.t < 2.5) return;
+    const avg = P.sum / P.n; P.t = P.sum = P.n = 0;
+    let pr = P.pr; if (avg > 0.042) pr = Math.max(0.5, pr - 0.12); else if (avg < 0.022) pr = Math.min(P.max, pr + 0.06);
+    if (Math.abs(pr - P.pr) > 0.01) { P.pr = pr; this.renderer.setPixelRatio(pr); this.post.resize(); }
+  }
   frame() {
-    const now = performance.now(); let dt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
+    const now = performance.now(), real = (now - this.last) / 1000; let dt = Math.min(0.05, real); this.last = now;
+    if (!this.__fixedDt) this._adapt(Math.min(0.25, real));
     if (this.__fixedDt) dt = this.__fixedDt;
     this.tick(dt);
   }

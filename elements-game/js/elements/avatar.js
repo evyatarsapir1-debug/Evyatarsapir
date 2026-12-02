@@ -88,7 +88,7 @@ export class AvatarState {
     const g = this.game, p = this.player; this.active = true; this.intro = 1.6; this.t = 0;
     g.audio.play('avatarOn', p.pos);
     // the transformation: time slows, the hero rises a little, arms thrown up, a shockwave rolls out
-    g.timeScale = 0.4; setTimeout(() => { if (g.timeScale === 0.4) g.timeScale = 1; }, 1100);
+    g.timeScale = 0.4; this._slow = 1.1;   // real seconds of slow motion
     p.char.pose = { kind: 'raise', k: 0, dur: 1.4 };
     p.vy = Math.max(p.vy, 5); p.grounded = false; if (p.state === 'ground') p.state = 'air';
     g.cam.shake = Math.max(g.cam.shake, 0.5); g.flash = Math.max(g.flash, 0.3);
@@ -101,6 +101,12 @@ export class AvatarState {
       for (const t of g.hittables('player')) { if (t.isMonolith) continue; const tp = t.center || t.pos; const d = tp.distanceTo(p.pos); if (d < 7) t.hit?.(10, 'air', tp.clone().sub(p.pos).setY(0).normalize(), 9, p, { lift: 3 }); }
     }, 700);
     g.hud?.banner('מצב האווטאר', 'Avatar State — all four elements answer you', 3);
+    // the camera comes around to the hero's face for the awakening, then returns
+    if (!g.dialogue?.active && g.cam.mode !== 'fp') {
+      const shot = () => { const ch = p.char, B = ch.bones, hd = B.head.getWorldPosition(new THREE.Vector3()), f = new THREE.Vector3(Math.sin(p.yaw), 0, Math.cos(p.yaw)), r = new THREE.Vector3(Math.cos(p.yaw), 0, -Math.sin(p.yaw));
+        return [hd.clone().addScaledVector(f, 1.25).addScaledVector(r, 0.35).add(new THREE.Vector3(0, 0.05, 0)), hd.clone().add(new THREE.Vector3(0, -0.12, 0))]; };
+      const [cp, cl] = shot(); g.cam.prevMode = g.cam.mode; g.cam.setCine(cp, cl); this._cine = 2.0;
+    }
     g.hud?.spellsChanged?.();
   }
   end() {
@@ -114,7 +120,10 @@ export class AvatarState {
   _hide() { this.player?.char?.setTattooGlow?.(0); for (const r of [...Object.values(this.lines), ...Object.values(this.glows), ...Object.values(this.arrows)]) r.visible = false; for (const e of [...this.eyes, ...this.flares]) e.visible = false; for (const o of this.orbs) o.m.visible = false; this.faceLight.intensity = 0; this.bodyLight.intensity = 0; }
   update(dt) {
     const g = this.game, p = this.player; if (!p) return;
+    const rdt = dt / (g.timeScale || 1);   // real time, unaffected by the slow motion
+    if (this._slow > 0) { this._slow -= rdt; if (this._slow <= 0 && g.timeScale === 0.4) g.timeScale = 1; }
     this.t += dt; this.intro = Math.max(0, this.intro - dt);
+    if (this._cine > 0) { this._cine -= rdt; const ch = p.char, hd = ch.bones.head.getWorldPosition(new THREE.Vector3()); if (g.cam.cine) g.cam.cine.look.copy(hd).add(_v.set(0, -0.1, 0)); if (this._cine <= 0 && g.cam.mode === 'cine' && !g.dialogue?.active) g.cam.endCine(); }
     if (this.active) { this.charge = Math.max(0, this.charge - dt * 100 / DUR); if (this.charge <= 0) this.end(); }
     else this.charge = Math.min(100, this.charge + dt * 100 / RECHARGE);
     this.k = damp(this.k, this.active ? 1 : 0, this.active ? 2.2 : 1.5, dt);
