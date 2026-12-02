@@ -2,13 +2,13 @@
 // with quest marker, minimap, quest tracker, interaction prompt, toasts, banners, subtitles, combo / damage popups)
 // and the pause menu (world map, quests & journal, skill tree with equip slots, inventory, companions, settings, saves).
 import * as THREE from 'three';
-import { ELEMENTS, ORDER, ABILITIES, XP_CURVE, COMBOS, MAX_LEVEL } from '../elements/defs.js';
+import { ELEMENTS, ORDER, ABILITIES, XP_CURVE, COMBOS, MAX_LEVEL, MODES, ROLES, TRIALS } from '../elements/defs.js';
 import { ITEMS } from '../game/quests.js';
 import { PLACES, WORLD_HALF } from '../world/layout.js';
 
 const $ = (s) => document.querySelector(s);
-const ICON = { projectile: '➶', shield: '◍', wall: '▥', heal: '✚', toggle: '❄', cone: '◥', dash: '»', aoe: '◎', bolt: 'ϟ', pillar: '▲', storm: '🌀', passive: '✧' };
-const KEYS = ['LMB', 'Q', 'F', 'R'];
+const ICON = { zone: '◌', grip: '✋', shards: '⟋', pull: '🧲', projectile: '➶', shield: '◍', wall: '▥', heal: '✚', toggle: '❄', cone: '◥', dash: '»', aoe: '◎', bolt: 'ϟ', pillar: '▲', storm: '🌀', passive: '✧' };
+const KEYS = ROLES.map((r) => r.key);
 
 export class HUD {
   constructor(game) {
@@ -50,26 +50,76 @@ export class HUD {
     strip.innerHTML = html; this.cw = W;
   }
   // ---------- hud elements ----------
-  elementChanged() { this._els(); this._hot(true); }
+  elementChanged() { this._els(); this._hot(true); this._modeChip(); }
+  modeChanged() { this._hot(true); this._modeChip(true); }
   _els() {
     const P = this.game.progress, el = $('#elements');
-    el.innerHTML = ORDER.filter((e) => P.el[e].learned).map((e, i) => `<div class="${P.active === e ? 'on' : ''}" style="--c:${ELEMENTS[e].color}" title="${ELEMENTS[e].he}">${ELEMENTS[e].glyph}<span class="n">${i + 1}</span></div>`).join('');
+    el.innerHTML = ORDER.filter((e) => P.el[e].learned).map((e, i) => `<div class="${P.active === e ? 'on' : ''}" style="--c:${ELEMENTS[e].color}" title="${ELEMENTS[e].he}">${ELEMENTS[e].glyph}<span class="n">${i + 1}</span><span class="m">${MODES[e][P.mode[e]].glyph}</span></div>`).join('');
+  }
+  _modeChip(flash) {
+    const P = this.game.progress, e = P.active, m = P.activeMode, M = MODES[e][m], el = $('#modeChip');
+    el.style.setProperty('--c', ELEMENTS[e].color);
+    el.innerHTML = `<span class="mg">${M.glyph}</span><span>${ELEMENTS[e].he} · ${m === 'combat' ? 'מצב לחימה' : 'מצב מיוחד: ' + M.he}</span><b>${this.game.input.isTouch ? '' : 'X'}</b>`;
+    el.classList.toggle('special', m === 'special');
+    if (flash) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); $('#hotbar').classList.remove('flip'); void $('#hotbar').offsetWidth; $('#hotbar').classList.add('flip'); }
+    this._els();
   }
   _hot(force) {
-    const P = this.game.progress, pl = this.game.player, key = P.active + P.slots[P.active].join() + Object.keys(P.known).length;
+    const P = this.game.progress, pl = this.game.player, key = P.active + P.activeMode + P.loadout().join() + Object.keys(P.known).length + (pl.flying ? 'f' : '') + (pl.grip ? 'g' : '') + (pl.shards?.length || 0);
     if (force || key !== this._hotKey) {
       this._hotKey = key;
-      $('#hotbar').innerHTML = [0, 1, 2, 3].map((i) => {
+      const mk = P.active + P.activeMode; if (mk !== this._modeKey) { this._modeKey = mk; this._modeChip(!force); }
+      $('#hotbar').innerHTML = ROLES.map((R, i) => {
         const id = P.slotAbility(i), A = id && ABILITIES[id];
-        return `<div class="slot ${A ? 'c-' + A.el : 'empty'}" data-i="${i}"><span class="k">${this.game.input.isTouch ? '' : KEYS[i]}</span><span class="ic">${A ? ICON[A.kind] || '✦' : ''}</span><span class="nm">${A ? A.he : '—'}</span><div class="cd" style="transform:scaleY(0)"></div><span class="cdt"></span></div>`;
+        let nm = A ? A.he : '—';
+        if (id === 'flight' && pl.flying) nm = 'נחיתה'; if (id === 'bloodbend' && pl.grip) nm = 'שחרור'; if (id === 'metal_shards' && pl.shards?.length) nm = `שגר (${pl.shards.length})`;
+        return `<div class="slot ${A ? 'c-' + A.el : 'empty'} r-${R.id}" data-i="${i}"><span class="k">${this.game.input.isTouch ? '' : R.key}</span><span class="role">${R.he}</span><span class="ic">${A ? ICON[A.kind] || '✦' : ''}</span><span class="nm">${nm}</span><div class="cd" style="transform:scaleY(0)"></div><span class="cdt"></span></div>`;
       }).join('');
       this.slotEls = [...document.querySelectorAll('#hotbar .slot')];
     }
     this.slotEls.forEach((s, i) => {
       const id = P.slotAbility(i); if (!id) return; const A = ABILITIES[id], cd = pl.cds[id] || 0;
-      s.querySelector('.cd').style.transform = `scaleY(${cd > 0 ? cd / A.cd : 0})`; s.querySelector('.cdt').textContent = cd > 0.5 ? Math.ceil(cd) : '';
+      s.querySelector('.cd').style.transform = `scaleY(${cd > 0 ? Math.min(1, cd / A.cd) : 0})`; s.querySelector('.cdt').textContent = cd > 0.5 ? Math.ceil(cd) : '';
       s.classList.toggle('low', pl.energy < P.cost(id));
     });
+  }
+  // energy gauge for the special modes (how much healing / flight / storm power is left)
+  _meter() {
+    const P = this.game.progress, pl = this.game.player, el = $('#modeMeter'), m = P.activeMode;
+    const show = m === 'special' || pl.flying || pl.grip;
+    el.style.display = show ? 'flex' : 'none'; if (!show) return;
+    const k = pl.energy / pl.maxEnergy, c = pl.grip ? '#ff3a50' : ELEMENTS[P.active].color;
+    const label = pl.grip ? 'אחיזה' : pl.flying ? 'תעופה' : MODES[P.active].special.he;
+    el.querySelector('.ring').style.background = `conic-gradient(${c} ${k * 360}deg, rgba(255,255,255,0.08) 0)`;
+    el.querySelector('.mv').textContent = Math.round(k * 100);
+    el.querySelector('.ml').textContent = label;
+  }
+  // ---------- ability wheel: every element x mode, pick with the mouse direction (or tap) ----------
+  openWheel() {
+    const P = this.game.progress, W = $('#wheel'); if (this.wheelOpen) return; this.wheelOpen = true; this.wheelSel = null; this.wv = { x: 0, y: 0 };
+    const opts = []; for (const e of ORDER) for (const m of ['combat', 'special']) opts.push({ e, m, ok: P.el[e].learned });
+    this.wheelOpts = opts;
+    W.querySelector('.ws').innerHTML = opts.map((o, i) => {
+      const a = (i / opts.length) * Math.PI * 2 - Math.PI / 2 + Math.PI / opts.length, R = 150, M = MODES[o.e][o.m], ids = P.loadout(o.e, o.m).filter((id) => P.has(id));
+      return `<button class="wseg ${o.ok ? '' : 'locked'} ${o.e === P.active && o.m === P.mode[o.e] ? 'cur' : ''}" data-i="${i}" style="--c:${ELEMENTS[o.e].color};left:calc(50% + ${Math.cos(a) * R}px);top:calc(50% + ${Math.sin(a) * R}px)">
+        <span class="wg">${ELEMENTS[o.e].glyph}${M.glyph}</span><span class="wn">${ELEMENTS[o.e].he}</span><span class="wm">${o.m === 'combat' ? 'לחימה' : M.he}</span>${o.ok ? '' : '<span class="wl">🔒</span>'}</button>`;
+    }).join('');
+    W.querySelectorAll('.wseg').forEach((b) => { b.onpointerenter = () => this._wheelHover(+b.dataset.i); b.onclick = (ev) => { ev.stopPropagation(); this._wheelHover(+b.dataset.i); this.closeWheel(true); }; });
+    W.classList.add('show'); this.game.timeScale = 0.15; this.game.audio.play('uiOpen');
+    this._wheelHover(opts.findIndex((o) => o.e === P.active && o.m === P.mode[o.e]));
+  }
+  _wheelHover(i) {
+    if (i < 0) return; this.wheelSel = i; const o = this.wheelOpts[i], P = this.game.progress;
+    document.querySelectorAll('#wheel .wseg').forEach((b, k) => b.classList.toggle('sel', k === i));
+    const C = $('#wheel .wc');
+    if (!o.ok) { C.innerHTML = `<b>${ELEMENTS[o.e].he}</b><br><span>היסוד עוד לא התעורר</span>`; return; }
+    C.innerHTML = `<b style="color:${ELEMENTS[o.e].color}">${ELEMENTS[o.e].he} · ${o.m === 'combat' ? 'לחימה' : MODES[o.e][o.m].he}</b>` + ROLES.map((R, k) => { const id = P.loadout(o.e, o.m)[k]; return `<div><i>${R.key}</i> ${id && P.has(id) ? ABILITIES[id].he : '—'}</div>`; }).join('');
+  }
+  wheelMove(dx, dy) { if (!this.wheelOpen) return; this.wv.x += dx; this.wv.y += dy; const L = Math.hypot(this.wv.x, this.wv.y); if (L > 40) { const a = Math.atan2(this.wv.y, this.wv.x) + Math.PI / 2; const n = this.wheelOpts.length; this._wheelHover(Math.floor((((a / (Math.PI * 2)) * n) % n + n) % n)); if (L > 120) { this.wv.x *= 120 / L; this.wv.y *= 120 / L; } } }
+  closeWheel(apply) {
+    if (!this.wheelOpen) return; this.wheelOpen = false; $('#wheel').classList.remove('show'); this.game.timeScale = 1;
+    const o = this.wheelOpts[this.wheelSel], P = this.game.progress, pl = this.game.player;
+    if (apply && o?.ok) { const changedEl = P.active !== o.e; P.setActive(o.e); P.setMode(o.m, o.e); this.elementChanged(); this.modeChanged(); pl.stanceT = 2; this.game.magic.modeFlourish(pl, o.e, o.m); if (changedEl || true) this.game.audio.play('ui'); }
   }
   update(dt) {
     this.t += dt; const g = this.game, pl = g.player;
@@ -78,7 +128,7 @@ export class HUD {
     $('.vbar.sta i').style.width = pl.stamina + '%';
     $('.vrow.st').style.opacity = pl.stamina < 99 ? 1 : 0;
     if (!this._elsDone) { this._els(); this._elsDone = true; }
-    this._hot();
+    this._hot(); this._meter();
     // crosshair
     const ch = $('#crosshair'); ch.classList.toggle('aim', pl.aiming); ch.style.display = g.cam.mode === 'fp' || pl.aiming || pl.combatT < 3 ? 'block' : 'none';
     // clock
@@ -164,23 +214,33 @@ export class HUD {
     B.querySelectorAll('.qcard button').forEach((b) => b.onclick = () => { Q.tracked = b.closest('.qcard').dataset.id; this.questUpdate(); this.tab('quests'); });
   }
   _tab_skills(B) {
-    const P = this.game.progress;
-    const col = (e) => {
-      const E = P.el[e], C = ELEMENTS[e];
-      const abs = Object.entries(ABILITIES).filter(([, A]) => A.el === e).map(([id, A]) => {
-        const r = P.rank(id), can = P.canLearn(id), up = P.canRankUp(id), slot = P.slots[e].indexOf(id);
-        const eq = r && A.kind !== 'passive' ? `<div class="eq">${[0, 1, 2, 3].map((s) => `<button data-eq="${e}|${s}|${id}" class="${slot === s ? 'on' : ''}">${KEYS[s]}</button>`).join('')}</div>` : '';
-        return `<div class="ab ${r ? 'known' : ''} ${!r && E.lvl < A.lvl ? 'na' : ''}"><div class="t"><span>${ICON[A.kind] || '✦'} ${A.he}</span><span class="r">${r ? '★'.repeat(r) : 'רמה ' + A.lvl}</span></div><div class="d">${A.desc}${A.cost ? ` · ${Math.round(P.cost(id))} אנרגיה` : ''}${A.cd ? ` · ${A.cd}ש׳` : ''}</div>${can ? `<button data-l="${id}">למד (נקודה 1)</button>` : up ? `<button data-l="${id}">שדרג לדרגה ${r + 1}</button>` : ''}${eq}</div>`;
-      }).join('');
-      const need = XP_CURVE(E.lvl);
-      return `<div class="skillcol ${E.learned ? '' : 'locked'}" style="--c:${C.color}"><h3><span>${C.glyph} ${C.he}</span><span>${E.learned ? 'רמה ' + E.lvl : '🔒'}</span></h3>
-        ${E.learned ? `<div class="xpbar"><i style="width:${E.lvl >= MAX_LEVEL ? 100 : E.xp / need * 100}%"></i></div><div class="hint" style="font-size:12px;margin-bottom:6px">${E.lvl >= MAX_LEVEL ? 'רמה מקסימלית' : `${Math.floor(E.xp)}/${need} ניסיון`} · נקודות: <b style="color:var(--gold)">${E.points}</b></div>` : `<div class="hint" style="font-size:12px;margin-bottom:6px">${C.style}<br>יתעורר במהלך הסיפור.</div>`}
-        ${abs}</div>`;
+    const P = this.game.progress, sel = this.skillEl && P.el[this.skillEl] ? this.skillEl : P.active, E = P.el[sel], C = ELEMENTS[sel];
+    const card = (id, A, mode) => {
+      const r = P.rank(id), can = P.canLearn(id), up = P.canRankUp(id), slot = P.loadout(sel, mode).indexOf(id), locked = A.rare && !P.rareUnlocked(id);
+      const eq = r && A.kind !== 'passive' ? `<div class="eq">${ROLES.map((R, k) => `<button title="${R.he}" data-eq="${sel}|${mode}|${k}|${id}" class="${slot === k ? 'on' : ''}">${R.key}</button>`).join('')}</div>` : '';
+      return `<div class="ab ${r ? 'known' : ''} ${!r && (E.lvl < A.lvl || locked) ? 'na' : ''} ${A.rare ? 'rare' : ''}"><div class="t"><span>${ICON[A.kind] || '✦'} ${A.he} <small>${A.en}</small></span><span class="r">${r ? '★'.repeat(r) + '☆'.repeat(3 - r) : locked ? '🔒 נדירה' : 'רמה ' + A.lvl}</span></div>
+        <div class="d">${A.desc}</div><div class="st">${A.cost ? `✦ ${Math.round(P.cost(id))} אנרגיה` : ''}${A.cd ? ` · ⏱ ${A.cd}ש׳` : ''}${A.dmg ? ` · עוצמה ${Math.round(A.dmg * P.power(id))}` : ''}${A.heal ? ` · ריפוי ${Math.round(A.heal * P.power(id))}` : ''}${r && r < 3 ? ` · דרגה ${r + 1}: +25% עוצמה, ‎-12% אנרגיה, אפקט גדול יותר` : ''}</div>
+        ${can ? `<button data-l="${id}">למד/י (נקודה 1)</button>` : up ? `<button data-l="${id}">שדרג/י לדרגה ${r + 1}</button>` : ''}${eq}</div>`;
     };
-    const combos = Object.entries(COMBOS).map(([id, C]) => `<div class="ab ${P.comboUnlocked(id) ? 'known' : 'na'}" style="--c:var(--gold)"><div class="t"><span>${ELEMENTS[C.a].glyph}+${ELEMENTS[C.b].glyph} ${C.he}</span><span class="r">${P.comboUnlocked(id) ? (P.combosUsed[id] ? `×${P.combosUsed[id]}` : 'פתוח') : '🔒'}</span></div><div class="d">${C.desc}${P.comboUnlocked(id) ? '' : ` (דורש ${ELEMENTS[C.a].he} ו${ELEMENTS[C.b].he} ברמה 2)`}</div></div>`).join('');
-    B.innerHTML = `<div class="skillcols">${ORDER.map(col).join('')}</div><div class="combos"><h3>שילובי יסודות</h3>${combos}</div>`;
+    const col = (mode) => {
+      const M = MODES[sel][mode], ids = Object.entries(ABILITIES).filter(([, A]) => A.el === sel && (A.mode === mode || (A.both && mode === 'special')) && A.kind !== 'passive');
+      const T = TRIALS[sel + '.' + mode], tr = P.trials[sel + '.' + mode];
+      const lo = P.loadout(sel, mode);
+      return `<div class="skillcol" style="--c:${C.color}"><h3><span>${M.glyph} ${mode === 'combat' ? 'מצב לחימה' : 'מצב מיוחד — ' + M.he}</span>${P.mode[sel] === mode && P.active === sel ? '<span class="r">פעיל</span>' : ''}</h3>
+        <div class="loadout">${ROLES.map((R, k) => `<div><i>${R.key}</i><span>${R.he}</span><b>${lo[k] && P.has(lo[k]) ? ABILITIES[lo[k]].he : '—'}</b></div>`).join('')}</div>
+        ${T ? `<div class="trial ${tr?.done ? 'done' : ''}">🎯 אימון: ${T.he} — ${tr?.done ? 'הושלם ✔' : `${tr?.n || 0}/${T.goal}`}</div>` : ''}
+        ${ids.map(([id, A]) => card(id, A, mode)).join('')}</div>`;
+    };
+    const tabs = ORDER.map((e) => `<button class="${e === sel ? 'on' : ''}" data-el="${e}" style="--c:${ELEMENTS[e].color}">${ELEMENTS[e].glyph} ${ELEMENTS[e].he} ${P.el[e].learned ? '· ' + P.el[e].lvl : '🔒'}</button>`).join('');
+    const need = XP_CURVE(E.lvl);
+    const combos = Object.entries(COMBOS).map(([id, C2]) => `<div class="ab ${P.comboUnlocked(id) ? 'known' : 'na'}" style="--c:var(--gold)"><div class="t"><span>${ELEMENTS[C2.a].glyph}+${ELEMENTS[C2.b].glyph} ${C2.he}</span><span class="r">${P.comboUnlocked(id) ? (P.combosUsed[id] ? `×${P.combosUsed[id]}` : 'פתוח') : '🔒'}</span></div><div class="d">${C2.desc}</div></div>`).join('');
+    B.innerHTML = `<div class="eltabs">${tabs}</div>
+      ${E.learned ? `<div class="elhead" style="--c:${C.color}"><b>${C.glyph} ${C.he} · רמה ${E.lvl}</b><div class="xpbar"><i style="width:${E.lvl >= MAX_LEVEL ? 100 : E.xp / need * 100}%"></i></div><span class="hint">${E.lvl >= MAX_LEVEL ? 'רמה מקסימלית' : `${Math.floor(E.xp)}/${need} ניסיון`} · נקודות מיומנות: <b style="color:var(--gold)">${E.points}</b> · כפתורי ה־LMB/Q/F/C/R ליד כל יכולת קובעים איפה היא תופיע</span></div>
+      <div class="skillcols two">${col('combat')}${col('special')}</div>` : `<p class="hint">${C.style}<br>היסוד הזה יתעורר במהלך הסיפור.</p>`}
+      <div class="combos"><h3>שילובי יסודות</h3>${combos}</div>`;
+    B.querySelectorAll('[data-el]').forEach((b) => b.onclick = () => { this.skillEl = b.dataset.el; this.tab('skills'); });
     B.querySelectorAll('[data-l]').forEach((b) => b.onclick = () => { P.learn(b.dataset.l); this.tab('skills'); this._hot(true); });
-    B.querySelectorAll('[data-eq]').forEach((b) => b.onclick = () => { const [e, s, id] = b.dataset.eq.split('|'); P.equip(e, +s, id); this.tab('skills'); this._hot(true); });
+    B.querySelectorAll('[data-eq]').forEach((b) => b.onclick = () => { const [e, m, k, id] = b.dataset.eq.split('|'); P.equip(e, m, +k, id); this.tab('skills'); this._hot(true); });
   }
   _tab_inv(B) {
     const I = this.game.inv, st = this.game.state;

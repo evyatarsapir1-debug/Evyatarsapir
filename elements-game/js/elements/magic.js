@@ -40,6 +40,9 @@ export class Magic {
       lava: new THREE.MeshStandardMaterial({ color: 0x2a1408, emissive: new THREE.Color(1, 0.35, 0.05), emissiveIntensity: 3, roughness: 0.8 }),
       bolt: new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 3.5, 6), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }),
       swirl: this._swirlMat(),
+      metal: new THREE.MeshStandardMaterial({ color: 0xb8bcc4, metalness: 1, roughness: 0.22, envMapIntensity: 1.4 }),
+      metalDark: new THREE.MeshStandardMaterial({ color: 0x5a5e66, metalness: 0.95, roughness: 0.35 }),
+      heal: new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 1.8, 2.2), transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }),
       crack: new THREE.MeshStandardMaterial({ map: game.textures.get('crack'), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, roughness: 1 }),
       scorch: new THREE.MeshBasicMaterial({ map: game.textures.get('scorch'), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }),
     };
@@ -47,6 +50,8 @@ export class Magic {
     this.blockGeo = new THREE.BoxGeometry(1, 1, 1);
     this.shardGeo = (() => { const g = new THREE.OctahedronGeometry(0.5, 0); g.scale(0.55, 2.2, 0.5); g.translate(0, 0.9, 0); return g; })();
     this.sphere = new THREE.SphereGeometry(1, 32, 24);
+    this.bladeGeo = (() => { const g = new THREE.OctahedronGeometry(0.5, 0); g.scale(0.14, 0.05, 1.1); return g; })();
+    this.plateGeo = new THREE.BoxGeometry(0.5, 0.75, 0.05);
   }
   _swirlMat(color = new THREE.Color(1, 1, 1), opacity = 0.5) {
     return new THREE.ShaderMaterial({
@@ -73,6 +78,9 @@ export class Magic {
   cast(caster, id) {
     const A = ABILITIES[id]; if (!A) return false;
     caster.cds ||= {};
+    // second press of a held ability releases it (no cost)
+    if (id === 'bloodbend' && caster.grip) { this.releaseGrip(caster); return true; }
+    if (id === 'flight' && caster.flying) { caster.land?.(true); if (caster.flying) caster.land?.(false); this.audio.play('glide', caster.pos); return true; }
     if ((caster.cds[id] || 0) > 0) return false;
     if (A.kind === 'passive') return false;
     if (caster.energy !== undefined && caster.energy < A.cost) { if (caster.isPlayer) { this.game.hud?.flash('energy'); this.audio.play('nope'); } return false; }
@@ -81,6 +89,7 @@ export class Magic {
     const aim = caster.aim();
     if (caster.char) { caster.char.pose = { kind: A.pose, k: 0, dur: A.dur || 0.5, aim: aim.dir.clone().setY(clamp(aim.dir.y, -0.3, 0.4)).normalize() }; }
     if (caster.isPlayer) { caster.faceAim?.(aim.dir); this.game.progress?.useAbility(A.el); }
+    caster.fxK = 0.8 + 0.2 * (caster.isPlayer ? this.game.progress.rank(id) || 1 : 1);   // higher ranks: bigger, brighter effects
     const fn = this['_' + id]; if (fn) fn.call(this, caster, A, aim);
     return true;
   }
@@ -244,25 +253,26 @@ export class Magic {
     const self = this, g = this.game, f = _v.copy(aim.dir).setY(0).normalize(), yaw = Math.atan2(f.x, f.z);
     const center = c.pos.clone().addScaledVector(f, 3.2), base = this.ground(center.x, center.z);
     const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)), parts = [], W = 5;
-    const n = kind === 'ice' ? 9 : 7;
+    const n = kind === 'ice' ? 9 : kind === 'metal' ? 6 : 7;
     for (let i = 0; i < n; i++) {
       const s = (i / (n - 1) - 0.5) * W, px = center.x + right.x * s, pz = center.z + right.z * s, py = this.ground(px, pz);
       let m;
       if (kind === 'ice') { m = new THREE.Mesh(this.shardGeo, this.mat.ice); m.scale.set(rand(1, 1.6), rand(0.8, 1.3), rand(1, 1.5)); m.rotation.set(rand(-0.25, 0.25), rand(0, 6.28), rand(-0.25, 0.25)); }
+      else if (kind === 'metal') { m = new THREE.Mesh(this.blockGeo, i % 2 ? this.mat.metal : this.mat.metalDark); m.scale.set(W / (n - 1) + 0.05, 3.2, 0.22); m.rotation.set(0, yaw, 0); for (const ry of [-1.2, 0, 1.2]) for (const rx of [-0.3, 0.3]) { const rv = new THREE.Mesh(this.sphere, this.mat.metalDark); rv.scale.set(0.04 / m.scale.x * 10, 0.04 / 3.2 * 10, 0.4); rv.position.set(rx / m.scale.x * 1, ry / 3.2, 0.5); rv.scale.set(0.05 / m.scale.x, 0.05 / 3.2, 0.3); m.add(rv); } }
       else { m = new THREE.Mesh(this.rockGeos[i % 4], this.rockMat); m.scale.set(rand(0.9, 1.2), rand(1.3, 1.7), rand(0.7, 0.9)); m.rotation.set(rand(-0.1, 0.1), yaw + rand(-0.3, 0.3), rand(-0.1, 0.1)); }
       m.castShadow = true; m.receiveShadow = true; m.position.set(px, py - 3, pz); g.scene.add(m);
-      parts.push({ m, y0: py - 3, y1: py + (kind === 'ice' ? -0.2 : 0.6), delay: Math.abs(s) / W * 0.25 + i * 0.02, s0: m.scale.clone() });
+      parts.push({ m, y0: py - 3.5, y1: py + (kind === 'ice' ? -0.2 : kind === 'metal' ? 1.55 : 0.6), delay: Math.abs(s) / W * 0.25 + i * 0.02, s0: m.scale.clone() });
       this.decal(this.mat.crack, new THREE.Vector3(px, py, pz), 2.2, 14);
     }
     const col = g.collision.addDynamic({ type: 'b', x: center.x, z: center.z, hx: W / 2 + 0.2, hz: 0.55, yaw, y0: base - 1, y1: base - 1, tag: kind + 'Wall', owner: c, fresh: true });
-    this.dust(center, 1.4, kind === 'ice' ? 0xe0f0ff : 0x8a7a62);
+    this.dust(center, 1.4, kind === 'ice' ? 0xe0f0ff : 0x8a7a62); if (kind === 'metal') this.P.emit({ pos: center.clone().setY(base + 0.3), count: 40, spread: 2.2, velSpread: 4, vel: new THREE.Vector3(0, 4, 0), life: [0.3, 0.8], size: [0.07, 0.02], color: 0xffe0a0, intensity: 4, alpha: [1, 0], sprite: 'spark', add: true, gravity: 9, bounce: true });
     this.audio.play(kind === 'ice' ? 'ice' : 'earthRise', center); this.shake(kind === 'ice' ? 0.15 : 0.35, center);
-    const z = { el: kind === 'ice' ? 'water' : 'earth', kind: 'wall', pos: center.clone().setY(base + 1.2), radius: 2.6, owner: c, tags: { ice: kind === 'ice', stone: kind !== 'ice' } }; this.zones.push(z);
+    const z = { el: kind === 'ice' ? 'water' : 'earth', kind: 'wall', pos: center.clone().setY(base + 1.2), radius: 2.6, owner: c, tags: { ice: kind === 'ice', stone: kind === 'stone', metal: kind === 'metal' } }; this.zones.push(z);
     let t = 0; const life = kind === 'ice' ? 12 : 16;
     this.add({ update(dt) {
       t += dt;
       for (const p of parts) { const k = clamp((t - p.delay) / 0.35, 0, 1), e = 1 - Math.pow(1 - k, 3); const sink = t > life ? clamp((t - life) / 1.2, 0, 1) : 0; p.m.position.y = lerp(p.y0, p.y1, e) - sink * 3; if (kind === 'ice' && sink > 0) p.m.scale.copy(p.s0).multiplyScalar(1 - sink * 0.6); }
-      col.y1 = base + clamp(t / 0.45, 0, 1) * 2.4 - (t > life ? clamp((t - life) / 1.2, 0, 1) * 3.4 : 0); if (t > 0.6) col.fresh = false;
+      col.y1 = base + clamp(t / 0.45, 0, 1) * (kind === 'metal' ? 3.15 : 2.4) - (t > life ? clamp((t - life) / 1.2, 0, 1) * 3.4 : 0); if (t > 0.6) col.fresh = false;
       if (t > life && kind === 'ice' && Math.random() < 0.6) self.P.emit({ pos: z.pos, count: 2, spread: 2, life: [0.4, 0.8], size: [0.06, 0.03], color: 0xdff2ff, alpha: [0.8, 0], sprite: 'drop', gravity: 9, exact: true });
       if (t > life + 1.3) { for (const p of parts) g.scene.remove(p.m); g.collision.removeDynamic(col); self.unzone(z); return false; }
       return true;
@@ -323,7 +333,7 @@ export class Magic {
         el: 'fire', from, dir, speed: 26, dmg: A.dmg * c.power, radius: 0.35, mesh: core, target: aim.target, homing: 3, lightColor: 0xff8030, lightI: 10, tags: { fire: true, fireball: true },
         animate: (m) => m.scale.setScalar(0.18 + Math.random() * 0.05),
         trail: (pos, vel, dt, p) => self.fireTrail(pos, vel, p.tags.big ? 2 : 1),
-        onHit: (where, t, p) => { const k = p.tags.big ? 1.8 : 1; self.explosion(where, k); self.hitSphere(where, 2.6 * k, A.dmg * c.power * k, 'fire', c, 5, { falloff: true }); },
+        onHit: (where, t, p) => { const k = (p.tags.big ? 1.8 : 1) * (c.fxK || 1); self.explosion(where, k); self.hitSphere(where, 2.6 * k, A.dmg * c.power * k, 'fire', c, 5, { falloff: true }); },
       });
     });
   }
@@ -335,6 +345,8 @@ export class Magic {
     this.add({ update(dt) {
       t += dt; const p = c.pos.clone().add(_v.set(0, 1, 0));
       if (el === 'fire') { self.fireTrail(p, f.clone().multiplyScalar(-4), 2); self.hitSphere(p, 1.5, 12 * c.power, 'fire', c, 3, { exclude: hitSet }); }
+      else if (el === 'water') { self.P.emit({ pos: c.pos.clone().add(_v.set(0, 0.25, 0)), count: 10, spread: 0.35, vel: f.clone().multiplyScalar(-2).setY(2.5), velSpread: 1.5, life: [0.4, 0.8], size: [0.1, 0.04], color: 0xdff2ff, alpha: [0.9, 0], sprite: 'drop', gravity: 9, bounce: true, exact: true }); self.P.emit({ pos: c.pos, count: 2, spread: 0.4, life: [0.6, 1.1], size: [0.6, 1.5], color: 0xeaf6ff, alpha: [0.35, 0], sprite: 'smoke', drag: 2, exact: true }); }
+      else if (el === 'earth') { if (Math.random() < 0.5) self.P.emit({ pos: c.pos.clone(), count: 2, spread: 0.3, vel: new THREE.Vector3(0, 3, 0), velSpread: 1.5, life: [0.5, 0.9], size: [0.1, 0.07], color: 0x6a5a48, alpha: [1, 0.8], sprite: 'chip', gravity: 12, bounce: true, exact: true }); self.dust(c.pos, 0.25); }
       else { self.P.emit({ pos: p, count: 6, spread: 0.5, vel: f.clone().multiplyScalar(-3), life: [0.3, 0.6], size: [0.08, 0.6], color: 0xffffff, alpha: [0.6, 0], sprite: 'streak', drag: 3, exact: true }); self.P.emit({ pos: c.pos, count: 2, spread: 0.6, life: [0.5, 1], size: [0.6, 1.6], color: 0xd8d0c0, alpha: [0.3, 0], sprite: 'dust', drag: 2, exact: true }); }
       return t < 0.3;
     } });
@@ -363,19 +375,23 @@ export class Magic {
   }
   _aura(c, A, el) {
     const self = this; let t = 0, tick = 0;
-    c.shield = { el, k: el === 'earth' ? 0.65 : el === 'air' ? 0.5 : 0.45, until: A.time };
+    c.shield = { el, k: el === 'metal' ? 0.75 : el === 'earth' ? 0.65 : el === 'air' ? 0.5 : 0.45, until: A.time };
     const l = el === 'fire' ? this.light(0xff7020, 6, c.pos, 10) : null;
-    const rocks = el === 'earth' ? Array.from({ length: 10 }, (_, i) => { const m = new THREE.Mesh(this.rockGeos[i % 4], this.rockMat); m.scale.setScalar(rand(0.12, 0.22)); m.castShadow = true; this.game.scene.add(m); this.dust(c.pos, 0.3); return m; }) : null;
+    const rocks = el === 'earth' || el === 'metal' ? Array.from({ length: el === 'metal' ? 8 : 10 }, (_, i) => { const m = el === 'metal' ? new THREE.Mesh(this.plateGeo, i % 2 ? this.mat.metal : this.mat.metalDark) : new THREE.Mesh(this.rockGeos[i % 4], this.rockMat); if (el !== 'metal') m.scale.setScalar(rand(0.12, 0.22)); m.castShadow = true; this.game.scene.add(m); if (el !== 'metal') this.dust(c.pos, 0.3); return m; }) : null;
     const swirl = el === 'air' ? new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.4, 2.2, 32, 1, true), this._swirlMat(new THREE.Color(0.95, 0.97, 1), 0.45)) : null;
     if (swirl) { swirl.material.uniforms.uSpeed.value = 5; this.game.scene.add(swirl); }
-    this.audio.play(el === 'fire' ? 'fireCast' : el === 'earth' ? 'earthRise' : 'airBlast', c.pos);
-    const z = { el, kind: 'shield', pos: new THREE.Vector3(), radius: 1.5, owner: c, tags: { [el]: true } }; this.zones.push(z);
+    this.audio.play(el === 'fire' ? 'fireCast' : el === 'earth' ? 'earthRise' : el === 'metal' ? 'ice' : 'airBlast', c.pos);
+    const z = { el: el === 'metal' ? 'earth' : el, kind: 'shield', pos: new THREE.Vector3(), radius: 1.5, owner: c, tags: { [el]: true } }; this.zones.push(z);
     this.add({ update(dt) {
       t += dt; tick -= dt; const p = z.pos.copy(c.pos).add(_v.set(0, 1, 0));
       if (el === 'fire') {
         self.P.emit({ pos: c.pos.clone().add(_v.set(0, 0.2, 0)), count: 4, radius: 0.8, spread: 0.2, vel: new THREE.Vector3(0, 2, 0), life: [0.3, 0.7], size: [0.5, 0.1], color: FIRE.core, color1: FIRE.red, intensity: 2.5, alpha: [0.9, 0], sprite: 'flame', add: true, swirl: 5, swirlC: c.pos, gravity: -2, exact: true });
         if (l) { l.position.copy(p); l.intensity = 6 + Math.random() * 2; }
         if (tick <= 0) { tick = 0.5; self.hitSphere(p, 2.6, 8 * c.power, 'fire', c, 2); }
+      } else if (el === 'metal') {
+        // plates circle the body edge-on like a turning shield wall, glinting
+        rocks.forEach((m, i) => { const a = t * 1.2 + (i / rocks.length) * Math.PI * 2; m.position.set(c.pos.x + Math.cos(a) * 0.95, c.pos.y + 0.9 + (i % 2) * 0.55, c.pos.z + Math.sin(a) * 0.95); m.rotation.set(0, -a + Math.PI / 2, 0); });
+        if (Math.random() < 0.15) self.P.emit({ pos: rocks[(Math.random() * rocks.length) | 0].position, count: 2, spread: 0.1, velSpread: 1.5, life: [0.2, 0.4], size: [0.06, 0.02], color: 0xdde8ff, intensity: 3, alpha: [1, 0], sprite: 'spark', add: true, exact: true });
       } else if (el === 'earth') {
         rocks.forEach((m, i) => { const a = t * 1.6 + (i / rocks.length) * Math.PI * 2; m.position.set(c.pos.x + Math.cos(a) * 1.0, c.pos.y + 0.5 + (i % 3) * 0.55 + Math.sin(t * 2 + i) * 0.1, c.pos.z + Math.sin(a) * 1.0); m.rotation.set(t + i, t * 1.3, 0); });
       } else if (el === 'air') {
@@ -386,7 +402,7 @@ export class Magic {
         self.game.enemyProjectilesNear?.(p, 2, true);
       }
       if (c.shield && t > A.time) c.shield = null;
-      if (t > A.time) { self.freeLight(l); rocks?.forEach((m) => { self.game.scene.remove(m); }); if (rocks) self.debris(c.pos.clone().add(_v.set(0, 1, 0)), 1); if (swirl) self.game.scene.remove(swirl); self.unzone(z); return false; }
+      if (t > A.time) { self.freeLight(l); rocks?.forEach((m) => { self.game.scene.remove(m); }); if (rocks && el !== 'metal') self.debris(c.pos.clone().add(_v.set(0, 1, 0)), 1); if (el === 'metal') self.audio.play('ice', c.pos); if (swirl) self.game.scene.remove(swirl); self.unzone(z); return false; }
       return true;
     } });
   }
@@ -414,20 +430,6 @@ export class Magic {
     } });
   }
   _flame_ring(c, A) { this.later(0.35, () => this._ring(c, A, 'fire')); }
-  _lightning(c, A, aim) {
-    const self = this; this.later(0.3, () => {
-      const from = this._from(c); let tgt = aim.target;
-      if (!tgt) { let best = 26; for (const t of this.targets(c.team)) { const tp = t.center || t.pos, d = tp.distanceTo(c.pos); const dot = _v.copy(tp).sub(c.pos).normalize().dot(aim.dir); if (d < best && dot > 0.6) { best = d; tgt = t; } } }
-      const end = tgt ? (tgt.center || tgt.pos).clone() : aim.point.clone();
-      const bolts = [this._boltMesh(from, end, 0.06)]; if (tgt) bolts.push(this._boltMesh(from, end, 0.03));
-      const l = this.light(0xaabfff, 60, end, 30);
-      this.audio.play('lightning', end); this.shake(0.4, end); this.game.flash = 0.25;
-      if (tgt) { tgt.hit?.(A.dmg * c.power, 'fire', _v.copy(end).sub(from).setY(0).normalize(), 5, c, { shock: true }); }
-      this.P.emit({ pos: end, count: 30, spread: 0.2, velSpread: 6, life: [0.2, 0.6], size: [0.1, 0.03], color: 0xc8d8ff, intensity: 5, alpha: [1, 0], sprite: 'spark', add: true, gravity: 6, bounce: true });
-      let t = 0; this.add({ update(dt) { t += dt; for (const b of bolts) { b.material.opacity = Math.random() < 0.3 ? 0.2 : 1 - t / 0.35; } if (l) l.intensity = 60 * (1 - t / 0.35) * (Math.random() * 0.5 + 0.5);
-        if (t > 0.35) { for (const b of bolts) { self.game.scene.remove(b); b.geometry.dispose(); } self.freeLight(l); return false; } return true; } });
-    });
-  }
   _boltMesh(a, b, w) {
     const pts = [], n = 14, d = b.clone().sub(a);
     for (let i = 0; i <= n; i++) { const p = a.clone().addScaledVector(d, i / n); if (i && i < n) p.add(new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(d.length() * 0.04)); pts.push(p); }
@@ -438,7 +440,7 @@ export class Magic {
   _rock_throw(c, A, aim) {
     const self = this, f = aim.dir.clone().setY(0).normalize(), start = c.pos.clone().addScaledVector(f, 1.6);
     start.y = this.ground(start.x, start.z);
-    const rock = new THREE.Mesh(this.rockGeos[(Math.random() * 4) | 0], this.rockMat); const s = 0.42; rock.scale.setScalar(s); rock.position.copy(start).setY(start.y - 0.6); rock.castShadow = true; this.game.scene.add(rock);
+    const rock = new THREE.Mesh(this.rockGeos[(Math.random() * 4) | 0], this.rockMat); const s = 0.42 * (c.fxK || 1); rock.scale.setScalar(s); rock.position.copy(start).setY(start.y - 0.6); rock.castShadow = true; this.game.scene.add(rock);
     this.decal(this.mat.crack, start, 1.8, 10); this.dust(start, 0.6); this.audio.play('earthRise', start, 0.6); this.shake(0.12, start);
     this.P.emit({ pos: start, count: 10, spread: 0.3, vel: new THREE.Vector3(0, 3, 0), velSpread: 1.5, life: [0.5, 1], size: [0.1, 0.07], color: 0x6a5a48, alpha: [1, 0.8], sprite: 'chip', gravity: 12, bounce: true });
     let t = 0; const hoverY = c.pos.y + 1.35;
@@ -547,6 +549,363 @@ export class Magic {
         return true;
       } });
     });
+  }
+  // ================= LIGHTNING (fire, special mode) =================
+  // a living bolt: jagged main channel + forks, re-shaped every few frames while it lasts, HDR white-blue (blooms)
+  bolt(a, b, { w = 0.05, forks = 3, life = 0.35, color = new THREE.Color(3, 3.6, 7), light = 70, dist = 32 } = {}) {
+    const self = this, g = this.game, grp = new THREE.Group(); g.scene.add(grp);
+    const mat = this.mat.bolt.clone(); mat.color.copy(color);
+    const build = () => {
+      for (const m of grp.children) m.geometry.dispose(); grp.clear();
+      const main = this._jag(a, b, 16, 0.07); grp.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(main), 48, w, 5), mat));
+      grp.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(main), 48, w * 3.2, 5), this._glowMat ||= new THREE.MeshBasicMaterial({ color: new THREE.Color(0.25, 0.35, 0.9), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false })));
+      for (let i = 0; i < forks; i++) { const from = main[2 + ((Math.random() * (main.length - 4)) | 0)], dir = b.clone().sub(a).normalize().add(new THREE.Vector3(rand(-1, 1), rand(-0.6, 0.6), rand(-1, 1))).normalize(), to = from.clone().addScaledVector(dir, a.distanceTo(b) * rand(0.15, 0.35)); grp.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(this._jag(from, to, 7, 0.1)), 16, w * 0.5, 4), mat)); }
+    };
+    build();
+    const l = this.light(0xb8c8ff, light, a.clone().lerp(b, 0.7), dist); if (l) l.decay = 1.5;
+    this.game.flash = Math.max(this.game.flash, 0.22);
+    let t = 0, re = 0;
+    this.add({ update(dt) {
+      t += dt; re -= dt; if (re < 0) { re = 0.045; build(); }
+      const fl = Math.random() < 0.25 ? 0.25 : 1; mat.opacity = fl * Math.max(0, 1 - t / life); if (l) l.intensity = light * fl * Math.max(0, 1 - t / life);
+      if (t > life) { for (const m of grp.children) m.geometry.dispose(); g.scene.remove(grp); self.freeLight(l); return false; }
+      return true;
+    } });
+    return grp;
+  }
+  _jag(a, b, n, amp) { const pts = [], d = b.clone().sub(a), L = d.length(); for (let i = 0; i <= n; i++) { const p = a.clone().addScaledVector(d, i / n); if (i && i < n) p.add(new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(L * amp * Math.sin((i / n) * Math.PI))); pts.push(p); } return pts; }
+  sparks(pos, n = 20, color = 0xc8d8ff) { this.P.emit({ pos, count: n, spread: 0.15, velSpread: 5, life: [0.15, 0.5], size: [0.09, 0.02], color, intensity: 5, alpha: [1, 0], sprite: 'spark', add: true, gravity: 6, bounce: true }); }
+  _handsCharge(c, dur, color = 0xa8c0ff) {   // electricity crawling over both hands while charging
+    const self = this; let t = 0;
+    this.add({ update(dt) { t += dt; for (const s of ['R', 'L']) { const h = self._from(c, s); if (Math.random() < 0.7) self.P.emit({ pos: h, count: 2, spread: 0.06, velSpread: 1.2, life: [0.06, 0.16], size: [0.12, 0.02], color, intensity: 5, alpha: [1, 0], sprite: 'spark', add: true, exact: true }); if (Math.random() < 0.18) self.bolt(h, h.clone().add(new THREE.Vector3(rand(-0.3, 0.3), rand(-0.3, 0.3), rand(-0.3, 0.3))), { w: 0.008, forks: 0, life: 0.06, light: 0 }); } return t < dur; } });
+    this.audio.play('dash', c.pos);
+  }
+  _lightning(c, A, aim) {
+    this._handsCharge(c, 0.28);
+    this.later(0.28, () => {
+      const from = this._from(c); let tgt = aim.target;
+      if (!tgt) { let best = 26; for (const t of this.targets(c.team)) { if (t.isMonolith) continue; const tp = t.center || t.pos, d = tp.distanceTo(c.pos), dot = _v.copy(tp).sub(c.pos).normalize().dot(aim.dir); if (d < best && dot > 0.55) { best = d; tgt = t; } } }
+      let a = from, hit = new Set(), chain = [];
+      if (!tgt) { const end = aim.point.clone(); this.bolt(a, end, { w: 0.045 }); this.sparks(end); this.audio.play('lightning', end); return; }
+      // jumps to up to two more enemies close to the one it struck
+      for (let k = 0; k < 3 && tgt; k++) {
+        chain.push(tgt); hit.add(tgt);
+        const end = (tgt.center || tgt.pos).clone(); this.bolt(a, end, { w: (k ? 0.03 : 0.05) * (c.fxK || 1), forks: (k ? 1 : 3) + Math.round(((c.fxK || 1) - 1) * 10), light: (k ? 35 : 70) * (c.fxK || 1) }); this.sparks(end, 25);
+        tgt.hit?.(A.dmg * c.power * (k ? 0.7 : 1), 'fire', _v.copy(end).sub(a).setY(0).normalize(), 3, c, { shock: true, lightning: true });
+        a = end; let next = null, bd = 9; for (const t of this.targets(c.team)) { if (hit.has(t) || t.isMonolith) continue; const d = (t.center || t.pos).distanceTo(end); if (d < bd) { bd = d; next = t; } } tgt = next;
+      }
+      this.audio.play('lightning', a); this.shake(0.3, a);
+      if (c.isPlayer) this.game.progress.trial('fire.special', chain.length);
+    });
+  }
+  // a bolt from the sky at a point (thunderstrike, storm call)
+  skyBolt(p, dmg, owner, big = 1) {
+    const top = p.clone().add(new THREE.Vector3(rand(-6, 6), 45, rand(-6, 6)));
+    this.bolt(top, p, { w: 0.09 * big, forks: 5, life: 0.45, light: 140 * big, dist: 55 });
+    this.game.flash = Math.max(this.game.flash, 0.35 * big);
+    this.sparks(p, 50); this.decal(this.mat.scorch, p, 3.5 * big, 16);
+    this.P.emit({ pos: p, count: 30, spread: 0.4, radial: 6, life: [0.4, 0.9], size: [0.8, 2.5], color: 0xd8dcff, alpha: [0.5, 0], sprite: 'dust', drag: 2.5 });
+    this.P.emit({ pos: p.clone().setY(p.y + 0.3), count: 20, spread: 0.1, radial: 9, life: [0.25, 0.4], size: [0.4, 0.1], color: 0xc8d8ff, intensity: 4, alpha: [1, 0], sprite: 'glow', add: true, drag: 4 });
+    this.audio.play('lightning', p); this.audio.play('thunder'); this.shake(0.6 * big, p);
+    this.game.vegetation.push(p.x, p.z, 4, 1);
+    const n = this.hitSphere(p, 2.8 * big, dmg, 'fire', owner, 6, { falloff: true, shock: true, lift: 3 });
+    if (owner?.isPlayer && n) this.game.progress.trial('fire.special', n);
+  }
+  _thunderstrike(c, A, aim) {
+    this._handsCharge(c, 0.4);
+    // the sky darkens a little over the target
+    const p = (aim.target ? (aim.target.center || aim.target.pos).clone() : aim.point.clone()); p.y = this.ground(p.x, p.z);
+    this.P.emit({ pos: p.clone().setY(p.y + 0.2), count: 16, radius: 1.5, spread: 0.1, life: [0.4, 0.6], size: [0.1, 0.02], color: 0xb8c8ff, intensity: 4, alpha: [1, 0], sprite: 'spark', add: true, vel: new THREE.Vector3(0, 2, 0), exact: true });
+    this.later(0.42, () => this.skyBolt(p, A.dmg * c.power, c));
+  }
+  _storm_call(c, A, aim) {
+    // cinematic: the caster rises a little in a crackling aura, the world dims, then bolts rain on every enemy around
+    const self = this, g = this.game; let t = 0, n = 0;
+    this._handsCharge(c, 1.2);
+    if (c.isPlayer) { g.cam.shake = 0.3; c.vy = Math.max(c.vy || 0, 4); c.grounded = false; c.state = c.flying ? c.state : 'air'; }
+    const l = this.light(0x9fb4ff, 12, c.pos.clone().add(_up), 14);
+    this.audio.play('thunder');
+    this.add({ update(dt) {
+      t += dt; if (l) { l.position.copy(c.pos).add(_up); l.intensity = 10 + Math.random() * 10; }
+      self.P.emit({ pos: c.pos.clone().add(_v.set(0, 1, 0)), count: 3, radius: 0.8, spread: 0.6, life: [0.08, 0.2], size: [0.14, 0.02], color: 0xb8c8ff, intensity: 5, alpha: [1, 0], sprite: 'spark', add: true, exact: true });
+      if (c.isPlayer) g.sky.flash = Math.max(g.sky.flash, Math.random() < 0.05 ? 0.6 : 0);
+      if (t > 0.8 && n < 7 && t > 0.8 + n * 0.28) {
+        const foes = self.targets(c.team).filter((x) => !x.isMonolith && (x.center || x.pos).distanceTo(c.pos) < 22);
+        const tg = foes[n % Math.max(1, foes.length)];
+        const p = tg ? (tg.center || tg.pos).clone() : c.pos.clone().add(new THREE.Vector3(rand(-12, 12), 0, rand(-12, 12)));
+        p.y = self.ground(p.x, p.z); self.skyBolt(p, A.dmg * c.power, c, 1.1); n++;
+      }
+      if (t > 3) { self.freeLight(l); return false; }
+      return true;
+    } });
+  }
+  // ================= HEALING (water, special mode) =================
+  _healRibbon(from, to, dur = 0.5) {   // a glowing water ribbon that spirals from the hands to who is healed
+    const self = this; let t = 0;
+    this.add({ update(dt) { t += dt; const k = Math.min(1, t / dur); for (let i = 0; i < 4; i++) { const s = Math.max(0, k - i * 0.05), p = from.clone().lerp(to(), s); p.y += Math.sin(s * Math.PI) * 0.5; const a = s * 14 + i; p.x += Math.cos(a) * 0.15; p.z += Math.sin(a) * 0.15; self.P.emit({ pos: p, count: 1, life: [0.25, 0.5], size: [0.16, 0.05], color: 0x8ff0ff, intensity: 2.5, alpha: [0.9, 0], sprite: 'glow', add: true, exact: true }); if (i === 0) self.P.emit({ pos: p, count: 1, life: [0.3, 0.6], size: [0.06, 0.03], color: 0xdff8ff, alpha: [0.9, 0], sprite: 'drop', gravity: 2, exact: true }); } return t < dur + 0.1; } });
+  }
+  _mend(c, A) {
+    const g = this.game, allies = [g.player, g.companion?.inParty ? g.companion : null].filter((x) => x && x.pos.distanceTo(c.pos) < 12);
+    const tgt = allies.sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0] || c;
+    this.gatherWater(c, 0.3);
+    this.later(0.3, () => {
+      const from = this._from(c).lerp(this._from(c, 'L'), 0.5);
+      this._healRibbon(from, () => (tgt.center || tgt.pos).clone(), tgt === c ? 0.25 : 0.45);
+      this.later(tgt === c ? 0.25 : 0.45, () => { this._healFx(tgt); const before = tgt.hp; tgt.hp = Math.min(tgt.maxHp, tgt.hp + A.heal * c.power); if (c.isPlayer) this.game.progress.trial('water.special', Math.round(tgt.hp - before)); });
+    });
+  }
+  _healFx(t) {
+    const p = (t.center || t.pos).clone();
+    this.P.emit({ pos: p.clone().setY(t.pos.y + 0.2), count: 26, radius: 0.6, spread: 0.1, vel: new THREE.Vector3(0, 1.6, 0), life: [0.6, 1.2], size: [0.14, 0.04], color: 0x8ff0e0, intensity: 2.2, alpha: [1, 0], sprite: 'glow', add: true, swirl: 5, swirlC: t.pos, exact: true });
+    this.P.emit({ pos: p, count: 8, spread: 0.3, life: [0.5, 0.9], size: [0.3, 0.1], color: 0xcffcff, intensity: 2, alpha: [0.8, 0], sprite: 'crystal', add: true, vel: new THREE.Vector3(0, 1, 0), exact: true });
+    this.audio.play('pickup');
+  }
+  _heal_zone(c, A) {
+    const self = this, g = this.game, p = c.pos.clone(); p.y = this.ground(p.x, p.z);
+    this.gatherWater(c, 0.6);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(4.2, 4.6, 64), this.mat.heal.clone()); ring.rotation.x = -Math.PI / 2; ring.position.copy(p).setY(p.y + 0.08); g.scene.add(ring);
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(4.2, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.1, 0.5, 0.7), transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false })); pool.rotation.x = -Math.PI / 2; pool.position.copy(p).setY(p.y + 0.07); g.scene.add(pool);
+    const l = this.light(0x6fe8ff, 0, p.clone().setY(p.y + 1.2), 12);
+    let t = 0, tick = 0, total = 0;
+    this.audio.play('shield', p);
+    this.add({ update(dt) {
+      t += dt; tick -= dt; const k = Math.min(1, t * 2) * (t > A.time ? Math.max(0, 1 - (t - A.time) * 2) : 1);
+      ring.scale.setScalar(0.3 + 0.7 * k); pool.scale.setScalar(0.3 + 0.7 * k); ring.material.opacity = 0.6 * k * (0.8 + Math.sin(t * 4) * 0.2); pool.material.opacity = 0.25 * k; ring.rotation.z += dt * 0.3;
+      if (l) l.intensity = 6 * k;
+      self.P.emit({ pos: p.clone().setY(p.y + 0.1), count: 3, radius: rand(0.5, 4), spread: 0.1, vel: new THREE.Vector3(0, rand(0.8, 1.8), 0), life: [1, 1.8], size: [0.12, 0.03], color: 0x8ff0ff, intensity: 2, alpha: [k, 0], sprite: 'glow', add: true, exact: true });
+      if (Math.random() < 0.3) self.P.emit({ pos: p.clone().setY(p.y + 0.15), count: 1, radius: rand(0.5, 4), life: [0.8, 1.4], size: [0.07, 0.04], color: 0xdff8ff, alpha: [0.9 * k, 0], sprite: 'drop', vel: new THREE.Vector3(0, 1.2, 0), gravity: 1, exact: true });
+      if (tick <= 0 && t < A.time) { tick = 0.5; for (const a of [g.player, g.companion]) if (a && Math.hypot(a.pos.x - p.x, a.pos.z - p.z) < 4.4 && a.hp < a.maxHp) { const b = a.hp; a.hp = Math.min(a.maxHp, a.hp + A.heal * 0.5 * c.power); total += a.hp - b; if (Math.random() < 0.5) self._healFx(a); } }
+      if (t > A.time + 0.6) { g.scene.remove(ring); g.scene.remove(pool); self.freeLight(l); if (c.isPlayer) g.progress.trial('water.special', Math.round(total)); return false; }
+      return true;
+    } });
+  }
+  // ================= WATER / ICE combat =================
+  _ice_spear(c, A, aim) {
+    const self = this, spear = new THREE.Mesh(this.shardGeo, this.mat.ice); spear.scale.set(0.25, 0.9, 0.25); const sk = c.fxK || 1;
+    this.gatherWater(c, 0.35); this.game.scene.add(spear);
+    // the spear grows above the right hand, crystal by crystal
+    let t = 0;
+    this.add({ update: (dt) => {
+      t += dt; const h = this._from(c); spear.position.copy(h).add(_v.set(0, 0.25, 0)); spear.scale.set(0.25 * sk, 0.9 * sk * Math.min(1, t / 0.35), 0.25 * sk); spear.rotation.set(0, c.yaw, 0.2);
+      if (Math.random() < 0.6) this.P.emit({ pos: spear.position, count: 1, spread: 0.2, life: [0.3, 0.5], size: [0.12, 0.03], color: 0xe0f6ff, alpha: [1, 0], sprite: 'crystal', exact: true });
+      if (t < 0.42) return true;
+      this.game.scene.remove(spear);
+      const from = this._from(c), dir = this._dirTo(from, aim), m = new THREE.Mesh(this.shardGeo, this.mat.ice); m.scale.set(0.25, 0.9, 0.25);
+      this.audio.play('ice', from);
+      this.projectile(c, { el: 'water', from, dir, speed: 38, dmg: A.dmg * c.power, radius: 0.35, mesh: m, target: aim.target, homing: 4, tags: { ice: true, water: true },
+        animate: (mm, dt2, p) => mm.quaternion.setFromUnitVectors(_up, p.vel.clone().normalize()),
+        trail: (pos) => this.P.emit({ pos, count: 2, spread: 0.06, life: [0.3, 0.6], size: [0.14, 0.04], color: 0xe0f6ff, alpha: [0.9, 0], sprite: 'crystal', exact: true }),
+        onHit: (where, tt) => { this.P.emit({ pos: where, count: 30, spread: 0.2, velSpread: 4, life: [0.5, 1], size: [0.16, 0.05], color: 0xe0f6ff, alpha: [1, 0], sprite: 'crystal', gravity: 9, bounce: true }); this.audio.play('ice', where); if (tt) { tt.hit?.(A.dmg * c.power, 'water', dir.clone().setY(0).normalize(), 4, c, { slow: 3 }); if (c.isPlayer) this.game.progress.trial('water.combat'); } },
+      });
+      return false;
+    } });
+  }
+  _tide_step(c) { this._dash(c, 8, 'water'); this.audio.play('splash', c.pos, 0.5); }
+  // ================= FIRE combat =================
+  _fire_wall(c, A, aim) {
+    this.audio.play('fireWave', c.pos);
+    this.later(0.35, () => {
+      const self = this, g = this.game, f = aim.dir.clone().setY(0).normalize(), yaw = Math.atan2(f.x, f.z), right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+      const center = c.pos.clone().addScaledVector(f, 4.5); center.y = this.ground(center.x, center.z);
+      const l = this.light(0xff6a1f, 22, center.clone().setY(center.y + 1.5), 18);
+      const z = { el: 'fire', kind: 'wall', pos: center.clone().setY(center.y + 1), radius: 3.2, owner: c, tags: { fire: true } }; this.zones.push(z);
+      for (let k = -3; k <= 3; k++) this.decal(this.mat.scorch, center.clone().addScaledVector(right, k * 0.9), 1.6, A.time + 4);
+      let t = 0, tick = 0;
+      this.add({ update(dt) {
+        t += dt; tick -= dt; const k = Math.min(1, t * 3) * (t > A.time ? Math.max(0, 1 - (t - A.time) * 2) : 1);
+        for (let i = 0; i < 9; i++) { const p = center.clone().addScaledVector(right, (i / 8 - 0.5) * 6.5 + rand(-0.3, 0.3)); p.y = self.ground(p.x, p.z) + 0.1; self.P.emit({ pos: p, count: 1, spread: 0.15, vel: new THREE.Vector3(0, 3.5 * k, 0), velSpread: 0.6, life: [0.4, 0.8], size: [1.3 * k, 0.3], color: 0xffd080, color1: 0xc0300a, intensity: 3, intensity1: 0.8, alpha: [1, 0], sprite: 'flame', add: true, drag: 1, gravity: -2, exact: true }); }
+        if (Math.random() < 0.5) self.P.emit({ pos: center.clone().addScaledVector(right, rand(-3, 3)).setY(center.y + 2.5), count: 1, spread: 0.3, vel: new THREE.Vector3(0, 1.5, 0), life: [1.5, 2.5], size: [1, 3], color: 0x2c2622, color1: 0x5a5450, alpha: [0.35, 0], sprite: 'smoke', drag: 1, gravity: -0.6, exact: true });
+        if (l) l.intensity = 22 * k * (0.85 + Math.random() * 0.3);
+        // burns whatever crosses it and eats enemy bolts
+        if (tick <= 0) { tick = 0.35; for (const tg of self.targets(c.team)) { const tp = tg.center || tg.pos, dx = tp.x - center.x, dz = tp.z - center.z, along = dx * right.x + dz * right.z, across = dx * f.x + dz * f.z; if (Math.abs(along) < 3.4 && Math.abs(across) < 1.1) tg.hit?.(A.dmg * c.power, 'fire', f.clone().multiplyScalar(Math.sign(across) || 1), 3, c); } }
+        for (const b of g.enemyProj) if (b.alive && Math.abs((b.pos.x - center.x) * f.x + (b.pos.z - center.z) * f.z) < 0.8 && Math.abs((b.pos.x - center.x) * right.x + (b.pos.z - center.z) * right.z) < 3.4 && b.pos.y < center.y + 3) { b.alive = false; g.scene.remove(b.mesh); }
+        if (t > A.time + 0.6) { self.freeLight(l); self.unzone(z); return false; }
+        return true;
+      } });
+    });
+  }
+  // ================= EARTH combat =================
+  _rock_wave(c, A, aim) {
+    this.later(0.3, () => {
+      const self = this, g = this.game, f = aim.dir.clone().setY(0).normalize(), hitSet = new Set(); let d = 1.5, t = 0;
+      this.audio.play('earthRise', c.pos); this.shake(0.3, c.pos);
+      const spikes = [];
+      this.add({ update(dt) {
+        t += dt;
+        while (d < 1.5 + t * 16 && d < 14) {
+          const p = c.pos.clone().addScaledVector(f, d).add(new THREE.Vector3(rand(-0.4, 0.4), 0, rand(-0.4, 0.4))); p.y = self.ground(p.x, p.z);
+          const m = new THREE.Mesh(self.shardGeo, self.rockMat); const sc = 0.9 + d * 0.04; m.scale.set(sc * 1.4, sc * 1.1, sc * 1.4); m.position.copy(p).setY(p.y - 2); m.rotation.set(rand(-0.3, 0.3) + f.z * 0.3, rand(0, 6), rand(-0.3, 0.3) - f.x * 0.3); m.castShadow = true; g.scene.add(m);
+          spikes.push({ m, y0: p.y - 2, y1: p.y - 0.2, t: 0 }); self.dust(p, 0.5); self.decal(self.mat.crack, p, 1.6, 8);
+          const n = self.hitSphere(p.clone().setY(p.y + 1), 1.4, A.dmg * c.power, 'earth', c, 3, { exclude: hitSet, lift: 6 }); if (n && c.isPlayer) g.progress.trial('earth.combat', n);
+          d += 1.1;
+        }
+        for (const s of spikes) { s.t += dt; const k = s.t < 0.15 ? s.t / 0.15 : s.t > 1.6 ? Math.max(0, 1 - (s.t - 1.6) / 0.6) : 1; s.m.position.y = s.y0 + (s.y1 - s.y0) * k; }
+        if (t > 3) { for (const s of spikes) g.scene.remove(s.m); return false; }
+        return true;
+      } });
+    });
+  }
+  _earth_step(c) {
+    const p = c.pos.clone(); this._dash(c, 7.5, 'earth'); this.audio.play('earthRise', p, 0.4);
+    const slab = new THREE.Mesh(this.blockGeo, this.rockMat); slab.scale.set(1.1, 0.2, 1.5); slab.position.copy(p).setY(p.y - 0.05); slab.rotation.y = c.yaw; slab.castShadow = true; this.game.scene.add(slab);
+    let t = 0; this.add({ update: (dt) => { t += dt; slab.position.lerp(c.pos.clone().setY(c.pos.y - 0.08), Math.min(1, dt * 20)); if (t > 0.3) slab.position.y -= dt * 2; if (t > 0.8) { this.game.scene.remove(slab); this.debris(slab.position.clone(), 0.6); return false; } return true; } });
+  }
+  // ================= METAL (earth, special mode) =================
+  _metal_shards(c, A, aim) {
+    const self = this, g = this.game; c.shards ||= [];
+    if (c.shards.length) {   // launch the next blade at the target
+      const s = c.shards.shift(); const from = s.m.position.clone(); g.scene.remove(s.m);
+      const dir = aim.point.clone().sub(from).normalize(), m = new THREE.Mesh(this.bladeGeo, this.mat.metal);
+      this.audio.play('dash', from);
+      this.projectile(c, { el: 'earth', from, dir, speed: 42, dmg: A.dmg * c.power, radius: 0.3, mesh: m, target: aim.target, homing: 6, tags: { metal: true },
+        animate: (mm, dt, p) => { mm.lookAt(_v.copy(p.pos).add(p.vel)); },
+        trail: (pos) => { if (Math.random() < 0.5) this.P.emit({ pos, count: 1, life: [0.1, 0.25], size: [0.05, 0.6], color: 0xdde8ff, alpha: [0.6, 0], sprite: 'streak', exact: true }); },
+        onHit: (where, tt) => { this.sparks(where, 30, 0xffe0a0); this.audio.play('hit', where); if (tt) tt.hit?.(A.dmg * c.power, 'earth', dir.clone().setY(0).normalize(), 2, c); },
+      });
+      return;
+    }
+    // no blades yet: rip six of them out of the ground (they rise glowing hot, then cool and orbit)
+    c.cds.metal_shards = 0.8; this.audio.play('earthRise', c.pos, 0.5);
+    for (let i = 0; i < 6; i++) this._addShard(c, c.pos.clone().add(new THREE.Vector3(rand(-1.5, 1.5), 0, rand(-1.5, 1.5))));
+    if (!c._shardFx) {
+      c._shardFx = true;
+      this.add({ update(dt) {
+        const t = performance.now() * 0.001, L = c.shards || [];
+        L.forEach((s, i) => {
+          s.t += dt; const a = t * 1.8 + (i / Math.max(1, L.length)) * Math.PI * 2, rad = 1.0;
+          const want = c.pos.clone().add(_v.set(Math.cos(a) * rad, 1.35 + Math.sin(t * 2 + i) * 0.12, Math.sin(a) * rad));
+          s.m.position.lerp(want, Math.min(1, dt * (s.t < 0.6 ? 4 : 10))); s.m.lookAt(want.clone().add(new THREE.Vector3(-Math.sin(a), 0, Math.cos(a))));
+          if (s.t < 0.6) s.m.material = s.t < 0.3 ? self.mat.lava : self.mat.metal;
+        });
+        if (L.length) { c._shardIdle = (c._shardIdle || 0) + dt; if (c._shardIdle > 20) { for (const s of L) { g.scene.remove(s.m); self.sparks(s.m.position, 5, 0xffe0a0); } c.shards = []; } } else c._shardIdle = 0;
+        return true;
+      } });
+    }
+  }
+  _addShard(c, from) {
+    c.shards ||= []; if (c.shards.length >= 10) return;
+    const m = new THREE.Mesh(this.bladeGeo, this.mat.metal); m.position.copy(from); m.position.y = this.ground(from.x, from.z); m.castShadow = true; this.game.scene.add(m);
+    c.shards.push({ m, t: 0 }); c._shardIdle = 0;
+    this.sparks(m.position, 8, 0xffd090); this.decal(this.mat.crack, m.position.clone(), 0.9, 5);
+  }
+  _metal_pull(c, A, aim) {
+    const self = this, g = this.game, f = aim.dir.clone().setY(0).normalize();
+    this.audio.play('ice', c.pos);
+    this.later(0.25, () => {
+      const hands = this._from(c).lerp(this._from(c, 'L'), 0.5);
+      // enemies in front are dragged towards you and briefly stunned
+      for (const tg of this.targets(c.team)) { if (tg.isMonolith) continue; const tp = tg.center || tg.pos, to = _v.copy(tp).sub(c.pos), d = to.length(); if (d < 16 && d > 1.5 && to.setY(0).normalize().dot(f) > 0.6) { tg.hit?.(A.dmg * c.power, 'earth', f.clone().multiplyScalar(-1), Math.min(10, d * 0.7), c, { stun: 1.2 }); this._arc(hands, tp.clone()); } }
+      // metal scrap lying in the world flies to your hands and becomes blades
+      let pulled = 0;
+      for (const s of g.scraps || []) {
+        if (s.taken) continue; const d = s.m.position.distanceTo(c.pos); if (d > 22) continue; const to = _v.copy(s.m.position).sub(c.pos).setY(0).normalize(); if (to.dot(f) < 0.3) continue;
+        s.taken = true; pulled++; this._arc(hands, s.m.position.clone());
+        let t = 0; const start = s.m.position.clone();
+        this.add({ update: (dt) => { t += dt; const k = Math.min(1, t / 0.6); s.m.position.lerpVectors(start, self._from(c), k * k); s.m.position.y += Math.sin(k * Math.PI) * 2; s.m.rotation.x += dt * 12; s.m.rotation.y += dt * 9; if (k >= 1) { g.scene.remove(s.m); for (let i = 0; i < 2; i++) self._addShard(c, c.pos.clone()); self.sparks(self._from(c), 15, 0xffe0a0); return false; } return true; } });
+      }
+      if (pulled) { g.hud?.toast(`🧲 משכת ${pulled} גרוטאות מתכת — הן הפכו ללהבים`); if (c.isPlayer) g.progress.trial('earth.special', pulled); }
+    });
+  }
+  _arc(a, b) { this.bolt(a, b, { w: 0.012, forks: 0, life: 0.3, color: new THREE.Color(1.6, 2.2, 3.5), light: 6, dist: 8 }); }
+  _metal_shield(c, A) { this._aura(c, A, 'metal'); }
+  _metal_forge(c, A, aim) { this.later(0.4, () => { this._wall(c, aim, 'metal'); this.audio.play('earthHit', c.pos); }); }
+  // ================= AIR combat & flight =================
+  _air_orb(c, A, aim) {
+    const self = this; this.audio.play('airJump', c.pos);
+    // air gathers between the cupped hands
+    let t0 = 0; this.add({ update: () => { t0 += 1 / 60; const h = this._from(c).lerp(this._from(c, 'L'), 0.5); this.P.emit({ pos: h, count: 3, radius: 0.5, life: [0.15, 0.25], size: [0.05, 0.3], color: 0xffffff, alpha: [0.6, 0], sprite: 'streak', swirl: 20, swirlC: h, velFn: (V, k) => { V[k] *= 0; }, exact: true }); return t0 < 0.3; } });
+    this.later(0.33, () => {
+      const from = this._from(c).lerp(this._from(c, 'L'), 0.5), dir = this._dirTo(from, aim);
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.45, 24, 16), this._swirlMat(new THREE.Color(1, 1, 1), 0.7)); orb.material.uniforms.uSpeed.value = 9;
+      this.projectile(c, { el: 'air', from, dir, speed: 22, dmg: A.dmg * c.power, radius: 0.5, mesh: orb, target: aim.target, homing: 2.5, tags: { air: true },
+        animate: (m, dt) => { m.rotation.y += dt * 14; m.rotation.x += dt * 5; },
+        trail: (pos) => self.P.emit({ pos, count: 2, spread: 0.3, life: [0.2, 0.4], size: [0.05, 0.4], color: 0xffffff, alpha: [0.5, 0], sprite: 'streak', exact: true }),
+        onHit: (where) => {
+          // bursts into a small vortex: pulls in for a moment, then blasts everything out
+          self.audio.play('airBlast', where); let t = 0, done = false;
+          self.add({ update(dt) {
+            t += dt; self.P.emit({ pos: where, count: 6, radius: 2.5 * (1 - t), spread: 0.3, life: [0.3, 0.5], size: [0.1, 0.07], color: 0x5a7a30, alpha: [1, 0], sprite: 'leaf', swirl: 14, swirlC: where, rotV: 8, exact: true });
+            if (t < 0.4) for (const tg of self.targets(c.team)) { const tp = tg.center || tg.pos, d = tp.distanceTo(where); if (d < 5 && d > 0.6) tg.hit?.(0, 'air', where.clone().sub(tp).setY(0).normalize(), 0.8, c, { quiet: true }); }
+            if (t > 0.4 && !done) { done = true; const n = self.hitSphere(where, 4, A.dmg * c.power, 'air', c, 11, { falloff: true, lift: 4 }); if (n && c.isPlayer) self.game.progress.trial('air.combat', n); self.P.emit({ pos: where, count: 30, spread: 0.3, radial: 6, life: [0.4, 0.8], size: [0.6, 2], color: 0xe0e4e8, alpha: [0.4, 0], sprite: 'swirl', drag: 3 }); self.game.vegetation.push(where.x, where.z, 5, 1); self.shake(0.25, where); }
+            return t < 0.6;
+          } });
+        },
+      });
+    });
+  }
+  _flight(c) {
+    if (!c.takeOff) return;
+    c.takeOff(); this.audio.play('airJump', c.pos); this.audio.play('glide', c.pos);
+    this.P.emit({ pos: c.pos.clone(), count: 40, radius: 0.6, spread: 0.1, radial: 5, vel: new THREE.Vector3(0, -0.5, 0), life: [0.4, 0.8], size: [0.1, 0.9], color: 0xffffff, alpha: [0.6, 0], sprite: 'streak', drag: 3 });
+    this.P.emit({ pos: c.pos.clone(), count: 14, radius: 0.5, radial: 3, life: [0.6, 1.2], size: [0.8, 2.4], color: 0xd8d4c8, alpha: [0.35, 0], sprite: 'dust', drag: 2 });
+    this.game.vegetation.push(c.pos.x, c.pos.z, 5, 1);
+  }
+  flightFx(c, boost, dt) {   // wind wrapping around the flyer, streaks along the motion, a ring when boosting
+    const v = _v2.set(c.vel.x, c.vy, c.vel.z), sp = v.length(), body = c.pos.clone().add(_v.set(0, 1.1, 0));
+    if (Math.random() < 0.5 + sp * 0.03) this.P.emit({ pos: body, count: 1 + (sp > 12 ? 2 : 0), radius: 0.7, spread: 0.5, vel: v.clone().multiplyScalar(-0.4), life: [0.2, 0.45], size: [0.04, 0.5 + sp * 0.04], color: 0xffffff, alpha: [0.45, 0], sprite: 'streak', swirl: sp < 4 ? 6 : 0, swirlC: c.pos, exact: true });
+    if (sp < 4 && Math.random() < 0.3) this.P.emit({ pos: c.pos.clone().add(_v.set(0, 0.2, 0)), count: 1, radius: 0.6, life: [0.5, 0.9], size: [0.4, 1.2], color: 0xe8ecf0, alpha: [0.2, 0], sprite: 'swirl', vel: new THREE.Vector3(0, -0.6, 0), exact: true });
+    const gh = c.pos.y - this.game.terrain.heightAt(c.pos.x, c.pos.z); if (gh < 4) { this.game.vegetation.push(c.pos.x, c.pos.z, 3 - gh * 0.5, 0.8); if (Math.random() < 0.3) this.dust(_v.set(c.pos.x, this.ground(c.pos.x, c.pos.z), c.pos.z).clone(), 0.2); }
+    if (boost) { c._ringT = (c._ringT || 0) - dt; if (c._ringT < 0) { c._ringT = 0.35; this.P.emit({ pos: body, count: 1, life: [0.4, 0.5], size: [0.6, 3], color: 0xffffff, alpha: [0.5, 0], sprite: 'ring', exact: true }); } }
+  }
+  landing(c) { this.P.emit({ pos: c.pos.clone(), count: 24, radius: 0.4, radial: 3, vel: new THREE.Vector3(0, 0.3, 0), life: [0.5, 1], size: [0.5, 1.6], color: 0xd8d0c0, alpha: [0.35, 0], sprite: 'dust', drag: 2 }); this.audio.play('land', c.pos, 0.5); this.game.vegetation.push(c.pos.x, c.pos.z, 3, 1); }
+  // switching mode: a short flourish in that mode's look
+  modeFlourish(c, el, mode) {
+    const h = () => this._from(c).lerp(this._from(c, 'L'), 0.5), p = c.pos.clone().add(_v.set(0, 1.1, 0));
+    const col = { water: mode === 'special' ? 0x8ff0e0 : 0x8fd0ff, fire: mode === 'special' ? 0xb8c8ff : 0xff8a3a, earth: mode === 'special' ? 0xdde4ee : 0x9a8a6a, air: 0xffffff }[el];
+    const sprite = { water: 'drop', fire: mode === 'special' ? 'spark' : 'flame', earth: mode === 'special' ? 'spark' : 'chip', air: 'streak' }[el];
+    this.P.emit({ pos: p, count: 30, radius: 0.7, spread: 0.3, life: [0.4, 0.8], size: [0.15, 0.04], color: col, intensity: el === 'earth' && mode === 'combat' ? 1 : 2.5, alpha: [1, 0], sprite, add: !(el === 'earth' && mode === 'combat'), swirl: 9, swirlC: c.pos, vel: new THREE.Vector3(0, 1.2, 0) });
+    if (el === 'fire' && mode === 'special') this._handsCharge(c, 0.4);
+  }
+  // ================= BLOODBENDING (rare) =================
+  _bloodbend(c, A, aim) {
+    const g = this.game;
+    // who is in front of the crosshair: enemies, or villagers (never the companion or the Keeper)
+    const cand = [...g.enemies.filter((e) => e.alive), ...g.npcs.filter((n) => !n.hidden && n !== g.companion && n.id !== 'ivo')];
+    // pick who is closest to the aim direction (horizontal, from the caster), within 18 m and a 35 degree cone
+    const f = new THREE.Vector3(-Math.sin(g.cam.yaw), 0, -Math.cos(g.cam.yaw)); let best = null, bs = Infinity;
+    for (const t of cand) { const to = _v.copy(t.pos).sub(c.pos).setY(0), d = to.length(); if (d > 18 || d < 1) continue; const cos = to.dot(f) / d; if (cos < 0.82) continue; const score = (1 - cos) * 40 + d; if (score < bs) { bs = score; best = t; } }
+    if (!best) { c.cds.bloodbend = 0.3; c.energy += A.cost; g.hud?.toast('אין דמות בכוונת'); this.audio.play('nope'); c.char.pose = null; return; }
+    const self = this, grip = c.grip = { t: 0, target: best, dist: Math.max(4, Math.min(12, best.pos.distanceTo(c.pos))), base: best.pos.clone(), lift: 0, released: false, side: 0 };
+    best.bent = true; if (best.char) best.char.browUp = 1;
+    c.char.pose = { kind: 'claw', k: 0, dur: 0.5, hold: true };
+    const l = this.light(0xff2a3a, 0, best.pos.clone(), 10);
+    this.audio.play('shield', best.pos);
+    const hand = (s) => self._from(c, s);
+    this.add({ update(dt) {
+      const T = grip.target, rel = grip.released;
+      grip.t += dt;
+      if (!rel) {
+        c.energy -= dt * 9; if (c.energy <= 0 || grip.t > A.time || !c.grip) { if (!grip.released) self.releaseGrip(c); }
+        // the target follows where you look: up off the ground, side to side
+        const f = _v.set(-Math.sin(g.cam.yaw), 0, -Math.cos(g.cam.yaw));
+        const want = c.pos.clone().addScaledVector(f, grip.dist); want.y = self.ground(want.x, want.z);
+        grip.lift = Math.min(1.8, grip.lift + dt * 3);
+        T.pos.x += (want.x - T.pos.x) * Math.min(1, dt * 3); T.pos.z += (want.z - T.pos.z) * Math.min(1, dt * 3);
+        T.pos.y = self.ground(T.pos.x, T.pos.z) + grip.lift + Math.sin(grip.t * 3) * 0.05;
+        c.char.pose && (c.char.pose.aim = T.pos.clone().add(_v.set(0, 1, 0)).sub(c.pos.clone().add(_v2.set(0, 1.4, 0))).normalize());
+        c.faceAim?.(T.pos.clone().sub(c.pos).setY(0).normalize());
+      } else {
+        grip.lift = Math.max(0, grip.lift - dt * 2.2); T.pos.y = self.ground(T.pos.x, T.pos.z) + grip.lift;
+      }
+      if (T.char) { T.char.bentK = Math.min(1, (T.char.bentK || 0) + dt * 3) * (rel ? Math.min(1, grip.lift / 0.5) : 1); T.char.play('nervous', 0.2); }
+      if (T.stun !== undefined) { T.stun = 0.5; T.lift = grip.lift; T.vel?.multiplyScalar(0); }
+      // crimson energy tendrils from both hands to the held body, and an aura around it
+      const tc = (T.center || T.pos).clone(); if (!T.center) tc.y += 1;
+      if (!rel) for (const s of ['R', 'L']) { const h = hand(s); for (let i = 0; i < 3; i++) { const k = Math.random(), p = h.clone().lerp(tc, k); p.y += Math.sin(k * Math.PI) * 0.4 + Math.sin(grip.t * 9 + k * 12) * 0.08; self.P.emit({ pos: p, count: 1, life: [0.1, 0.22], size: [0.12, 0.03], color: 0xff2440, intensity: 2.6, alpha: [0.9, 0], sprite: 'glow', add: true, exact: true }); } }
+      self.P.emit({ pos: tc, count: rel ? 1 : 3, radius: 0.5, spread: 0.6, life: [0.3, 0.6], size: [0.14, 0.03], color: 0xff3a50, intensity: 2.4, alpha: [0.9, 0], sprite: 'glow', add: true, swirl: 7, swirlC: tc, vel: new THREE.Vector3(0, 0.4, 0), exact: true });
+      if (l) { l.position.copy(tc); l.intensity = rel ? 4 * grip.lift : 7 + Math.sin(grip.t * 10) * 1.5; }
+      if (rel && grip.lift <= 0) {
+        T.bent = false; if (T.char) { T.char.bentK = 0; T.char.browUp = 0; T.char.play(null); }
+        if (T.o && !T.o.calm) { T.reactT = 0; T.react?.(c.pos, 'any'); T.say?.(['What… what was that?! I couldn\'t move!', 'מה… מה זה היה?! לא יכולתי לזוז!']); }
+        self.freeLight(l); return false;
+      }
+      return true;
+    } });
+  }
+  releaseGrip(c) {
+    const G = c.grip; if (!G || G.released) return; G.released = true; c.grip = null;
+    if (c.char?.pose?.kind === 'claw') c.char.pose.hold = false;
+    this.audio.play('glide', G.target.pos);
   }
   // ================= COMBINATIONS =================
   _combos() {

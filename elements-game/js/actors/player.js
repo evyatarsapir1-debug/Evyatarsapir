@@ -61,10 +61,10 @@ export class Player {
   update(dt, input) {
     const g = this.game, C = g.collision, T = g.terrain, ch = this.char, P = g.progress;
     if (this.dead) { this.vel.set(0, 0, 0); ch.speed = 0; ch.update(dt, g.camera); return; }
-    const locked = g.uiBlocking || g.dialogue?.active;
+    const locked = g.uiBlocking || g.dialogue?.active || g.hud?.wheelOpen;
     // ---------- input ----------
     let [mx, my] = locked ? [0, 0] : input.move();
-    if (input.hit('ControlLeft') || input.hit('KeyZ')) this.walkToggle = !this.walkToggle;
+    if (!this.flying && (input.hit('ControlLeft') || input.hit('KeyZ'))) this.walkToggle = !this.walkToggle;
     const sprintHeld = !locked && (input.down('ShiftLeft') || input.down('ShiftRight') || input.touch.sprint);
     this.aiming = !locked && (input.mouse.right || input.touch.aim);
     const cy = g.cam.yaw, fwd = _f.set(-Math.sin(cy), 0, -Math.cos(cy)), right = _v.set(Math.cos(cy), 0, -Math.sin(cy));
@@ -78,11 +78,20 @@ export class Player {
     if (canSprint && this.grounded) this.stamina = Math.max(0, this.stamina - dt * 14); else this.stamina = Math.min(100, this.stamina + dt * 18);
     // ---------- casting ----------
     if (!locked) {
-      const slotKeys = [input.mouse.leftPressed || input.touch.cast0, input.hit('KeyQ') || input.touch.cast1, input.hit('KeyF') || input.touch.cast2, input.hit('KeyR') || input.touch.cast3];
-      slotKeys.forEach((pressed, i) => { if (!pressed) return; const id = P.slotAbility(i); if (!id) { if (i > 0) g.hud?.toast('אין יכולת בחריץ הזה — פתח את עץ היכולות (K)'); return; } this.castId(id); });
+      // five roles: primary (click), secondary (Q), defense (F), dodge (C), special (R); X switches mode
+      const T = input.touch;
+      const roleKeys = [input.mouse.leftPressed || T.cast0, input.hit('KeyQ') || T.cast1, input.hit('KeyF') || T.cast2, input.hit('KeyC') || T.cast3, input.hit('KeyR') || T.cast4];
+      roleKeys.forEach((pressed, i) => {
+        if (!pressed) return; const id = P.slotAbility(i);
+        if (!id) {
+          if (i === 3 && this.stamina > 25 && !this.dash) { this.stamina -= 25; const dir = mag > 0.1 ? wish.clone() : new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw)); this.dash = { dir, speed: 14, t: 0.18, el: null }; g.audio.play('dash', this.pos); }
+          else if (i !== 3) g.hud?.toast('אין יכולת בכפתור הזה — בחר/י יכולת בגלגל (Tab) או בעץ היכולות (K)');
+          return;
+        }
+        this.castId(id);
+      });
+      if (input.hit('KeyX') || T.modePressed) this.switchMode();
       for (let k = 0; k < 4; k++) if (input.hit('Digit' + (k + 1))) { const e = P.learned[k]; if (e && P.setActive(e)) { g.hud?.elementChanged(); this.stanceT = 1.5; g.audio.play('ui'); } }
-      if (input.hit('Tab') && P.cycle(1)) { g.hud?.elementChanged(); this.stanceT = 1.5; g.audio.play('ui'); }
-      if (input.hit('KeyC') && this.stamina > 25 && !this.dash) { this.stamina -= 25; const dir = mag > 0.1 ? wish.clone() : new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw)); this.dash = { dir, speed: 14, t: 0.18, el: null }; g.audio.play('dash', this.pos); }
     }
     for (const k in this.cds) this.cds[k] = Math.max(0, this.cds[k] - dt);
     this.energy = Math.min(this.maxEnergy, this.energy + dt * (this.combatT < 4 ? 6 : 11));
@@ -100,7 +109,8 @@ export class Player {
     if (!locked && (input.hit('Space') || input.touch.jumpPressed)) this.jumpBuffer = 0.15; else this.jumpBuffer -= dt;
     const jumpHeld = !locked && (input.down('Space') || input.touch.jump);
     this.coyote = this.grounded ? 0.12 : this.coyote - dt;
-    if (this.ride) { this.pos.y = this.ride.y1; this.vy = 0; this.grounded = true; this.state = 'ground'; }
+    if (this.flying) this._fly(dt, input, locked, mx, my, sprintHeld);
+    else if (this.ride) { this.pos.y = this.ride.y1; this.vy = 0; this.grounded = true; this.state = 'ground'; }
     else if (inWater) {
       // float at the surface
       const wy = T.waterAt(this.pos.x, this.pos.z);
@@ -135,7 +145,15 @@ export class Player {
     const wy = T.waterAt(this.pos.x, this.pos.z);
     if (this.frostWalk && wy !== null && this.pos.y >= wy - 0.6 && this.state !== 'swim') { this.iceTimer -= dt; if (this.iceTimer <= 0) { this.iceTimer = 0.18; this._ice(wy); } }
     let gy = C.groundAt(this.pos.x, this.pos.z, Math.max(prevY, this.pos.y) + 0.05, 0.55, 0.36);
-    if (!this.ride) {
+    if (this.flying) {
+      // flying: never below the ground; touching down slowly = landing
+      const wyF = T.waterAt(this.pos.x, this.pos.z);
+      if (this.pos.y < gy) this.pos.y = gy;
+      const descending = this.flyV.y <= 0.3 && !(input.down('Space') || input.touch.jump);
+      if (wyF !== null && this.pos.y < wyF - 0.4) { this.flying = false; g.hud?.toast('נחתת במים'); }
+      else if (this.pos.y - gy < 0.35 && descending && this.vy <= 0.3) this.land(true);
+      else { this.grounded = false; this.state = 'fly'; }
+    } else if (!this.ride) {
       if (this.pos.y <= gy + 0.02 && this.vy <= 0.5) {
         if (!this.grounded && this.state !== 'swim') this._land(fallV);
         // smooth step up onto ledges/stairs
@@ -151,7 +169,7 @@ export class Player {
       if (top - this.pos.y > 0.5 && top - this.pos.y < 1.6 && (s.type === 'b' || s.r > 0.6) && s.tag !== 'tree' && s.tag !== 'house') { const ahead = this.pos.clone().addScaledVector(wish, 0.6); if (C.groundAt(ahead.x, ahead.z, top + 0.1) >= top - 0.05) { this.vy = Math.sqrt(2 * GRAV * (top - this.pos.y + 0.3)); this.grounded = false; this.state = 'air'; this.char.pose = { kind: 'slam', k: 0.35, dur: 0.5 }; } }
     }
     // swimming
-    if (wy !== null && !this.ride) {
+    if (wy !== null && !this.ride && !this.flying) {
       const depth = wy - gy;
       if (depth > 1.35 && this.pos.y < wy - 1.15 && !(this.frostWalk && this.pos.y >= wy - 0.3)) { if (this.state !== 'swim') { g.magic.splash(this.pos.clone().setY(wy), Math.min(1.5, 0.4 + Math.abs(this.vy) * 0.1)); } this.state = 'swim'; this.grounded = false; this.jumpsUsed = 0; }
       else if (this.state === 'swim' && (depth < 1.25)) { this.state = 'ground'; }
@@ -170,7 +188,10 @@ export class Player {
     ch.grounded = this.grounded || this.state === 'swim'; ch.vy = this.vy;
     ch.swimK = damp(ch.swimK, this.state === 'swim' ? 1 : 0, 6, dt); if (ch.swimK < 0.01) ch.swimK = 0;
     ch.glideK = damp(ch.glideK, this.state === 'glide' ? 1 : 0, 6, dt); if (ch.glideK < 0.01) ch.glideK = 0;
-    ch.vel = this.vel; ch.windV.set(g.sky.cur.wind * 3, 0, g.sky.cur.wind * 1.5);
+    ch.flyK = damp(ch.flyK || 0, this.flying ? 1 : 0, 4, dt); if (ch.flyK < 0.01) ch.flyK = 0;
+    ch.flySpeed = Math.hypot(this.vel.x, this.vel.z); ch.flyVy = this.vy;
+    if (this.flying) ch.grounded = false;
+    ch.vel = this.flying ? _fv.set(this.vel.x, this.vy, this.vel.z) : this.vel; ch.windV.set(g.sky.cur.wind * 3, 0, g.sky.cur.wind * 1.5);
     if (this.shield?.el === 'air') ch.windV.set(Math.sin(performance.now() * 0.01) * 8, 4, Math.cos(performance.now() * 0.01) * 8);
     ch.lookTarget = this.aiming ? this.aim().point : g.lookAtForPlayer?.() || null;
     ch.update(dt, g.camera);
@@ -189,6 +210,45 @@ export class Player {
     this.stanceT = Math.max(0, this.stanceT - dt);
     if ((this.stanceT > 0 || this.aiming || this.combatT < 3) && !inWater) this._stance(dt);
     g.vegetation.grassU && (g.vegetation.grassU.uPlayer.value.copy(this.pos));
+  }
+  switchMode() {
+    const g = this.game, P = g.progress;
+    P.toggleMode(); g.hud?.modeChanged(); this.stanceT = 2; g.audio.play('uiOpen');
+    // a short flourish in the element's colour so the change is felt
+    this.char.pose = { kind: P.activeMode === 'special' ? 'raise' : 'shield', k: 0, dur: 0.45 };
+    g.magic.modeFlourish(this, P.active, P.activeMode);
+  }
+  // ---------- flight (air, special mode) ----------
+  takeOff() {
+    this.flying = true; this.grounded = false; this.state = 'fly'; this.ride = null; this.dash = null;
+    this.flyV = new THREE.Vector3(this.vel.x, Math.max(6, this.vy), this.vel.z); this.flyDist = 0;
+  }
+  land(soft) {
+    if (!this.flying) return; this.flying = false; this.flyV?.set(0, 0, 0);
+    if (soft && this.pos.y - this.game.collision.groundAt(this.pos.x, this.pos.z, this.pos.y + 0.5) < 0.5) { this.grounded = true; this.state = 'ground'; this.vy = 0; this._land(-4); this.game.magic.landing(this); }
+    else { this.state = 'air'; this.grounded = false; }
+  }
+  _fly(dt, input, locked, mx, my, sprintHeld) {
+    const g = this.game, cy = g.cam.yaw, cp = g.cam.pitch;
+    const look = _v2.set(-Math.sin(cy) * Math.cos(cp), -Math.sin(cp), -Math.cos(cy) * Math.cos(cp));
+    const right = new THREE.Vector3(Math.cos(cy), 0, -Math.sin(cy));
+    const boost = !locked && sprintHeld && this.stamina > 2 && my > 0.1;
+    const speed = boost ? 20 : 9.5;
+    const want = new THREE.Vector3().addScaledVector(look, my).addScaledVector(right, mx);
+    if (want.lengthSq() > 1) want.normalize(); want.multiplyScalar(speed);
+    if (!locked && (input.down('Space') || input.touch.jump)) want.y += 6;
+    if (!locked && (input.down('ControlLeft') || input.down('KeyZ'))) want.y -= 7;
+    this.flyV.lerp(want, 1 - Math.exp(-(boost ? 1.6 : 2.4) * dt));
+    const idle = want.lengthSq() < 0.1;
+    this.vel.x = this.flyV.x; this.vel.z = this.flyV.z; this.vy = this.flyV.y + (idle ? Math.sin(performance.now() * 0.0025) * 0.25 : 0);
+    // ceiling: the air thins out high above the valley
+    const top = g.terrain.heightAt(this.pos.x, this.pos.z) + 150; if (this.pos.y > top && this.vy > 0) { this.vy = 0; this.flyV.y = 0; }
+    this.energy -= dt * (boost ? 9 : 3.2); if (boost) this.stamina = Math.max(0, this.stamina - dt * 10);
+    this.flyDist += Math.hypot(this.vel.x, this.vel.z, this.vy) * dt;
+    if (this.flyDist > 25) { g.progress.trial('air.special', Math.floor(this.flyDist)); this.flyDist -= Math.floor(this.flyDist); }
+    if (this.energy <= 0) { this.energy = 0; this.land(false); g.hud?.toast('האנרגיה נגמרה — התעופה נפסקה'); }
+    if (!locked && this.vel.lengthSq() > 1) this.yaw = Math.atan2(this.vel.x, this.vel.z);
+    g.magic.flightFx(this, boost, dt);
   }
   castId(id) {
     const g = this.game, P = g.progress, A = ABILITIES[id];
@@ -226,4 +286,4 @@ export class Player {
     }
   }
 }
-const _c = new THREE.Vector3();
+const _c = new THREE.Vector3(), _fv = new THREE.Vector3();

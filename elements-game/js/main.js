@@ -84,7 +84,7 @@ class Game {
     await this.humans.init();
     await this.step(88, 'מכין את הדמויות…');
     await Promise.all([this.humans.load(this.state.hero.head), this.humans.load(this.state.hero.body)]);
-    this._moonpetals(); this._marker(); this._birds();
+    this._moonpetals(); this._marker(); this._birds(); this._scraps();
     this.hud = new HUD(this);
     setupTouch(this);
     await this.step(96, 'מחמם את המעיינות…');
@@ -329,6 +329,18 @@ class Game {
       g.position.set(x, y, z); this.scene.add(g); this.petals.push({ g, pos: new THREE.Vector3(x, y + 0.5, z), taken: false, i });
     }
   }
+  // scrap metal lying around the valley (old blades, ingots, armour plates): Magnetic Pull draws them in as blades
+  _scraps() {
+    this.scraps = []; const r = mulberry(19), M = this.magic.mat;
+    const spots = [[PL.shrine.x, PL.shrine.z, 14, 5], [PL.circle.x, PL.circle.z, 26, 4], [PL.dock.x, PL.dock.z, 9, 2], [PL.village.x + 22, PL.village.z - 18, 4, 2]];
+    for (const [cx, cz, rad, n] of spots) for (let i = 0; i < n; i++) {
+      const a = r() * Math.PI * 2, d = rad * (0.6 + r() * 0.4), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
+      const kind = (r() * 3) | 0, geo = kind === 0 ? new THREE.BoxGeometry(0.4, 0.1, 0.16) : kind === 1 ? this.magic.bladeGeo : new THREE.CylinderGeometry(0.22, 0.25, 0.06, 10, 1, false, 0, 4);
+      const m = new THREE.Mesh(geo, r() < 0.5 ? M.metalDark : M.metal); m.position.set(x, this.collision.groundAt(x, z, 1e9) + 0.05, z); m.rotation.set(kind === 1 ? Math.PI / 2 : 0.1, r() * 6, 0); m.castShadow = true; this.scene.add(m);
+      this.scraps.push({ m, home: m.position.clone(), rot: m.rotation.clone(), taken: false, t: 0 });
+    }
+  }
+  _scrapRespawn(dt) { for (const s of this.scraps || []) if (s.taken) { s.t += dt; if (s.t > 90) { s.taken = false; s.t = 0; s.m.position.copy(s.home); s.m.rotation.copy(s.rot); this.scene.add(s.m); } } }
   _marker() {
     const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.35, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.9, 0.9), transparent: true, opacity: 0.85, depthTest: false }));
     m.scale.set(0.8, 1.4, 0.8); m.renderOrder = 20; this.scene.add(m); this.markerMesh = m;
@@ -380,12 +392,21 @@ class Game {
   _keys() {
     addEventListener('keydown', (e) => {
       if (this.state.phase !== 'playing') return;
+      // Tab: tap = next element, hold = ability wheel (slow motion)
+      if (e.code === 'Tab' && !e.repeat && !this.dialogue.active && !this.uiBlocking) { clearTimeout(this._tabT); this._tabT = setTimeout(() => this.hud.openWheel(), 200); return; }
+      if (e.code === 'Escape' && this.hud.wheelOpen) { this.hud.closeWheel(false); return; }
       if (e.code === 'Escape') { if ($('#menu').classList.contains('show')) this.closeMenu(); else if (!this.dialogue.active && !this.uiBlocking) this.openMenu('map'); }
       if (this.dialogue.active || this.uiBlocking) return;
       const map = { KeyM: 'map', KeyJ: 'quests', KeyK: 'skills', KeyI: 'inv' };
       if (map[e.code]) { if ($('#menu').classList.contains('show') && this.hud.curTab === map[e.code]) this.closeMenu(); else this.openMenu(map[e.code]); }
       if (e.code === 'KeyV' && !$('#menu').classList.contains('show')) this.setFP(this.cam.mode !== 'fp');
       if (e.code === 'KeyH') { if (!this.inv.use('draught')) this.hud.toast('אין שיקויי ריפוי'); }
+    });
+    addEventListener('keyup', (e) => {
+      if (e.code !== 'Tab' || this.state.phase !== 'playing') return;
+      clearTimeout(this._tabT);
+      if (this.hud.wheelOpen) this.hud.closeWheel(true);
+      else if (!this.dialogue.active && !this.uiBlocking && this.progress.cycle(1)) { this.hud.elementChanged(); this.player.stanceT = 1.5; this.audio.play('ui'); }
     });
     document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && this.state.phase === 'playing' && !this.dialogue.active && !this.uiBlocking && !$('#menu').classList.contains('show') && !this.input.isTouch) this.openMenu('map'); });
   }
@@ -400,6 +421,7 @@ class Game {
   tick(dt) {
     const I = this.input, playing = this.state.phase === 'playing' && this.player;
     if (this.paused) dt = 0;
+    dt *= this.timeScale || 1;
     const focus = playing ? this.player.pos : this.cam.orbit ? this.cam.orbit.center : this.camera.position;
     this.sky.update(dt, focus);
     this.renderer.toneMappingExposure = damp(this.renderer.toneMappingExposure, this.sky.exposure || 0.55, 2, Math.max(dt, 0.016));
@@ -415,7 +437,7 @@ class Game {
       for (let i = this.enemyProj.length - 1; i >= 0; i--) if (!this.enemyProj[i].update(dt)) this.enemyProj.splice(i, 1);
       this.quests.update(dt);
       this.save.update(dt);
-      this._companionContext(dt);
+      this._companionContext(dt); this._scrapRespawn(dt);
       // NPCs react to spells near them
       for (const z of this.magic.zones) if (z.owner === this.player) for (const n of this.npcs) if (n !== this.companion) n.react?.(z.pos, z.el);
       // quest marker in the world
@@ -428,6 +450,7 @@ class Game {
     this.vegetation.update(dt, playing ? this.player.pos : this.camera.position, playing ? this.player.pos : null);
     this.village.update(dt, now() / 1000, focus);
     this._ambient(dt);
+    if (this.hud?.wheelOpen) { this.hud.wheelMove(I.mouse.dx + I.touch.lookDX, I.mouse.dy + I.touch.lookDY); I.mouse.dx = I.mouse.dy = 0; I.touch.lookDX = I.touch.lookDY = 0; }
     this.cam.update(dt || 0.016, playing ? this.player : null, (playing && !this.uiBlocking && !this.dialogue.active) || this.state.phase === 'creator' ? I : null);
     if (playing && this.hud) this.hud.update(dt);
     // audio environment

@@ -298,11 +298,14 @@ export class Character {
   _bodyLayer(dt) {
     const m = this.model, sw = this.swimK, gl = this.glideK;
     m.rotation.order = 'YXZ';
-    m.rotation.x = sw * 1.25 + gl * 0.55 + this.leanK;
-    m.position.y = sw * 0.9 - (this.pose?.kind === 'lift' ? Math.sin(Math.min(1, this.pose.k) * Math.PI) * 0.12 : 0);
+    const fk = this.flyK || 0, fsp = Math.min(1, (this.flySpeed || 0) / 16);
+    // flying: upright when hovering, leaning forward with speed (and back a little when climbing)
+    this.flyPitch = damp(this.flyPitch || 0, fk * (fsp * 1.25 - clamp((this.flyVy || 0) * 0.05, -0.2, 0.3)), 5, dt);
+    m.rotation.x = sw * 1.25 + gl * 0.55 + this.leanK + this.flyPitch + (this.bentK || 0) * 0.15;
+    m.position.y = sw * 0.9 + (this.flyPitch || 0) * 0.55 - (this.pose?.kind === 'lift' ? Math.sin(Math.min(1, this.pose.k) * Math.PI) * 0.12 : 0);
     m.position.z = -sw * 0.2;
     m.rotation.z = this.turnLean || 0;
-    if (sw || gl || this.leanK) this.root.updateMatrixWorld(true);
+    if (sw || gl || this.leanK || this.flyPitch || this.bentK) this.root.updateMatrixWorld(true);
   }
   _frame() {
     const yaw = this.root.rotation.y;
@@ -327,8 +330,27 @@ export class Character {
       reach(this.arm.R, T(sR, 0.1, 0.05, 0.6), _PR.copy(u).addScaledVector(f, -0.5), this.glideK);
       reach(this.arm.L, T(sL, 0.1, 0.05, -0.6), _PL.copy(u).addScaledVector(f, -0.5), this.glideK);
     }
+    // flying: arms swept back along the body at speed, spread for balance when hovering; legs together, trailing
+    if ((this.flyK || 0) > 0.3) {
+      const k = this.flyK, fsp = Math.min(1, (this.flySpeed || 0) / 14), t = performance.now() * 0.002;
+      const hips = this.bones.hips.getWorldPosition(_PE);
+      reach(this.arm.R, T(sR, lerp(0.15, -0.35, fsp), lerp(-0.2 + Math.sin(t) * 0.04, -0.5, fsp), lerp(0.42, 0.18, fsp)), _PR.copy(r).addScaledVector(u, -0.5).addScaledVector(f, -1), k);
+      reach(this.arm.L, T(sL, lerp(0.15, -0.35, fsp), lerp(-0.2 + Math.sin(t + 1) * 0.04, -0.5, fsp), lerp(-0.42, -0.18, fsp)), _PL.copy(r).multiplyScalar(-1).addScaledVector(u, -0.5).addScaledVector(f, -1), k);
+      const down = _PF.copy(u).multiplyScalar(-1);
+      reach(this.leg.R, _PT.copy(hips).addScaledVector(down, 0.86).addScaledVector(r, 0.08).addScaledVector(f, -0.05 + Math.sin(t * 1.3) * 0.04), _PG.copy(f), k * 0.9);
+      reach(this.leg.L, _PT.copy(hips).addScaledVector(down, 0.8).addScaledVector(r, -0.08).addScaledVector(f, 0.05 + Math.sin(t * 1.3 + 2) * 0.04), _PG.copy(f), k * 0.9);
+      if (!P) return;
+    }
+    // held by Bloodbending: arms pulled out stiffly, legs dangling, small struggling twitches
+    if ((this.bentK || 0) > 0.05) {
+      const k = this.bentK, t = performance.now() * 0.006, hips = this.bones.hips.getWorldPosition(_PE);
+      reach(this.arm.R, T(sR, 0.05 + Math.sin(t) * 0.05, -0.2, 0.55), poleR, k); reach(this.arm.L, T(sL, 0.05 + Math.sin(t + 2) * 0.05, -0.2, -0.55), poleL, k);
+      reach(this.leg.R, _PT.copy(hips).addScaledVector(u, -0.85).addScaledVector(r, 0.12).addScaledVector(f, Math.sin(t * 1.3) * 0.12), _PG.copy(f), k);
+      reach(this.leg.L, _PT.copy(hips).addScaledVector(u, -0.85).addScaledVector(r, -0.12).addScaledVector(f, Math.sin(t * 1.3 + 1.5) * 0.12), _PG.copy(f), k);
+      return;
+    }
     // jump / fall: legs tucked (IK), arms out for balance
-    if (!this.grounded && !this.glideK) {
+    if (!this.grounded && !this.glideK && !((this.flyK || 0) > 0.3)) {
       const hips = this.bones.hips.getWorldPosition(_PE), up = this.vy > 0;
       const k = clamp(Math.abs(this.vy) / 6, 0.3, 1);
       const lr = _PF.copy(r);
@@ -387,6 +409,45 @@ export class Character {
       }
       case 'channel': {  // hands held forward
         reach(this.arm.R, _PT.copy(chest).addScaledVector(aim, 0.45).addScaledVector(r, 0.15), poleR, w); reach(this.arm.L, _PT.copy(chest).addScaledVector(aim, 0.45).addScaledVector(r, -0.15), poleL, w);
+        break;
+      }
+      case 'spear': {    // ice spear: the right hand goes up behind the head (the spear forms there), then a javelin throw
+        const kk = k < 0.55 ? k / 0.55 : (k - 0.55) / 0.45;
+        const tgt = k < 0.55 ? T(sR, -0.15 * kk, 0.35 + 0.15 * kk, 0.1) : _PT.copy(sR).addScaledVector(aim, 0.2 + 0.45 * kk).addScaledVector(u, 0.45 - 0.45 * kk);
+        reach(this.arm.R, tgt, _PR.copy(r).addScaledVector(u, -0.3).addScaledVector(f, -0.6), w);
+        reach(this.arm.L, _PT.copy(chest).addScaledVector(aim, 0.4).addScaledVector(r, -0.2).addScaledVector(u, -0.05), poleL, w * 0.9);
+        break;
+      }
+      case 'claw': {     // bloodbending: both hands reach out, fingers curled, held tense
+        const tremble = Math.sin(performance.now() * 0.03) * 0.012;
+        reach(this.arm.R, _PT.copy(chest).addScaledVector(aim, 0.5).addScaledVector(r, 0.22).addScaledVector(u, 0.05 + tremble), poleR, w);
+        reach(this.arm.L, _PT.copy(chest).addScaledVector(aim, 0.45).addScaledVector(r, -0.22).addScaledVector(u, -0.02 - tremble), poleL, w);
+        break;
+      }
+      case 'pull': {     // magnetism: hands out wide then dragged in to the chest
+        const kk = ease;
+        reach(this.arm.R, T(chest, lerp(0.55, 0.22, kk), 0.0, lerp(0.35, 0.15, kk)), poleR, w); reach(this.arm.L, T(chest, lerp(0.55, 0.22, kk), 0.0, lerp(-0.35, -0.15, kk)), poleL, w);
+        break;
+      }
+      case 'wall': {     // palms rise from the ground to above the head, spreading apart
+        const yy = -0.6 + ease * 1.0, spread = 0.18 + ease * 0.22;
+        reach(this.arm.R, T(chest, 0.4, yy, spread), poleR, w); reach(this.arm.L, T(chest, 0.4, yy, -spread), poleL, w);
+        break;
+      }
+      case 'orb': {      // hands cup together compressing the air, then push it away
+        const kk = k < 0.6 ? k / 0.6 : 1, push = k < 0.6 ? 0 : (k - 0.6) / 0.4, gap = 0.22 - kk * 0.12;
+        reach(this.arm.R, _PT.copy(chest).addScaledVector(aim, 0.28 + push * 0.35).addScaledVector(r, gap), poleR, w); reach(this.arm.L, _PT.copy(chest).addScaledVector(aim, 0.28 + push * 0.35).addScaledVector(r, -gap), poleL, w);
+        break;
+      }
+      case 'heal': {     // palms open, up, near the chest, gently circling
+        const a = performance.now() * 0.004;
+        reach(this.arm.R, T(chest, 0.32 + Math.sin(a) * 0.03, -0.12 + Math.cos(a) * 0.03, 0.2), poleR, w); reach(this.arm.L, T(chest, 0.32 + Math.sin(a + 1) * 0.03, -0.12 + Math.cos(a + 1) * 0.03, -0.2), poleL, w);
+        break;
+      }
+      case 'strike': {   // lightning from the sky: the right arm thrust up, then brought down to point
+        const up = k < 0.5;
+        reach(this.arm.R, up ? T(sR, 0.05, 0.6, 0.05) : _PT.copy(sR).addScaledVector(aim, 0.6), poleR, w);
+        reach(this.arm.L, T(sL, 0.2, -0.25, -0.25), poleL, w * 0.8);
         break;
       }
       case 'point': {

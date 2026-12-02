@@ -46,7 +46,7 @@ await page.evaluate(() => __sim(0.2, { press: ['Space'], keys: ['KeyW'] }));
 const air = await page.evaluate(() => ({ g: __game.player.grounded, y: __game.player.pos.y }));
 check('jumps', !air.g, JSON.stringify(air));
 await shot( `${OUT}/04-jump.png`);
-await page.evaluate(() => __sim(1.5));
+await page.evaluate(() => { __game.input.isTouch = true; __sim(1.5); });
 // talk to the Keeper
 const talk = await page.evaluate(async () => { const g = __game, ivo = g.npcById.ivo; g.player.place(ivo.pos.x, ivo.pos.z + 2, Math.PI); __sim(0.5); return !!g.interactable; });
 check('the Keeper can be talked to', talk);
@@ -73,10 +73,10 @@ await shot( `${OUT}/06-training.png`);
 // cast every element ability once (learn everything for the test)
 const casts = await page.evaluate(() => { const g = __game, P = g.progress, out = {}; for (const e of ['water', 'fire', 'earth', 'air']) { P.el[e].learned = true; P.el[e].lvl = 8; }
   for (const id of Object.keys(window.__abil || {})) {}
-  const ids = Object.keys(g.progress.slots).flatMap((e) => g.progress.slots[e]).concat(['ice_path', 'tidal_wave', 'flame_ring', 'lightning', 'quake', 'lava_burst', 'cyclone']);
+  const ids = Object.values(g.progress.slots).flatMap((o) => [...o.combat, ...o.special]).concat(['ice_path', 'tidal_wave', 'flame_ring', 'lightning', 'quake', 'lava_burst', 'cyclone']);
   for (const id of ids) P.known[id] = 1;
   const C = g.layout.PLACES.circle; g.player.place(C.x, C.z + 8, Math.PI); g.cam.yaw = 0;
-  for (const id of ids) { g.player.energy = 100; g.player.cds = {}; let ok = true; try { g.player.castId(id); __sim(0.6); } catch (e) { ok = String(e); } out[id] = ok; }
+  for (const id of ids) { g.player.energy = 100; g.player.cds = {}; let ok = true; try { g.player.castId(id); __sim(0.6); if (g.player.flying) g.player.castId('flight'); if (g.player.grip) g.player.castId('bloodbend'); } catch (e) { ok = String(e); } out[id] = ok; }
   __sim(1); g.player.frostWalk = false; return out; });
 const bad = Object.entries(casts).filter(([, v]) => v !== true);
 check('every ability casts without errors', bad.length === 0, JSON.stringify(bad));

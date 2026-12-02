@@ -46,6 +46,10 @@ export class NPC {
     const g = this.game, ch = this.char;
     this.reactT -= dt; this.barkCD -= dt;
     if (this.hidden) { this.wait -= dt; if (this.wait < 0) this._next(); return; }
+    if (this.bent) {   // held in the air by Bloodbending: the spell moves them, the body hangs and struggles
+      const ch2 = this.char; ch2.root.position.copy(this.pos); ch2.root.rotation.y = this.yaw; ch2.speed = 0; ch2.grounded = false; ch2.vy = 0;
+      ch2.lookTarget = player.char.headPos; ch2.speaking = false; ch2.update(dt, g.camera); this.vel.set(0, 0, 0); this.path = []; this.mode = 'idle'; this.wait = 2; return;
+    }
     const near = player.pos.distanceTo(this.pos);
     // far away: animate at a lower rate (cheap)
     this.skip = (this.skip || 0) + dt; const far = near > 45; if (far && this.skip < 0.1) { return; } const sdt = far ? this.skip : dt; this.skip = 0;

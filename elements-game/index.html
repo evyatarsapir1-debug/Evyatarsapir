@@ -31,7 +31,7 @@
     <button id="btnSettings" class="mbtn">הגדרות</button>
     <button id="btnCredits" class="mbtn">קרדיטים</button>
   </div>
-  <div class="foot">WASD תנועה · עכבר מצלמה · לחיצה כשף · Shift ריצה · רווח קפיצה · E דיבור · Esc תפריט</div>
+  <div class="foot">WASD תנועה · עכבר מצלמה · לחיצה/Q/F/C/R יכולות · X החלפת מצב · Tab גלגל יכולות · E דיבור · Esc תפריט</div>
 </div>
 
 <!-- character creator -->
@@ -64,9 +64,10 @@
     <div class="vrow st"><div class="vbar sta"><i></i></div></div>
   </div>
   <div id="bottomBar">
-    <div id="elements"></div>
+    <div class="barTop"><div id="elements"></div><div id="modeChip"></div></div>
     <div id="hotbar"></div>
   </div>
+  <div id="modeMeter"><div class="ring"><div class="in"><span class="mv">100</span><span class="ml"></span></div></div></div>
   <div id="crosshair"><i></i></div>
   <div id="prompt"></div>
   <div id="toasts"></div>
@@ -109,14 +110,17 @@
   <div class="elements big" id="chooseEls"></div>
 </div>
 
+<!-- ability wheel -->
+<div id="wheel"><div class="wbg"></div><div class="ws"></div><div class="wc"></div><div class="wh">הזז/י את העכבר לבחירה · שחרר/י Tab</div></div>
+
 <!-- touch controls -->
 <div id="touch">
   <div id="joy"><div id="joyKnob"></div></div>
   <div id="tbtns">
     <button data-b="jump" class="tb big">⤒</button>
     <button data-b="cast0" class="tb big cast">✦</button>
-    <button data-b="cast1" class="tb">Q</button><button data-b="cast2" class="tb">F</button><button data-b="cast3" class="tb">R</button>
-    <button data-b="sprint" class="tb">⇧</button><button data-b="interact" class="tb">E</button><button data-b="element" class="tb">⟳</button>
+    <button data-b="cast1" class="tb">Q</button><button data-b="cast2" class="tb">🛡</button><button data-b="cast3" class="tb">»</button><button data-b="cast4" class="tb">R</button>
+    <button data-b="sprint" class="tb">⇧</button><button data-b="interact" class="tb">E</button><button data-b="mode" class="tb">⇄</button><button data-b="wheel" class="tb">◎</button>
   </div>
 </div>
 

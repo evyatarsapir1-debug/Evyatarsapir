@@ -24,11 +24,12 @@ export function setupTouch(game) {
       else if (k.startsWith('cast')) T[k] = true;
       else if (k === 'sprint') { T.sprint = !T.sprint; b.style.background = T.sprint ? 'rgba(232,199,122,0.4)' : ''; }
       else if (k === 'interact') I.pressed.add('KeyE');
-      else if (k === 'element') I.pressed.add('Tab');
+      else if (k === 'mode') T.modePressed = true;
+      else if (k === 'wheel') { if (game.hud.wheelOpen) game.hud.closeWheel(false); else game.hud.openWheel(); }
     });
     b.addEventListener('pointerup', () => { if (k === 'jump') T.jump = false; });
   });
   // the per-frame "pressed" flags are cleared after each frame
   const endFrame = I.endFrame.bind(I);
-  I.endFrame = () => { endFrame(); T.jumpPressed = false; T.cast0 = T.cast1 = T.cast2 = T.cast3 = false; };
+  I.endFrame = () => { endFrame(); T.jumpPressed = false; T.cast0 = T.cast1 = T.cast2 = T.cast3 = T.cast4 = false; T.modePressed = false; };
 }
