@@ -352,7 +352,6 @@ class Game {
     const find = (cells, pred) => { for (const [i, j] of cells) { const b = WG.cellData(i, j).buildings.find(pred); if (b) return b; } return null; };
     const door = (b) => b && { x: b.door.x + (b.door.x - b.x) * 0.15, z: b.door.z + (b.door.z - b.z) * 0.15 };
     const list = [
-      { short: 'הפארק העירוני', name: 'הפארק העירוני', icon: '🌳', color: '#2e7d32', x: 650, z: 750 },
       { short: 'הבית שלי', name: 'הבית שלי — וילה עם בריכה', icon: '🏠', color: '#e0533b', x: VILLA.door.x, z: VILLA.door.z - 1 },
       { short: 'נמל תעופה', name: 'נמל התעופה לוס אנטוס — טרמינל', icon: '✈', color: '#1f5fa8', x: -300, z: 514 },
       { short: 'מרינה', name: 'מרינה מזרח', icon: '⚓', color: '#0e7c86', x: 2500, z: 510 },
@@ -368,6 +367,7 @@ class Game {
       { short: 'ספרייה', name: 'ספריית העיר', icon: '📚', color: '#6d4c41', ...door(find([[5, 18]], (b) => b.sign === 'ספריית העיר')) },
       ...BANKS.map((k) => ({ short: k.name, name: `${k.name} — שוד: שלל ${fmt(k.loot)}`, icon: '🏦', color: '#b8860b', ...door(find([k.key.split(',').map(Number)], (b) => b.bank?.id === k.id)) })),
     ].filter((L) => Number.isFinite(L.x));
+    list.push({ short: 'הפארק העירוני', name: 'הפארק העירוני', icon: '🌳', color: '#2e7d32', x: 650, z: 750 });
     // every clothes / weapons / ice-cream / falafel shop in Los Antos gets its icon on the maps
     const KIND = { 'חנות בגדים': ['חנות בגדים', '👕', '#c2185b'], 'חנות נשקים': ['חנות נשקים', '🎯', '#5b2c6f'], 'גלידת שקיעה': ['גלידה', '🍦', '#f39c12'], 'פלאפל הכיכר': ['פלאפל', '🧆', '#8a6d1f'], 'חנות תכשיטים': ['תכשיטים', '💎', '#b8860b'], 'תיקון רכבים': ['תיקון רכבים', '🔧', '#3a6ea5'] };
     for (const [key, sign] of Object.entries(FORCED_SHOPS)) {

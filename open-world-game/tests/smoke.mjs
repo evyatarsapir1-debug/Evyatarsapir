@@ -1361,7 +1361,7 @@ const realPpl = await g(async () => {
   const game = __game, P = game.player, step = (n) => { for (let i = 0; i < n; i++) { game.time += 1 / 30; game._playFrame(1 / 30); } };
   if (P.state !== 'foot') { game.input.pressed.add('vehicle'); step(60); }
   game.police.clear(); game.teleport(520, 540, 0, 0.3); step(20);
-  let i = 0; for (const q of game.peds.peds) { if (i >= 8 || q.car || q.state === 'driving' || q.state === 'inside' || q.cm || q.shopKey || q.state === 'resident' || q.state === 'shopkeeper') continue; q.x = P.x + Math.sin(i) * 6; q.z = P.z + Math.cos(i) * 6 + 3; q.y = P.y; q.state = i % 2 ? 'walk' : 'idle'; q._rpTest = true; i++; }
+  let i = 0; for (const q of game.peds.peds) { if (i >= 8 || q.car || q.state === 'driving' || q.state === 'inside' || q.cm || q.shopKey || q.state === 'resident' || q.state === 'shopkeeper') continue; q.x = P.x + Math.sin(i) * 6; q.z = P.z + Math.cos(i) * 6 + 3; q.y = P.y; q.state = i % 2 ? 'wander' : 'idle'; q.pts = [[q.x, q.z], [q.x + 0.4, q.z + 0.3]]; q.wi = 0; q.timer = 99; q._rpTest = true; i++; }   // walking on the spot they were put (a 'walk' route would take them back to their block)
   for (let k = 0; k < 80 && game.realPeople.count < 6; k++) { step(4); await new Promise((r) => setTimeout(r, 300)); }
   const R = game.realPeople, live = [...R.live.entries()];
   const hidden = live.every(([q]) => q.rpOn), animated = live.filter(([, I]) => I.cur && I.mixer.time > 0).length;
@@ -1384,7 +1384,7 @@ const realMe = await g(async () => {
   game.econ.weapons.p7 = { ammo: 40 }; game.equip('p7'); step(3); const armed = { real: R.me.root.visible, gun: !!R.me.gun?.visible, kind: R.me.gunKind, old: P.object.visible && P.model.body.visible }; game.equip(null); step(3);
   return { stand, walk, armed };
 });
-check('you are a real person too: walking / standing as the character\'s real model (old figure hidden), and with a gun in your hand', String(realMe.stand.me).startsWith('Male_Adult_06') && realMe.stand.real && realMe.stand.oldHidden && realMe.walk === 'walk' && realMe.armed.real && realMe.armed.gun && realMe.armed.kind === 'pistol' && !realMe.armed.old, JSON.stringify(realMe));
+check('you are a real person too: walking / standing as the character\'s real model (old figure hidden), and with a gun in your hand', String(realMe.stand.me).startsWith('Male_Adult_06') && realMe.stand.real && realMe.stand.oldHidden && ['walk', 'loco'].includes(realMe.walk) && realMe.armed.real && realMe.armed.gun && realMe.armed.kind === 'pistol' && !realMe.armed.old, JSON.stringify(realMe));
 const life = await g(async () => {
   const WG = await import('./js/world/worldGen.js'), IN = await import('./js/world/interiors.js'), L = await import('./js/world/layout.js');
   const game = __game, P = game.player, R = game.realPeople, step = (n) => { for (let i = 0; i < n; i++) { game.time += 1 / 30; game._playFrame(1 / 30); } };
@@ -1482,7 +1482,7 @@ const fix2 = await g(async () => {
   // you: as tall as before, a sprint clip when running fast, real during the character switch
   for (let k = 0; k < 60 && !(R.me && R.me.root.visible); k++) { step(3); await new Promise((r) => setTimeout(r, 250)); }
   out.scale = R.me?.root.scale.x;
-  P.sprint = true; step(40, () => { game.input.joyY = 1; game.input.held.add('run'); }); out.runClip = R.me?.cur; out.runSp = +Math.hypot(P.vx, P.vz).toFixed(1); game.input.joyY = 0; game.input.held.delete('run'); P.sprint = false; step(20);
+  P.sprint = true; step(40, () => { game.input.joyY = 1; game.input.held.add('run'); }); out.runClip = R.me?.cur === 'loco' ? (R.me.loco.w.sprint > 0.5 ? 'sprint' : 'loco') : R.me?.cur;   // blended locomotion: the sprint gait carries the weight out.runSp = +Math.hypot(P.vx, P.vz).toFixed(1); game.input.joyY = 0; game.input.held.delete('run'); P.sprint = false; step(20);
   for (let k = 0; k < 40 && ['Male_Adult_04', 'Male_Adult_05'].some((n) => !R.tpl.has(n)); k++) { step(3); await new Promise((r) => setTimeout(r, 250)); }
   out.preloaded = ['Male_Adult_04', 'Male_Adult_05', 'Male_Adult_06'].every((n) => R.tpl.has(n));
   game.chars.switchTo?.('tavor'); let oldSeen = 0; for (let i = 0; i < 30 * 8 && game.state === 'switching'; i++) { game.chars.frame(1 / 30); game.realPeople.update(1 / 30); if (P.object.visible && P.model.body.visible && !R.me?.root.visible) oldSeen++; } step(5);
