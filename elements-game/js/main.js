@@ -32,7 +32,7 @@ import { clamp, rand, pick, damp } from './core/util.js';
 
 const $ = (s) => document.querySelector(s);
 // the hero: a boy of about 13-14 - shaved head with an arrow tattoo, orange shirt, yellow trousers, long brown boots, a saffron cape
-const HERO = { name: 'Arin', gender: 'male', head: 'Male_Adult_09', body: 'Male_Adult_09', bodyName: 'חולצה אדומה־כתומה עם צווארון גבוה וכפתורי לולאה, מכנסיים צהובים ומגפיים חומים', height: 1.55 };
+const HERO = { name: 'Arin', gender: 'male', head: 'Male_Adult_09', body: 'Male_Adult_09', bodyName: 'גופייה כתומה, גלימה אדומה קצרה מאחור, מכנסיים צהובים ומגפיים חומים', height: 1.55 };
 const PL = layout.PLACES;
 
 class Game {
@@ -188,7 +188,7 @@ class Game {
     const H = this.state.hero = { ...HERO, name: this.state.hero?.name || HERO.name };   // the one fixed hero
     if (this.preview) { this.preview.removeFrom(this.scene); this.preview = null; }
     const ch = await this.humans.make(H.head, H.body, { height: H.height, footIK: true });
-    ch.addTo(this.scene); ch.youthful(1.07); ch.makeBald(); ch.recolorOutfit({ shirt: 0xc4532a }); ch.addCollar(); ch.broaden(1.13); ch.addHalfCape(this.scene, 0xe8962c);
+    ch.addTo(this.scene); ch.youthful(1.07); ch.makeBald(); ch.recolorOutfit({ shirt: 0xf5921f, sleeveless: true }); ch.broaden(1.13); ch.addHalfCape(this.scene, 0xa8231a);   // orange sleeveless top, short red cape
     this.player = new Player(this, ch);
     this.avatar ||= new AvatarState(this);
     this._warmup();

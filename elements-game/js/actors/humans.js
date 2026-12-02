@@ -363,7 +363,7 @@ export class Character {
       g.setIndex(new THREE.BufferAttribute(a, 1));
     }
     try { this._smoothBackOfHead(heads, head, up, fwd, side, eyeH, (fmin + fmax) / 2, smax, (fmax - fmin) / 2, hmax); } catch (e) { console.warn('head smoothing', e); }
-    this.skinMats = heads.map((m) => m.material);
+    this.skinMats = heads.map((m) => m.material); this.skinColor = skin.clone();
     const ch = eyeH + 0.004, cf = (fmin + fmax) / 2, rs = smax * 1.045, ry = (hmax - ch) * 1.045, rf = (fmax - fmin) / 2 * 1.06;
     // scalp texture: skin with fine pores; the tattoo (map) and its light (emissive map) share one drawing
     const TH = 2.25, K = 1.5 / TH;   // the cap spans 0..TH from the crown; K maps the old 0..1.5 layout onto it
@@ -431,7 +431,8 @@ export class Character {
     }
   }
   // clothes: the body texture is recoloured part by part (shirt / trousers / boots), keeping the fabric's own shading
-  recolorOutfit({ shirt = 0xf2c040, pants = 0xf0c038, boots = 0x6e4428 } = {}) {
+  recolorOutfit({ shirt = 0xf2c040, pants = 0xf0c038, boots = 0x6e4428, sleeveless = false } = {}) {
+    const skinC = this.skinColor ? this.skinColor.getHex() : 0xd9a27e;
     this.root.updateMatrixWorld(true);
     const lf = this.leg.L.c.getWorldPosition(new THREE.Vector3()), lc = this.leg.L.b.getWorldPosition(new THREE.Vector3());
     const bootTop = lf.y + (lc.y - lf.y) * 0.62, v = new THREE.Vector3(), si = new THREE.Vector4(), sw = new THREE.Vector4();
@@ -446,37 +447,41 @@ export class Character {
         const n = bones[bi]?.name || ''; m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld);
         if (/Foot|Toe/.test(n) || (/Calf/.test(n) && v.y < bootTop)) cls[i] = 3;
         else if (/Pelvis|Thigh|Calf/.test(n) || (/^Bip01$/.test(n))) cls[i] = 2;
+        else if (sleeveless && /UpperArm|Forearm/.test(n)) cls[i] = 5;   // a sleeveless top: bare arms
         else if (/Spine|Clavicle|UpperArm|Forearm/.test(n)) cls[i] = 1;   // long sleeves down to the wrists
         else if (/Neck/.test(n)) cls[i] = 4;   // neck: skin, but the dark collar of the shirt is recoloured
       }
       // a mask per part, painted triangle by triangle in texture space
-      const masks = [1, 2, 3, 4].map(() => { const k = document.createElement('canvas'); k.width = W; k.height = H; return k; }), Y = (t) => (mat.map.flipY ? 1 - t : t) * H, a = idx.array;
+      const masks = [1, 2, 3, 4, 5].map(() => { const k = document.createElement('canvas'); k.width = W; k.height = H; return k; }), Y = (t) => (mat.map.flipY ? 1 - t : t) * H, a = idx.array;
       for (let t = 0; t < a.length; t += 3) {
         const c0 = cls[a[t]], c1 = cls[a[t + 1]], c2 = cls[a[t + 2]], cc = c0 === c1 || c0 === c2 ? c0 : c1 === c2 ? c1 : 0; if (!cc) continue;
         const mx = masks[cc - 1].getContext('2d'); mx.fillStyle = '#fff'; mx.strokeStyle = '#fff'; mx.lineWidth = 2; mx.beginPath();
         mx.moveTo(uv.getX(a[t]) * W, Y(uv.getY(a[t]))); mx.lineTo(uv.getX(a[t + 1]) * W, Y(uv.getY(a[t + 1]))); mx.lineTo(uv.getX(a[t + 2]) * W, Y(uv.getY(a[t + 2]))); mx.closePath(); mx.fill(); mx.stroke();
       }
-      const D = x.getImageData(0, 0, W, H), px = D.data, cols = [shirt, pants, boots, shirt].map((h) => new THREE.Color(h).convertSRGBToLinear());
+      const D = x.getImageData(0, 0, W, H), px = D.data, cols = [shirt, pants, boots, shirt].map((h) => new THREE.Color(h).convertSRGBToLinear()).concat([new THREE.Color(skinC)]);   // skin: converted once, so it matches the face and hands
       masks.forEach((mk, ci) => {
         const md = mk.getContext('2d').getImageData(0, 0, W, H).data; let sum = 0, sum2 = 0, n = 0;
         const only = ci === 3 ? (i) => (px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114) / 255 < 0.2 : () => true;   // collar: only the dark fabric
         for (let i = 0; i < md.length; i += 4) if (md[i] > 128 && only(i)) { const L = (px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114) / 255; sum += L; sum2 += L * L; n++; }
-        if (!n) return; const mean = sum / n, sd = Math.max(0.025, Math.sqrt(Math.max(0, sum2 / n - mean * mean))), C = cols[ci], base = ci === 2 ? 0.85 : 0.86;
+        if (!n) return; const mean = sum / n, sd = Math.max(0.025, Math.sqrt(Math.max(0, sum2 / n - mean * mean))), C = cols[ci], base = ci === 4 ? 1 : ci === 2 ? 0.85 : 0.86, con = ci === 4 ? 0.02 : 0.11;   // skin: almost no fabric folds
         for (let i = 0; i < md.length; i += 4) if (md[i] > 128 && only(i)) {
-          const L = (px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114) / 255, s = Math.min(1.25, Math.max(0.35, base + (L - mean) / sd * 0.11));
+          const L = (px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114) / 255, s = Math.min(1.25, Math.max(0.35, base + (L - mean) / sd * con));
           px[i] = Math.min(255, Math.pow(C.r * s, 1 / 2.2) * 255); px[i + 1] = Math.min(255, Math.pow(C.g * s, 1 / 2.2) * 255); px[i + 2] = Math.min(255, Math.pow(C.b * s, 1 / 2.2) * 255);
         }
       });
       x.putImageData(D, 0, 0);
+      // bare arms: the cloth wrinkles in the normal map go flat there
+      let nTex = null;
+      if (sleeveless && mat.normalMap?.image) { const ni = mat.normalMap.image, nc = document.createElement('canvas'); nc.width = ni.width; nc.height = ni.height; const nx = nc.getContext('2d'); nx.drawImage(ni, 0, 0); nx.globalCompositeOperation = 'source-over'; const tmp = document.createElement('canvas'); tmp.width = nc.width; tmp.height = nc.height; const tx = tmp.getContext('2d'); tx.drawImage(masks[4], 0, 0, nc.width, nc.height); tx.globalCompositeOperation = 'source-in'; tx.fillStyle = 'rgb(128,128,255)'; tx.fillRect(0, 0, nc.width, nc.height); nx.drawImage(tmp, 0, 0); nTex = new THREE.CanvasTexture(nc); nTex.flipY = mat.normalMap.flipY; nTex.colorSpace = mat.normalMap.colorSpace; }
       const t2 = new THREE.CanvasTexture(c); t2.colorSpace = mat.map.colorSpace; t2.flipY = mat.map.flipY; t2.anisotropy = 8;
-      m.material = mat.clone(); m.material.map = t2; m.material.needsUpdate = true;
+      m.material = mat.clone(); m.material.map = t2; if (nTex) m.material.normalMap = nTex; m.material.needsUpdate = true;
     });
   }
   // a younger build: slightly larger head for the body (the whole body is scaled down by the height)
   // a sturdier build: wider and deeper, same height
   broaden(k = 1.12) { this.root.scale.set(k, 1, k); this.root.updateMatrixWorld(true); }
   // a short cape on the back only (shoulders to the small of the back), so it never gets in the way
-  addHalfCape(scene, color = 0xe8962c) { this.cape = new Cape(color, 0.5, 0.5); this.cape.mesh.castShadow = false; scene.add(this.cape.mesh); }
+  addHalfCape(scene, color = 0xe8962c) { this.cape = new Cape(color, 0.42, 0.46); this.cape.mesh.castShadow = false; scene.add(this.cape.mesh); }
   youthful(k = 1.07) { if (this.bones.head) { this.bones.head.scale.setScalar(k); this.root.updateMatrixWorld(true); } }
   // Avatar State on the face: the arrow blazes, the skin takes a cool blue light
   // the hair volume modelled into the back of the head (a bump behind the head) is pressed onto a round skull
