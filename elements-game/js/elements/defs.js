@@ -106,6 +106,7 @@ export const LADDER = {
   earth: ['rock_throw', 'stone_wall', 'rock_wave', 'earth_step', 'earth_pillar', 'stone_armor', 'metal_pull', 'quake', 'metal_shield', 'metal_forge', 'lava_burst'],
 };
 // the "special" button of each element (its signature power, there from the moment the element awakens)
+ABILITIES.avatar_burst = { el: 'air', he: 'מכת ארבעת היסודות', en: 'Four-Element Strike', lvl: 1, cost: 0, cd: 5, dmg: 34, kind: 'aoe', pose: 'raise', dur: 0.9, mode: 'special', desc: 'רק במצב האווטאר: אש, מים, אדמה ואוויר מתפרצים יחד סביבך.' };
 export const SPECIAL_OF = { air: 'flight', water: 'mend', fire: 'lightning', earth: 'metal_shards' };
 // the other elements are locked at first and awaken as the starting element levels up
 export const UNLOCK_LEVELS = [3, 5, 7];

@@ -262,3 +262,15 @@ body.touch .act .ak { display: none; }
 .tb small { display: block; font-size: 9px; }
 body:not(.touch) #tbtns { display: none; }
 #prompt { pointer-events: auto; cursor: pointer; }
+
+/* ---- Avatar State button ---- */
+.act.av { width: 62px; height: 62px; margin-bottom: 100px; --c: #5aa8ff; background: radial-gradient(circle at 50% 40%, rgba(90, 168, 255, 0.35), rgba(8, 11, 18, 0.9) 70%); border: none; }
+.act.av .ring { position: absolute; inset: 0; border-radius: 50%; -webkit-mask: radial-gradient(circle, transparent 25px, #000 26px); mask: radial-gradient(circle, transparent 25px, #000 26px); }
+.act.av .ai { font-size: 20px; position: relative; } .act.av .al, .act.av .ak { position: relative; }
+.act.av.ready { box-shadow: 0 0 20px -2px #5aa8ff; } .act.av.on { box-shadow: 0 0 30px 2px #7fd0ff; animation: avglow 1.2s infinite; }
+@keyframes avglow { 50% { box-shadow: 0 0 40px 8px #7fd0ff; } }
+.act.av.pulse { animation: avpulse 0.6s; } @keyframes avpulse { 40% { transform: scale(1.2); } }
+
+/* keep the spell bar clear of the action buttons on the right */
+.sb-row { max-width: calc(100vw - 2 * max(200px, 18vw)); }
+@media (max-width: 760px) { #bottomBar { left: 16px; transform: none; } .sb-row { max-width: calc(100vw - 230px); } .sb-vit { min-width: 0; } }

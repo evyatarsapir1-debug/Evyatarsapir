@@ -27,7 +27,8 @@ export class Voice {
     if (interrupt) speechSynthesis.cancel();
     return new Promise((res) => {
       const u = new SpeechSynthesisUtterance(text);
-      u.voice = this._pick(V.g || 'm', V.idx || 0); u.pitch = V.pitch ?? 1; u.rate = V.rate ?? 1; u.volume = Math.min(1, volume * this.game.audio.vol.master * 1.1);
+      u.voice = this._pick(V.g || 'm', V.idx || 0); u.pitch = V.pitch ?? 1; u.rate = V.rate ?? 1;
+      if (actor === this.game.player && this.game.avatar?.k > 0.5) { u.pitch *= 0.7; u.rate *= 0.9; }   // the Avatar State deepens the hero's voice u.volume = Math.min(1, volume * this.game.audio.vol.master * 1.1);
       let finished = false; const fin = () => { if (finished) return; finished = true; clearTimeout(guard); done(); res(); };
       u.onend = fin; u.onerror = fin;
       u.onboundary = () => { if (ch) ch.wordPulse = 0.18; };

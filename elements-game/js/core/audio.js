@@ -160,8 +160,22 @@ export class Audio {
       case 'level': [0, 4, 7, 12, 16, 19].forEach((s, i) => this._tone({ type: 'triangle', f: 330 * 2 ** (s / 12), dur: 1.6, vol: 0.08, delay: i * 0.09 })); break;
       case 'nope': this._tone({ type: 'square', f: 160, dur: 0.12, vol: 0.05 }); break;
       case 'swimStroke': this._burst(W, { type: 'bandpass', f: 900, f2: 400, q: 1, dur: 0.4, vol: 0.13, pos }); break;
+      case 'avatarOn': [0, 7, 12, 19, 24].forEach((st, i) => this._tone({ type: 'sawtooth', f: 55 * 2 ** (st / 12), dur: 3, vol: 0.08, attack: 0.6, delay: i * 0.08 })); this._burst(this.brown, { f: 80, f2: 900, dur: 1.6, vol: 0.9, attack: 0.5 }); this._burst(this.pink, { type: 'bandpass', f: 300, f2: 4000, q: 0.8, dur: 1.8, vol: 0.5, attack: 0.6 }); [0, 4, 7, 12].forEach((st, i) => this._tone({ type: 'triangle', f: 440 * 2 ** (st / 12), dur: 2.2, vol: 0.06, delay: 0.7 + i * 0.1 })); break;
+      case 'avatarOff': this._burst(this.pink, { type: 'bandpass', f: 2000, f2: 200, q: 0.8, dur: 1.4, vol: 0.35, attack: 0.05 }); this._tone({ type: 'sine', f: 330, f2: 110, dur: 1.4, vol: 0.1 }); break;
       case 'thunder': this._burst(B, { f: 300, f2: 30, dur: 4, vol: 0.9, attack: 0.1 }); break;
     }
+  }
+  // a deep, slowly beating drone and an airy choir-like hiss while the Avatar State lasts (k = 0..1)
+  avatarDrone(k) {
+    if (!this.ready) return; const c = this.ctx;
+    if (!this._drone) {
+      const g = c.createGain(); g.gain.value = 0; g.connect(this.sfx); g.connect(this.revSend);
+      for (const [f, d] of [[55, -4], [55, 5], [82.4, 0], [110, 3]]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = d; const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420; o.connect(lp); lp.connect(g); o.start(); }
+      const ch = c.createGain(); ch.gain.value = 0.4; const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = 3; this._loop(this.pink, bp); bp.connect(ch); ch.connect(g);
+      this._drone = g;
+    }
+    this._drone.gain.setTargetAtTime(k * 0.16, c.currentTime, 0.3);
+    this.music.gain.setTargetAtTime(this.vol.music * 0.55 * (1 - k * 0.6), c.currentTime, 0.5);
   }
   // ---------- generative music ----------
   _musicInit() {

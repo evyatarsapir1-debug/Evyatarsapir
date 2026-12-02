@@ -15,13 +15,16 @@ export const QUALITY = {
 };
 // a gentle colour grade + vignette (cinematic look)
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, uVig: { value: 0.32 }, uSat: { value: 1.08 }, uHurt: { value: 0 }, uFlash: { value: 0 } },
+  uniforms: { tDiffuse: { value: null }, uVig: { value: 0.32 }, uSat: { value: 1.08 }, uHurt: { value: 0 }, uFlash: { value: 0 }, uAvatar: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float uVig, uSat, uHurt, uFlash; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uVig, uSat, uHurt, uFlash, uAvatar; varying vec2 vUv;
     void main(){ vec4 c = texture2D(tDiffuse, vUv); float l = dot(c.rgb, vec3(0.299,0.587,0.114)); c.rgb = mix(vec3(l), c.rgb, uSat);
       c.rgb = mix(c.rgb, c.rgb * vec3(1.03, 1.0, 0.96), 0.5);
       vec2 d = vUv - 0.5; float v = 1.0 - dot(d, d) * uVig * 2.2; c.rgb *= v;
       c.rgb = mix(c.rgb, vec3(0.6, 0.05, 0.03), uHurt * smoothstep(0.15, 0.7, length(d)));
+      // Avatar State: a cool, charged look with a faint blue edge
+      float la = dot(c.rgb, vec3(0.299,0.587,0.114)); c.rgb = mix(c.rgb, mix(vec3(la), c.rgb, 1.15) * vec3(0.88, 0.97, 1.12), uAvatar * 0.7);
+      c.rgb += uAvatar * vec3(0.0, 0.05, 0.14) * smoothstep(0.25, 0.75, length(d));
       c.rgb += uFlash * vec3(0.8, 0.85, 1.0);
       gl_FragColor = c; }`,
 };

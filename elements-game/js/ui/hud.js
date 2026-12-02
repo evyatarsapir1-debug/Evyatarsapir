@@ -85,8 +85,9 @@ export class HUD {
   }
   // ---------- the spell bar (bottom centre): every spell you have, pick one, it is what the click casts ----------
   spellsChanged() { this._barKey = null; this._bar(); }
+  pulseAvatar() { const b = $('#btnAvatar'); b.classList.remove('pulse'); void b.offsetWidth; b.classList.add('pulse'); }
   _bar() {
-    const P = this.game.progress, pl = this.game.player, bar = P.spellbar, key = bar.join() + P.selected;
+    const P = this.game.progress, pl = this.game.player, bar = P.spellbar, key = bar.join() + P.selected + (this.game.avatar?.active ? 'A' : '');
     const SP = { air_blast: '🌬', wind_dash: '»', air_orb: '◯', flight: '🕊', wind_shield: '◍', cyclone: '🌪', water_whip: '〰', water_shield: '◍', ice_spear: '❄', mend: '✚', tide_step: '»', ice_wall: '▥', healing_tide: '✚', heal_zone: '◌', ice_path: '❅', tidal_wave: '🌊', bloodbend: '✋', fireball: '🔥', flame_dash: '»', fire_wave: '◥', heat_shield: '◍', lightning: 'ϟ', fire_wall: '▥', flame_ring: '◎', thunderstrike: '⚡', storm_call: '⛈', rock_throw: '🪨', stone_wall: '▥', rock_wave: '⛰', earth_step: '»', earth_pillar: '▲', metal_shards: '⟋', stone_armor: '◍', metal_pull: '🧲', quake: '◎', metal_shield: '🛡', metal_forge: '▦', lava_burst: '🌋' };
     if (key !== this._barKey) {
       const fresh = this._barKey != null ? bar.filter((id) => !(this._barKey || '').split(',').includes(id)) : [];
@@ -94,7 +95,7 @@ export class HUD {
       let html = '', last = null;
       bar.forEach((id, i) => { const A = ABILITIES[id]; if (last && A.el !== last) html += '<i class="sb-sep"></i>'; last = A.el;
         html += `<button class="sp ${id === P.selected ? 'sel' : ''} ${fresh.includes(id) ? 'new' : ''}" data-id="${id}" style="--c:${ELEMENTS[A.el].color}" title="${A.he}">${SP[id] || ICON[A.kind] || '✦'}${i < 10 ? `<span class="n">${(i + 1) % 10}</span>` : ''}<span class="cd"></span></button>`; });
-      for (const e of P.elementOrder) if (!P.el[e].learned) html += `<i class="sb-sep"></i><button class="sp lock" style="--c:${ELEMENTS[e].color}" title="${ELEMENTS[e].he} — נעול">${ELEMENTS[e].glyph}<span class="lk">🔒 רמה ${P.unlockLevel(e)}</span></button>`;
+      if (!this.game.avatar?.active) for (const e of P.elementOrder) if (!P.el[e].learned) html += `<i class="sb-sep"></i><button class="sp lock" style="--c:${ELEMENTS[e].color}" title="${ELEMENTS[e].he} — נעול">${ELEMENTS[e].glyph}<span class="lk">🔒 רמה ${P.unlockLevel(e)}</span></button>`;
       const row = $('#spellbar .sb-row'); row.innerHTML = html;
       row.querySelectorAll('.sp:not(.lock)').forEach((b) => b.onclick = (e) => { e.stopPropagation(); if (P.select(b.dataset.id)) { this.spellsChanged(); pl.stanceT = 1.5; this.game.audio.play('ui'); } });
       const S = P.selected && ABILITIES[P.selected];
@@ -103,11 +104,13 @@ export class HUD {
     }
     for (const b of this.spEls || []) { const id = b.dataset.id, A = ABILITIES[id], cd = pl.cds[id] || 0; b.querySelector('.cd').style.transform = `scaleY(${cd > 0 ? Math.min(1, cd / A.cd) : 0})`; b.classList.toggle('low', pl.energy < P.cost(id)); }
     // the two action buttons follow the chosen spell and its element
-    if (!this._actInit) { this._actInit = true; const T = this.game.input.touch; const hold = (el, k) => el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.game.audio.start(); T[k] = true; }); hold($('#btnPower'), 'cast0'); hold($('#btnSpecial'), 'cast4'); }
-    const pid = P.known[P.selected] ? P.selected : bar[0], sid = SPECIAL_OF[P.active];
-    const setBtn = (el, id) => { const A = id && ABILITIES[id]; el.style.setProperty('--c', A ? ELEMENTS[A.el].color : '#888'); el.querySelector('.ai').textContent = A ? (SP[id] || ICON[A.kind] || '✦') : '🔒'; el.classList.toggle('locked', !A || !P.known[id]); const cd = A ? pl.cds[id] || 0 : 0; el.querySelector('.cd').style.transform = `scaleY(${cd > 0 ? Math.min(1, cd / A.cd) : 0})`; el.title = A ? A.he : ''; };
+    if (!this._actInit) { this._actInit = true; const T = this.game.input.touch; const hold = (el, k) => el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.game.audio.start(); T[k] = true; }); hold($('#btnPower'), 'cast0'); hold($('#btnSpecial'), 'cast4'); hold($('#btnAvatar'), 'avatar'); }
+    const av = this.game.avatar, pid = P.canUse(P.selected) ? P.selected : bar[0], sid = av?.active ? 'avatar_burst' : SPECIAL_OF[P.active];
+    const setBtn = (el, id) => { const A = id && ABILITIES[id]; el.style.setProperty('--c', A ? ELEMENTS[A.el].color : '#888'); el.querySelector('.ai').textContent = A ? (SP[id] || (id === 'avatar_burst' ? '✺' : ICON[A.kind]) || '✦') : '🔒'; el.classList.toggle('locked', !A || !P.canUse(id)); const cd = A ? pl.cds[id] || 0 : 0; el.querySelector('.cd').style.transform = `scaleY(${cd > 0 ? Math.min(1, cd / A.cd) : 0})`; el.title = A ? A.he : ''; };
     setBtn($('#btnPower'), pid); setBtn($('#btnSpecial'), sid);
     $('#btnSpecial .al').textContent = sid === 'flight' && pl.flying ? 'נחיתה' : sid && ABILITIES[sid] ? ABILITIES[sid].he : 'מיוחד';
+    // the Avatar State button: a ring that shows its energy (charging, or what is left while active)
+    if (av) { const b = $('#btnAvatar'), ch = av.charge / 100; b.querySelector('.ring').style.background = `conic-gradient(${av.active ? '#7fd0ff' : ch >= 0.35 ? '#5aa8ff' : '#55606e'} ${ch * 360}deg, rgba(255,255,255,0.08) 0)`; b.classList.toggle('on', av.active); b.classList.toggle('ready', !av.active && ch >= 0.35); b.querySelector('.al').textContent = av.active ? `${Math.ceil(av.charge / 100 * 28)}ש׳` : 'אווטאר'; }
     $('#spellbar .sb-hp').style.setProperty('--w', (pl.hp / pl.maxHp * 100) + '%');
     $('#spellbar .sb-en').style.setProperty('--w', (pl.energy / pl.maxEnergy * 100) + '%');
   }

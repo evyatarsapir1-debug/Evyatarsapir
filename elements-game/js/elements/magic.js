@@ -89,7 +89,7 @@ export class Magic {
     const aim = caster.aim();
     if (caster.char) { caster.char.pose = { kind: A.pose, k: 0, dur: A.dur || 0.5, aim: aim.dir.clone().setY(clamp(aim.dir.y, -0.3, 0.4)).normalize() }; }
     if (caster.isPlayer) { caster.faceAim?.(aim.dir); this.game.progress?.useAbility(A.el); }
-    caster.fxK = 0.8 + 0.2 * (caster.isPlayer ? this.game.progress.rank(id) || 1 : 1);   // higher ranks: bigger, brighter effects
+    caster.fxK = 0.8 + 0.2 * (caster.isPlayer ? this.game.progress.rank(id) || 1 : 1) + (caster.avatarCast ? 0.5 : 0);   // higher ranks: bigger, brighter effects
     const fn = this['_' + id]; if (fn) fn.call(this, caster, A, aim);
     return true;
   }
@@ -906,6 +906,32 @@ export class Magic {
     const G = c.grip; if (!G || G.released) return; G.released = true; c.grip = null;
     if (c.char?.pose?.kind === 'claw') c.char.pose.hold = false;
     this.audio.play('glide', G.target.pos);
+  }
+  // ================= AVATAR STATE =================
+  // every spell cast in the state flares blue-white with its element's colour at the hands
+  avatarAccent(c, el) {
+    const col = { water: 0x8fd0ff, fire: 0xffb070, earth: 0xd8c090, air: 0xffffff }[el];
+    for (const s of ['R', 'L']) { const h = this._from(c, s); this.P.emit({ pos: h, count: 14, spread: 0.05, radial: 2.5, life: [0.2, 0.45], size: [0.2, 0.03], color: 0x7fc8ff, intensity: 3, alpha: [1, 0], sprite: 'glow', add: true, drag: 3 }); this.P.emit({ pos: h, count: 8, spread: 0.05, radial: 1.5, life: [0.2, 0.4], size: [0.12, 0.03], color: col, intensity: 2.5, alpha: [1, 0], sprite: el === 'water' ? 'drop' : el === 'earth' ? 'chip' : el === 'air' ? 'streak' : 'flame', add: el !== 'earth', drag: 2 }); }
+  }
+  // the Special of the state: fire, water, earth and air burst out together around the hero
+  _avatar_burst(c, A) {
+    const self = this, g = this.game;
+    this.later(0.45, () => {
+      this._ring(c, { ...A, dmg: A.dmg * 0.5 }, 'fire');
+      this._ring(c, { ...A, dmg: A.dmg * 0.5 }, 'earth');
+      const p = c.pos.clone(); this.splash(p.clone().add(_v.set(0, 0.5, 0)), 2);
+      // a wave of water rolls outward and a gale throws enemies up
+      let t = 0; const hit = new Set();
+      this.add({ update(dt) {
+        t += dt; const r = 1 + t * 12, n = Math.round(r * 2.5);
+        for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 - t * 2, q = new THREE.Vector3(p.x + Math.cos(a) * r, 0, p.z + Math.sin(a) * r); q.y = self.ground(q.x, q.z) + 0.3; self.P.emit({ pos: q, count: 1, spread: 0.2, vel: new THREE.Vector3(Math.cos(a) * 3, 3, Math.sin(a) * 3), life: [0.4, 0.8], size: [0.14, 0.05], color: 0xdff2ff, alpha: [0.9, 0], sprite: 'drop', gravity: 9, exact: true }); if (i % 3 === 0) self.P.emit({ pos: q.clone().setY(q.y + 0.6), count: 1, spread: 0.3, vel: new THREE.Vector3(-Math.sin(a) * 4, 2, Math.cos(a) * 4), life: [0.3, 0.6], size: [0.06, 0.7], color: 0xffffff, alpha: [0.6, 0], sprite: 'streak', exact: true }); }
+        for (const tg of self.targets(c.team)) { if (hit.has(tg) || tg.isMonolith) continue; const tp = tg.center || tg.pos; if (Math.hypot(tp.x - p.x, tp.z - p.z) < r) { hit.add(tg); tg.hit?.(A.dmg * c.power * 0.6, 'air', tp.clone().sub(p).setY(0).normalize(), 12, c, { lift: 7 }); } }
+        g.vegetation.push(p.x, p.z, r, 1);
+        return t < 0.8;
+      } });
+      this.audio.play('airBlast', p); this.audio.play('thunder'); g.flash = Math.max(g.flash, 0.3); this.shake(0.9, p);
+      this.P.emit({ pos: p.clone().add(_v.set(0, 1, 0)), count: 6, life: [0.5, 0.8], size: [1, 12], color: 0x9fd8ff, intensity: 2, alpha: [0.9, 0], sprite: 'ring', add: true });
+    });
   }
   // ================= COMBINATIONS =================
   _combos() {

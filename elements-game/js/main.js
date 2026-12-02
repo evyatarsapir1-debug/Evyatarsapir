@@ -20,6 +20,7 @@ import { Hollow } from './actors/hollow.js';
 import { Particles } from './elements/particles.js';
 import { Magic } from './elements/magic.js';
 import { Progress } from './elements/progress.js';
+import { AvatarState } from './elements/avatar.js';
 import { ELEMENTS, ORDER, ABILITIES } from './elements/defs.js';
 import { Quests, Inventory } from './game/quests.js';
 import { CAST, DIALOGUES, QUESTS, routineFor } from './game/story.js';
@@ -105,7 +106,8 @@ class Game {
     this.cam.setOrbit(new THREE.Vector3(PL.lake.x - 30, 6, PL.lake.z - 20), 95, 26);
     $('#btnContinue').disabled = !this.save.exists();
     $('#btnContinue').onclick = () => { this.audio.start(); this.continueGame(); };
-    $('#btnNew').onclick = () => { this.audio.start(); this.audio.play('uiOpen'); this._creator(); };
+    // one fixed hero (Arin, the Keeper's foundling): New Game goes straight into the world
+    $('#btnNew').onclick = () => { this.audio.start(); this.audio.play('uiOpen'); this.newGame('air'); };
     $('#btnSettings').onclick = () => { this.audio.start(); this.openMenu('settings'); };
     $('#btnCredits').onclick = () => $('#credits').classList.add('show');
   }
@@ -149,7 +151,7 @@ class Game {
   async newGame(el) {
     this.save.clear();
     this.progress.reset(el); this.state.flags = {}; this.state.affinity = 0;
-    $('#creator').classList.remove('show');
+    $('#creator').classList.remove('show'); $('#title').classList.remove('show');
     await this._enterWorld();
     const s = layout.SPAWN; this.player.place(s.x, s.z, s.yaw); this.cam.yaw = s.yaw + Math.PI; this.cam.pitch = 0.15;
     this.sky.time = 8.5; this.sky.setWeather('clear'); this.sky.cur = { ...this.sky.cur, cover: 0.3, rain: 0, fog: 0.00055 }; this.sky.envTimer = 0;
@@ -165,6 +167,7 @@ class Game {
     this.progress.fromJSON(S.progress); this.inv.items = S.inv || {};
     await this._enterWorld();
     this.quests.fromJSON(S.quests);
+    if (S.avatarCharge != null) this.avatar.charge = S.avatarCharge;
     this.player.place(S.pos[0], S.pos[2], S.pos[3]); this.player.pos.y = Math.max(this.player.pos.y, S.pos[1]); this.player.hp = S.hp || 100;
     this.cam.yaw = S.pos[3] + Math.PI;
     this.sky.time = S.time ?? 9; this.sky.setWeather(S.weather || 'clear'); this.sky.envTimer = 0;
@@ -183,6 +186,7 @@ class Game {
     const ch = await this.humans.make(H.head, H.body, { cape: H.cape, height: H.height, footIK: true });
     ch.addTo(this.scene);
     this.player = new Player(this, ch);
+    this.avatar ||= new AvatarState(this);
     await this.step(60, 'אנשי לומנריץ׳ מתעוררים…');
     await this._spawnCast();
     await this.step(100, '');
@@ -432,6 +436,7 @@ class Game {
         if (I.hit('KeyE') && this.interactable) { this.interactable.act(); this.audio.play('ui'); }
       } else this.interactable = null;
       this.player.update(dt, I);
+      this.avatar?.update(dt);
       for (const n of this.npcs) n.update(dt, this.player);
       for (let i = this.enemies.length - 1; i >= 0; i--) if (!this.enemies[i].update(dt)) this.enemies.splice(i, 1);
       for (let i = this.enemyProj.length - 1; i >= 0; i--) if (!this.enemyProj[i].update(dt)) this.enemyProj.splice(i, 1);

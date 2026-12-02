@@ -1,0 +1,182 @@
+// Avatar State: the hero's rare state where all four elements answer at once.
+// What really changes in the game while it is active:
+//  - the eyes blaze with a strong blue light (glow sprites on the real eye bones, a blue light on the face)
+//  - glowing markings appear on the head (an arrow from the crown down to the forehead) and along both arms to an
+//    arrowhead on the back of each hand; they follow the skeleton every frame and draw themselves in on activation
+//  - a blue energy aura around the body, the four elements orbiting it, a cool shift of the whole image
+//  - all four elements usable, spells stronger and faster, the Special button becomes a four-element strike,
+//    the hero moves faster and jumps higher, sound and voice deepen
+// Limited by its own energy (shown on its button): a second press does not end it; when the energy runs out the
+// hero returns to normal with a fading transition. The energy refills slowly while the state is off.
+import * as THREE from 'three';
+import { clamp, damp, rand } from '../core/util.js';
+
+const BLUE = new THREE.Color(0.55, 1.9, 4.2);   // HDR: blooms
+const DUR = 28, RECHARGE = 75;                   // seconds of state on a full charge / to refill from empty
+const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3();
+
+// a glowing line that always faces the camera (rebuilt from points every frame)
+class Ribbon {
+  constructor(scene, maxPts, width, mat) {
+    this.max = maxPts; this.w = width;
+    const g = new THREE.BufferGeometry(); this.pos = new Float32Array(maxPts * 2 * 3); g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
+    const idx = []; for (let i = 0; i < maxPts - 1; i++) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } g.setIndex(idx);
+    this.mesh = new THREE.Mesh(g, mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 9; scene.add(this.mesh); this.g = g;
+  }
+  set(pts, cam, reveal = 1) {
+    const n = Math.max(2, Math.min(pts.length, Math.ceil(pts.length * reveal))), P = this.pos;
+    for (let i = 0; i < this.max; i++) {
+      const j = Math.min(i, n - 1), p = pts[j], q = pts[Math.min(j + 1, n - 1)], o = pts[Math.max(j - 1, 0)];
+      const t = _a.copy(q).sub(o).normalize(), view = _b.copy(cam).sub(p).normalize(), side = _c.crossVectors(t, view).normalize();
+      const w = this.w * (j === n - 1 ? 0.3 : 1) * (i < n ? 1 : 0);
+      P.set([p.x + side.x * w, p.y + side.y * w, p.z + side.z * w, p.x - side.x * w, p.y - side.y * w, p.z - side.z * w], i * 6);
+    }
+    this.g.attributes.position.needsUpdate = true;
+  }
+  set visible(v) { this.mesh.visible = v; }
+}
+class Arrow {   // a small glowing arrowhead (triangle facing the camera)
+  constructor(scene, mat) { const g = new THREE.BufferGeometry(); this.pos = new Float32Array(9); g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); g.setIndex([0, 1, 2]); this.mesh = new THREE.Mesh(g, mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 9; scene.add(this.mesh); this.g = g; }
+  set(base, dir, size, cam) {
+    const view = _d.copy(cam).sub(base).normalize(), side = _e.crossVectors(dir, view).normalize().multiplyScalar(size * 0.6);
+    this.pos.set([base.x + dir.x * size, base.y + dir.y * size, base.z + dir.z * size, base.x + side.x, base.y + side.y, base.z + side.z, base.x - side.x, base.y - side.y, base.z - side.z]);
+    this.g.attributes.position.needsUpdate = true;
+  }
+  set visible(v) { this.mesh.visible = v; }
+}
+
+export class AvatarState {
+  constructor(game) {
+    this.game = game; this.active = false; this.k = 0; this.reveal = 0; this.charge = 100; this.t = 0; this.intro = 0;
+    const s = game.scene;
+    this.mat = new THREE.MeshBasicMaterial({ color: BLUE, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    this.glowMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.15, 0.55, 1.4), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    this.lines = {}; this.glows = {};
+    for (const k of ['armR', 'armL', 'head']) { this.lines[k] = new Ribbon(s, 24, 0.0065, this.mat); this.glows[k] = new Ribbon(s, 24, 0.022, this.glowMat); }
+    this.arrows = { R: new Arrow(s, this.mat), L: new Arrow(s, this.mat), head: new Arrow(s, this.mat) };
+    // eyes: two small blazing sprites on the eye bones and a soft horizontal flare
+    const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(160,220,255,0.9)'); gr.addColorStop(1, 'rgba(40,120,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+    const tex = new THREE.CanvasTexture(c);
+    this.eyes = [0, 1].map(() => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: new THREE.Color(1.6, 2.6, 4), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); sp.renderOrder = 10; s.add(sp); return sp; });
+    this.flares = [0, 1].map(() => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: new THREE.Color(0.4, 1.2, 3), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.6 })); sp.renderOrder = 10; s.add(sp); return sp; });
+    // lights exist from the start (no shader recompiles when the state begins): face and body
+    this.faceLight = new THREE.PointLight(0x5ab8ff, 0, 2.2, 2); s.add(this.faceLight);
+    this.bodyLight = new THREE.PointLight(0x3a8cff, 0, 7, 2); s.add(this.bodyLight);
+    // the four elements orbiting the body
+    const M = game.magic.mat;
+    this.orbs = [
+      { el: 'water', m: new THREE.Mesh(new THREE.SphereGeometry(0.09, 20, 14), M.water), c: 0x8fd0ff },
+      { el: 'fire', m: new THREE.Mesh(new THREE.SphereGeometry(0.032, 12, 8), M.fireCore), c: 0xff8a3a },
+      { el: 'earth', m: new THREE.Mesh(game.magic.rockGeos[1], game.magic.rockMat), c: 0x9a8a6a },
+      { el: 'air', m: new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.018, 8, 20), game.magic._swirlMat(new THREE.Color(1, 1, 1), 0.9)), c: 0xffffff },
+    ];
+    this.orbs[2].m.scale.setScalar(0.09);
+    for (const o of this.orbs) { o.m.visible = false; s.add(o.m); }
+    this._hide();
+  }
+  get player() { return this.game.player; }
+  // the button: start it, or (while active) show how much is left
+  press() {
+    const g = this.game;
+    if (this.active) { g.hud?.toast(`מצב האווטאר פעיל — נותרו ${Math.ceil(this.charge / 100 * DUR)} שניות`); g.hud?.pulseAvatar?.(); return; }
+    if (this.charge < 35) { g.hud?.toast('האנרגיה של מצב האווטאר עוד לא נטענה'); g.audio.play('nope'); return; }
+    if (g.dialogue?.active || this.player?.dead) return;
+    this.begin();
+  }
+  begin() {
+    const g = this.game, p = this.player; this.active = true; this.intro = 1.6; this.t = 0;
+    g.audio.play('avatarOn', p.pos);
+    // the transformation: time slows, the hero rises a little, arms thrown up, a shockwave rolls out
+    g.timeScale = 0.4; setTimeout(() => { if (g.timeScale === 0.4) g.timeScale = 1; }, 1100);
+    p.char.pose = { kind: 'raise', k: 0, dur: 1.4 };
+    p.vy = Math.max(p.vy, 5); p.grounded = false; if (p.state === 'ground') p.state = 'air';
+    g.cam.shake = Math.max(g.cam.shake, 0.5); g.flash = Math.max(g.flash, 0.3);
+    const P = g.particles, at = p.pos.clone().add(_v.set(0, 1, 0));
+    setTimeout(() => {
+      P.emit({ pos: p.pos.clone().add(_v.set(0, 0.2, 0)), count: 80, radius: 0.5, spread: 0.1, radial: 12, life: [0.5, 1], size: [0.5, 0.1], color: 0x8fd0ff, intensity: 3, alpha: [1, 0], sprite: 'glow', add: true, drag: 3 });
+      P.emit({ pos: p.pos.clone(), count: 40, radius: 0.5, radial: 8, life: [0.8, 1.6], size: [1, 3], color: 0xd8e4f0, alpha: [0.45, 0], sprite: 'dust', drag: 2.5 });
+      P.emit({ pos: at, count: 4, life: [0.5, 0.7], size: [1, 7], color: 0x9fd8ff, intensity: 2, alpha: [0.9, 0], sprite: 'ring', add: true });
+      g.vegetation.push(p.pos.x, p.pos.z, 9, 1); g.magic.shake(0.6, p.pos); g.audio.play('airBlast', p.pos);
+      for (const t of g.hittables('player')) { if (t.isMonolith) continue; const tp = t.center || t.pos; const d = tp.distanceTo(p.pos); if (d < 7) t.hit?.(10, 'air', tp.clone().sub(p.pos).setY(0).normalize(), 9, p, { lift: 3 }); }
+    }, 700);
+    g.hud?.banner('מצב האווטאר', 'Avatar State — all four elements answer you', 3);
+    g.hud?.spellsChanged?.();
+  }
+  end() {
+    const g = this.game, p = this.player; this.active = false;
+    g.audio.play('avatarOff', p.pos);
+    g.particles.emit({ pos: p.pos.clone().add(_v.set(0, 1.2, 0)), count: 40, radius: 0.4, spread: 0.3, vel: new THREE.Vector3(0, 1.2, 0), life: [0.6, 1.2], size: [0.2, 0.04], color: 0x8fd0ff, intensity: 2, alpha: [1, 0], sprite: 'glow', add: true, drag: 1.5 });
+    const P = g.progress; if (P.selected && !P.known[P.selected]) P.selected = P.spellbar[0];
+    if (!P.el[P.active].learned) P.active = P.start;
+    g.hud?.toast('מצב האווטאר הסתיים'); g.hud?.spellsChanged?.();
+  }
+  _hide() { for (const r of [...Object.values(this.lines), ...Object.values(this.glows), ...Object.values(this.arrows)]) r.visible = false; for (const e of [...this.eyes, ...this.flares]) e.visible = false; for (const o of this.orbs) o.m.visible = false; this.faceLight.intensity = 0; this.bodyLight.intensity = 0; }
+  update(dt) {
+    const g = this.game, p = this.player; if (!p) return;
+    this.t += dt; this.intro = Math.max(0, this.intro - dt);
+    if (this.active) { this.charge = Math.max(0, this.charge - dt * 100 / DUR); if (this.charge <= 0) this.end(); }
+    else this.charge = Math.min(100, this.charge + dt * 100 / RECHARGE);
+    this.k = damp(this.k, this.active ? 1 : 0, this.active ? 2.2 : 1.5, dt);
+    this.reveal = this.active ? Math.min(1, this.reveal + dt * 1.1) : Math.max(0, this.reveal - dt * 0.9);
+    const k = this.k, ch = p.char;
+    // the grade of the whole picture shifts cool while the state lasts
+    const G = g.post?.grade?.uniforms; if (G?.uAvatar) G.uAvatar.value = k;
+    g.audio.avatarDrone?.(k);
+    if (k < 0.01 && this.reveal <= 0) { this._hide(); return; }
+    ch.root.updateMatrixWorld(true);
+    const cam = g.camera.position, B = ch.bones, fp = g.cam.mode === 'fp';
+    const pulse = 0.85 + Math.sin(this.t * 6) * 0.15, inten = k * pulse;
+    this.mat.opacity = Math.min(1, inten * 1.1); this.glowMat.opacity = 0.35 * inten;
+    // ---- head: crown arrow down to the forehead ----
+    const head = B.head.getWorldPosition(new THREE.Vector3()), neck = B.neck.getWorldPosition(new THREE.Vector3());
+    const eL = B.eyeL ? B.eyeL.getWorldPosition(new THREE.Vector3()) : head.clone(), eR = B.eyeR ? B.eyeR.getWorldPosition(new THREE.Vector3()) : head.clone();
+    const up = head.clone().sub(neck).normalize(), eyes = eL.clone().add(eR).multiplyScalar(0.5);
+    const fwd = eyes.clone().sub(head); fwd.addScaledVector(up, -fwd.dot(up)).normalize();
+    const c = head.clone().addScaledVector(up, 0.075), R = 0.128, hp = [];
+    for (let i = 0; i <= 20; i++) { const th = (-95 + (i / 20) * 165) * Math.PI / 180; hp.push(c.clone().addScaledVector(up, Math.cos(th) * R).addScaledVector(fwd, Math.sin(th) * R)); }
+    const showHead = !fp;
+    this.lines.head.set(hp, cam, this.reveal); this.glows.head.set(hp, cam, this.reveal); this.lines.head.visible = this.glows.head.visible = showHead;
+    const hTip = hp[hp.length - 1], hDir = hTip.clone().sub(hp[hp.length - 3]).normalize();
+    this.arrows.head.set(hTip, hDir, 0.032, cam); this.arrows.head.visible = showHead && this.reveal > 0.95;
+    // ---- arms: from the upper arm, over the elbow and forearm, to an arrowhead on the back of the hand ----
+    for (const side of ['R', 'L']) {
+      const A = ch.arm[side], sh = A.a.getWorldPosition(new THREE.Vector3()), el = A.b.getWorldPosition(new THREE.Vector3()), hd = A.c.getWorldPosition(new THREE.Vector3());
+      const fing = (this._fing ||= {})[side] ||= ch.model.getObjectByName(`Bip01_${side}_Finger2`) || A.c;
+      const ft = fing.getWorldPosition(new THREE.Vector3());
+      const raw = [], radius = [];
+      for (let i = 0; i <= 6; i++) { raw.push(sh.clone().lerp(el, 0.45 + i * 0.55 / 6)); radius.push(0.052); }
+      for (let i = 1; i <= 8; i++) { raw.push(el.clone().lerp(hd, i / 8)); radius.push(0.046 - i * 0.002); }
+      for (let i = 1; i <= 3; i++) { raw.push(hd.clone().lerp(ft, i / 3 * 0.8)); radius.push(0.026); }
+      // ride on the side of the limb facing the camera
+      const pts = raw.map((q, i) => q.clone().addScaledVector(_v.copy(cam).sub(q).normalize(), radius[i]));
+      this.lines['arm' + side].set(pts, cam, this.reveal); this.glows['arm' + side].set(pts, cam, this.reveal);
+      this.lines['arm' + side].visible = this.glows['arm' + side].visible = true;
+      const tip = pts[pts.length - 1], dir = ft.clone().sub(hd).normalize();
+      this.arrows[side].set(tip, dir, 0.035, cam); this.arrows[side].visible = this.reveal > 0.95;
+    }
+    // ---- eyes: blazing blue ----
+    [eL, eR].forEach((e, i) => {
+      const pe = e.clone().addScaledVector(fwd, 0.016);
+      this.eyes[i].position.copy(pe); this.eyes[i].scale.setScalar(0.04 * (0.7 + 0.3 * k) * pulse); this.eyes[i].material.opacity = clamp(k * 1.2, 0, 1); this.eyes[i].visible = !fp && k > 0.02;
+      this.flares[i].position.copy(pe); this.flares[i].scale.set(0.16 * k, 0.025 * k, 1); this.flares[i].material.opacity = 0.55 * k; this.flares[i].visible = !fp && k > 0.02;
+    });
+    // ---- light on the face and body ----
+    this.faceLight.position.copy(eyes).addScaledVector(fwd, 0.25); this.faceLight.intensity = 2.2 * inten;
+    this.bodyLight.position.copy(p.pos).add(_v.set(0, 1.1, 0)); this.bodyLight.intensity = 5 * inten;
+    // ---- aura and the four elements in orbit ----
+    const P = g.particles, base = p.pos;
+    if (k > 0.05 && Math.random() < 0.9) {
+      P.emit({ pos: base.clone().add(_v.set(0, rand(0.1, 1.7), 0)), count: 2, radius: rand(0.35, 0.6), spread: 0.05, vel: new THREE.Vector3(0, rand(0.5, 1.4), 0), life: [0.4, 0.9], size: [0.12 * k, 0.02], color: 0x7fc8ff, intensity: 2.4, alpha: [k, 0], sprite: 'glow', add: true, swirl: 5, swirlC: base, exact: true });
+      if (Math.random() < 0.12) P.emit({ pos: base.clone().add(_v.set(0, 0.05, 0)), count: 1, radius: 0.2, life: [0.5, 0.9], size: [0.4, 1.3], color: 0x6fb8ff, intensity: 1.2, alpha: [0.5 * k, 0], sprite: 'ring', add: true, exact: true });
+      if (p.vel.length() > 3 && Math.random() < 0.6) P.emit({ pos: base.clone().add(_v.set(0, 1, 0)), count: 2, spread: 0.3, vel: p.vel.clone().multiplyScalar(-0.2), life: [0.25, 0.45], size: [0.4, 0.1], color: 0x8fd0ff, intensity: 1.6, alpha: [0.6 * k, 0], sprite: 'glow', add: true, exact: true });
+    }
+    this.orbs.forEach((o, i) => {
+      const a = this.t * 1.7 + (i / 4) * Math.PI * 2, r = 0.95 * k;
+      o.m.visible = k > 0.08; o.m.position.set(base.x + Math.cos(a) * r, base.y + 1.15 + Math.sin(this.t * 2 + i) * 0.25, base.z + Math.sin(a) * r);
+      o.m.rotation.set(this.t * 2, this.t * 3, 0);
+      if (o.m.visible && Math.random() < 0.5) P.emit({ pos: o.m.position, count: 1, life: [0.2, 0.4], size: [0.1, 0.02], color: o.c, intensity: o.el === 'earth' ? 1 : 2, alpha: [0.8, 0], sprite: o.el === 'water' ? 'drop' : o.el === 'fire' ? 'flame' : o.el === 'earth' ? 'chip' : 'streak', add: o.el !== 'earth', exact: true });
+    });
+  }
+  toJSON() { return { charge: this.charge }; }
+}

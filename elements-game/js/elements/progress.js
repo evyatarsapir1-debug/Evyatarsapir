@@ -35,13 +35,16 @@ export class Progress {
     return true;
   }
   // the spells shown in the bar: every known active spell, element by element, in ladder order
-  get spellbar() { const out = []; for (const e of this.elementOrder) if (this.el[e].learned) for (const id of LADDER[e]) if (this.known[id] && ABILITIES[id].kind !== 'passive') out.push(id); return out; }
+  get spellbar() { const out = [], temp = this.avatarTemp(); for (const e of this.elementOrder) for (const id of LADDER[e]) if ((this.el[e].learned && this.known[id] || temp.includes(id)) && ABILITIES[id].kind !== 'passive') out.push(id); return out; }
   // starting element first, then the others in the order they awaken
   get elementOrder() { const rest = ['water', 'earth', 'fire', 'air'].filter((e) => e !== this.start); return [this.start, ...rest]; }
   // level of the starting element at which each locked element awakens
   unlockLevel(e) { const i = this.elementOrder.indexOf(e) - 1; return i >= 0 ? UNLOCK_LEVELS[i] : 1; }
   _checkUnlocks() { const L = this.el[this.start].lvl; for (const e of this.elementOrder.slice(1)) if (!this.el[e].learned && L >= this.unlockLevel(e)) this.learnElement(e); }
-  select(id) { if (!this.known[id]) return false; this.selected = id; this.active = ABILITIES[id].el; return true; }
+  // in the Avatar State every element answers: its first spells are usable even before the element awakens
+  avatarTemp() { const out = []; if (!this.game.avatar?.active) return out; for (const e of this.elementOrder) if (!this.el[e].learned) for (const id of LADDER[e].slice(0, 3)) if (ABILITIES[id].kind !== 'passive') out.push(id); return out; }
+  canUse(id) { return !!id && (!!this.known[id] || this.avatarTemp().includes(id) || (id === 'avatar_burst' && !!this.game.avatar?.active)); }
+  select(id) { if (!this.canUse(id)) return false; this.selected = id; this.active = ABILITIES[id].el; return true; }
   get learned() { return ORDER.filter((e) => this.el[e].learned); }
   canLearn(id) { const A = ABILITIES[id]; const E = this.el[A.el]; return E.learned && !this.known[id] && E.lvl >= A.lvl && E.points > 0 && (!A.rare || this.rareUnlocked(id)); }
   // Bloodbending: only after the first chapter (the vision at the heartstone) and water level 5
@@ -89,7 +92,7 @@ export class Progress {
     }
   }
   useAbility(e) { this.el[e].uses++; if (this.el[e].uses % 5 === 0) this.addXP(e, 2); }
-  comboUnlocked(id) { const C = COMBOS[id]; return this.el[C.a].learned && this.el[C.b].learned && this.el[C.a].lvl >= 2 && this.el[C.b].lvl >= 2; }
+  comboUnlocked(id) { const C = COMBOS[id]; if (this.game.avatar?.active) return true; return this.el[C.a].learned && this.el[C.b].learned && this.el[C.a].lvl >= 2 && this.el[C.b].lvl >= 2; }
   comboUsed(id) { if (!this.combosUsed[id]) { this.combosUsed[id] = 1; this.addXP(COMBOS[id].a, 40); this.addXP(COMBOS[id].b, 40); } else this.combosUsed[id]++; }
   setActive(e) { if (this.el[e]?.learned) { this.active = e; return true; } return false; }
   cycle(dir = 1) { const L = this.learned; if (L.length < 2) return false; const i = L.indexOf(this.active); this.active = L[(i + dir + L.length) % L.length]; return true; }

@@ -74,14 +74,16 @@ export class Player {
     const canSprint = sprintHeld && this.stamina > 2 && mag > 0.5;
     let target = inWater ? (canSprint ? SWIM * 1.6 : SWIM) : this.walkToggle || mag < 0.45 ? WALK : canSprint ? SPRINT : RUN;
     if (P.start === 'air' && !inWater) target *= 1.06;
+    if (g.avatar?.active) target *= 1.35;   // Avatar State: faster, lighter
     target *= mag;
     if (canSprint && this.grounded) this.stamina = Math.max(0, this.stamina - dt * 14); else this.stamina = Math.min(100, this.stamina + dt * 18);
     // ---------- casting ----------
     if (!locked) {
       // two buttons only: POWER (click / the big button) casts the chosen spell, SPECIAL (R / its button) the element's special
       const T = input.touch;
-      if (input.mouse.leftPressed || T.cast0) { const id = P.known[P.selected] ? P.selected : P.spellbar[0]; if (id) this.castId(id); }
-      if (input.hit('KeyR') || T.cast4) { const id = SPECIAL_OF[P.active]; if (id && P.known[id]) this.castId(id); else g.hud?.toast('היסוד הזה עוד נעול'); }
+      if (input.mouse.leftPressed || T.cast0) { const id = P.canUse(P.selected) ? P.selected : P.spellbar[0]; if (id) this.castId(id); }
+      if (input.hit('KeyR') || T.cast4) { const id = g.avatar?.active ? 'avatar_burst' : SPECIAL_OF[P.active]; if (P.canUse(id)) this.castId(id); else g.hud?.toast('היסוד הזה עוד נעול'); }
+      if (input.hit('KeyT') || T.avatar) g.avatar?.press();
       // number keys pick a spell from the spell bar (1-9, 0 = tenth)
       const bar = P.spellbar;
       for (let k = 0; k < 10; k++) if (input.hit('Digit' + ((k + 1) % 10)) && bar[k] && P.select(bar[k])) { g.hud?.spellsChanged(); this.stanceT = 1.5; g.audio.play('ui'); }
@@ -111,7 +113,7 @@ export class Player {
       if (this.jumpBuffer > 0 && wy !== null) { this.jumpBuffer = 0; this.vy = 5.5; this.state = 'air'; this.grounded = false; this.pos.y = wy - 0.9; g.magic.splash(this.pos.clone().setY(wy), 0.6); }
     } else {
       if (this.jumpBuffer > 0 && (this.grounded || this.coyote > 0)) {
-        this.jumpBuffer = 0; this.vy = JUMP + (this.grounded && hv.length() > 6 ? 0.6 : 0); this.grounded = false; this.coyote = 0; this.jumpsUsed = 0; this.state = 'air';
+        this.jumpBuffer = 0; this.vy = (JUMP + (this.grounded && hv.length() > 6 ? 0.6 : 0)) * (g.avatar?.active ? 1.25 : 1); this.grounded = false; this.coyote = 0; this.jumpsUsed = 0; this.state = 'air';
         g.audio.play('jump', this.pos); this.char.landK = 0;
       } else if (this.jumpBuffer > 0 && !this.grounded && P.has('air_jump') && this.jumpsUsed < 1 && this.energy >= 6 && this.state !== 'glide') {
         this.jumpBuffer = 0; this.jumpsUsed++; this.energy -= 6; this.vy = JUMP * 1.05; P.useAbility('air');
@@ -246,11 +248,12 @@ export class Player {
   castId(id) {
     const g = this.game, P = g.progress, A = ABILITIES[id];
     if (this.state === 'swim' && A.el !== 'water') { g.hud?.toast('אי אפשר להטיל את זה בזמן שחייה'); return; }
-    this.power = P.power(id);
-    const savedCost = A.cost; A.cost = P.cost(id);
+    const av = !!g.avatar?.active;
+    this.power = (P.known[id] ? P.power(id) : 1) * (av ? 1.6 : 1); this.avatarCast = av;
+    const savedCost = A.cost; A.cost = av ? 0 : P.cost(id);   // in the Avatar State the state's own energy pays
     const ok = g.magic.cast(this, id);
     A.cost = savedCost;
-    if (ok) { this.stanceT = 2.5; this.combatT = Math.min(this.combatT, 2); }
+    if (ok) { this.stanceT = 2.5; this.combatT = Math.min(this.combatT, 2); if (av) { this.cds[id] *= 0.5; g.magic.avatarAccent(this, A.el); } }
   }
   _land(v) {
     const g = this.game, k = clamp(-v / 14, 0, 1);
