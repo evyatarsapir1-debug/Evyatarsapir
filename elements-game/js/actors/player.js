@@ -81,7 +81,7 @@ export class Player {
     if (!locked) {
       // two buttons only: POWER (click / the big button) casts the chosen spell, SPECIAL (R / its button) the element's special
       const T = input.touch;
-      if (input.mouse.leftPressed || T.cast0) { const id = P.canUse(P.selected) ? P.selected : P.spellbar[0]; if (id) this.castId(id); }
+      if (input.mouse.leftPressed || T.cast0) { const id = P.canUse(P.selected) ? P.selected : P.spellbar[0]; if (id) this.castId(id, true); }
       if (input.hit('KeyR') || T.cast4) { const id = g.avatar?.active ? 'avatar_burst' : SPECIAL_OF[P.active]; if (P.canUse(id)) this.castId(id); else g.hud?.toast('היסוד הזה עוד נעול'); }
       if (input.hit('KeyT') || T.avatar) g.avatar?.press();
       // number keys pick a spell from the spell bar (1-9, 0 = tenth)
@@ -245,14 +245,16 @@ export class Player {
     if (!locked && this.vel.lengthSq() > 1) this.yaw = Math.atan2(this.vel.x, this.vel.z);
     g.magic.flightFx(this, boost, dt);
   }
-  castId(id) {
+  castId(id, power = false) {
     const g = this.game, P = g.progress, A = ABILITIES[id];
+    if (power) this.cds[id] = Math.min(this.cds[id] || 0, 0);   // the Power button never waits for a recharge
     if (this.state === 'swim' && A.el !== 'water') { g.hud?.toast('אי אפשר להטיל את זה בזמן שחייה'); return; }
     const av = !!g.avatar?.active;
     this.power = (P.known[id] ? P.power(id) : 1) * (av ? 1.6 : 1); this.avatarCast = av;
-    const savedCost = A.cost; A.cost = av ? 0 : P.cost(id);   // in the Avatar State the state's own energy pays
+    const savedCost = A.cost; A.cost = av || power ? 0 : P.cost(id);   // in the Avatar State the state's own energy pays
     const ok = g.magic.cast(this, id);
     A.cost = savedCost;
+    if (ok && power) this.cds[id] = Math.min(this.cds[id], 0.28);   // just enough to stop one press firing twice
     if (ok) { this.stanceT = 2.5; this.combatT = Math.min(this.combatT, 2); if (av) { this.cds[id] *= 0.5; g.magic.avatarAccent(this, A.el); } }
   }
   _land(v) {

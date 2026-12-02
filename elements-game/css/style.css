@@ -274,3 +274,20 @@ body:not(.touch) #tbtns { display: none; }
 /* keep the spell bar clear of the action buttons on the right */
 .sb-row { max-width: calc(100vw - 2 * max(200px, 18vw)); }
 @media (max-width: 760px) { #bottomBar { left: 16px; transform: none; } .sb-row { max-width: calc(100vw - 230px); } .sb-vit { min-width: 0; } }
+
+/* ---- phone layout: right column = Power (bottom), Jump above it, Run above Jump; Special and Avatar beside;
+        joystick bottom-left; menu top-left ---- */
+body.touch #menuBtn { top: max(12px, env(safe-area-inset-top, 0px)); left: max(12px, env(safe-area-inset-left, 0px)); bottom: auto; }
+body.touch #actBtns { right: max(18px, env(safe-area-inset-right, 0px)); bottom: max(16px, env(safe-area-inset-bottom, 0px)); gap: 12px; }
+body.touch .act.pw { width: 86px; height: 86px; }
+body.touch .act.sp2 { width: 64px; height: 64px; margin-bottom: 8px; }
+body.touch .act.av { width: 58px; height: 58px; margin-bottom: 84px; }
+body.touch #tbtns { left: auto; right: calc(max(18px, env(safe-area-inset-right, 0px)) + 11px); bottom: calc(max(16px, env(safe-area-inset-bottom, 0px)) + 98px); width: 64px; height: 144px; }
+body.touch .tb[data-b=jump], body.touch .tb[data-b=sprint] { left: 0; right: auto; width: 64px; height: 64px; border-radius: 50%; background: radial-gradient(circle at 50% 38%, rgba(255, 255, 255, 0.16), rgba(8, 11, 18, 0.8) 72%); border: 2px solid rgba(255, 255, 255, 0.35); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4); font-size: 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+body.touch .tb[data-b=jump] { bottom: 0; } body.touch .tb[data-b=sprint] { bottom: 76px; }
+body.touch .tb small { font-size: 10px; font-weight: 700; }
+body.touch #joy { left: max(24px, env(safe-area-inset-left, 0px)); bottom: max(22px, env(safe-area-inset-bottom, 0px)); width: 128px; height: 128px; }
+body.touch #bottomBar { left: 50%; transform: translateX(-50%) scale(0.85); transform-origin: bottom center; bottom: 6px; }
+body.touch .sb-row { max-width: calc(100vw - 2 * 190px); }
+
+body.touch #toasts { top: max(12px, env(safe-area-inset-top, 0px)); right: 50%; transform: translateX(50%); align-items: center; }

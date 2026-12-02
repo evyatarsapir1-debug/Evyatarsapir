@@ -44,7 +44,7 @@ class Game {
   _loadSettings() {
     let s = {}; try { s = JSON.parse(localStorage.getItem('elements_settings') || '{}'); } catch {}
     const touch = matchMedia('(pointer: coarse)').matches;
-    return { quality: s.quality || (touch ? 'low' : 'medium'), vol: s.vol, voice: s.voice ?? true, sens: s.sens ?? 1, invertY: !!s.invertY };
+    return { quality: s.quality || 'medium', vol: s.vol, voice: s.voice ?? true, sens: s.sens ?? 1, invertY: !!s.invertY };
   }
   saveSettings() { try { localStorage.setItem('elements_settings', JSON.stringify(this.settings)); } catch {} }
   async step(p, text) { $('#loadBar').style.width = p + '%'; $('#loadText').textContent = text; await new Promise((r) => setTimeout(r, 16)); }
@@ -157,7 +157,7 @@ class Game {
     this.sky.time = 8.5; this.sky.setWeather('clear'); this.sky.cur = { ...this.sky.cur, cover: 0.3, rain: 0, fog: 0.00055 }; this.sky.envTimer = 0;
     this.quests.start('main1');
     this.hud.banner(`${this.state.hero.name}`, 'Lumenreach · Sennvale — Chapter One', 5);
-    setTimeout(() => this.hud.toast('WASD תנועה · לחיצה = כוח · R = מיוחד · רווח קפיצה · Shift ריצה', 7), 1500);
+    if (!this.input.isTouch) setTimeout(() => this.hud.toast('WASD תנועה · לחיצה = כוח · R = מיוחד · רווח קפיצה · Shift ריצה', 7), 1500);
     this.save.write();
   }
   async continueGame() {
