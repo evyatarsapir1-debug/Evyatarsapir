@@ -13,6 +13,8 @@ export const QUALITY = {
   medium: { pixelRatio: 1.0, bloom: true, aa: 'fxaa', grass: 0.7, trees: 0.8, viewDist: 0.85 },
   high:   { pixelRatio: 1.5, bloom: true, aa: 'fxaa', grass: 1.0, trees: 1.0, viewDist: 1 },
 };
+// phones: less grass and fewer distant trees (the GPU there is many times slower)
+if (typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches) for (const [k, f] of [['low', 0.7], ['medium', 0.6], ['high', 0.7]]) { QUALITY[k].grass *= f; QUALITY[k].trees *= 0.8; QUALITY[k].viewDist *= 0.9; }
 // a gentle colour grade + vignette (cinematic look)
 const GradeShader = {
   uniforms: { tDiffuse: { value: null }, uTexel: { value: new THREE.Vector2(1 / 1024, 1 / 1024) }, uSharp: { value: 0.35 }, uVig: { value: 0.32 }, uSat: { value: 1.08 }, uHurt: { value: 0 }, uFlash: { value: 0 }, uAvatar: { value: 0 } },
@@ -36,7 +38,7 @@ export function createRenderer(canvas, quality) {
   const Q = QUALITY[quality] || QUALITY.medium;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
   // phones have dense screens: rendering at 1x CSS pixels looks blurry there, so they get more pixels
-  const coarse = matchMedia('(pointer: coarse)').matches, pr = coarse ? { low: 1.1, medium: 1.5, high: 1.9 }[quality] || 1.5 : Q.pixelRatio;
+  const coarse = matchMedia('(pointer: coarse)').matches, pr = coarse ? { low: 1.1, medium: 1.35, high: 1.75 }[quality] || 1.35 : Q.pixelRatio;
   renderer.setPixelRatio(Math.min(devicePixelRatio, pr));
   renderer.setSize(innerWidth, innerHeight);
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;

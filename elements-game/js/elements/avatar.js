@@ -61,7 +61,7 @@ export class AvatarState {
     this.eyes = [0, 1].map(() => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: new THREE.Color(2.4, 3.4, 5), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); sp.renderOrder = 10; s.add(sp); return sp; });
     this.flares = [0, 1].map(() => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: new THREE.Color(0.4, 1.2, 3), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.6 })); sp.renderOrder = 10; s.add(sp); return sp; });
     // lights exist from the start (no shader recompiles when the state begins): face and body
-    this.faceLight = new THREE.PointLight(0x5ab8ff, 0, 2.2, 2); s.add(this.faceLight);
+    this.faceLight = new THREE.PointLight(0x5ab8ff, 0, 2.2, 2); if (!matchMedia('(pointer: coarse)').matches) s.add(this.faceLight);   // phones: the body light is enough
     this.bodyLight = new THREE.PointLight(0x3a8cff, 0, 7, 2); s.add(this.bodyLight);
     // the four elements orbiting the body
     const M = game.magic.mat;

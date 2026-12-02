@@ -174,10 +174,14 @@ export class Vegetation {
     const m = new THREE.MeshStandardMaterial({ map, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.8, vertexColors: true });
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, windUniforms);
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime, uWind;')
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime, uWind; uniform vec4 uPush;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           #ifdef USE_INSTANCING
           vec3 ip = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
+          // a blast of wind nearby: the crown is shoved away from it and shakes
+          vec2 away = ip.xz - uPush.xy; float pd = length(away); float pk = smoothstep(uPush.z * 1.8 + 3.0, 0.0, pd) * uPush.w;
+          if (pk > 0.001) { vec3 ld = inverse(mat3(instanceMatrix)) * vec3(away / max(pd, 0.01), 0.0).xzy; ld = vec3(ld.x, 0.0, ld.z); float hh = max(0.0, position.y);
+            transformed += ld * pk * hh * 0.09 * (0.75 + 0.35 * sin(uTime * 14.0 + hh)); transformed.y -= pk * hh * hh * 0.004; }
           #else
           vec3 ip = vec3(0.0);
           #endif

@@ -15,7 +15,7 @@ export class Magic {
   constructor(game) {
     this.game = game; this.fx = []; this.zones = []; this.lights = [];
     const scene = game.scene;
-    for (let i = 0; i < 4; i++) { const l = new THREE.PointLight(0xff8030, 0, 16, 2); l.userData.busy = false; scene.add(l); this.lights.push(l); }
+    for (let i = 0; i < (matchMedia('(pointer: coarse)').matches ? 2 : 4); i++) { const l = new THREE.PointLight(0xff8030, 0, 16, 2); l.userData.busy = false; scene.add(l); this.lights.push(l); }
     const q = game.settings.quality, trans = q !== 'low';
     this.time = 0;
     this.U = { uTime: { value: 0 } };

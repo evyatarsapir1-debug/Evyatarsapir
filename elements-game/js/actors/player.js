@@ -295,7 +295,6 @@ export class Player {
     const g = this.game, k = clamp(-v / 14, 0, 1);
     this.char.landK = k * 0.9;
     if (v < -3) { g.audio.play('land', this.pos, 0.4 + k); g.particles.emit({ pos: this.pos.clone(), count: 10 * k + 2, radius: 0.3, radial: 1.5, vel: new THREE.Vector3(0, 0.3, 0), life: [0.5, 1], size: [0.4, 1.2], color: 0x8a7a62, alpha: [0.35 * k, 0], sprite: 'dust', drag: 2 }); }
-    if (v < -19 && !this.superJump && !this.game.avatar?.active) this.hurt((-v - 19) * 6, 'earth');
     this.superJump = false; this.jumpFrom = null; this.boosting = false;
     if (v < -9) g.cam.shake = Math.max(g.cam.shake, k * 0.3);
     this.jumpsUsed = 0;

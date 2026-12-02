@@ -188,9 +188,11 @@ class Game {
     const H = this.state.hero = { ...HERO, name: this.state.hero?.name || HERO.name };   // the one fixed hero
     if (this.preview) { this.preview.removeFrom(this.scene); this.preview = null; }
     const ch = await this.humans.make(H.head, H.body, { height: H.height, footIK: true });
-    ch.addTo(this.scene); ch.youthful(1.07); ch.makeBald(); ch.recolorOutfit({ shirt: 0xf5921f, sleeveless: true }); ch.broaden(1.13); ch.addHalfCape(this.scene, 0xa8231a);   // orange sleeveless top, short red cape
+    ch.addTo(this.scene); ch.youthful(1.07); ch.makeBald(); ch.recolorOutfit({ shirt: 0xf5921f, sleeveless: true }); ch.broaden(1.25); ch.addHalfCape(this.scene, 0xa8231a);   // orange sleeveless top, short red cape
     this.player = new Player(this, ch);
     this.avatar ||= new AvatarState(this);
+    // story lights exist from the start, switched off (phones skip them: every light costs every pixel)
+    if (!this._fixedLights) { this._fixedLights = {}; if (!matchMedia('(pointer: coarse)').matches) { for (const e of ['water', 'fire', 'earth', 'air']) { const l = new THREE.PointLight(0xffffff, 0, 14, 2); this.scene.add(l); this._fixedLights['mono_' + e] = l; } const h = new THREE.PointLight(0xffd27a, 0, 16, 2); this.scene.add(h); this._fixedLights.heart = h; } }
     this._warmup();
     await this.step(60, 'אנשי לומנריץ׳ מתעוררים…');
     await this._spawnCast();
@@ -218,7 +220,7 @@ class Game {
   hittables(team) {
     if (team === 'enemy') return [this.player, this.companion?.inParty ? this.companion : null].filter(Boolean);
     const L = this.enemies.filter((e) => e.alive);
-    if (team === 'player') { for (const t of this.village.targets) { t.hit ||= (d, el, dir, k, src) => this._targetHit(t, el, dir, src); t.radius = 0.75; L.push(t); } L.push(...this._monolithTargets()); }
+    if (team === 'player') { for (const t of this.village.targets) { t.hit ||= (d, el, dir, k, src) => this._targetHit(t, el, dir, src); t.radius = 0.75; L.push(t); } L.push(...this._monolithTargets()); for (const n of this.npcs) if (n !== this.companion && !n.hidden && n.pos.distanceTo(this.player.pos) < 40) L.push(n); }
     return L;
   }
   _monolithTargets() {
@@ -280,7 +282,8 @@ class Game {
   lightMonolith(el, silent = false) {
     const m = this.village.monoliths[el]; if (m.lit) return; m.lit = true; m.runeMat.emissiveIntensity = 3;
     if (!silent) { this.audio.play('level', m.pos); this.magic.shake(0.3, m.pos); this.hud.banner(`המונולית של ה${ELEMENTS[el].he} התעורר`, `The ${ELEMENTS[el].en} monolith awakens`); }
-    const l = new THREE.PointLight(ELEMENT_COLORS[el], 6, 14, 2); l.position.copy(m.pos).setY(m.pos.y + 0.6); this.scene.add(l);
+    // the light was created at the start (dark): adding a light mid-game would rebuild every shader in the world (a long freeze)
+    const l = this._fixedLights?.['mono_' + el]; if (l) { l.color.set(ELEMENT_COLORS[el]); l.intensity = 6; l.position.copy(m.pos).setY(m.pos.y + 0.6); }
     m.effect = () => {
       const P = this.particles, p = m.pos.clone().setY(m.pos.y - 0.2);
       if (el === 'fire') P.emit({ pos: p, count: 3, radius: 0.5, spread: 0.1, vel: new THREE.Vector3(0, 2.2, 0), life: [0.4, 0.8], size: [0.9, 0.2], color: 0xffd080, color1: 0xc0300a, intensity: 3, alpha: [1, 0], sprite: 'flame', add: true, gravity: -2, exact: true });
@@ -312,7 +315,7 @@ class Game {
       els.appendChild(b);
     }
   }
-  _heartGlow() { this.state.flags.heartLit = 1; const m = this.village.heartMat; m.emissive.setHex(0xffd27a); m.emissiveIntensity = 2.5; m.color.setHex(0xfff2d0); if (!this._heartL) { this._heartL = new THREE.PointLight(0xffd27a, 8, 16, 2); this._heartL.position.copy(this.village.heart.position); this.scene.add(this._heartL); } }
+  _heartGlow() { this.state.flags.heartLit = 1; const m = this.village.heartMat; m.emissive.setHex(0xffd27a); m.emissiveIntensity = 2.5; m.color.setHex(0xfff2d0); if (!this._heartL && this._fixedLights?.heart) { this._heartL = this._fixedLights.heart; this._heartL.intensity = 8; this._heartL.position.copy(this.village.heart.position); } }
   // the journey: a teacher awakens an element in you, and when the training is done gives you its stronger spells
   learnFrom(e) { const P = this.progress; P.learnElement(e); P.setActive(e); this.player.combo = 0; this.hud.elementChanged(); this.magic.modeFlourish?.(this.player, e, 'combat'); this.flash = Math.max(this.flash, 0.3); }
   masterGift(e, lvl) {

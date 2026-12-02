@@ -40,7 +40,7 @@ export class Village {
       bright: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 }),
     };
     this.lanterns = []; this.windows = []; this.targets = []; this.spots = {}; this.monoliths = {};
-    this.lights = []; for (let i = 0; i < 5; i++) { const l = new THREE.PointLight(0xffa860, 0, 18, 2); this.scene.add(l); this.lights.push(l); }
+    this.lights = []; for (let i = 0; i < (matchMedia('(pointer: coarse)').matches ? 2 : 5); i++) { const l = new THREE.PointLight(0xffa860, 0, 18, 2); this.scene.add(l); this.lights.push(l); }
     this.game.noGrow = [];
     this._village();
     this._circle();

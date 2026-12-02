@@ -61,7 +61,7 @@ export class HUD {
     el.style.setProperty('--c', ELEMENTS[e].color);
     el.innerHTML = `<span class="mg">${M.glyph}</span><span>${ELEMENTS[e].he} · ${m === 'combat' ? 'מצב לחימה' : 'מצב מיוחד: ' + M.he}</span><b>${this.game.input.isTouch ? '' : 'X'}</b>`;
     el.classList.toggle('special', m === 'special');
-    if (flash) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); $('#hotbar').classList.remove('flip'); void $('#hotbar').offsetWidth; $('#hotbar').classList.add('flip'); }
+    if (flash) { el.animate?.([{ transform: 'scale(1)' }, { transform: 'scale(1.18)', offset: 0.3 }, { transform: 'scale(1)' }], { duration: 450 }); }
     this._els();
   }
   _hot(force) {
@@ -85,8 +85,9 @@ export class HUD {
   }
   // ---------- the spell bar (bottom centre): every spell you have, pick one, it is what the click casts ----------
   spellsChanged() { this._barKey = null; this._bar(); }
-  comboStep(n) { const b = $('#btnPower'); b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); if (n === 4) this.game.cam.shake = Math.max(this.game.cam.shake, 0.15); }
-  pulseAvatar() { const b = $('#btnAvatar'); b.classList.remove('pulse'); void b.offsetWidth; b.classList.add('pulse'); }
+  comboStep(n) { $('#btnPower').animate?.([{ transform: 'scale(1)' }, { transform: 'scale(0.9)' }, { transform: 'scale(1)' }], { duration: 180 });   // no forced page layout (that stalled every press)
+    if (n === 4) this.game.cam.shake = Math.max(this.game.cam.shake, 0.15); }
+  pulseAvatar() { $('#btnAvatar').animate?.([{ transform: 'scale(1)' }, { transform: 'scale(1.2)', offset: 0.4 }, { transform: 'scale(1)' }], { duration: 600 }); }
   _bar() {
     const P = this.game.progress, pl = this.game.player, av = this.game.avatar;
     const SP = { air_blast: '🌬', wind_dash: '»', air_orb: '◯', flight: '🕊', wind_shield: '◍', cyclone: '🌪', water_whip: '〰', water_shield: '◍', ice_spear: '❄', mend: '✚', tide_step: '»', ice_wall: '▥', healing_tide: '✚', heal_zone: '◌', ice_path: '❅', tidal_wave: '🌊', bloodbend: '✋', fireball: '🔥', flame_dash: '»', fire_wave: '◥', heat_shield: '◍', lightning: 'ϟ', fire_wall: '▥', flame_ring: '◎', thunderstrike: '⚡', storm_call: '⛈', rock_throw: '🪨', stone_wall: '▥', rock_wave: '⛰', earth_step: '»', earth_pillar: '▲', metal_shards: '⟋', stone_armor: '◍', metal_pull: '🧲', quake: '◎', metal_shield: '🛡', metal_forge: '▦', lava_burst: '🌋' };
@@ -217,7 +218,7 @@ export class HUD {
   subtitle(name, en, he, sec = 4) { const el = $('#subtitle'); el.innerHTML = `<div class="se"><span class="sn">${name}:</span> ${this.game.dialogue._fmt(en)}</div><div class="sh">${this.game.dialogue._fmt(he || '')}</div>`; el.classList.add('show'); clearTimeout(this._st); this._st = setTimeout(() => el.classList.remove('show'), sec * 1000); }
   trial(time, n) { const el = $('#trialClock'); if (time == null) { el.style.display = 'none'; return; } el.style.display = 'block'; el.textContent = `⏱ ${time.toFixed(1)}  ·  ${n || 0}/8`; }
   hurt(k) { const el = $('#hurtFlash'); el.style.opacity = Math.min(1, 0.4 + k * 3); clearTimeout(this._ht); this._ht = setTimeout(() => el.style.opacity = 0, 250); }
-  flash(what) { const el = $(what === 'energy' ? '.vbar.en' : '.vbar.hp'); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+  flash(what) { $(what === 'energy' ? '.vbar.en' : '.vbar.hp').animate?.([{ boxShadow: 'none' }, { boxShadow: '0 0 12px #fff' }, { boxShadow: 'none' }], { duration: 400, iterations: 2 }); }
   damage(pos, n, el) {
     const v = pos.clone().project(this.game.camera); if (v.z > 1) return;
     const d = document.createElement('div'); d.className = 'dmg'; d.textContent = Math.round(n);

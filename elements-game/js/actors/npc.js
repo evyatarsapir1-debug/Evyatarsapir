@@ -16,9 +16,19 @@ export class NPC {
     this.voice = o.voice || {}; this.home = o.home ? o.home.clone() : this.pos.clone(); this.routine = o.routine || [];
     this.reactT = 0; this.barkCD = 0; this.hidden = false; this.talking = false; this.team = 'npc';
     char.root.position.copy(this.pos); char.root.rotation.y = this.yaw; char.ground = (x, z) => game.collision.groundAt(x, z, this.pos.y + 0.6); char.footIK = true;
-    this.alive = true;
+    this.alive = true; this.radius = 0.45;
   }
   get center() { return _c.copy(this.pos).setY(this.pos.y + 1); }
+  // spells of the player push people: air (or any strong push) throws them through the air, they land, get up and go back
+  hit(dmg, el, dir, knock = 0, src) {
+    if (!src?.isPlayer || this.hidden || this.talking || this.bent || this === this.game.companion) return;
+    const k = el === 'air' ? Math.max(knock, 9) : knock;
+    if (k < 4) { this.react(src.pos, el); return; }
+    const d = dir.clone().setY(0); if (d.lengthSq() < 1e-4) d.set(Math.sin(src.yaw || 0), 0, Math.cos(src.yaw || 0)); d.normalize();
+    this.flung = { t: 0, vx: d.x * k * 1.35, vz: d.z * k * 1.35, vy: 4.5 + k * 0.6, spin: (Math.random() - 0.5) * 6, landed: 0 };
+    this.mode = 'idle'; this.path = []; this.sitting = false; this.char.play(null); this.reactT = 6;
+    if (this.barkCD <= 0) { this.barkCD = 10; this.say(pick(REACT.flung)); }
+  }
   goTo(p, run = false) { this.path = [p.clone()]; this.run = run; this.mode = 'walk'; }
   // routine step: pick the next activity
   _next() {
@@ -49,6 +59,17 @@ export class NPC {
     if (this.bent) {   // held in the air by Bloodbending: the spell moves them, the body hangs and struggles
       const ch2 = this.char; ch2.root.position.copy(this.pos); ch2.root.rotation.y = this.yaw; ch2.speed = 0; ch2.grounded = false; ch2.vy = 0;
       ch2.lookTarget = player.char.headPos; ch2.speaking = false; ch2.update(dt, g.camera); this.vel.set(0, 0, 0); this.path = []; this.mode = 'idle'; this.wait = 2; return;
+    }
+    if (this.flung) {   // flying through the air after a gust, then landing and getting up
+      const F = this.flung; F.t += dt;
+      if (!F.landed) {
+        F.vy -= 20 * dt; this.pos.x += F.vx * dt; this.pos.z += F.vz * dt; this.pos.y += F.vy * dt; this.yaw += F.spin * dt;
+        g.collision.resolve(this.pos, 0.3, 1.7, 0.25);
+        const gy = g.collision.groundAt(this.pos.x, this.pos.z, this.pos.y + 0.6);
+        if (this.pos.y <= gy && F.vy < 0) { this.pos.y = gy; F.landed = F.t; ch.play('nervous', 0.15); g.magic.dust?.(this.pos.clone(), 0.8); g.audio.play('land', this.pos, 0.6); }
+      } else if (F.t - F.landed > 1.6) { this.flung = null; this.mode = 'idle'; this.wait = 1; ch.play(null); if (this.o.stay) { this.goTo(this.home); this.after = { clip: this.o.idleClip }; } }
+      ch.root.position.copy(this.pos); ch.root.rotation.y = this.yaw; ch.speed = 0; ch.grounded = !!F.landed; ch.vy = F.landed ? 0 : F.vy; ch.update(dt, g.camera);
+      return;
     }
     const near = player.pos.distanceTo(this.pos);
     // far away: animate at a lower rate (cheap)
@@ -94,6 +115,7 @@ const REACT = {
   earth: [['The ground is shaking!', 'האדמה רועדת!'], ['Mind the cobblestones!', 'תיזהר על אבני הריצוף!']],
   air: [['Whoa, what a gust!', 'וואו, איזה משב!'], ['Hold on to your hats!', 'תחזיקו את הכובעים!']],
   any: [['Impressive… and terrifying.', 'מרשים… ומפחיד.']],
+  flung: [['Waaah!', 'אאאאה!'], ['Put me down!', 'תוריד אותי!'], ['Not again!', 'שוב פעם?!'], ['Hey!', 'היי!']],
 };
 
 // ---------------- companion ----------------

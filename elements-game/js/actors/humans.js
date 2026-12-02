@@ -479,9 +479,15 @@ export class Character {
   }
   // a younger build: slightly larger head for the body (the whole body is scaled down by the height)
   // a sturdier build: wider and deeper, same height
-  broaden(k = 1.12) { this.root.scale.set(k, 1, k); this.root.updateMatrixWorld(true); }
+  broaden(k = 1.12) {
+    this.root.scale.set(k, 1, k); this.root.updateMatrixWorld(true);
+    // the head keeps its own shape: undo the widening on its two horizontal axes
+    const h = this.bones.head; if (!h) return;
+    const e = h.matrixWorld.elements, up = [0, 1, 2].map((i) => Math.abs(e[i * 4 + 1]) / Math.hypot(e[i * 4], e[i * 4 + 1], e[i * 4 + 2])), ui = up.indexOf(Math.max(...up));
+    const sc = h.scale.toArray(); for (let i = 0; i < 3; i++) if (i !== ui) sc[i] /= k; h.scale.fromArray(sc); this.root.updateMatrixWorld(true);
+  }
   // a short cape on the back only (shoulders to the small of the back), so it never gets in the way
-  addHalfCape(scene, color = 0xe8962c) { this.cape = new Cape(color, 0.42, 0.46); this.cape.mesh.castShadow = false; scene.add(this.cape.mesh); }
+  addHalfCape(scene, color = 0xe8962c) { this.cape = new Cape(color, 0.42, 0.56); this.cape.mesh.castShadow = false; scene.add(this.cape.mesh); }
   youthful(k = 1.07) { if (this.bones.head) { this.bones.head.scale.setScalar(k); this.root.updateMatrixWorld(true); } }
   // Avatar State on the face: the arrow blazes, the skin takes a cool blue light
   // the hair volume modelled into the back of the head (a bump behind the head) is pressed onto a round skull
