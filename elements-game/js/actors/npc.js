@@ -19,15 +19,47 @@ export class NPC {
     this.alive = true; this.radius = 0.45;
   }
   get center() { return _c.copy(this.pos).setY(this.pos.y + 1); }
-  // spells of the player push people: air (or any strong push) throws them through the air, they land, get up and go back
+  // spells of the player push people: air (or any strong push) throws them a few metres; they land, get up and go back.
+  // Thrown again and again (4 times within a minute) they do not get up: they fall unconscious, fade away, and are
+  // back at home a while later (so nobody the story needs is lost for good).
   hit(dmg, el, dir, knock = 0, src) {
-    if (!src?.isPlayer || this.hidden || this.talking || this.bent || this === this.game.companion) return;
+    if (!src?.isPlayer || this.hidden || this.talking || this.bent || this.downed || this === this.game.companion) return;
+    if (this.flung && !this.flung.landed) return;   // already in the air: one throw at a time
     const k = el === 'air' ? Math.max(knock, 9) : knock;
     if (k < 4) { this.react(src.pos, el); return; }
     const d = dir.clone().setY(0); if (d.lengthSq() < 1e-4) d.set(Math.sin(src.yaw || 0), 0, Math.cos(src.yaw || 0)); d.normalize();
-    this.flung = { t: 0, vx: d.x * k * 1.35, vz: d.z * k * 1.35, vy: 4.5 + k * 0.6, spin: (Math.random() - 0.5) * 6, landed: 0 };
+    const now = this.game.clock?.elapsedTime ?? performance.now() / 1000;
+    this.throws = (this.throws || []).filter((t) => now - t < 60); this.throws.push(now);
+    const kk = Math.min(k, 12);
+    this.flung = { t: 0, vx: d.x * kk * 0.62, vz: d.z * kk * 0.62, vy: 4.2 + kk * 0.15, spin: (Math.random() - 0.5) * 4, landed: 0, fatal: this.throws.length >= 4 };
     this.mode = 'idle'; this.path = []; this.sitting = false; this.char.play(null); this.reactT = 6;
     if (this.barkCD <= 0) { this.barkCD = 10; this.say(pick(REACT.flung)); }
+  }
+  // knocked out: the body falls flat on its back, lies still, then fades away in a puff of dust
+  _down() {
+    const ch = this.char; this.downed = { t: 0 }; this.throws = []; this.mode = 'idle'; this.path = []; this.vel.set(0, 0, 0);
+    ch.footIK = false; ch.root.rotation.order = 'YXZ'; ch.speaking = false; ch.lookTarget = null;
+    this.game.audio.play('hurt', this.pos);
+  }
+  _downUpdate(dt) {
+    const D = this.downed, ch = this.char, g = this.game; D.t += dt;
+    if (D.t < 7) {
+      const k = Math.min(1, D.t / 0.55), e = k * k;   // falling backwards, faster and faster
+      ch.root.position.set(this.pos.x, this.pos.y + Math.sin(e * Math.PI / 2) * 0.12, this.pos.z); ch.root.rotation.set(-e * Math.PI / 2 * 0.97, this.yaw, 0);
+      if (k >= 1 && !D.thud) { D.thud = true; g.magic.dust?.(this.pos.clone(), 0.9); g.audio.play('land', this.pos, 0.8); g.cam.shake = Math.max(g.cam.shake, 0.05); }
+      ch.speed = 0; ch.grounded = true; ch.vy = 0; if (D.t < 1.2 || this.pos.distanceTo(g.player.pos) < 30) ch.update(D.t < 1.2 ? dt : dt * 0.25, g.camera);
+      return;
+    }
+    if (!D.gone) {   // gone: back home later
+      D.gone = true; g.particles.emit({ pos: this.pos.clone().add(_v.set(0, 0.3, 0)), count: 26, radius: 0.8, spread: 0.2, vel: new THREE.Vector3(0, 0.6, 0), life: [0.8, 1.6], size: [0.6, 1.6], color: 0xd8d0c0, alpha: [0.5, 0], sprite: 'dust', drag: 1.5 });
+      this.hidden = true; ch.visible = false; ch.root.rotation.set(0, this.yaw, 0); ch.root.rotation.order = 'XYZ'; ch.footIK = true;
+    }
+    if (D.t > (this.o.stay ? 25 : 60)) {
+      this.downed = null; this.hidden = false; ch.visible = true; this.atHome = false;
+      const h = this.o.stay ? new THREE.Vector3(this.o.x, 0, this.o.z) : this.home.clone();
+      this.pos.set(h.x, g.collision.groundAt(h.x, h.z, 1e9), h.z); if (this.o.stay) this.yaw = this.o.yaw || 0;
+      ch.root.position.copy(this.pos); ch.root.rotation.y = this.yaw; this.mode = 'idle'; this.wait = 1; ch.play(this.o.stay ? this.o.idleClip || null : null);
+    }
   }
   goTo(p, run = false) { this.path = [p.clone()]; this.run = run; this.mode = 'walk'; }
   // routine step: pick the next activity
@@ -55,6 +87,7 @@ export class NPC {
   update(dt, player) {
     const g = this.game, ch = this.char;
     this.reactT -= dt; this.barkCD -= dt;
+    if (this.downed) { this._downUpdate(dt); return; }
     if (this.hidden) { this.wait -= dt; if (this.wait < 0) this._next(); return; }
     if (this.bent) {   // held in the air by Bloodbending: the spell moves them, the body hangs and struggles
       const ch2 = this.char; ch2.root.position.copy(this.pos); ch2.root.rotation.y = this.yaw; ch2.speed = 0; ch2.grounded = false; ch2.vy = 0;
@@ -66,7 +99,7 @@ export class NPC {
         F.vy -= 20 * dt; this.pos.x += F.vx * dt; this.pos.z += F.vz * dt; this.pos.y += F.vy * dt; this.yaw += F.spin * dt;
         g.collision.resolve(this.pos, 0.3, 1.7, 0.25);
         const gy = g.collision.groundAt(this.pos.x, this.pos.z, this.pos.y + 0.6);
-        if (this.pos.y <= gy && F.vy < 0) { this.pos.y = gy; F.landed = F.t; ch.play('nervous', 0.15); g.magic.dust?.(this.pos.clone(), 0.8); g.audio.play('land', this.pos, 0.6); }
+        if (this.pos.y <= gy && F.vy < 0) { this.pos.y = gy; F.landed = F.t; ch.play(F.fatal ? null : 'nervous', 0.15); g.magic.dust?.(this.pos.clone(), 0.8); g.audio.play('land', this.pos, 0.6); if (F.fatal) { this.flung = null; this._down(); return; } }
       } else if (F.t - F.landed > 1.6) { this.flung = null; this.mode = 'idle'; this.wait = 1; ch.play(null); if (this.o.stay) { this.goTo(this.home); this.after = { clip: this.o.idleClip }; } }
       ch.root.position.copy(this.pos); ch.root.rotation.y = this.yaw; ch.speed = 0; ch.grounded = !!F.landed; ch.vy = F.landed ? 0 : F.vy; ch.update(dt, g.camera);
       return;

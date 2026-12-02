@@ -48,6 +48,7 @@ export class Player {
   }
   hurt(dmg, el, dir) {
     if (this.dead) return;
+    if (this.game.guard?.blocks(dir)) return;   // the shield / the element sphere stopped it
     let k = 1; if (this.shield) k -= this.shield.k; if (this.game.progress.start === 'earth') k *= 0.85;
     const d = dmg * Math.max(0.1, k); this.hp -= d; this.lastHurt = 0; this.combatT = 0;
     this.game.hud?.hurt(d / this.maxHp); this.game.audio.play('hurt'); this.game.cam.shake = Math.max(this.game.cam.shake, 0.25);
@@ -77,6 +78,7 @@ export class Player {
     let target = inWater ? (canSprint ? SWIM * 1.6 : SWIM) : this.walkToggle ? WALK : canSprint ? SPRINT : STROLL;
     if (P.start === 'air' && !inWater) target *= 1.06;
     if (g.avatar?.active) target *= 1.35;   // Avatar State: faster, lighter
+    if (g.guard?.rooted) target = 0; else if (g.guard?.shield) target *= 0.5;   // standing behind a wall / walking slowly inside a ball
     target *= mag;
     if (canSprint && this.grounded) this.stamina = Math.max(0, this.stamina - dt * 14); else this.stamina = Math.min(100, this.stamina + dt * 18);
     // ---------- casting ----------
@@ -110,6 +112,10 @@ export class Player {
     this.coyote = this.grounded ? 0.12 : this.coyote - dt;
     if (this.flying) this._fly(dt, input, locked, mx, my, sprintHeld);
     else if (this.ride) { this.pos.y = this.ride.y1; this.vy = 0; this.grounded = true; this.state = 'ground'; }
+    else if (g.guard?.orb) {   // floating inside the element sphere
+      const gy0 = C.groundAt(this.pos.x, this.pos.z, this.pos.y + 0.6), wy0 = T.waterAt(this.pos.x, this.pos.z), base = Math.max(gy0, wy0 ?? -1e9);
+      this.pos.y = damp(this.pos.y, base + 1.1 + Math.sin(performance.now() * 0.002) * 0.08, 3, dt); this.vy = 0; this.grounded = false; this.state = 'air'; this.jumpBuffer = 0;
+    }
     else if (inWater) {
       // float at the surface
       const wy = T.waterAt(this.pos.x, this.pos.z);
@@ -187,7 +193,7 @@ export class Player {
     // ---------- character ----------
     ch.root.position.copy(this.pos); ch.root.rotation.y = this.yaw;
     const turn = this._lastYaw !== undefined ? angleDiff(this._lastYaw, this.yaw) / Math.max(dt, 1e-3) : 0; this._lastYaw = this.yaw;
-    ch.turnLean = damp(ch.turnLean || 0, clamp(-turn * sp * 0.012, -0.18, 0.18), 6, dt);
+    ch.turnLean = damp(ch.turnLean || 0, this.flying ? clamp(-turn * sp * 0.03, -0.6, 0.6) : clamp(-turn * sp * 0.012, -0.18, 0.18), this.flying ? 4 : 6, dt);   // banking into turns in flight
     ch.leanK = damp(ch.leanK, sp > RUN + 0.5 && this.grounded ? 0.12 : 0, 5, dt);
     ch.speed = this.state === 'swim' ? sp : this.grounded ? sp : sp;
     ch.grounded = this.grounded || this.state === 'swim'; ch.vy = this.vy;
@@ -200,7 +206,7 @@ export class Player {
     if (this.shield?.el === 'air') ch.windV.set(Math.sin(performance.now() * 0.01) * 8, 4, Math.cos(performance.now() * 0.01) * 8);
     ch.lookTarget = this.aiming ? this.aim().point : g.lookAtForPlayer?.() || null;
     ch.update(dt, g.camera);
-    this.speedFov = damp(this.speedFov, (sp > RUN + 1 ? 6 : 0) + (this.dash ? 10 : 0) + (this.state === 'glide' ? 8 : 0), 4, dt);
+    this.speedFov = damp(this.speedFov, (sp > RUN + 1 ? 6 : 0) + (this.dash ? 10 : 0) + (this.state === 'glide' ? 8 : 0) + (this.flying ? Math.min(14, sp * 0.45) : 0), 4, dt);
     // ---------- footsteps ----------
     if (this.grounded && sp > 0.5) {
       const ph = ch.phase, prev = this.stepPhase; this.stepPhase = ph;
@@ -253,7 +259,7 @@ export class Player {
     const look = _v2.set(-Math.sin(cy) * Math.cos(cp), -Math.sin(cp), -Math.cos(cy) * Math.cos(cp)).normalize();
     const right = new THREE.Vector3(Math.cos(cy), 0, -Math.sin(cy));
     const boost = !locked && sprintHeld && my > 0.1;
-    const speed = boost ? 26 : 13;
+    const speed = boost ? 30 : 16;
     const want = new THREE.Vector3().addScaledVector(look, my).addScaledVector(right, mx);
     if (want.lengthSq() > 1) want.normalize(); want.multiplyScalar(speed);
     const up = !locked && (input.down('Space') || input.touch.jump);
@@ -262,7 +268,7 @@ export class Player {
     if (up) want.y += 9;
     if (!locked && (input.down('ControlLeft') || input.down('KeyZ'))) want.y -= 9;
     this.liftT = (this.liftT || 0) - dt;
-    if (this.liftT <= 0) this.flyV.lerp(want, 1 - Math.exp(-(boost ? 1.8 : 2.6) * dt));
+    if (this.liftT <= 0) this.flyV.lerp(want, 1 - Math.exp(-(boost ? 1.6 : 2.2) * dt));
     const idle = want.lengthSq() < 0.1;
     this.vel.x = this.flyV.x; this.vel.z = this.flyV.z; this.vy = this.flyV.y + (idle ? Math.sin(performance.now() * 0.0025) * 0.25 : 0);
     // ceiling: the air thins out high above the valley
@@ -273,7 +279,7 @@ export class Player {
     if (this.liftT <= 0 && this.vy <= 0.5 && this.pos.y - gy < 0.25) { this.land(true); return; }
     this.flyDist += Math.hypot(this.vel.x, this.vel.z, this.vy) * dt;
     if (this.flyDist > 25) { g.progress.trial('air.special', Math.floor(this.flyDist)); this.flyDist -= Math.floor(this.flyDist); }
-    if (!locked && this.vel.lengthSq() > 1) this.yaw = Math.atan2(this.vel.x, this.vel.z);
+    if (!locked && this.vel.lengthSq() > 1) this.yaw = dampAngle(this.yaw, Math.atan2(this.vel.x, this.vel.z), 6, dt);
     g.magic.flightFx(this, boost, dt);
   }
   castId(id, power = false) {

@@ -229,7 +229,7 @@ export const QUESTS = {
   path_avatar: { main: true, title: 'הארבעה נהיים אחד', titleEn: 'The Four Become One', reward: { xp: 200 },
     stages: [
       { type: 'reach', text: 'טוס/י או טפס/י לראש מפל הכסף (לחיצה ארוכה על קפיצה = תעופה)', r: 14, marker: (g) => g.water.fallTop },
-      { type: 'avatar', text: 'היכנס/י למצב האווטאר בראש המפל', marker: (g) => g.water.fallTop, onStart: (g) => { g.avatar.charge = 100; } },
+      { type: 'avatar', text: 'היכנס/י למצב האווטאר בראש המפל', marker: (g) => g.water.fallTop, onStart: (g) => { g.avatar.charge = 100; g.avatar.cool = 0; } },
     ],
     onComplete: (g) => { for (const e of ['air', 'water', 'earth', 'fire']) g.masterGift(e, 5); g.hud.banner('המסע הושלם', 'שולט/ת בכל ארבעת היסודות · Master of the Four', 5); } },
   mira_herbs: { title: 'עלי ירח למרפאה', titleEn: 'Moonpetals for Mira', reward: { xp: 50, items: { draught: 2 } },

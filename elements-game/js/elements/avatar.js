@@ -6,32 +6,37 @@
 //  - a blue energy aura around the body, the four elements orbiting it, a cool shift of the whole image
 //  - all four elements usable, spells stronger and faster, the Special button becomes a four-element strike,
 //    the hero moves faster and jumps higher, sound and voice deepen
-// Limited by its own energy (shown on its button): a second press does not end it; when the energy runs out the
-// hero returns to normal with a fading transition. The energy refills slowly while the state is off.
+// Limited by its own energy (shown on its button): a second press ends it early; it also ends when the energy runs out.
+// After it ends it can be entered again 20 seconds later.
+// The arrows on the arms and the backs of the hands are tattoos: always there in a dark blue, blazing in the state.
 import * as THREE from 'three';
 import { clamp, damp, rand } from '../core/util.js';
 
 const BLUE = new THREE.Color(0.55, 1.9, 4.2);   // HDR: blooms
-const DUR = 28, RECHARGE = 75;                   // seconds of state on a full charge / to refill from empty
+const DUR = 28, COOL = 20;                       // seconds of state on a full charge / until it can be entered again after it ends
+const INK = new THREE.Color(0x34506e);           // the tattoo ink (matches the arrow painted on the scalp)
+const _c = new THREE.Color();
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3();
 
 // a glowing line that always faces the camera (rebuilt from points every frame)
 class Ribbon {
-  constructor(scene, maxPts, width, mat) {
+  constructor(scene, maxPts, width, mat, lit = false) {
     this.max = maxPts; this.w = width;
     const g = new THREE.BufferGeometry(); this.pos = new Float32Array(maxPts * 2 * 3); g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
+    if (lit) { this.nrm = new Float32Array(maxPts * 2 * 3).fill(0); for (let i = 1; i < this.nrm.length; i += 3) this.nrm[i] = 1; g.setAttribute('normal', new THREE.BufferAttribute(this.nrm, 3)); }
     const idx = []; for (let i = 0; i < maxPts - 1; i++) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } g.setIndex(idx);
     this.mesh = new THREE.Mesh(g, mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 9; scene.add(this.mesh); this.g = g;
   }
-  set(pts, cam, reveal = 1) {
-    const n = Math.max(2, Math.min(pts.length, Math.ceil(pts.length * reveal))), P = this.pos;
+  set(pts, cam, reveal = 1, nrms = null) {
+    const n = Math.max(2, Math.min(pts.length, Math.ceil(pts.length * reveal))), P = this.pos, N = this.nrm;
     for (let i = 0; i < this.max; i++) {
       const j = Math.min(i, n - 1), p = pts[j], q = pts[Math.min(j + 1, n - 1)], o = pts[Math.max(j - 1, 0)];
       const t = _a.copy(q).sub(o).normalize(), view = _b.copy(cam).sub(p).normalize(), side = _c.crossVectors(t, view).normalize();
       const w = this.w * (j === n - 1 ? 0.3 : 1) * (i < n ? 1 : 0);
       P.set([p.x + side.x * w, p.y + side.y * w, p.z + side.z * w, p.x - side.x * w, p.y - side.y * w, p.z - side.z * w], i * 6);
+      if (N && nrms) { const q2 = nrms[j]; N.set([q2.x, q2.y, q2.z, q2.x, q2.y, q2.z], i * 6); }
     }
-    this.g.attributes.position.needsUpdate = true;
+    this.g.attributes.position.needsUpdate = true; if (N && nrms) this.g.attributes.normal.needsUpdate = true;
   }
   set visible(v) { this.mesh.visible = v; }
 }
@@ -52,8 +57,11 @@ export class AvatarState {
     this.mat = new THREE.MeshBasicMaterial({ color: BLUE, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
     this.glowMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.15, 0.55, 1.4), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
     this.lines = {}; this.glows = {};
-    for (const k of ['armR', 'armL', 'head']) { this.lines[k] = new Ribbon(s, 24, 0.0065, this.mat); this.glows[k] = new Ribbon(s, 24, 0.022, this.glowMat); }
-    this.arrows = { R: new Arrow(s, this.mat), L: new Arrow(s, this.mat), head: new Arrow(s, this.mat) };
+    // the arm tattoos: lit like the skin (a normal per point), the ink colour turning into blazing blue in the state
+    this.inkMat = new THREE.MeshLambertMaterial({ color: INK.clone(), emissive: new THREE.Color(0, 0, 0), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 });
+    for (const k of ['armR', 'armL', 'head']) { this.lines[k] = new Ribbon(s, 24, k === 'head' ? 0.0065 : 0.012, k === 'head' ? this.mat : this.inkMat, k !== 'head'); this.glows[k] = new Ribbon(s, 24, 0.024, this.glowMat); }
+    this.arrows = { R: new Arrow(s, this.inkMat), L: new Arrow(s, this.inkMat), head: new Arrow(s, this.mat) };
+    this.cool = 0;
     // eyes: two small blazing sprites on the eye bones and a soft horizontal flare
     const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
     gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(160,220,255,0.9)'); gr.addColorStop(1, 'rgba(40,120,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
@@ -79,13 +87,13 @@ export class AvatarState {
   // the button: start it, or (while active) show how much is left
   press() {
     const g = this.game;
-    if (this.active) { g.hud?.toast(`מצב האווטאר פעיל — נותרו ${Math.ceil(this.charge / 100 * DUR)} שניות`); g.hud?.pulseAvatar?.(); return; }
-    if (this.charge < 35) { g.hud?.toast('האנרגיה של מצב האווטאר עוד לא נטענה'); g.audio.play('nope'); return; }
+    if (this.active) { this.end(); return; }   // a second press leaves the state
+    if (this.cool > 0) { g.hud?.toast(`מצב האווטאר יחזור בעוד ${Math.ceil(this.cool)} שניות`); g.audio.play('nope'); g.hud?.pulseAvatar?.(); return; }
     if (g.dialogue?.active || this.player?.dead) return;
     this.begin();
   }
   begin() {
-    const g = this.game, p = this.player; this.active = true; this.intro = 1.6; this.t = 0;
+    const g = this.game, p = this.player; this.active = true; this.intro = 1.6; this.t = 0; this.charge = 100; this.cool = 0;
     g.audio.play('avatarOn', p.pos);
     // the transformation happens right where the camera is: arms thrown up, the eyes and markings ignite at once,
     // a pillar of light and a ring of wind burst out (no camera cut, no slow motion)
@@ -107,14 +115,14 @@ export class AvatarState {
     g.hud?.spellsChanged?.();
   }
   end() {
-    const g = this.game, p = this.player; this.active = false;
+    const g = this.game, p = this.player; this.active = false; this.cool = COOL;
     g.audio.play('avatarOff', p.pos);
     g.particles.emit({ pos: p.pos.clone().add(_v.set(0, 1.2, 0)), count: 40, radius: 0.4, spread: 0.3, vel: new THREE.Vector3(0, 1.2, 0), life: [0.6, 1.2], size: [0.2, 0.04], color: 0x8fd0ff, intensity: 2, alpha: [1, 0], sprite: 'glow', add: true, drag: 1.5 });
     const P = g.progress; if (P.selected && !P.known[P.selected]) P.selected = P.spellbar[0];
     if (!P.el[P.active].learned) P.active = P.start;
-    g.hud?.toast('מצב האווטאר הסתיים'); g.hud?.spellsChanged?.();
+    g.hud?.toast(`מצב האווטאר הסתיים — יחזור בעוד ${COOL} שניות`); g.hud?.spellsChanged?.();
   }
-  _hide() { this.player?.char?.setTattooGlow?.(0); for (const r of [...Object.values(this.lines), ...Object.values(this.glows), ...Object.values(this.arrows)]) r.visible = false; for (const e of [...this.eyes, ...this.flares]) e.visible = false; for (const o of this.orbs) o.m.visible = false; this.faceLight.intensity = 0; this.bodyLight.intensity = 0; }
+  _hide() { this.player?.char?.setTattooGlow?.(0); for (const r of [this.lines.head, ...Object.values(this.glows), this.arrows.head]) r.visible = false; for (const e of [...this.eyes, ...this.flares]) e.visible = false; for (const o of this.orbs) o.m.visible = false; this.faceLight.intensity = 0; this.bodyLight.intensity = 0; }
   update(dt) {
     const g = this.game, p = this.player; if (!p) return;
     const rdt = dt / (g.timeScale || 1);   // real time, unaffected by the slow motion
@@ -122,17 +130,17 @@ export class AvatarState {
     this.t += dt; this.intro = Math.max(0, this.intro - dt);
     if (this._cine > 0) { this._cine -= rdt; const ch = p.char, hd = ch.bones.head.getWorldPosition(new THREE.Vector3()); if (g.cam.cine) g.cam.cine.look.copy(hd).add(_v.set(0, -0.1, 0)); if (this._cine <= 0 && g.cam.mode === 'cine' && !g.dialogue?.active) g.cam.endCine(); }
     if (this.active) { this.charge = Math.max(0, this.charge - dt * 100 / DUR); if (this.charge <= 0) this.end(); }
-    else this.charge = Math.min(100, this.charge + dt * 100 / RECHARGE);
+    else { this.cool = Math.max(0, this.cool - dt); this.charge = 100 * (1 - this.cool / COOL); }
     this.k = damp(this.k, this.active ? 1 : 0, this.active ? 5 : 1.5, dt);
     this.reveal = this.active ? Math.min(1, this.reveal + dt * 3) : Math.max(0, this.reveal - dt * 0.9);
     const k = this.k, ch = p.char;
     // the grade of the whole picture shifts cool while the state lasts
     const G = g.post?.grade?.uniforms; if (G?.uAvatar) G.uAvatar.value = k;
     g.audio.avatarDrone?.(k);
-    if (k < 0.01 && this.reveal <= 0) { this._hide(); return; }
-    ch.root.updateMatrixWorld(true);
-    const cam = g.camera.position, B = ch.bones, fp = g.cam.mode === 'fp';
     const pulse = 0.85 + Math.sin(this.t * 6) * 0.15, inten = k * pulse;
+    this._arms(k, inten);   // the tattoos are always on the arms
+    if (k < 0.01 && this.reveal <= 0) { this._hide(); return; }
+    const cam = g.camera.position, B = ch.bones, fp = g.cam.mode === 'fp';
     this.mat.opacity = Math.min(1, inten * 1.1); this.glowMat.opacity = 0.35 * inten;
     // ---- head: crown arrow down to the forehead ----
     const head = B.head.getWorldPosition(new THREE.Vector3()), neck = B.neck.getWorldPosition(new THREE.Vector3());
@@ -147,22 +155,6 @@ export class AvatarState {
     this.lines.head.set(hp, cam, this.reveal); this.glows.head.set(hp, cam, this.reveal); this.lines.head.visible = this.glows.head.visible = showHead && !tattoo;
     const hTip = hp[hp.length - 1], hDir = hTip.clone().sub(hp[hp.length - 3]).normalize();
     this.arrows.head.set(hTip, hDir, 0.032, cam); this.arrows.head.visible = showHead && !tattoo && this.reveal > 0.95;
-    // ---- arms: from the upper arm, over the elbow and forearm, to an arrowhead on the back of the hand ----
-    for (const side of ['R', 'L']) {
-      const A = ch.arm[side], sh = A.a.getWorldPosition(new THREE.Vector3()), el = A.b.getWorldPosition(new THREE.Vector3()), hd = A.c.getWorldPosition(new THREE.Vector3());
-      const fing = (this._fing ||= {})[side] ||= ch.model.getObjectByName(`Bip01_${side}_Finger2`) || A.c;
-      const ft = fing.getWorldPosition(new THREE.Vector3());
-      const raw = [], radius = [];
-      for (let i = 0; i <= 6; i++) { raw.push(sh.clone().lerp(el, 0.45 + i * 0.55 / 6)); radius.push(0.052); }
-      for (let i = 1; i <= 8; i++) { raw.push(el.clone().lerp(hd, i / 8)); radius.push(0.046 - i * 0.002); }
-      for (let i = 1; i <= 3; i++) { raw.push(hd.clone().lerp(ft, i / 3 * 0.8)); radius.push(0.026); }
-      // ride on the side of the limb facing the camera
-      const pts = raw.map((q, i) => q.clone().addScaledVector(_v.copy(cam).sub(q).normalize(), radius[i]));
-      this.lines['arm' + side].set(pts, cam, this.reveal); this.glows['arm' + side].set(pts, cam, this.reveal);
-      this.lines['arm' + side].visible = this.glows['arm' + side].visible = true;
-      const tip = pts[pts.length - 1], dir = ft.clone().sub(hd).normalize();
-      this.arrows[side].set(tip, dir, 0.035, cam); this.arrows[side].visible = this.reveal > 0.95;
-    }
     // ---- eyes: blazing blue ----
     [eL, eR].forEach((e, i) => {
       const pe = e.clone().addScaledVector(fwd, 0.03);
@@ -186,5 +178,31 @@ export class AvatarState {
       if (o.m.visible && Math.random() < 0.5) P.emit({ pos: o.m.position, count: 1, life: [0.2, 0.4], size: [0.1, 0.02], color: o.c, intensity: o.el === 'earth' ? 1 : 2, alpha: [0.8, 0], sprite: o.el === 'water' ? 'drop' : o.el === 'fire' ? 'flame' : o.el === 'earth' ? 'chip' : 'streak', add: o.el !== 'earth', exact: true });
     });
   }
-  toJSON() { return { charge: this.charge }; }
+  // the arrows on the arms: from the shoulder, over the elbow and forearm, to an arrowhead on the back of the hand
+  _arms(k, inten) {
+    const g = this.game, ch = this.player.char, cam = g.camera.position, show = ch.visible !== false && !this.player.dead;
+    for (const r of [this.lines.armR, this.lines.armL, this.arrows.R, this.arrows.L]) r.visible = show;
+    this.glows.armR.visible = this.glows.armL.visible = show && k > 0.02;
+    if (!show) return;
+    ch.root.updateMatrixWorld(true);
+    this.inkMat.color.copy(INK).lerp(_c.set(0.35, 0.8, 1), Math.min(1, k * 1.2)); this.inkMat.emissive.copy(BLUE).multiplyScalar(0.55 * inten);
+    const wide = ch.root.scale.x;   // the broadened body has thicker arms
+    for (const side of ['R', 'L']) {
+      const A = ch.arm[side], sh = A.a.getWorldPosition(new THREE.Vector3()), el = A.b.getWorldPosition(new THREE.Vector3()), hd = A.c.getWorldPosition(new THREE.Vector3());
+      const fing = (this._fing ||= {})[side] ||= ch.model.getObjectByName(`Bip01_${side}_Finger2`) || A.c;
+      const ft = fing.getWorldPosition(new THREE.Vector3());
+      const raw = [], radius = [];
+      for (let i = 0; i <= 6; i++) { raw.push(sh.clone().lerp(el, 0.3 + i * 0.7 / 6)); radius.push(0.05 * wide); }
+      for (let i = 1; i <= 8; i++) { raw.push(el.clone().lerp(hd, i / 8)); radius.push((0.045 - i * 0.0022) * wide); }
+      for (let i = 1; i <= 3; i++) { raw.push(hd.clone().lerp(ft, i / 3 * 0.75)); radius.push(0.024 * wide); }
+      // ride on the outside of the limb, turned toward the camera; the normal is the skin's (out from the bone)
+      const nr = raw.map((q, i) => { const axis = _a.copy(raw[Math.min(i + 1, raw.length - 1)]).sub(raw[Math.max(i - 1, 0)]).normalize(); const o = _b.copy(cam).sub(q); o.addScaledVector(axis, -o.dot(axis)).normalize(); return o.clone(); });
+      const pts = raw.map((q, i) => q.clone().addScaledVector(nr[i], radius[i]));
+      this.lines['arm' + side].set(pts, cam, 1, nr);
+      if (k > 0.02) this.glows['arm' + side].set(pts, cam, Math.max(0.05, this.reveal));
+      const tip = pts[pts.length - 1], dir = ft.clone().sub(hd).normalize();
+      this.arrows[side].set(tip, dir, 0.05, cam);
+    }
+  }
+  toJSON() { return { charge: this.charge, cool: this.cool }; }
 }

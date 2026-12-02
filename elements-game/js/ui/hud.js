@@ -91,11 +91,14 @@ export class HUD {
   _bar() {
     const P = this.game.progress, pl = this.game.player, av = this.game.avatar;
     const SP = { air_blast: '🌬', wind_dash: '»', air_orb: '◯', flight: '🕊', wind_shield: '◍', cyclone: '🌪', water_whip: '〰', water_shield: '◍', ice_spear: '❄', mend: '✚', tide_step: '»', ice_wall: '▥', healing_tide: '✚', heal_zone: '◌', ice_path: '❅', tidal_wave: '🌊', bloodbend: '✋', fireball: '🔥', flame_dash: '»', fire_wave: '◥', heat_shield: '◍', lightning: 'ϟ', fire_wall: '▥', flame_ring: '◎', thunderstrike: '⚡', storm_call: '⛈', rock_throw: '🪨', stone_wall: '▥', rock_wave: '⛰', earth_step: '»', earth_pillar: '▲', metal_shards: '⟋', stone_armor: '◍', metal_pull: '🧲', quake: '◎', metal_shield: '🛡', metal_forge: '▦', lava_burst: '🌋' };
-    if (!this._actInit) { this._actInit = true; const T = this.game.input.touch; const hold = (el, k) => el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.game.audio.start(); T[k] = true; }); hold($('#btnPower'), 'cast0'); hold($('#btnSpecial'), 'cast4'); hold($('#btnAvatar'), 'avatar'); hold($('#btnElement'), 'element'); }
+    if (!this._actInit) { this._actInit = true; const T = this.game.input.touch; const hold = (el, k) => el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.game.audio.start(); T[k] = true; }); hold($('#btnPower'), 'cast0'); hold($('#btnSpecial'), 'cast4'); hold($('#btnAvatar'), 'avatar'); hold($('#btnSphere'), 'sphere'); hold($('#btnElement'), 'element');
+      // the shield stays up while its button is held
+      const sb = $('#btnShield'); sb.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.game.audio.start(); T.shield = true; try { sb.setPointerCapture(e.pointerId); } catch (_) {} });
+      for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) sb.addEventListener(ev, () => { T.shield = false; }); }
     // the buttons are rewritten only when something they show has changed (no per-frame DOM work)
     const now = performance.now(), live = pl.lastPower && now - pl.lastPower < 1300, combo = live ? pl.combo : 0;
     const pid = BASIC_OF[P.active], sid = av?.active ? 'avatar_burst' : SPECIAL_OF[P.active];
-    const key = [P.active, sid, pl.flying ? 1 : 0, combo, av ? Math.round(av.charge) : 0, av?.active ? 1 : 0].join('|');
+    const key = [P.active, sid, pl.flying ? 1 : 0, combo, av ? Math.round(av.charge) : 0, av?.active ? 1 : 0, av ? Math.ceil(av.cool) : 0].join('|');
     if (key !== this._btnKey) {
       this._btnKey = key;
     const setBtn = (el, id) => { const A = id && ABILITIES[id]; el.style.setProperty('--c', A ? ELEMENTS[A.el].color : '#888'); el.querySelector('.ai').textContent = A ? (SP[id] || (id === 'avatar_burst' ? '✺' : ICON[A.kind]) || '✦') : '🔒'; el.classList.toggle('locked', !A); el.querySelector('.cd').style.transform = 'scaleY(0)'; el.title = A ? A.he : ''; };
@@ -103,7 +106,23 @@ export class HUD {
       $('#btnPower').querySelectorAll('.dots i').forEach((d, i) => d.classList.toggle('on', i < combo));
       $('#btnPower .al').textContent = combo === 3 ? 'חזק!' : 'כוח'; $('#btnPower .cd').style.transform = 'scaleY(0)'; $('#btnPower').classList.remove('locked');
       $('#btnSpecial .al').textContent = sid === 'flight' && pl.flying ? 'נחיתה' : sid === 'avatar_burst' ? '4 יסודות' : sid && ABILITIES[sid] ? ABILITIES[sid].he : 'מיוחד';
-      if (av) { const b = $('#btnAvatar'), ch = av.charge / 100; b.querySelector('.ring').style.background = `conic-gradient(${av.active ? '#7fd0ff' : ch >= 0.35 ? '#5aa8ff' : '#55606e'} ${ch * 360}deg, rgba(255,255,255,0.08) 0)`; b.classList.toggle('on', av.active); b.classList.toggle('ready', !av.active && ch >= 0.35); b.querySelector('.al').textContent = av.active ? `${Math.ceil(av.charge / 100 * 28)}ש׳` : 'אווטאר'; }
+      if (av) { const b = $('#btnAvatar'), ch = av.charge / 100, ready = !av.active && av.cool <= 0; b.querySelector('.ring').style.background = `conic-gradient(${av.active ? '#7fd0ff' : ready ? '#5aa8ff' : '#55606e'} ${ch * 360}deg, rgba(255,255,255,0.08) 0)`; b.classList.toggle('on', av.active); b.classList.toggle('ready', ready); b.classList.toggle('locked', !av.active && !ready); b.querySelector('.al').textContent = av.active ? 'יציאה' : ready ? 'אווטאר' : `${Math.ceil(av.cool)}ש׳`; }
+    }
+    const G = this.game.guard;
+    if (G) {
+      const P2 = this.game.progress, els = ['air', 'fire', 'earth', 'water'].filter((e) => P2.el[e].learned).length;
+      const gk = [P2.active, G.shield && !G.shield.out ? 1 : 0, G.orb ? Math.ceil(12 - G.orb.t) : 0, Math.ceil(G.orbCd), els].join('|');
+      if (gk !== this._guardKey) {
+        this._guardKey = gk;
+        const sb = $('#btnShield'), c = ELEMENTS[P2.active].color;
+        sb.style.setProperty('--c', c); sb.querySelector('.ai').textContent = { air: '🌀', fire: '🔥', earth: '🪨', water: '🧊' }[P2.active]; sb.classList.toggle('on', !!(G.shield && !G.shield.out));
+        sb.querySelector('.al').textContent = { air: 'כדור אוויר', fire: 'כדור אש', earth: 'קיר אדמה', water: 'קיר קרח' }[P2.active];
+        const ob = $('#btnSphere'), ready = !G.orb && G.orbCd <= 0, fr = G.orb ? 1 - G.orb.t / 12 : 1 - G.orbCd / 25;
+        ob.querySelector('.ring').style.background = `conic-gradient(${G.orb ? '#ffe9a0' : ready ? '#e8c77a' : '#55606e'} ${fr * 360}deg, rgba(255,255,255,0.08) 0)`;
+        ob.classList.toggle('on', !!G.orb); ob.classList.toggle('ready', ready); ob.classList.toggle('locked', !G.orb && !ready);
+        ob.querySelector('.al').textContent = G.orb ? `${Math.ceil(12 - G.orb.t)}ש׳` : ready ? 'כדור' : `${Math.ceil(G.orbCd)}ש׳`;
+        ob.querySelector('.ai').textContent = els >= 4 ? '✺' : '◉'; ob.title = `כדור היסודות (${els}/4)`;
+      }
     }
     const vk = Math.round(pl.hp) + '|' + Math.round(pl.energy);
     if (vk !== this._vitKey) { this._vitKey = vk; $('#spellbar .sb-hp').style.setProperty('--w', (pl.hp / pl.maxHp * 100) + '%'); $('#spellbar .sb-en').style.setProperty('--w', (pl.energy / pl.maxEnergy * 100) + '%'); }
@@ -151,7 +170,7 @@ export class HUD {
   _elBar() {
     const P = this.game.progress, key = ['air', 'fire', 'earth', 'water'].map((e) => (P.el[e].learned ? 1 : 0) + (P.active === e ? 2 : 0)).join('');
     if (key === this._elKey) return; this._elKey = key;
-    const box = $('#elBar'); box.innerHTML = '';
+    const box = $('#elBtns'); box.innerHTML = '';
     for (const e of ['air', 'fire', 'earth', 'water']) {
       const E = ELEMENTS[e], on = P.el[e].learned, b = document.createElement('button');
       b.className = 'eb' + (on ? '' : ' lock') + (P.active === e ? ' on' : ''); b.style.setProperty('--c', E.color);

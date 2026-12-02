@@ -295,9 +295,8 @@ body.touch #toasts { top: max(12px, env(safe-area-inset-top, 0px)); right: 50%; 
 .act.pw.primed { box-shadow: 0 0 0 3px #fff, 0 0 30px 6px rgba(255,255,255,0.7); animation: pop 0.3s; }
 
 /* Avatar button: at the right edge above the right-hand column, clear of the picture */
-#btnAvatar { position: fixed; margin: 0 !important; right: calc(max(22px, env(safe-area-inset-right, 0px)) + 15px); bottom: calc(max(26px, env(safe-area-inset-bottom, 0px)) + 108px); }
-body.touch #btnAvatar { right: calc(max(18px, env(safe-area-inset-right, 0px)) + 14px); bottom: calc(max(16px, env(safe-area-inset-bottom, 0px)) + 250px); width: 56px; height: 56px; }
-body.touch #btnAvatar .ring { -webkit-mask: radial-gradient(circle, transparent 24px, #000 25px); mask: radial-gradient(circle, transparent 24px, #000 25px); }
+#btnShield { position: fixed; margin: 0 !important; right: calc(max(22px, env(safe-area-inset-right, 0px)) + 15px); bottom: calc(max(26px, env(safe-area-inset-bottom, 0px)) + 108px); }
+body.touch #btnShield { right: calc(max(18px, env(safe-area-inset-right, 0px)) + 14px); bottom: calc(max(16px, env(safe-area-inset-bottom, 0px)) + 250px); width: 56px; height: 56px; }
 
 /* ---- phone: every button a little smaller (still easy to press) ---- */
 body.touch .act.pw { width: 72px; height: 72px; } body.touch .act.pw .ai { font-size: 24px; }
@@ -306,9 +305,8 @@ body.touch .act .al { font-size: 10px; }
 body.touch #tbtns { right: calc(max(18px, env(safe-area-inset-right, 0px)) + 9px); bottom: calc(max(16px, env(safe-area-inset-bottom, 0px)) + 82px); width: 54px; height: 116px; }
 body.touch .tb[data-b=jump], body.touch .tb[data-b=sprint] { width: 54px; height: 54px; font-size: 18px; }
 body.touch .tb[data-b=sprint] { bottom: 62px; } body.touch .tb small { font-size: 9px; }
-body.touch #btnAvatar { width: 48px; height: 48px; right: calc(max(18px, env(safe-area-inset-right, 0px)) + 12px); bottom: calc(max(16px, env(safe-area-inset-bottom, 0px)) + 208px); }
-body.touch #btnAvatar .ring { -webkit-mask: radial-gradient(circle, transparent 20px, #000 21px); mask: radial-gradient(circle, transparent 20px, #000 21px); }
-body.touch #btnAvatar .ai { font-size: 15px; }
+body.touch #btnShield { width: 48px; height: 48px; right: calc(max(18px, env(safe-area-inset-right, 0px)) + 12px); bottom: calc(max(16px, env(safe-area-inset-bottom, 0px)) + 208px); }
+body.touch #btnShield .ai { font-size: 15px; }
 body.touch #joy { width: 110px; height: 110px; } body.touch #joyKnob { width: 48px; height: 48px; margin: -24px; }
 body.touch #menuBtn { width: 36px; height: 36px; font-size: 15px; }
 body.touch #bottomBar { transform: translateX(-50%) scale(0.75); }
@@ -342,3 +340,23 @@ body.cinematic #touch, body.cinematic #actBtns, body.cinematic #elBar, body.cine
 body.cinematic #hud > *:not(#subtitle) { pointer-events: none !important; }
 /* phones: no crosshair in the middle of the picture (aiming locks on by itself) */
 body.touch #crosshair { display: none !important; }
+
+/* the Shield button (top of the right column): held = shield up */
+.act.sh { width: 62px; height: 62px; --c: #e8eef8; }
+.act.sh .ai { font-size: 22px; } .act.sh .al { font-size: 10px; }
+.act.sh.on { box-shadow: 0 0 0 3px var(--c), 0 0 30px 4px var(--c); transform: scale(1.08); }
+body.touch .act.sh .al { font-size: 8.5px; }
+/* bottom bar: the four elements, then the Avatar State and the Element Sphere */
+#elBar { align-items: center; left: calc(50% - 24px); }
+#elBtns { display: flex; gap: 10px; }
+#elBar .sep { width: 2px; height: 40px; background: rgba(255, 255, 255, 0.18); border-radius: 2px; margin: 0 2px; }
+#elBar .act.av, #elBar .act.orb { position: relative; margin: 0 !important; width: 58px; height: 58px; right: auto; bottom: auto; flex: none; }
+#elBar .act .ring { position: absolute; inset: 0; border-radius: 50%; -webkit-mask: radial-gradient(circle, transparent 24px, #000 25px); mask: radial-gradient(circle, transparent 24px, #000 25px); }
+.act.orb { --c: #e8c77a; border: none; background: radial-gradient(circle at 50% 40%, rgba(232, 199, 122, 0.32), rgba(8, 11, 18, 0.9) 70%); }
+.act.orb .ai { font-size: 20px; position: relative; } .act.orb .al, .act.orb .ak { position: relative; }
+.act.orb.ready { box-shadow: 0 0 20px -2px #e8c77a; } .act.orb.on { box-shadow: 0 0 30px 2px #ffe9a0; }
+body.touch #elBar { left: calc(50% - 20px); } body.touch #elBtns { gap: 8px; }
+body.touch #elBar .act.av, body.touch #elBar .act.orb { width: 48px; height: 48px; }
+body.touch #elBar .act .ring { -webkit-mask: radial-gradient(circle, transparent 20px, #000 21px); mask: radial-gradient(circle, transparent 20px, #000 21px); }
+body.touch #elBar .act.av .ai, body.touch #elBar .act.orb .ai { font-size: 15px; } body.touch #elBar .act .al { font-size: 9px; }
+body.touch #elBar .sep { height: 32px; }

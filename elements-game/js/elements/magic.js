@@ -849,6 +849,8 @@ export class Magic {
     if (Math.random() < 0.5 + sp * 0.03) this.P.emit({ pos: body, count: 1 + (sp > 12 ? 2 : 0), radius: 0.7, spread: 0.5, vel: v.clone().multiplyScalar(-0.4), life: [0.2, 0.45], size: [0.04, 0.5 + sp * 0.04], color: 0xffffff, alpha: [0.45, 0], sprite: 'streak', swirl: sp < 4 ? 6 : 0, swirlC: c.pos, exact: true });
     if (sp < 4 && Math.random() < 0.3) this.P.emit({ pos: c.pos.clone().add(_v.set(0, 0.2, 0)), count: 1, radius: 0.6, life: [0.5, 0.9], size: [0.4, 1.2], color: 0xe8ecf0, alpha: [0.2, 0], sprite: 'swirl', vel: new THREE.Vector3(0, -0.6, 0), exact: true });
     const gh = c.pos.y - this.game.terrain.heightAt(c.pos.x, c.pos.z); if (gh < 4) { this.game.vegetation.push(c.pos.x, c.pos.z, 3 - gh * 0.5, 0.8); if (Math.random() < 0.3) this.dust(_v.set(c.pos.x, this.ground(c.pos.x, c.pos.z), c.pos.z).clone(), 0.2); }
+    // two trails of wind behind the feet and the hands at speed
+    if (sp > 6 && c.char) { const B = c.char; for (const side of ['R', 'L']) { const h = B.handPos(side, _v3); this.P.emit({ pos: h, count: 1, spread: 0.02, vel: v.clone().multiplyScalar(-0.05), life: [0.25, 0.4], size: [0.05, 0.02], color: 0xffffff, alpha: [0.5, 0], sprite: 'glow', exact: true }); const ft = B.leg?.[side]?.c; if (ft) { ft.getWorldPosition(_v3); this.P.emit({ pos: _v3, count: 1, spread: 0.03, vel: v.clone().multiplyScalar(-0.08), life: [0.3, 0.55], size: [0.08, 0.03], color: 0xf0f6ff, alpha: [0.55, 0], sprite: 'glow', exact: true }); } } }
     if (boost) { c._ringT = (c._ringT || 0) - dt; if (c._ringT < 0) { c._ringT = 0.35; this.P.emit({ pos: body, count: 1, life: [0.4, 0.5], size: [0.6, 3], color: 0xffffff, alpha: [0.5, 0], sprite: 'ring', exact: true }); } }
   }
   landing(c) { this.P.emit({ pos: c.pos.clone(), count: 24, radius: 0.4, radial: 3, vel: new THREE.Vector3(0, 0.3, 0), life: [0.5, 1], size: [0.5, 1.6], color: 0xd8d0c0, alpha: [0.35, 0], sprite: 'dust', drag: 2 }); this.audio.play('land', c.pos, 0.5); this.game.vegetation.push(c.pos.x, c.pos.z, 3, 1); }
@@ -864,7 +866,7 @@ export class Magic {
   _bloodbend(c, A, aim) {
     const g = this.game;
     // who is in front of the crosshair: enemies, or villagers (never the companion or the Keeper)
-    const cand = [...g.enemies.filter((e) => e.alive), ...g.npcs.filter((n) => !n.hidden && n !== g.companion && n.id !== 'ivo')];
+    const cand = [...g.enemies.filter((e) => e.alive), ...g.npcs.filter((n) => !n.hidden && !n.downed && n !== g.companion && n.id !== 'ivo')];
     // pick who is closest to the aim direction (horizontal, from the caster), within 18 m and a 35 degree cone
     const f = new THREE.Vector3(-Math.sin(g.cam.yaw), 0, -Math.cos(g.cam.yaw)); let best = null, bs = Infinity;
     for (const t of cand) { const to = _v.copy(t.pos).sub(c.pos).setY(0), d = to.length(); if (d > 18 || d < 1) continue; const cos = to.dot(f) / d; if (cos < 0.82) continue; const score = (1 - cos) * 40 + d; if (score < bs) { bs = score; best = t; } }

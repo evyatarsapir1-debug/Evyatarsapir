@@ -601,12 +601,13 @@ export class Character {
   _bodyLayer(dt) {
     const m = this.model, sw = this.swimK, gl = this.glideK;
     m.rotation.order = 'YXZ';
-    const fk = this.flyK || 0, fsp = Math.min(1, (this.flySpeed || 0) / 16);
-    // flying: upright when hovering, leaning forward with speed (and back a little when climbing)
-    this.flyPitch = damp(this.flyPitch || 0, fk * (fsp * 1.25 - clamp((this.flyVy || 0) * 0.05, -0.2, 0.3)), 5, dt);
+    const fk = this.flyK || 0, fsp = Math.min(1, (this.flySpeed || 0) / 15);
+    // flying: upright when hovering, stretched out flat like an arrow at speed (nose up a little when climbing)
+    this.flyPitch = damp(this.flyPitch || 0, fk * (fsp * 1.42 - clamp((this.flyVy || 0) * 0.04, -0.15, 0.35)), 4, dt);
     m.rotation.x = sw * 1.25 + gl * 0.55 + this.leanK + this.flyPitch + (this.bentK || 0) * 0.15;
-    m.position.y = sw * 0.9 + (this.flyPitch || 0) * 0.55 - (this.pose?.kind === 'lift' ? Math.sin(Math.min(1, this.pose.k) * Math.PI) * 0.12 : 0);
-    m.position.z = -sw * 0.2;
+    const fp = this.flyPitch || 0;   // flying tilts the body about the hips (not the feet), so it stays where the hero is
+    m.position.y = sw * 0.9 + 0.95 * (1 - Math.cos(fp)) - (this.pose?.kind === 'lift' ? Math.sin(Math.min(1, this.pose.k) * Math.PI) * 0.12 : 0);
+    m.position.z = -sw * 0.2 - 0.95 * Math.sin(fp);
     m.rotation.z = this.turnLean || 0;
     if (sw || gl || this.leanK || this.flyPitch || this.bentK) this.root.updateMatrixWorld(true);
   }
@@ -633,15 +634,19 @@ export class Character {
       reach(this.arm.R, T(sR, 0.1, 0.05, 0.6), _PR.copy(u).addScaledVector(f, -0.5), this.glideK);
       reach(this.arm.L, T(sL, 0.1, 0.05, -0.6), _PL.copy(u).addScaledVector(f, -0.5), this.glideK);
     }
-    // flying: arms swept back along the body at speed, spread for balance when hovering; legs together, trailing
+    // flying: the limbs follow the tilted body - at speed arms swept back along the sides and legs straight behind,
+    // like an arrow; hovering, arms spread for balance and legs hanging loose
     if ((this.flyK || 0) > 0.3) {
-      const k = this.flyK, fsp = Math.min(1, (this.flySpeed || 0) / 14), t = performance.now() * 0.002;
+      const k = this.flyK, fsp = Math.min(1, (this.flySpeed || 0) / 14), t = performance.now() * 0.002, p = this.flyPitch || 0;
+      const bu = _PF.copy(u).multiplyScalar(Math.cos(p)).addScaledVector(f, Math.sin(p));          // the body's "up" (head direction)
+      const bf = _PG.copy(f).multiplyScalar(Math.cos(p)).addScaledVector(u, -Math.sin(p));         // the belly side
       const hips = this.bones.hips.getWorldPosition(_PE);
-      reach(this.arm.R, T(sR, lerp(0.15, -0.35, fsp), lerp(-0.2 + Math.sin(t) * 0.04, -0.5, fsp), lerp(0.42, 0.18, fsp)), _PR.copy(r).addScaledVector(u, -0.5).addScaledVector(f, -1), k);
-      reach(this.arm.L, T(sL, lerp(0.15, -0.35, fsp), lerp(-0.2 + Math.sin(t + 1) * 0.04, -0.5, fsp), lerp(-0.42, -0.18, fsp)), _PL.copy(r).multiplyScalar(-1).addScaledVector(u, -0.5).addScaledVector(f, -1), k);
-      const down = _PF.copy(u).multiplyScalar(-1);
-      reach(this.leg.R, _PT.copy(hips).addScaledVector(down, 0.86).addScaledVector(r, 0.08).addScaledVector(f, -0.05 + Math.sin(t * 1.3) * 0.04), _PG.copy(f), k * 0.9);
-      reach(this.leg.L, _PT.copy(hips).addScaledVector(down, 0.8).addScaledVector(r, -0.08).addScaledVector(f, 0.05 + Math.sin(t * 1.3 + 2) * 0.04), _PG.copy(f), k * 0.9);
+      const arm = (sh, s1) => _PT.copy(sh).addScaledVector(bu, lerp(-0.22 + Math.sin(t + s1) * 0.04, -0.56, fsp)).addScaledVector(r, s1 * lerp(0.4, 0.17, fsp)).addScaledVector(bf, lerp(0.12, -0.06, fsp));
+      reach(this.arm.R, arm(sR, 1), _PR.copy(r).addScaledVector(bu, -0.4).addScaledVector(bf, -1), k);
+      reach(this.arm.L, arm(sL, -1), _PL.copy(r).multiplyScalar(-1).addScaledVector(bu, -0.4).addScaledVector(bf, -1), k);
+      const leg = (s1, ph) => _PT.copy(hips).addScaledVector(bu, -lerp(0.8, 0.88, fsp)).addScaledVector(r, s1 * 0.08).addScaledVector(bf, lerp(0.06, 0, fsp) + Math.sin(t * (1.3 + fsp * 2) + ph) * lerp(0.05, 0.025, fsp));
+      reach(this.leg.R, leg(1, 0), bf, k * 0.95);
+      reach(this.leg.L, leg(-1, 2), bf, k * 0.95);
       if (!P) return;
     }
     // held by Bloodbending: arms pulled out stiffly, legs dangling, small struggling twitches

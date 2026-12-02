@@ -10,7 +10,7 @@ export class Save {
     const g = this.game, p = g.player;
     return {
       v: 1, savedAt: Date.now(), state: g.state, progress: g.progress.toJSON(), quests: g.quests.toJSON(), inv: g.inv.items,
-      pos: [p.pos.x, p.pos.y, p.pos.z, p.yaw], avatarCharge: g.avatar?.charge, hp: p.hp, time: g.sky.time, weather: g.sky.weather,
+      pos: [p.pos.x, p.pos.y, p.pos.z, p.yaw], avatarCool: g.avatar?.cool, hp: p.hp, time: g.sky.time, weather: g.sky.weather,
       companion: { inParty: g.companion?.inParty, pos: g.companion ? [g.companion.pos.x, g.companion.pos.z] : null },
       ivo: g.ivoAt || 'village', monoliths: Object.fromEntries(Object.entries(g.village.monoliths).map(([k, m]) => [k, m.lit])), heart: g.state.flags.heartLit || 0,
     };

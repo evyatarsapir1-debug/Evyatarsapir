@@ -21,6 +21,7 @@ import { Particles } from './elements/particles.js';
 import { Magic } from './elements/magic.js';
 import { Progress } from './elements/progress.js';
 import { AvatarState } from './elements/avatar.js';
+import { Guard } from './elements/guard.js';
 import { ELEMENTS, ORDER, ABILITIES } from './elements/defs.js';
 import { Quests, Inventory } from './game/quests.js';
 import { CAST, DIALOGUES, QUESTS, routineFor } from './game/story.js';
@@ -171,7 +172,7 @@ class Game {
     this.quests.fromJSON(S.quests);
     // saves from before the journey: the old chapter-two quest becomes the teachers' path
     if (this.quests.started('main2') && !this.quests.started('path_water')) { this.quests.state.main2.done = true; this.quests.start('path_water'); }
-    if (S.avatarCharge != null) this.avatar.charge = S.avatarCharge;
+    if (S.avatarCool != null) this.avatar.cool = Math.min(20, S.avatarCool);
     this.player.place(S.pos[0], S.pos[2], S.pos[3]); this.player.pos.y = Math.max(this.player.pos.y, S.pos[1]); this.player.hp = S.hp || 100;
     this.cam.yaw = S.pos[3] + Math.PI;
     this.sky.time = S.time ?? 9; this.sky.setWeather(S.weather || 'clear'); this.sky.envTimer = 0;
@@ -191,6 +192,7 @@ class Game {
     ch.addTo(this.scene); ch.youthful(1.07); ch.makeBald(); ch.recolorOutfit({ shirt: 0xf5921f, sleeveless: true }); ch.broaden(1.25); ch.addHalfCape(this.scene, 0xa8231a);   // orange sleeveless top, short red cape
     this.player = new Player(this, ch);
     this.avatar ||= new AvatarState(this);
+    this.guard ||= new Guard(this);
     // story lights exist from the start, switched off (phones skip them: every light costs every pixel)
     if (!this._fixedLights) { this._fixedLights = {}; if (!matchMedia('(pointer: coarse)').matches) { for (const e of ['water', 'fire', 'earth', 'air']) { const l = new THREE.PointLight(0xffffff, 0, 14, 2); this.scene.add(l); this._fixedLights['mono_' + e] = l; } const h = new THREE.PointLight(0xffd27a, 0, 16, 2); this.scene.add(h); this._fixedLights.heart = h; } }
     this._warmup();
@@ -266,7 +268,7 @@ class Game {
   flag(k, v) { if (v === undefined) return this.state.flags[k]; this.state.flags[k] = v; }
   affinity(n) { this.state.affinity = (this.state.affinity || 0) + n; }
   reflectionHide() { const L = [this.vegetation.grass, ...this.particles.points, this.sky.rainPts]; const out = []; for (const o of L) if (o.visible) { o.visible = false; out.push(o); } return out; }
-  lookAtForPlayer() { let best = null, bd = 4; for (const n of this.npcs) { if (n.hidden) continue; const d = n.pos.distanceTo(this.player.pos); if (d < bd) { bd = d; best = n; } } return best ? best.char.headPos : null; }
+  lookAtForPlayer() { let best = null, bd = 4; for (const n of this.npcs) { if (n.hidden || n.downed) continue; const d = n.pos.distanceTo(this.player.pos); if (d < bd) { bd = d; best = n; } } return best ? best.char.headPos : null; }
   setFP(on) { this.cam.setFP(on); this.player.char.visible = !on; }
   // ---------------- story events ----------------
   talkTo(id, dlg, after) {
@@ -405,7 +407,7 @@ class Game {
   _interactables() {
     const p = this.player.pos; let best = null, bd = 2.8;
     const fw = this.cam.dir(new THREE.Vector3()).setY(0).normalize();
-    for (const n of this.npcs) { if (n.hidden) continue; const d = n.pos.distanceTo(p); if (d >= bd) continue;
+    for (const n of this.npcs) { if (n.hidden || n.downed) continue; const d = n.pos.distanceTo(p); if (d >= bd) continue;
       // the companion walks beside you: only offer to talk when you look at her
       if (n === this.companion && n.inParty && (d > 2.2 || fw.dot(n.pos.clone().sub(p).setY(0).normalize()) < 0.7)) continue;
       bd = d; best = { label: `דבר/י עם ${n.name}`, act: () => this._talk(n) }; }
@@ -443,11 +445,11 @@ class Game {
       const grp = new THREE.Group(), geo = new THREE.SphereGeometry(0.1, 8, 6);
       for (const m of Object.values(this.magic.mat)) if (m?.isMaterial) { const o = new THREE.Mesh(geo, m); o.position.copy(this.player.pos).add(new THREE.Vector3(0, -50, 0)); grp.add(o); }
       this.scene.add(grp);
-      const av = this.avatar, keep = [...Object.values(av.lines), ...Object.values(av.glows), ...Object.values(av.arrows)].map((r) => r.mesh).concat(av.eyes, av.flares, av.orbs.map((o) => o.m));
+      const av = this.avatar, keep = [...Object.values(av.lines), ...Object.values(av.glows), ...Object.values(av.arrows)].map((r) => r.mesh).concat(av.eyes, av.flares, av.orbs.map((o) => o.m), this.guard.meshes());
       for (const o of keep) o.visible = true; if (this.player.char.cap) this.player.char.setTattooGlow(0.01);
       this.renderer.compile(this.scene, this.camera);
       this.avatar.k = 1; this.avatar.reveal = 1; this.avatar.active = true; this.avatar.update(0.016); this.post.draw(); this.avatar.active = false; this.avatar.k = 0; this.avatar.reveal = 0;   // a real draw uploads every texture now, not on the first use
-      for (const o of keep) o.visible = false; this.scene.remove(grp);
+      for (const o of keep) o.visible = false; this.scene.remove(grp); this.avatar._arms(0, 0);
     } catch (e) { console.warn('warmup', e); }
   }
   // if a device cannot keep up, lower the render resolution a little (and raise it again when it can)
@@ -480,6 +482,7 @@ class Game {
       } else this.interactable = null;
       this.player.update(dt, I);
       this.avatar?.update(dt);
+      this.guard?.update(dt, I, this.uiBlocking || this.dialogue?.active || this.hud?.wheelOpen);
       for (const n of this.npcs) n.update(dt, this.player);
       for (let i = this.enemies.length - 1; i >= 0; i--) if (!this.enemies[i].update(dt)) this.enemies.splice(i, 1);
       for (let i = this.enemyProj.length - 1; i >= 0; i--) if (!this.enemyProj[i].update(dt)) this.enemyProj.splice(i, 1);
