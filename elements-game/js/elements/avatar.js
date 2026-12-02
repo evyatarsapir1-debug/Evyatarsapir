@@ -41,11 +41,12 @@ class Ribbon {
   set visible(v) { this.mesh.visible = v; }
 }
 class Arrow {   // a small glowing arrowhead (triangle facing the camera)
-  constructor(scene, mat) { const g = new THREE.BufferGeometry(); this.pos = new Float32Array(9); g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); g.setIndex([0, 1, 2]); this.mesh = new THREE.Mesh(g, mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 9; scene.add(this.mesh); this.g = g; }
+  constructor(scene, mat) { const g = new THREE.BufferGeometry(); this.pos = new Float32Array(9); g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); this.nrm = new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0]); g.setAttribute('normal', new THREE.BufferAttribute(this.nrm, 3)); /* lit materials need a normal (without one the colour is NaN) */ g.setIndex([0, 1, 2]); this.mesh = new THREE.Mesh(g, mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 9; scene.add(this.mesh); this.g = g; }
   set(base, dir, size, cam) {
     const view = _d.copy(cam).sub(base).normalize(), side = _e.crossVectors(dir, view).normalize().multiplyScalar(size * 0.6);
     this.pos.set([base.x + dir.x * size, base.y + dir.y * size, base.z + dir.z * size, base.x + side.x, base.y + side.y, base.z + side.z, base.x - side.x, base.y - side.y, base.z - side.z]);
-    this.g.attributes.position.needsUpdate = true;
+    for (let i = 0; i < 3; i++) this.nrm.set([view.x, view.y, view.z], i * 3);
+    this.g.attributes.position.needsUpdate = true; this.g.attributes.normal.needsUpdate = true;
   }
   set visible(v) { this.mesh.visible = v; }
 }

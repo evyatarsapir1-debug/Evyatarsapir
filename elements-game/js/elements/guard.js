@@ -26,17 +26,17 @@ function shellMat(U, fire) {
     vertexShader: `varying vec3 vN, vV, vP; void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vP = position; vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }`,
     fragmentShader: `uniform float uTime, uOp; varying vec3 vN, vV, vP; ${NOISE}
       void main(){
-        float fr = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.0);
+        float fr = 1.0 - clamp(abs(dot(normalize(vN), normalize(vV))), 0.0, 1.0); fr *= fr;   // (pow of a tiny negative = NaN, which bloom spreads over the whole screen)
         ${fire ? `
         float t = uTime * 2.6; vec3 p = vP;
         float s = n(vec2(p.x * 3.0 + p.z * 2.0, p.y * 3.0 - t)) * 0.6 + n(vec2(p.z * 6.0 - p.x * 2.0, p.y * 7.0 - t * 1.7)) * 0.4;
         float flame = smoothstep(0.35, 0.85, s);
-        vec3 col = mix(vec3(1.6, 0.25, 0.03), vec3(3.2, 1.6, 0.35), flame);
-        gl_FragColor = vec4(col, (0.08 + fr * 0.7 + flame * 0.5) * uOp);` : `
+        vec3 col = mix(vec3(1.2, 0.18, 0.02), vec3(2.4, 1.1, 0.25), flame);
+        gl_FragColor = vec4(col, clamp((0.03 + fr * 0.55 + flame * 0.35) * uOp, 0.0, 1.0));` : `
         float a = uTime * 3.2; vec3 p = vec3(vP.x * cos(a) - vP.z * sin(a), vP.y, vP.x * sin(a) + vP.z * cos(a));
         float s = n(vec2(p.x * 2.5 + p.y * 1.5, p.z * 2.5 - p.y * 6.0)) * 0.6 + n(vec2(p.z * 5.0 + p.y * 3.0, p.x * 5.0 - p.y * 9.0)) * 0.4;
         float streak = smoothstep(0.55, 0.85, s);
-        gl_FragColor = vec4(vec3(0.92, 0.96, 1.0), (0.06 + fr * 0.45 + streak * 0.5) * uOp);`}
+        gl_FragColor = vec4(vec3(0.92, 0.96, 1.0), clamp((0.06 + fr * 0.45 + streak * 0.5) * uOp, 0.0, 1.0));`}
       }`,
   });
 }
@@ -55,7 +55,7 @@ export class Guard {
     // the element sphere: its own wind ball, a ring of flame, a ring of water and orbiting rocks
     this.orbAir = new THREE.Mesh(sph, this.airMat); this.orbAir.renderOrder = 5;
     this.orbFire = new THREE.Mesh(new THREE.TorusGeometry(1.75, 0.17, 12, 72), this.fireMat);
-    this.orbWater = new THREE.Mesh(new THREE.TorusGeometry(1.62, 0.1, 14, 72), M.mat.water);
+    this.orbWater = new THREE.Mesh(new THREE.TorusGeometry(1.62, 0.075, 14, 72), M.mat.water);
     this.orbRocks = Array.from({ length: 8 }, (_, i) => { const m = new THREE.Mesh(M.rockGeos[i % 4], M.rockMat); m.scale.setScalar(rand(0.16, 0.26)); m.castShadow = true; return m; });
     for (const m of this.meshes()) { m.visible = false; m.frustumCulled = false; s.add(m); }
   }
@@ -138,6 +138,7 @@ export class Guard {
     this.orb = { t: 0, els, tick: 0 };
     if (!p.flying) { p.pos.y += 0.35; p.vy = 0; p.grounded = false; p.state = 'air'; }
     p.char.pose = { kind: 'raise', k: 0, dur: 0.6, hold: true };
+    this._camWas = g.cam.distWant; g.cam.distWant = Math.max(g.cam.distWant, 5.6);   // step the camera back so the whole sphere is seen
     g.audio.play('avatarOn', p.pos); g.audio.play('airBlast', p.pos); g.cam.shake = Math.max(g.cam.shake, 0.3); g.vegetation.push(p.pos.x, p.pos.z, 7, 1);
     g.particles.emit({ pos: p.pos.clone().add(_v.set(0, 0.2, 0)), count: 50, radius: 0.6, radial: 8, life: [0.5, 1.1], size: [0.8, 2.6], color: 0xd8e4f0, alpha: [0.45, 0], sprite: 'dust', drag: 2.5 });
     const names = { air: 'אוויר', fire: 'אש', earth: 'אדמה', water: 'מים' };
@@ -148,6 +149,7 @@ export class Guard {
   endOrb() {
     const g = this.game, p = this.player; if (!this.orb) return; this.orb = null; this.orbCd = ORB_CD;
     for (const m of [this.orbAir, this.orbFire, this.orbWater, ...this.orbRocks]) m.visible = false;
+    if (this._camWas) { g.cam.distWant = this._camWas; this._camWas = 0; }
     if (p.char.pose?.kind === 'raise') p.char.pose.hold = false;
     g.particles.emit({ pos: p.center.clone(), count: 40, radius: 1.4, radial: 4, life: [0.3, 0.7], size: [0.06, 0.6], color: 0xffffff, alpha: [0.6, 0], sprite: 'streak', drag: 2 });
     g.audio.play('avatarOff', p.pos);
