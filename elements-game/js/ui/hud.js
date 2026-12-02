@@ -120,7 +120,7 @@ export class HUD {
         const ob = $('#btnSphere'), ready = !G.orb && G.orbCd <= 0, fr = G.orb ? 1 - G.orb.t / 12 : 1 - G.orbCd / 25;
         ob.querySelector('.ring').style.background = `conic-gradient(${G.orb ? '#ffe9a0' : ready ? '#e8c77a' : '#55606e'} ${fr * 360}deg, rgba(255,255,255,0.08) 0)`;
         ob.classList.toggle('on', !!G.orb); ob.classList.toggle('ready', ready); ob.classList.toggle('locked', !G.orb && !ready);
-        ob.querySelector('.al').textContent = G.orb ? `${Math.ceil(12 - G.orb.t)}ש׳` : ready ? 'כדור' : `${Math.ceil(G.orbCd)}ש׳`;
+        ob.querySelector('.al').textContent = G.orb ? `${Math.ceil(12 - G.orb.t)}ש׳` : ready ? 'יסודות' : `${Math.ceil(G.orbCd)}ש׳`;
         ob.querySelector('.ai').textContent = els >= 4 ? '✺' : '◉'; ob.title = `כדור היסודות (${els}/4)`;
       }
     }
