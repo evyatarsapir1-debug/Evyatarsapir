@@ -192,7 +192,7 @@ class Game {
     const H = this.state.hero = { ...HERO, name: this.state.hero?.name || HERO.name };   // the one fixed hero
     if (this.preview) { this.preview.removeFrom(this.scene); this.preview = null; }
     const ch = await this.humans.make(H.head, H.body, { height: H.height, footIK: true });
-    ch.addTo(this.scene); ch.youthful(1.13); ch.makeBald(); ch.recolorOutfit({ shirt: 0xf5921f, sleeveless: true }); ch.broaden(1.25); ch.addHalfCape(this.scene, 0xa8231a); for (const e of [ch.bones.eyeL, ch.bones.eyeR]) e?.scale.setScalar(1.18);   // eyes at a natural size (not bulging)   // orange sleeveless top, short red cape
+    ch.addTo(this.scene); ch.youthful(1.13); ch.makeBald(); ch.recolorOutfit({ shirt: 0xf5921f, sleeveless: true }); ch.broaden(1.25); for (const e of [ch.bones.eyeL, ch.bones.eyeR]) e?.scale.setScalar(1.18);   // eyes at a natural size (not bulging)   // orange sleeveless top, no cape
     if (this.player?.glider) this.scene.remove(this.player.glider.root);
     this.player = new Player(this, ch);
     this.player.glider = new Glider(this, this.player);   // folded on the hero's back
