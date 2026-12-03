@@ -133,8 +133,10 @@ export class Player {
         this.jumpBuffer = 0; this.vy = (JUMP + (this.grounded && hv.length() > 6 ? 0.6 : 0)) * (g.avatar?.active ? 1.25 : 1); this.grounded = false; this.coyote = 0; this.jumpsUsed = 0; this.state = 'air'; this.jumpFrom = this.pos.y; this.jumpHold = 0; this.boosting = false;
         g.audio.play('jump', this.pos); this.char.landK = 0;
         if (this.glider?.isOpen) { this.vy = 9.5 * (g.avatar?.active ? 1.25 : 1); this.liftOff = 0.25; g.audio.play('airJump', this.pos); g.particles.emit({ pos: this.pos.clone(), count: 26, radius: 0.6, spread: 0.1, radial: 4, vel: new THREE.Vector3(0, -1, 0), life: [0.3, 0.6], size: [0.1, 0.8], color: 0xffffff, alpha: [0.55, 0], sprite: 'streak', drag: 3 }); g.vegetation.push(this.pos.x, this.pos.z, 3, 0.8); }
-      } else if (this.jumpBuffer > 0 && !this.grounded && P.has('air_jump') && this.jumpsUsed < 1 && this.energy >= 6 && this.state !== 'glide') {
-        this.jumpBuffer = 0; this.jumpsUsed++; this.energy -= 6; this.vy = JUMP * 1.05; P.useAbility('air');
+      } else if (this.jumpBuffer > 0 && !this.grounded && this.jumpsUsed < 2 && this.state !== 'glide' && !this.glider?.isOpen) {
+        // tap again in the air = a second jump, a third tap = a bigger third jump
+        this.jumpBuffer = 0; this.jumpsUsed++; this.vy = JUMP * (this.jumpsUsed === 2 ? 1.35 : 1.08) * (g.avatar?.active ? 1.25 : 1); this.jumpHold = 0; this.jumpFrom = this.pos.y; if (P.has('air_jump')) P.useAbility('air');
+        if (this.jumpsUsed === 2) { this.char.pose = { kind: 'slam', k: 0.25, dur: 0.45 }; g.vegetation.push(this.pos.x, this.pos.z, 4, 0.8); }
         g.audio.play('airJump', this.pos);
         g.particles.emit({ pos: this.pos.clone(), count: 24, radius: 0.5, spread: 0.1, radial: 3, vel: new THREE.Vector3(0, -1, 0), life: [0.3, 0.6], size: [0.1, 0.7], color: 0xffffff, alpha: [0.6, 0], sprite: 'streak', drag: 3 });
         g.particles.emit({ pos: this.pos.clone(), count: 10, radius: 0.3, radial: 2, life: [0.5, 1], size: [0.5, 1.6], color: 0xe8ecf0, alpha: [0.35, 0], sprite: 'swirl', drag: 2 });
@@ -283,14 +285,14 @@ export class Player {
     const up = !locked && (input.down('Space') || input.touch.jump);
     // a short tap on jump while flying lets go (you drop and land softly); holding it climbs
     if (up) this.upHold = (this.upHold || 0) + dt; else { if (this.upHold > 0 && this.upHold < 0.2 && !(this.liftT > 0)) { this.upHold = 0; this.land(false); return; } this.upHold = 0; }
-    if (up) want.y += 9;
+    if (up) { want.x *= 0.35; want.z *= 0.35; want.y = this.upHold > 0.25 ? 15 : 9; }   // holding jump: straight up, fast
     if (!locked && (input.down('ControlLeft') || input.down('KeyZ'))) want.y -= 9;
     this.liftT = (this.liftT || 0) - dt;
     if (this.liftT <= 0) this.flyV.lerp(want, 1 - Math.exp(-(boost ? 1.6 : 2.2) * dt));
     const idle = want.lengthSq() < 0.1;
     this.vel.x = this.flyV.x; this.vel.z = this.flyV.z; this.vy = this.flyV.y + (idle ? Math.sin(performance.now() * 0.0025) * 0.25 : 0);
     // ceiling: the air thins out high above the valley
-    const top = g.terrain.heightAt(this.pos.x, this.pos.z) + (g.avatar?.active ? 150 : 10);   // only the Avatar State flies higher than 10 m
+    const top = g.terrain.heightAt(this.pos.x, this.pos.z) + (g.avatar?.active ? 150 : 70);   // holding jump climbs high (the Avatar State higher still)
     if (this.pos.y > top) { if (this.vy > 0) { this.vy = 0; this.flyV.y = Math.min(0, this.flyV.y); } this.pos.y = damp(this.pos.y, top, 4, dt); }
     // touching the ground while coming down = landing
     const gy = g.collision.groundAt(this.pos.x, this.pos.z, this.pos.y + 0.5);

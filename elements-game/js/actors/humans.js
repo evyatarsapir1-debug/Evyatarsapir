@@ -654,9 +654,11 @@ export class Character {
       const arm = (sh, s1) => _PT.copy(sh).addScaledVector(bu, lerp(-0.22 + Math.sin(t + s1) * 0.04, -0.56, fsp)).addScaledVector(r, s1 * lerp(0.4, 0.17, fsp)).addScaledVector(bf, lerp(0.12, -0.06, fsp));
       // flying with purpose (speeding, taking off or coming in to land): the right arm reaches straight out ahead
       // of the head, fist leading the way, the left arm along the side
-      const lead = clamp(Math.max(fsp * 2.2, Math.abs(this.flyVy || 0) / 3.5), 0, 1);
-      const fist = _PH.copy(sR).addScaledVector(bu, 0.6).addScaledVector(r, -0.1).addScaledVector(bf, 0.06);
-      const armR = arm(sR, 1).lerp(fist, lead), poleUp = _PI.copy(r).addScaledVector(bf, -1).addScaledVector(bu, lerp(-0.4, 0.3, lead));
+      // (only when flying forward - rising straight up the arms stay down at the sides)
+      const lead = clamp((fsp - 0.2) * 2.2, 0, 1);
+      const A = this.arm.R, armLen = A.a.getWorldPosition(_PK).distanceTo(A.b.getWorldPosition(_PM)) + _PM.distanceTo(A.c.getWorldPosition(_PK));
+      const fist = _PH.copy(bu).addScaledVector(bf, 0.1).addScaledVector(r, -0.06).normalize().multiplyScalar(armLen * 1.04).add(sR);   // a straight arm, fully stretched out ahead
+      const armR = arm(sR, 1).lerp(fist, lead), poleUp = _PI.copy(bf).multiplyScalar(-1).addScaledVector(r, 0.3).addScaledVector(bu, -0.2);
       reach(this.arm.R, armR, poleUp, k);
       const armL = arm(sL, -1), side = _PJ.copy(sL).addScaledVector(bu, -0.55).addScaledVector(r, -0.13).addScaledVector(bf, -0.02);
       reach(this.arm.L, armL.lerp(side, lead * 0.8), _PL.copy(r).multiplyScalar(-1).addScaledVector(bu, -0.4).addScaledVector(bf, -1), k);
@@ -873,5 +875,5 @@ export class Character {
   }
 }
 const _F = new THREE.Vector3(), _R = new THREE.Vector3(), _U = new THREE.Vector3(0, 1, 0), _ZERO = new THREE.Vector3(), _AXZ = new THREE.Vector3(0, 0, 1), _eul = new THREE.Euler();
-const _PA = new THREE.Vector3(), _PB = new THREE.Vector3(), _PC = new THREE.Vector3(), _PD = new THREE.Vector3(), _PE = new THREE.Vector3(), _PF = new THREE.Vector3(), _PG = new THREE.Vector3(), _PT = new THREE.Vector3(), _PR = new THREE.Vector3(), _PL = new THREE.Vector3(), _PH = new THREE.Vector3(), _PI = new THREE.Vector3(), _PJ = new THREE.Vector3();
+const _PA = new THREE.Vector3(), _PB = new THREE.Vector3(), _PC = new THREE.Vector3(), _PD = new THREE.Vector3(), _PE = new THREE.Vector3(), _PF = new THREE.Vector3(), _PG = new THREE.Vector3(), _PT = new THREE.Vector3(), _PR = new THREE.Vector3(), _PL = new THREE.Vector3(), _PH = new THREE.Vector3(), _PI = new THREE.Vector3(), _PJ = new THREE.Vector3(), _PK = new THREE.Vector3(), _PM = new THREE.Vector3();
 const _CA = new THREE.Vector3(), _CB = new THREE.Vector3(), _CC = new THREE.Vector3(), _CD = new THREE.Vector3(), _CE = new THREE.Vector3(), _CF = new THREE.Vector3(), _CG = new THREE.Vector3(), _CH = new THREE.Vector3(), _CI = new THREE.Vector3();
