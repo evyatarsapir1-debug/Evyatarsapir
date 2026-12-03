@@ -72,7 +72,7 @@ function aimBone(bone, from, to) {
   bone.quaternion.copy(_q1.multiply(_q2)); bone.updateMatrixWorld(true);
 }
 // two-bone IK: put the end (hand / foot) at target, the middle joint bending towards pole; w blends with the clip
-const _saveQ = [new THREE.Quaternion(), new THREE.Quaternion()];
+const _saveQ = [new THREE.Quaternion(), new THREE.Quaternion()], _qIK = new THREE.Quaternion();
 export function reach(chain, target, pole, w = 1) {
   const { a, b, c } = chain; if (!a || !b || !c || w <= 0.001) return;
   _saveQ[0].copy(a.quaternion); _saveQ[1].copy(b.quaternion);
@@ -85,7 +85,7 @@ export function reach(chain, target, pole, w = 1) {
   aimBone(a, _v1.copy(_e).sub(_s), _v2.copy(mid).sub(_s));
   b.getWorldPosition(_e); c.getWorldPosition(_h);
   aimBone(b, _v1.copy(_h).sub(_e), _v2.copy(target).add(_v3.set(0, 0, 0)).sub(_e));
-  if (w < 1) { a.quaternion.slerpQuaternions(_saveQ[0], a.quaternion, w); b.quaternion.slerpQuaternions(_saveQ[1], b.quaternion, w); a.updateMatrixWorld(true); }
+  if (w < 1) { _qIK.copy(a.quaternion); a.quaternion.slerpQuaternions(_saveQ[0], _qIK, w); _qIK.copy(b.quaternion); b.quaternion.slerpQuaternions(_saveQ[1], _qIK, w); a.updateMatrixWorld(true); }   // (slerping into the bone's own quaternion would just copy the saved pose back)
 }
 
 // ---------- cloth (verlet) ----------
@@ -652,8 +652,14 @@ export class Character {
       const bf = _PG.copy(f).multiplyScalar(Math.cos(p)).addScaledVector(u, -Math.sin(p));         // the belly side
       const hips = this.bones.hips.getWorldPosition(_PE);
       const arm = (sh, s1) => _PT.copy(sh).addScaledVector(bu, lerp(-0.22 + Math.sin(t + s1) * 0.04, -0.56, fsp)).addScaledVector(r, s1 * lerp(0.4, 0.17, fsp)).addScaledVector(bf, lerp(0.12, -0.06, fsp));
-      reach(this.arm.R, arm(sR, 1), _PR.copy(r).addScaledVector(bu, -0.4).addScaledVector(bf, -1), k);
-      reach(this.arm.L, arm(sL, -1), _PL.copy(r).multiplyScalar(-1).addScaledVector(bu, -0.4).addScaledVector(bf, -1), k);
+      // flying with purpose (speeding, taking off or coming in to land): the right arm reaches straight out ahead
+      // of the head, fist leading the way, the left arm along the side
+      const lead = clamp(Math.max(fsp * 2.2, Math.abs(this.flyVy || 0) / 3.5), 0, 1);
+      const fist = _PH.copy(sR).addScaledVector(bu, 0.6).addScaledVector(r, -0.1).addScaledVector(bf, 0.06);
+      const armR = arm(sR, 1).lerp(fist, lead), poleUp = _PI.copy(r).addScaledVector(bf, -1).addScaledVector(bu, lerp(-0.4, 0.3, lead));
+      reach(this.arm.R, armR, poleUp, k);
+      const armL = arm(sL, -1), side = _PJ.copy(sL).addScaledVector(bu, -0.55).addScaledVector(r, -0.13).addScaledVector(bf, -0.02);
+      reach(this.arm.L, armL.lerp(side, lead * 0.8), _PL.copy(r).multiplyScalar(-1).addScaledVector(bu, -0.4).addScaledVector(bf, -1), k);
       const leg = (s1, ph) => _PT.copy(hips).addScaledVector(bu, -lerp(0.8, 0.88, fsp)).addScaledVector(r, s1 * 0.08).addScaledVector(bf, lerp(0.06, 0, fsp) + Math.sin(t * (1.3 + fsp * 2) + ph) * lerp(0.05, 0.025, fsp));
       reach(this.leg.R, leg(1, 0), bf, k * 0.95);
       reach(this.leg.L, leg(-1, 2), bf, k * 0.95);
@@ -867,5 +873,5 @@ export class Character {
   }
 }
 const _F = new THREE.Vector3(), _R = new THREE.Vector3(), _U = new THREE.Vector3(0, 1, 0), _ZERO = new THREE.Vector3(), _AXZ = new THREE.Vector3(0, 0, 1), _eul = new THREE.Euler();
-const _PA = new THREE.Vector3(), _PB = new THREE.Vector3(), _PC = new THREE.Vector3(), _PD = new THREE.Vector3(), _PE = new THREE.Vector3(), _PF = new THREE.Vector3(), _PG = new THREE.Vector3(), _PT = new THREE.Vector3(), _PR = new THREE.Vector3(), _PL = new THREE.Vector3();
+const _PA = new THREE.Vector3(), _PB = new THREE.Vector3(), _PC = new THREE.Vector3(), _PD = new THREE.Vector3(), _PE = new THREE.Vector3(), _PF = new THREE.Vector3(), _PG = new THREE.Vector3(), _PT = new THREE.Vector3(), _PR = new THREE.Vector3(), _PL = new THREE.Vector3(), _PH = new THREE.Vector3(), _PI = new THREE.Vector3(), _PJ = new THREE.Vector3();
 const _CA = new THREE.Vector3(), _CB = new THREE.Vector3(), _CC = new THREE.Vector3(), _CD = new THREE.Vector3(), _CE = new THREE.Vector3(), _CF = new THREE.Vector3(), _CG = new THREE.Vector3(), _CH = new THREE.Vector3(), _CI = new THREE.Vector3();

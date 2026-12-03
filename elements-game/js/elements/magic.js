@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { ABILITIES, COMBOS } from './defs.js';
 import { clamp, rand, lerp } from '../core/util.js';
 import { ELEMENT_COLORS } from '../world/village.js';
+import { WaterJet, jetMaterial } from './waterjet.js';
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 const FIRE = { core: 0xffd080, hot: 0xff8a2a, red: 0xc0300a };
@@ -40,6 +41,7 @@ export class Magic {
       lava: new THREE.MeshStandardMaterial({ color: 0x2a1408, emissive: new THREE.Color(1, 0.35, 0.05), emissiveIntensity: 3, roughness: 0.8 }),
       bolt: new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 3.5, 6), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }),
       swirl: this._swirlMat(),
+      jet: jetMaterial(this.U),   // flowing water streams (see waterjet.js)
       metal: new THREE.MeshStandardMaterial({ color: 0xb8bcc4, metalness: 1, roughness: 0.22, envMapIntensity: 1.4 }),
       metalDark: new THREE.MeshStandardMaterial({ color: 0x5a5e66, metalness: 0.95, roughness: 0.35 }),
       heal: new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 1.8, 2.2), transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }),
@@ -96,6 +98,7 @@ export class Magic {
   // after `delay` seconds run fn (spells release at the right moment of the pose)
   later(delay, fn) { this.fx.push({ t: 0, update(dt) { this.t += dt; if (this.t >= delay) { fn(); return false; } return true; } }); }
   add(e) { this.fx.push(e); return e; }
+  jet(o) { return this.add(new WaterJet(this, o)); }
   unzone(z) { const i = this.zones.indexOf(z); if (i >= 0) this.zones.splice(i, 1); }
   // ---------- targets & damage ----------
   targets(team) { return this.game.hittables(team); }
@@ -215,20 +218,15 @@ export class Magic {
     this.audio.play('waterCast', caster.pos);
   }
   // ================= WATER =================
+  // the water whip: not a ball - a real stream of water lashes out of the hand at the target and splashes over it
   _water_whip(c, A, aim) {
     this.gatherWater(c, 0.25);
-    this.later(0.22, () => {
-      const from = this._from(c), dir = this._dirTo(from, aim);
-      const blob = new THREE.Group(), core = new THREE.Mesh(this.sphere, this.mat.water); core.scale.set(0.22, 0.22, 0.42); blob.add(core);
-      const tail = []; for (let i = 0; i < 6; i++) { const t = new THREE.Mesh(this.sphere, this.mat.water); t.scale.setScalar(0.17 - i * 0.022); this.game.scene.add(t); tail.push(t); }
-      const hist = [];
-      this.audio.play('waterStream', from);
-      this.projectile(c, {
-        el: 'water', from, dir, speed: 30, dmg: A.dmg * c.power, radius: 0.35, mesh: blob, target: aim.target, homing: 4, tags: { water: true },
-        animate: (m, dt, p) => { m.lookAt(_v.copy(p.pos).add(p.vel)); hist.unshift(p.pos.clone()); if (hist.length > 18) hist.pop(); tail.forEach((t, i) => { const h = hist[Math.min(hist.length - 1, (i + 1) * 3)]; if (h) t.position.copy(h); }); },
-        trail: (pos, vel, dt) => this.P.emit({ pos, vel: vel.clone().multiplyScalar(0.1), count: 3, spread: 0.12, velSpread: 0.6, life: [0.3, 0.6], size: [0.07, 0.03], color: 0xdff2ff, alpha: [0.8, 0], sprite: 'drop', gravity: 6, drag: 0.5 }),
-        onHit: (where, t) => { for (const tt of tail) this.game.scene.remove(tt); this.splash(where, 0.9); if (t) t.hit?.(A.dmg * c.power, 'water', _v3.copy(dir).setY(0).normalize(), 3, c); this.game.vegetation.push(where.x, where.z, 1.5, 0.6); },
-      });
+    this.later(0.2, () => {
+      const k = c.fxK || 1, dmg = A.dmg * c.power;
+      this.audio.play('waterStream', this._from(c));
+      this.jet({ owner: c, dur: 0.42, rate: 75, speed: 26, w0: 0.07 * k, w1: 0.2 * k, h0: 0.07 * k, h1: 0.17 * k, grow: 0.45, gravity: 3, spread: 0.4, life: 0.95, splashK: 0.5, mist: 3, froth: 1,
+        src: () => { const a = c.aim ? c.aim() : aim, from = this._from(c); return { pos: from, dir: this._dirTo(from, a) }; },
+        onTarget: (t, p) => { t.hit?.(dmg, 'water', p.v.clone().setY(0).normalize(), 3.5, c); this.splash(p.p.clone(), 0.8); } });
     });
   }
   _water_shield(c, A) {
@@ -955,7 +953,46 @@ export class Magic {
       } });
     });
   }
+  // water volley (third press): quick streams of water from one hand, then the other
+  _waterVolley(c, aim) {
+    const k = c.fxK || 1, dmg = 9 * (c.power || 1);
+    this.audio.play('waterStream', c.pos);
+    for (let i = 0; i < 4; i++) this.later(0.04 + i * 0.13, () => {
+      const side = i % 2 ? 'L' : 'R';
+      if (c.char) c.char.pose = { kind: i % 2 ? 'push' : 'throw', k: 0.3, dur: 0.25 };
+      this.jet({ owner: c, dur: 0.12, rate: 80, speed: 30, w0: 0.045 * k, w1: 0.11 * k, h0: 0.045 * k, h1: 0.1 * k, grow: 0.4, gravity: 3, spread: 0.7, life: 0.8, splashK: 0.35, mist: 1,
+        src: () => { const a = c.aim ? c.aim() : aim, from = this._from(c, side); return { pos: from, dir: this._dirTo(from, a) }; },
+        onTarget: (t, p) => { t.hit?.(dmg, 'water', p.v.clone().setY(0).normalize(), 2, c); this.splash(p.p.clone(), 0.4); } });
+    });
+  }
+  // the water finisher (fourth press): a huge waterfall pours out of both hands - a wide sheet of water in the
+  // middle and a stream to each side, crashing down ahead and washing away everything in front (also from the air)
+  waterFall(c, aim) {
+    const g = this.game, P = this.P, k = c.avatarCast ? 1.35 : 1, f = aim.dir.clone().setY(0).normalize(), self = this;
+    if (c.char) c.char.pose = { kind: 'spread', k: 0, dur: 0.6, aim: f.clone() };
+    c.faceAim?.(aim.dir); this.gatherWater(c, 0.3);
+    const dmg = (ABILITIES.tidal_wave?.dmg || 35) * 1.25 * (c.power || 1), hitAll = new Set();
+    this.later(0.22, () => {
+      const hR = this._from(c, 'R'), hL = this._from(c, 'L'), mid = hR.clone().lerp(hL, 0.5);
+      this.audio.play('waterStream', mid); this.audio.play('splash', mid, 1.6); this.shake(0.4, c.pos);
+      P.emit({ pos: mid, count: 40, spread: 0.2, velSpread: 3, vel: f.clone().multiplyScalar(9), life: [0.4, 0.8], size: [0.12, 0.05], color: 0xe6f6ff, alpha: [0.9, 0], sprite: 'drop', gravity: 9.8, exact: false });
+      const aim0 = { dir: (c.aim ? c.aim() : aim).dir.clone() };
+      const wave = (yawOff, side, w0, w1, h1, rate, spd) => this.jet({ owner: c, dur: 1.0, rate, speed: spd * k, w0: w0 * k, w1: w1 * k, h0: 0.14 * k, h1: h1 * k, grow: 0.8, gravity: 7, spread: 0.08, foam: 0.5, froth: 9, life: 1.5, maxPts: 84, splashK: 1.1 * k, splashEvery: 2, mist: 9,
+        src: () => {
+          const a = aim0, ff = a.dir.clone().setY(0).normalize(), rr = _v3.set(ff.z, 0, -ff.x);   // the direction is set when the water is released (turning the camera does not bend it)
+          const from = side === 'R' ? self._from(c, 'R') : side === 'L' ? self._from(c, 'L') : self._from(c, 'R').lerp(self._from(c, 'L'), 0.5);
+          const d = ff.clone().multiplyScalar(Math.cos(yawOff)).addScaledVector(rr, Math.sin(yawOff)); d.y = clamp(a.dir.y, -0.1, 0.25) + 0.3;
+          return { pos: from.addScaledVector(ff, 0.25), dir: d.normalize() };
+        },
+        onTarget: (t, p) => { if (hitAll.has(t)) return; hitAll.add(t); t.hit?.(dmg, 'water', p.v.clone().setY(0).normalize(), 14, c, { lift: 3 }); this.splash(p.p.clone(), 1.2); } });
+      wave(0, 'M', 0.3, 2.2, 0.55, 60, 20);        // the falls: a broad sheet straight ahead
+      wave(0.5, 'L', 0.14, 1.1, 0.3, 50, 19);     // and a stream to each side (never behind)
+      wave(-0.5, 'R', 0.14, 1.1, 0.3, 50, 19);
+      g.flash = Math.max(g.flash || 0, 0.08);
+    });
+  }
   barrage(c, el, aim) {
+    if (el === 'water') return this._waterVolley(c, aim);
     const self = this, n = 6;
     this.audio.play(el === 'fire' ? 'fireCast' : el === 'water' ? 'waterStream' : el === 'earth' ? 'earthRise' : 'airBlast', c.pos);
     for (let i = 0; i < n; i++) this.later(0.05 + i * 0.09, () => {

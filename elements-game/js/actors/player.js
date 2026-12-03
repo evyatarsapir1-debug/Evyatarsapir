@@ -231,6 +231,7 @@ export class Player {
     else if (this.combo === 3) { this.faceAim(aim.dir); this.stanceT = 2.5; this.combatT = 0; g.magic.barrage(this, el, aim); this.cds[basic] = 0; }
     else {
       // air: a huge burst of wind to every side
+      if (el === 'water') { this.stanceT = 2.5; this.combatT = 0; g.magic.waterFall(this, aim); g.quests?.event('cast', { el }); g.hud?.comboStep?.(4); return; }   // water: a great waterfall from both hands
       if (el === 'air') { this.stanceT = 2.5; this.combatT = 0; g.magic.airNova(this, aim); g.quests?.event('cast', { el }); g.hud?.comboStep?.(4); return; }
       // the finisher: the strongest attack spell this element has learned (each new spell makes it bigger)
       const fin = [...LADDER[el]].reverse().find((id) => P.known[id] && id !== basic && FINISHERS.has(ABILITIES[id].kind));
