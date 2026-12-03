@@ -175,7 +175,7 @@ export class AvatarState {
     }
     this.orbs.forEach((o, i) => {
       const a = this.t * 1.7 + (i / 4) * Math.PI * 2, r = 0.95 * k;
-      o.m.visible = k > 0.08; o.m.position.set(base.x + Math.cos(a) * r, base.y + 1.15 + Math.sin(this.t * 2 + i) * 0.25, base.z + Math.sin(a) * r);
+      o.m.visible = k > 0.08 && !!g.progress?.el[o.el]?.learned; o.m.position.set(base.x + Math.cos(a) * r, base.y + 1.15 + Math.sin(this.t * 2 + i) * 0.25, base.z + Math.sin(a) * r);
       o.m.rotation.set(this.t * 2, this.t * 3, 0);
       if (o.m.visible && Math.random() < 0.5) P.emit({ pos: o.m.position, count: 1, life: [0.2, 0.4], size: [0.1, 0.02], color: o.c, intensity: o.el === 'earth' ? 1 : 2, alpha: [0.8, 0], sprite: o.el === 'water' ? 'drop' : o.el === 'fire' ? 'flame' : o.el === 'earth' ? 'chip' : 'streak', add: o.el !== 'earth', exact: true });
     });
@@ -189,24 +189,35 @@ export class AvatarState {
     ch.root.updateMatrixWorld(true);
     this.inkMat.color.copy(INK).lerp(_col.setRGB(0.35, 0.8, 1), Math.min(1, k * 1.2)); this.inkMat.emissive.copy(BLUE).multiplyScalar(0.55 * inten).add(INK_GLOW);
     const wide = ch.root.scale.x;   // the broadened body has thicker arms
+    // the tattoo is measured once on the resting arm (down the outer side, from the top of the shoulder to the back of
+    // the hand) and stored in each bone's own space: from then on it moves with the arm like ink on the skin
+    if (!this._tat) this._tat = { R: this._measure(ch, 'R', wide), L: this._measure(ch, 'L', wide) };
     for (const side of ['R', 'L']) {
-      const A = ch.arm[side], sh = A.a.getWorldPosition(new THREE.Vector3()), el = A.b.getWorldPosition(new THREE.Vector3()), hd = A.c.getWorldPosition(new THREE.Vector3());
-      const fing = (this._fing ||= {})[side] ||= ch.model.getObjectByName(`Bip01_${side}_Finger2`) || A.c;
-      const ft = fing.getWorldPosition(new THREE.Vector3());
-      const raw = [], radius = [];
-      for (let i = 0; i <= 7; i++) { raw.push(sh.clone().lerp(el, -0.06 + i * 1.06 / 7)); radius.push((i === 0 ? 0.058 : 0.05) * wide); }   // from the top of the shoulder
-      for (let i = 1; i <= 8; i++) { raw.push(el.clone().lerp(hd, i / 8)); radius.push((0.045 - i * 0.0022) * wide); }
-      for (let i = 1; i <= 3; i++) { raw.push(hd.clone().lerp(ft, i / 3 * 0.75)); radius.push(0.024 * wide); }
-      // painted on the outer side of the arm (toward the back), fixed to the body: it does not turn with the camera
-      const yaw = ch.root.rotation.y, fwd = _d.set(Math.sin(yaw), 0, Math.cos(yaw)), lat = _e.copy(sh).sub(ch.arm[side === 'R' ? 'L' : 'R'].a.getWorldPosition(_v)).setY(0).normalize();
-      const outW = lat.clone().multiplyScalar(0.8).addScaledVector(fwd, -0.6).normalize();
-      const nr = raw.map((q, i) => { const axis = _a.copy(raw[Math.min(i + 1, raw.length - 1)]).sub(raw[Math.max(i - 1, 0)]).normalize(); const o = outW.clone(); o.addScaledVector(axis, -o.dot(axis)); if (o.lengthSq() < 1e-4) o.set(0, 1, 0); return o.normalize(); });
-      const pts = raw.map((q, i) => q.clone().addScaledVector(nr[i], radius[i] * 1.08));
+      const T = this._tat[side], pts = [], nr = [];
+      for (const q of T) { pts.push(q.b.localToWorld(_v.copy(q.p)).clone()); nr.push(_a.copy(q.n).transformDirection(q.b.matrixWorld).clone()); }
       this.lines['arm' + side].set(pts, cam, 1, nr);
       if (k > 0.02) this.glows['arm' + side].set(pts, cam, Math.max(0.05, this.reveal));
-      const tip = pts[pts.length - 1], dir = ft.clone().sub(hd).normalize();
+      const tip = pts[pts.length - 1], dir = tip.clone().sub(pts[pts.length - 3]).normalize();
       this.arrows[side].set(tip, dir, 0.05, cam, nr[nr.length - 1]);
     }
+  }
+  _measure(ch, side, wide) {
+    const A = ch.arm[side], sh = A.a.getWorldPosition(new THREE.Vector3()), el = A.b.getWorldPosition(new THREE.Vector3()), hd = A.c.getWorldPosition(new THREE.Vector3());
+    const fing = ch.model.getObjectByName(`Bip01_${side}_Finger2`) || A.c, ft = fing.getWorldPosition(new THREE.Vector3());
+    const other = ch.arm[side === 'R' ? 'L' : 'R'].a.getWorldPosition(new THREE.Vector3());
+    const lat = sh.clone().sub(other).setY(0).normalize();   // straight out to the side of the body
+    const raw = [];
+    for (let i = 0; i <= 7; i++) raw.push([sh.clone().lerp(el, -0.06 + i * 1.06 / 7), (i === 0 ? 0.058 : 0.05) * wide, A.a]);
+    for (let i = 1; i <= 8; i++) raw.push([el.clone().lerp(hd, i / 8), (0.045 - i * 0.0022) * wide, A.b]);
+    for (let i = 1; i <= 3; i++) raw.push([hd.clone().lerp(ft, i / 3 * 0.75), 0.024 * wide, A.c]);
+    return raw.map(([q, r, bone], i) => {
+      const axis = raw[Math.min(i + 1, raw.length - 1)][0].clone().sub(raw[Math.max(i - 1, 0)][0]).normalize();
+      const n = Math.abs(lat.dot(axis)) > 0.7 ? new THREE.Vector3(0, 1, 0) : lat.clone();   // arm held out sideways (T-pose): its top is the side that faces out when it hangs
+      n.addScaledVector(axis, -n.dot(axis)); if (n.lengthSq() < 1e-4) n.set(0, 1, 0); n.normalize();
+      const w = q.clone().addScaledVector(n, r * 1.08);
+      const inv = new THREE.Matrix4().copy(bone.matrixWorld).invert();
+      return { b: bone, p: w.applyMatrix4(inv), n: n.clone().transformDirection(inv) };
+    });
   }
   toJSON() { return { charge: this.charge, cool: this.cool }; }
 }

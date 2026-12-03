@@ -111,12 +111,14 @@ export class HUD {
     const G = this.game.guard;
     if (G) {
       const P2 = this.game.progress, els = ['air', 'fire', 'earth', 'water'].filter((e) => P2.el[e].learned).length;
-      const gk = [P2.active, G.shield && !G.shield.out ? 1 : 0, G.orb ? Math.ceil(12 - G.orb.t) : 0, Math.ceil(G.orbCd), els].join('|');
+      const avOn = !!this.game.avatar?.active;
+      const gk = [P2.active, G.shield && !G.shield.out ? 1 : 0, G.orb ? Math.ceil(12 - G.orb.t) : 0, Math.ceil(G.orbCd), els, avOn].join('|');
       if (gk !== this._guardKey) {
         this._guardKey = gk;
         const sb = $('#btnShield'), c = ELEMENTS[P2.active].color;
         sb.style.setProperty('--c', c); sb.querySelector('.ai').textContent = { air: '🌀', fire: '🔥', earth: '🪨', water: '🧊' }[P2.active]; sb.classList.toggle('on', !!(G.shield && !G.shield.out));
         sb.querySelector('.al').textContent = { air: 'כדור אוויר', fire: 'כדור אש', earth: 'קיר אדמה', water: 'קיר קרח' }[P2.active];
+        $('#btnSphere').style.display = avOn ? '' : 'none';   // the Element Sphere is a power of the Avatar State only
         const ob = $('#btnSphere'), ready = !G.orb && G.orbCd <= 0, fr = G.orb ? 1 - G.orb.t / 12 : 1 - G.orbCd / 25;
         ob.querySelector('.ring').style.background = `conic-gradient(${G.orb ? '#ffe9a0' : ready ? '#e8c77a' : '#55606e'} ${fr * 360}deg, rgba(255,255,255,0.08) 0)`;
         ob.classList.toggle('on', !!G.orb); ob.classList.toggle('ready', ready); ob.classList.toggle('locked', !G.orb && !ready);
