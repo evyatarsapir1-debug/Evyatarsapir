@@ -458,7 +458,7 @@ export class Character {
         const mx = masks[cc - 1].getContext('2d'); mx.fillStyle = '#fff'; mx.strokeStyle = '#fff'; mx.lineWidth = 2; mx.beginPath();
         mx.moveTo(uv.getX(a[t]) * W, Y(uv.getY(a[t]))); mx.lineTo(uv.getX(a[t + 1]) * W, Y(uv.getY(a[t + 1]))); mx.lineTo(uv.getX(a[t + 2]) * W, Y(uv.getY(a[t + 2]))); mx.closePath(); mx.fill(); mx.stroke();
       }
-      const D = x.getImageData(0, 0, W, H), px = D.data, cols = [shirt, pants, boots, shirt].map((h) => new THREE.Color(h).convertSRGBToLinear()).concat([new THREE.Color(skinC)]);   // skin: converted once, so it matches the face and hands
+      const D = x.getImageData(0, 0, W, H), px = D.data, cols = [shirt, pants, boots, shirt].map((h) => new THREE.Color(h).convertSRGBToLinear()).concat([(() => { const c = new THREE.Color(skinC), l = c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722; return c.lerp(new THREE.Color(l, l, l), 0.14).multiplyScalar(1.3); })()]);   // skin: converted once; the forehead sample includes the brows and the head is lit more softly, so the arms are lifted to look the same as the head
       masks.forEach((mk, ci) => {
         const md = mk.getContext('2d').getImageData(0, 0, W, H).data; let sum = 0, sum2 = 0, n = 0;
         const only = ci === 3 ? (i) => (px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114) / 255 < 0.2 : () => true;   // collar: only the dark fabric

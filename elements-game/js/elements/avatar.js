@@ -14,7 +14,8 @@ import { clamp, damp, rand } from '../core/util.js';
 
 const BLUE = new THREE.Color(0.55, 1.9, 4.2);   // HDR: blooms
 const DUR = 28, COOL = 20;                       // seconds of state on a full charge / until it can be entered again after it ends
-const INK = new THREE.Color(0x34506e);           // the tattoo ink (matches the arrow painted on the scalp)
+const INK = new THREE.Color(0x3f6ab0);           // the tattoo ink: the same blue as the arrow on the head
+const INK_GLOW = new THREE.Color(0.02, 0.05, 0.12);   // a touch of its own light, so in shade it stays blue (not black)
 const _col = new THREE.Color();
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3();
 
@@ -186,14 +187,14 @@ export class AvatarState {
     this.glows.armR.visible = this.glows.armL.visible = show && k > 0.02;
     if (!show) return;
     ch.root.updateMatrixWorld(true);
-    this.inkMat.color.copy(INK).lerp(_col.setRGB(0.35, 0.8, 1), Math.min(1, k * 1.2)); this.inkMat.emissive.copy(BLUE).multiplyScalar(0.55 * inten);
+    this.inkMat.color.copy(INK).lerp(_col.setRGB(0.35, 0.8, 1), Math.min(1, k * 1.2)); this.inkMat.emissive.copy(BLUE).multiplyScalar(0.55 * inten).add(INK_GLOW);
     const wide = ch.root.scale.x;   // the broadened body has thicker arms
     for (const side of ['R', 'L']) {
       const A = ch.arm[side], sh = A.a.getWorldPosition(new THREE.Vector3()), el = A.b.getWorldPosition(new THREE.Vector3()), hd = A.c.getWorldPosition(new THREE.Vector3());
       const fing = (this._fing ||= {})[side] ||= ch.model.getObjectByName(`Bip01_${side}_Finger2`) || A.c;
       const ft = fing.getWorldPosition(new THREE.Vector3());
       const raw = [], radius = [];
-      for (let i = 0; i <= 6; i++) { raw.push(sh.clone().lerp(el, 0.3 + i * 0.7 / 6)); radius.push(0.05 * wide); }
+      for (let i = 0; i <= 7; i++) { raw.push(sh.clone().lerp(el, -0.06 + i * 1.06 / 7)); radius.push((i === 0 ? 0.058 : 0.05) * wide); }   // from the top of the shoulder
       for (let i = 1; i <= 8; i++) { raw.push(el.clone().lerp(hd, i / 8)); radius.push((0.045 - i * 0.0022) * wide); }
       for (let i = 1; i <= 3; i++) { raw.push(hd.clone().lerp(ft, i / 3 * 0.75)); radius.push(0.024 * wide); }
       // ride on the outside of the limb, turned toward the camera; the normal is the skin's (out from the bone)
