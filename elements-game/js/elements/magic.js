@@ -523,6 +523,42 @@ export class Magic {
       });
     });
   }
+  // ---------- glider combat ----------
+  // a ring of wind that bursts out from the caster (glider spin, spin leap, dive strike landing)
+  windRing(c, R, dmg, knock, lift = 2) {
+    const p = c.pos.clone(); p.y = Math.max(p.y, this.ground(p.x, p.z)) + 0.6;
+    this.hitSphere(p, R, dmg, 'air', c, knock, { falloff: true, lift });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.16, 8, 48), this._swirlMat(new THREE.Color(1, 1, 1), 0.55)); ring.rotation.x = Math.PI / 2; ring.position.copy(p); this.game.scene.add(ring);
+    let t = 0; const self = this;
+    this.add({ update(dt) { t += dt; const e = t / 0.45; ring.scale.setScalar(0.4 + e * R); ring.material.uniforms.uOpacity.value = 0.55 * (1 - e); if (e >= 1) { self.game.scene.remove(ring); ring.geometry.dispose(); ring.material.dispose(); return false; } return true; } });
+    this.P.emit({ pos: p, count: 40, spread: 0.3, radial: R * 2.2, life: [0.35, 0.7], size: [0.1, 0.9], color: 0xffffff, alpha: [0.55, 0], sprite: 'streak', drag: 3 });
+    this.P.emit({ pos: p.clone().setY(p.y - 0.5), count: 18, spread: R * 0.4, radial: R, life: [0.6, 1.1], size: [0.6, 2.2], color: 0xd8d4c8, alpha: [0.3, 0], sprite: 'dust', drag: 2 });
+    this.audio.play('airBlast', p); this.shake(0.3, p); this.game.vegetation.push(p.x, p.z, R * 1.6, 1);
+  }
+  // a sweep of the glider staff: hits everything in a wide arc in front
+  gliderSlash(c, dir, side, dmg) {
+    const f = dir.clone().setY(0).normalize(), o = c.pos.clone().add(_v.set(0, 1, 0));
+    for (const t of this.targets(c.team)) {
+      const tp = t.center || t.pos, d = _v2.copy(tp).sub(o); d.y = 0; const L = d.length();
+      if (L > 3.1 + (t.radius || 0.5) || Math.abs(tp.y - o.y) > 2.2) continue;
+      if (L > 0.6 && d.normalize().dot(f) < 0.15) continue;
+      t.hit?.(dmg, 'air', L > 0.01 ? d.clone() : f.clone(), 8, c, { lift: 1.5 });
+    }
+    const r = new THREE.Vector3(f.z, 0, -f.x).multiplyScalar(side);
+    for (let i = 0; i < 9; i++) { const a = (i / 8 - 0.5) * 2.2, q = o.clone().addScaledVector(f, Math.cos(a) * 2.2).addScaledVector(r, Math.sin(a) * 2.2); this.P.emit({ pos: q, vel: r.clone().multiplyScalar(-6), count: 2, spread: 0.15, life: [0.15, 0.3], size: [0.06, 0.6], color: 0xffffff, alpha: [0.6, 0], sprite: 'streak', drag: 4, exact: true }); }
+    this.game.vegetation.push(o.x + f.x * 2, o.z + f.z * 2, 3, 0.7);
+  }
+  // a blade of wind fired from the glider's nose while gliding
+  gliderBolt(c, aim, dmg) {
+    const self = this, from = c.pos.clone().add(_v.set(0, 0.9, 0)).addScaledVector(aim.dir, 1.2), dir = this._dirTo(from, aim);
+    const m = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.08, 6, 28, Math.PI), this._swirlMat(new THREE.Color(1, 1, 1), 0.7));
+    this.audio.play('airBlast', from);
+    this.projectile(c, { el: 'air', from, dir, speed: 46, dmg, radius: 0.9, mesh: m, life: 1, target: aim.target, homing: 3, tags: { air: true },
+      animate: (mm, dt, p) => { mm.lookAt(_v.copy(p.pos).add(p.vel)); mm.rotateX(Math.PI / 2); mm.scale.setScalar(1 + p.t * 1.5); mm.material.uniforms.uOpacity.value = 0.7 * (1 - p.t); },
+      trail: (pos, vel) => self.P.emit({ pos, vel: vel.clone().multiplyScalar(0.2), count: 2, spread: 0.3, life: [0.15, 0.35], size: [0.06, 0.5], color: 0xffffff, alpha: [0.5, 0], sprite: 'streak', drag: 4, exact: true }),
+      onHit: (where, t) => { if (t) t.hit?.(dmg, 'air', dir.clone().setY(0).normalize(), 9, c, { lift: 2 }); self.P.emit({ pos: where, count: 16, spread: 0.3, radial: 4, life: [0.3, 0.6], size: [0.1, 0.7], color: 0xffffff, alpha: [0.5, 0], sprite: 'streak', drag: 3 }); },
+    });
+  }
   _wind_dash(c) { this._dash(c, 7, 'air'); }
   _wind_shield(c, A) { this._aura(c, A, 'air'); }
   _cyclone(c, A, aim) {

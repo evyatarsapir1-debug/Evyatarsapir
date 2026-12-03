@@ -253,6 +253,7 @@ body.touch .sp { width: 44px; height: 44px; }
 .act .ai { font-size: 30px; line-height: 1; } .act.sp2 .ai { font-size: 22px; }
 .act .al { font-size: 12px; font-weight: 700; margin-top: 2px; } .act .ak { font-size: 9px; color: var(--gold); }
 .act .cd { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.6); transform-origin: bottom; transform: scaleY(0); }
+.act.gl { width: 56px; height: 56px; margin-bottom: 118px; --c: #e8b45a; } .act.gl .ai { font-size: 20px; } .act.gl.on { box-shadow: 0 0 22px 0 #ffd27a; border-color: #ffd27a; }
 .act.locked { filter: grayscale(1) brightness(0.6); }
 body.touch .act .ak { display: none; }
 .sp.lock { filter: grayscale(1) brightness(0.55); cursor: default; } .sp.lock .lk { position: absolute; bottom: 1px; left: 0; right: 0; font-size: 9px; text-align: center; color: #ddd; }
@@ -360,3 +361,17 @@ body.touch #elBar .act.av, body.touch #elBar .act.orb { width: 48px; height: 48p
 body.touch #elBar .act .ring { -webkit-mask: radial-gradient(circle, transparent 20px, #000 21px); mask: radial-gradient(circle, transparent 20px, #000 21px); }
 body.touch #elBar .act.av .ai, body.touch #elBar .act.orb .ai { font-size: 15px; } body.touch #elBar .act .al { font-size: 9px; }
 body.touch #elBar .sep { height: 32px; }
+
+/* the bison: call button at the top left (next to the menu button on touch) and its orders */
+#btnBison { position: absolute; top: max(14px, env(safe-area-inset-top, 0px)); left: max(14px, env(safe-area-inset-left, 0px)); width: 46px; height: 46px; border-radius: 50%; background: var(--panel); border: 1px solid var(--line); color: var(--text); font-size: 22px; pointer-events: auto; display: flex; align-items: center; justify-content: center; padding: 0; cursor: pointer; }
+#btnBison small { position: absolute; bottom: -2px; right: -2px; font-size: 9px; color: var(--gold); background: rgba(0,0,0,.6); border-radius: 4px; padding: 0 3px; }
+body.touch #btnBison { top: max(12px, env(safe-area-inset-top, 0px)); left: calc(max(12px, env(safe-area-inset-left, 0px)) + 52px); width: 42px; height: 42px; font-size: 20px; }
+body.touch #btnBison small { display: none; }
+#bisonCmds { position: absolute; top: calc(max(14px, env(safe-area-inset-top, 0px)) + 54px); left: max(14px, env(safe-area-inset-left, 0px)); display: none; flex-direction: column; gap: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px; pointer-events: auto; min-width: 150px; }
+body.touch #bisonCmds { left: calc(max(12px, env(safe-area-inset-left, 0px)) + 30px); }
+#bisonCmds.show { display: flex; }
+#bisonCmds .bh { font-size: 14px; font-weight: 700; color: var(--gold); } #bisonCmds .bs { font-size: 11px; color: var(--text); opacity: .7; font-weight: 400; }
+#bisonCmds button { background: rgba(255,255,255,.06); border: 1px solid var(--line); color: var(--text); border-radius: 9px; padding: 8px 10px; font-size: 14px; text-align: start; cursor: pointer; }
+#bisonCmds button b { color: var(--gold); margin-inline-end: 8px; font-size: 11px; }
+#bisonCmds button.on { border-color: var(--gold); background: rgba(232,180,90,.18); }
+body.touch #bisonCmds button b { display: none; }

@@ -147,6 +147,17 @@ export class Audio {
       case 'earthHit': this._burst(B, { f: 600, f2: 50, dur: 0.9, vol: 1.0, pos }); this._burst(W, { f: 1500, dur: 0.25, vol: 0.25, pos }); break;
       case 'airBlast': this._burst(P, { type: 'bandpass', f: 300, f2: 3000, q: 0.7, dur: 0.6, vol: 0.55, attack: 0.03, pos }); break;
       case 'airJump': this._burst(P, { type: 'bandpass', f: 500, f2: 2000, q: 0.8, dur: 0.4, vol: 0.4, pos }); break;
+      case 'bisonWhistle': this._tone({ type: 'sine', f: 1500, f2: 2300, dur: 0.22, vol: 0.12, pos }); this._tone({ type: 'sine', f: 1700, f2: 2600, dur: 0.3, vol: 0.12, pos, delay: 0.3 }); break;
+      case 'bisonCall': this._tone({ type: 'sawtooth', f: 95, f2: 140, dur: 0.9, vol: 0.22, attack: 0.25, pos }); this._tone({ type: 'sawtooth', f: 140, f2: 82, dur: 1.4, vol: 0.2, attack: 0.2, pos, delay: 0.8 }); this._burst(B, { f: 260, dur: 2.0, vol: 0.18, attack: 0.4, pos }); break;
+      case 'bisonSnort': this._burst(P, { type: 'bandpass', f: 700, f2: 300, q: 1.2, dur: 0.45, vol: 0.35, attack: 0.02, pos }); this._tone({ type: 'sawtooth', f: 80, f2: 60, dur: 0.3, vol: 0.08, pos }); break;
+      case 'bisonFlap': this._burst(B, { f: 320, f2: 140, dur: 0.55, vol: 0.45 * k, attack: 0.12, pos }); this._burst(P, { type: 'bandpass', f: 900, f2: 400, q: 0.7, dur: 0.4, vol: 0.12 * k, attack: 0.1, pos }); break;
+      case 'bisonLand': this._burst(B, { f: 160, dur: 0.6, vol: 0.7, pos }); this._burst(P, { type: 'bandpass', f: 500, f2: 200, dur: 0.8, vol: 0.25, pos }); break;
+      case 'bisonStep': this._burst(B, { f: 220, dur: 0.18, vol: 0.28 * Math.min(1.6, k), pos }); break;
+      case 'gliderDraw': this._burst(P, { type: 'bandpass', f: 300, f2: 1400, q: 1.2, dur: 0.35, vol: 0.22, pos }); this._tone({ type: 'triangle', f: 180, f2: 120, dur: 0.12, vol: 0.06, pos }); break;
+      case 'gliderOpen': this._burst(W, { type: 'bandpass', f: 1800, f2: 500, q: 1.4, dur: 0.22, vol: 0.4, pos }); this._burst(B, { f: 220, dur: 0.18, vol: 0.3, pos }); this._tone({ type: 'square', f: 900, f2: 700, dur: 0.04, vol: 0.04, pos, delay: 0.05 }); break;
+      case 'gliderClose': this._burst(P, { type: 'bandpass', f: 1200, f2: 400, q: 1, dur: 0.3, vol: 0.25, pos }); this._tone({ type: 'square', f: 700, f2: 900, dur: 0.04, vol: 0.04, pos, delay: 0.12 }); break;
+      case 'gliderStrap': this._burst(B, { f: 260, dur: 0.15, vol: 0.3, pos }); this._tone({ type: 'triangle', f: 260, f2: 200, dur: 0.08, vol: 0.05, pos }); break;
+      case 'gliderSwing': this._burst(P, { type: 'bandpass', f: 500, f2: 2600, q: 1.6, dur: 0.28, vol: 0.32, pos }); break;
       case 'glide': this._burst(P, { type: 'bandpass', f: 800, f2: 500, dur: 0.8, vol: 0.15, attack: 0.2, pos }); break;
       case 'lightning': this._burst(W, { f: 6000, f2: 300, dur: 0.6, vol: 0.7, pos }); this._burst(B, { f: 200, f2: 40, dur: 1.8, vol: 0.8, pos, attack: 0.05 }); break;
       case 'hit': this._burst(B, { f: 900, f2: 120, dur: 0.25, vol: 0.5, pos }); break;

@@ -49,10 +49,11 @@ export class CameraRig {
     // follow: focus a bit above the shoulders, lagging slightly behind fast motion
     const aim = player.aiming ? 1 : 0; this.aimK = damp(this.aimK, aim, 10, dt);
     const swim = player.state === 'swim' ? 0.6 : 0;
-    const fh = player.pos.y + (player.char?.height || 1.8) * 0.88 - swim;
+    this.rideK = damp(this.rideK || 0, player.mount ? 1 : 0, 3, dt);   // riding the bison: further back and higher, so it never hides the way ahead
+    const fh = player.pos.y + (player.char?.height || 1.8) * 0.88 - swim + this.rideK * 0.7;
     this.focus.x = damp(this.focus.x, player.pos.x, 18, dt); this.focus.z = damp(this.focus.z, player.pos.z, 18, dt); this.focus.y = damp(this.focus.y, fh, 9, dt);
     if (this.focus.distanceTo(player.pos) > 8) this.focus.set(player.pos.x, fh, player.pos.z);
-    this.dist = damp(this.dist, lerp(this.distWant, 2.3, this.aimK), 8, dt);
+    this.dist = damp(this.dist, lerp(this.distWant, 2.3, this.aimK) + this.rideK * 6.5, 8, dt);
     const cp = Math.cos(this.pitch), dir = _d.set(Math.sin(this.yaw) * cp, Math.sin(this.pitch), Math.cos(this.yaw) * cp);   // from focus towards camera
     const right = _r.set(-Math.cos(this.yaw), 0, Math.sin(this.yaw));
     const shoulder = lerp(0.35, 0.65, this.aimK);

@@ -16,6 +16,8 @@ import { CameraRig } from './core/camera.js';
 import { Humans, HEADS, BODIES } from './actors/humans.js';
 import { Player } from './actors/player.js';
 import { NPC, Companion } from './actors/npc.js';
+import { Glider } from './actors/glider.js';
+import { Bison } from './actors/bison.js';
 import { Hollow } from './actors/hollow.js';
 import { Particles } from './elements/particles.js';
 import { Magic } from './elements/magic.js';
@@ -179,6 +181,7 @@ class Game {
     for (const [k, lit] of Object.entries(S.monoliths || {})) if (lit) this.lightMonolith(k, true);
     if (S.heart) this._heartGlow();
     if (this.state.flags.rheaMet) { if (S.companion?.inParty) { this.companion.join(); this.companion.teleportNear(); } }
+    this.bison?.fromJSON(S.bison);
     this.bringIvo(S.ivo || 'village');
     for (const f of this.petals) if (this.state.flags['petal' + f.i]) { f.taken = true; this.scene.remove(f.g); }
     this.hud.questUpdate(); this.hud.elementChanged();
@@ -190,9 +193,12 @@ class Game {
     if (this.preview) { this.preview.removeFrom(this.scene); this.preview = null; }
     const ch = await this.humans.make(H.head, H.body, { height: H.height, footIK: true });
     ch.addTo(this.scene); ch.youthful(1.13); ch.makeBald(); ch.recolorOutfit({ shirt: 0xf5921f, sleeveless: true }); ch.broaden(1.25); ch.addHalfCape(this.scene, 0xa8231a); for (const e of [ch.bones.eyeL, ch.bones.eyeR]) e?.scale.setScalar(1.18);   // eyes at a natural size (not bulging)   // orange sleeveless top, short red cape
+    if (this.player?.glider) this.scene.remove(this.player.glider.root);
     this.player = new Player(this, ch);
+    this.player.glider = new Glider(this, this.player);   // folded on the hero's back
     this.avatar ||= new AvatarState(this);
     this.guard ||= new Guard(this);
+    this.bison ||= new Bison(this);   // the sky bison: away until you call it
     // story lights exist from the start, switched off (phones skip them: every light costs every pixel)
     if (!this._fixedLights) { this._fixedLights = {}; if (!matchMedia('(pointer: coarse)').matches) { for (const e of ['water', 'fire', 'earth', 'air']) { const l = new THREE.PointLight(0xffffff, 0, 14, 2); this.scene.add(l); this._fixedLights['mono_' + e] = l; } const h = new THREE.PointLight(0xffd27a, 0, 16, 2); this.scene.add(h); this._fixedLights.heart = h; } }
     this._warmup();
@@ -406,12 +412,15 @@ class Game {
   // what can be interacted with right now
   _interactables() {
     const p = this.player.pos; let best = null, bd = 2.8;
+    const B = this.bison;
+    if (this.player.mount) return { label: B.air ? 'קפוץ/י מהביזון' : 'רד/י מהביזון', act: () => B.dismount() };
     const fw = this.cam.dir(new THREE.Vector3()).setY(0).normalize();
-    for (const n of this.npcs) { if (n.hidden || n.downed) continue; const d = n.pos.distanceTo(p); if (d >= bd) continue;
+    for (const n of this.npcs) { if (n.hidden || n.downed || n.seat) continue; const d = n.pos.distanceTo(p); if (d >= bd) continue;
       // the companion walks beside you: only offer to talk when you look at her
       if (n === this.companion && n.inParty && (d > 2.2 || fw.dot(n.pos.clone().sub(p).setY(0).normalize()) < 0.7)) continue;
       bd = d; best = { label: `דבר/י עם ${n.name}`, act: () => this._talk(n) }; }
     for (const f of this.petals) if (!f.taken && f.pos.distanceTo(p) < 2.2) { best = { label: 'קטוף/קטפי עלה ירח', act: () => { f.taken = true; this.scene.remove(f.g); this.inv.add('moonpetal'); this.state.flags['petal' + f.i] = 1; } }; }
+    if (B?.canMount(p) && !best) best = { label: 'עלה/י על הביזון', act: () => B.mount(this.player) };
     if (this.quests.is('main1', 6) && this.village.heart.position.distanceTo(p) < 4.2) best = { label: 'גע/י באבן־הלב', act: () => this.quests.event('interact', { id: 'heartstone' }) };
     return best;
   }
@@ -426,6 +435,7 @@ class Game {
       const map = { KeyM: 'map', KeyJ: 'quests', KeyK: 'skills', KeyI: 'inv' };
       if (map[e.code]) { if ($('#menu').classList.contains('show') && this.hud.curTab === map[e.code]) this.closeMenu(); else this.openMenu(map[e.code]); }
       if (e.code === 'KeyV' && !$('#menu').classList.contains('show')) this.setFP(this.cam.mode !== 'fp');
+      if (e.code === 'KeyB') this.hud.bisonButton?.();
       if (e.code === 'KeyH') { if (!this.inv.use('draught')) this.hud.toast('אין שיקויי ריפוי'); }
     });
     addEventListener('keyup', (e) => {
@@ -445,11 +455,12 @@ class Game {
       const grp = new THREE.Group(), geo = new THREE.SphereGeometry(0.1, 8, 6);
       for (const m of Object.values(this.magic.mat)) if (m?.isMaterial) { const o = new THREE.Mesh(geo, m); o.position.copy(this.player.pos).add(new THREE.Vector3(0, -50, 0)); grp.add(o); }
       this.scene.add(grp);
+      const bz = this.bison; if (bz) { bz.root.visible = true; bz.root.position.copy(this.player.pos).add(new THREE.Vector3(0, -60, 0)); }
       const av = this.avatar, keep = [...Object.values(av.lines), ...Object.values(av.glows), ...Object.values(av.arrows)].map((r) => r.mesh).concat(av.eyes, av.flares, av.orbs.map((o) => o.m), this.guard.meshes());
       for (const o of keep) o.visible = true; if (this.player.char.cap) this.player.char.setTattooGlow(0.01);
       this.renderer.compile(this.scene, this.camera);
       this.avatar.k = 1; this.avatar.reveal = 1; this.avatar.active = true; this.avatar.update(0.016); this.post.draw(); this.avatar.active = false; this.avatar.k = 0; this.avatar.reveal = 0;   // a real draw uploads every texture now, not on the first use
-      for (const o of keep) o.visible = false; this.scene.remove(grp); this.avatar._arms(0, 0);
+      for (const o of keep) o.visible = false; this.scene.remove(grp); if (bz && !bz.present) bz.root.visible = false; this.avatar._arms(0, 0);
     } catch (e) { console.warn('warmup', e); }
   }
   // if a device cannot keep up, lower the render resolution a little (and raise it again when it can)
@@ -485,6 +496,7 @@ class Game {
       this.player.update(dt, I);
       this.avatar?.update(dt);
       this.guard?.update(dt, I, this.uiBlocking || this.dialogue?.active || this.hud?.wheelOpen);
+      this.bison?.update(dt);
       for (const n of this.npcs) n.update(dt, this.player);
       for (let i = this.enemies.length - 1; i >= 0; i--) if (!this.enemies[i].update(dt)) this.enemies.splice(i, 1);
       for (let i = this.enemyProj.length - 1; i >= 0; i--) if (!this.enemyProj[i].update(dt)) this.enemyProj.splice(i, 1);

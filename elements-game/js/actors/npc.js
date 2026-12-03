@@ -160,19 +160,45 @@ export class Companion extends NPC {
     char.cape && (char.cape.mesh.visible = true);
   }
   join() { this.inParty = true; this.o.stay = false; this.mode = 'follow'; }
-  leave() { this.inParty = false; this.mode = 'idle'; }
+  leave() { this.unseat(); this.inParty = false; this.mode = 'idle'; }
   bark(kind) {
     const L = this.barks[kind]; if (!L || !this.inParty) return;
     const now = performance.now(); if (now - (this.lastBark[kind] || 0) < 25000 || this.game.dialogue.active) return;
     this.lastBark[kind] = now; this.say(pick(L));
   }
   teleportNear() {
+    if (this.seat) return;
     const p = this.game.player; const back = _v.set(-Math.sin(p.yaw), 0, -Math.cos(p.yaw)).multiplyScalar(2.5).add(p.pos);
     this.pos.set(back.x, this.game.collision.groundAt(back.x, back.z, p.pos.y + 2), back.z); this.vel.set(0, 0, 0); this.char.cape?.reset();
   }
   hurt(d) { this.hp = Math.max(1, this.hp - d * (this.shield ? 0.5 : 1)); if (this.hp < 40) this.bark('lowhp'); }
   aim() { const t = this.target; const from = this.pos.clone().setY(this.pos.y + 1.35); const point = t ? (t.center || t.pos).clone() : from.clone().add(new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw)).multiplyScalar(10)); return { from, dir: point.clone().sub(from).normalize(), point, target: t }; }
+  // riding the bison with the hero: climb up to her own seat, sit, get off when it lands and the hero is off
+  board(b, i) { this.seat = { b, i, t: 0, from: this.pos.clone() }; this.vel.set(0, 0, 0); }
+  unseat() {
+    const S = this.seat; if (!S) return; this.seat = null; const b = S.b, side = new THREE.Vector3(Math.cos(b.yaw), 0, -Math.sin(b.yaw)).multiplyScalar(3.2);
+    const x = b.pos.x + side.x, z = b.pos.z + side.z; this.pos.set(x, this.game.collision.groundAt(x, z, b.pos.y + 3), z); this.yv = 0;
+    this.char.play(null); this.char.root.quaternion.identity(); this.char.cape?.reset?.();
+  }
+  _seated(dt) {
+    const S = this.seat, B = S.b, ch = this.char, g = this.game;
+    if (!B.present || (!B.rider && !B.air) || !this.inParty) { this.unseat(); return; }
+    const seat = B.seatWorld(S.i, new THREE.Vector3()), q = B.seats[S.i].getWorldQuaternion(new THREE.Quaternion());
+    S.t = Math.min(1, S.t + dt / 0.9); const e = S.t * S.t * (3 - 2 * S.t);
+    if (S.t < 1) { this.pos.lerpVectors(S.from, seat, e); this.pos.y += Math.sin(Math.PI * e) * 1.5; this.yaw = dampAngle(this.yaw, B.yaw, 6, dt); ch.root.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), this.yaw); ch.grounded = e > 0.9; if (e > 0.7) ch.play('sit', 0.25); }
+    else {
+      ch.play('sit', 0.25); ch.grounded = true;
+      const off = ch._sitOff ||= new THREE.Vector3(0, 0.55, -0.1);
+      if (ch.overrideW > 0.9) { const h = ch.bones.hips.getWorldPosition(new THREE.Vector3()); ch.root.worldToLocal(h); off.lerp(h, Math.min(1, dt * 4)); }
+      ch.root.quaternion.copy(q); this.yaw = B.yaw;
+      this.pos.copy(seat).sub(new THREE.Vector3(off.x, off.y - 0.06, off.z).applyQuaternion(q));
+    }
+    this.vel.copy(B.vel); this.target = null;
+    ch.root.position.copy(this.pos); ch.speed = 0; ch.vy = 0; ch.vel = this.vel; ch.lookTarget = null;
+    ch.update(dt, g.camera); this.energy = 100;
+  }
   update(dt, player) {
+    if (this.seat) return this._seated(dt);
     if (!this.inParty) return super.update(dt, player);
     const g = this.game, ch = this.char;
     this.hp = Math.min(this.maxHp, this.hp + dt * 3); this.cd -= dt; for (const k in this.cds) this.cds[k] -= dt;

@@ -18,9 +18,23 @@ export class HUD {
     this._compass();
     $('#menuClose').onclick = () => game.closeMenu();
     $('#menuBtn').onclick = () => game.openMenu('map');
+    // the bison: call it, then give it orders
+    const bb = $('#btnBison'); bb.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); game.audio.start(); this.bisonButton(); });
+    document.querySelectorAll('#bisonCmds [data-c]').forEach((b) => b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); game.bison?.command(b.dataset.c); this.bisonPanel(false); }));
+    addEventListener('keydown', (e) => { if (!this.bisonOpen) return; const k = { Digit1: 'come', Digit2: 'wait', Digit3: 'follow', Digit4: 'leave' }[e.code]; if (k) { game.bison?.command(k); this.bisonPanel(false); } else if (e.code === 'KeyB' || e.code === 'Escape') this.bisonPanel(false); });
     document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => this.tab(b.dataset.t));
   }
   show(on) { this.root.classList.toggle('show', on); }
+  bisonButton() {
+    const B = this.game.bison; if (!B || this.game.state.phase !== 'playing' || this.game.dialogue?.active) return;
+    if (!B.present) { B.summon(); return; }
+    this.bisonPanel(!this.bisonOpen);
+  }
+  bisonPanel(on) {
+    const g = this.game, P = $('#bisonCmds'); if (on === !!this.bisonOpen) return; this.bisonOpen = on; P.classList.toggle('show', on);
+    if (on) { const m = g.bison.mode; P.querySelectorAll('[data-c]').forEach((b) => b.classList.toggle('on', b.dataset.c === m || (b.dataset.c === 'follow' && m === 'ride'))); P.querySelector('.bs').textContent = g.bison.modeLabel(); if (!g.input.isTouch) { g.uiBlocking = true; document.exitPointerLock?.(); } }
+    else if (!g.input.isTouch && g.uiBlocking && !$('#menu').classList.contains('show')) { g.uiBlocking = false; g.input.requestLock?.(); }
+  }
   // ---------- map picture (shaded relief of the real terrain) ----------
   _mapImage() {
     const S = 512, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), img = g.createImageData(S, S), T = this.game.terrain;
@@ -91,14 +105,14 @@ export class HUD {
   _bar() {
     const P = this.game.progress, pl = this.game.player, av = this.game.avatar;
     const SP = { air_blast: '🌬', wind_dash: '»', air_orb: '◯', flight: '🕊', wind_shield: '◍', cyclone: '🌪', water_whip: '〰', water_shield: '◍', ice_spear: '❄', mend: '✚', tide_step: '»', ice_wall: '▥', healing_tide: '✚', heal_zone: '◌', ice_path: '❅', tidal_wave: '🌊', bloodbend: '✋', fireball: '🔥', flame_dash: '»', fire_wave: '◥', heat_shield: '◍', lightning: 'ϟ', fire_wall: '▥', flame_ring: '◎', thunderstrike: '⚡', storm_call: '⛈', rock_throw: '🪨', stone_wall: '▥', rock_wave: '⛰', earth_step: '»', earth_pillar: '▲', metal_shards: '⟋', stone_armor: '◍', metal_pull: '🧲', quake: '◎', metal_shield: '🛡', metal_forge: '▦', lava_burst: '🌋' };
-    if (!this._actInit) { this._actInit = true; const T = this.game.input.touch; const hold = (el, k) => el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.game.audio.start(); T[k] = true; }); hold($('#btnPower'), 'cast0'); hold($('#btnSpecial'), 'cast4'); hold($('#btnAvatar'), 'avatar'); hold($('#btnSphere'), 'sphere'); hold($('#btnElement'), 'element');
+    if (!this._actInit) { this._actInit = true; const T = this.game.input.touch; const hold = (el, k) => el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.game.audio.start(); T[k] = true; }); hold($('#btnPower'), 'cast0'); hold($('#btnSpecial'), 'cast4'); hold($('#btnAvatar'), 'avatar'); hold($('#btnSphere'), 'sphere'); hold($('#btnElement'), 'element'); hold($('#btnGlider'), 'glider');
       // the shield stays up while its button is held
       const sb = $('#btnShield'); sb.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.game.audio.start(); T.shield = true; try { sb.setPointerCapture(e.pointerId); } catch (_) {} });
       for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) sb.addEventListener(ev, () => { T.shield = false; }); }
     // the buttons are rewritten only when something they show has changed (no per-frame DOM work)
     const now = performance.now(), live = pl.lastPower && now - pl.lastPower < 1300, combo = live ? pl.combo : 0;
     const pid = BASIC_OF[P.active], sid = SPECIAL_OF[P.active];
-    const key = [P.active, sid, pl.flying ? 1 : 0, combo, av ? Math.round(av.charge) : 0, av?.active ? 1 : 0, av ? Math.ceil(av.cool) : 0].join('|');
+    const key = [P.active, sid, pl.flying ? 1 : 0, combo, av ? Math.round(av.charge) : 0, av?.active ? 1 : 0, av ? Math.ceil(av.cool) : 0, pl.glider?.state || ''].join('|');
     if (key !== this._btnKey) {
       this._btnKey = key;
     const setBtn = (el, id) => { const A = id && ABILITIES[id]; el.style.setProperty('--c', A ? ELEMENTS[A.el].color : '#888'); el.querySelector('.ai').textContent = A ? (SP[id] || (id === 'avatar_burst' ? '✺' : ICON[A.kind]) || '✦') : '🔒'; el.classList.toggle('locked', !A); el.querySelector('.cd').style.transform = 'scaleY(0)'; el.title = A ? A.he : ''; };
@@ -106,6 +120,9 @@ export class HUD {
       $('#btnPower').querySelectorAll('.dots i').forEach((d, i) => d.classList.toggle('on', i < combo));
       $('#btnPower .al').textContent = combo === 3 ? 'חזק!' : 'כוח'; $('#btnPower .cd').style.transform = 'scaleY(0)'; $('#btnPower').classList.remove('locked');
       $('#btnSpecial .al').textContent = sid === 'flight' && pl.flying ? 'נחיתה' : sid === 'avatar_burst' ? '4 יסודות' : sid && ABILITIES[sid] ? ABILITIES[sid].he : 'מיוחד';
+      const gs = pl.glider?.state, gOpen = gs === 'open' || gs === 'draw';
+      if (gOpen) { $('#btnPower').style.setProperty('--c', '#e8b45a'); $('#btnPower .ai').textContent = '🪁'; $('#btnSpecial').style.setProperty('--c', '#e8b45a'); $('#btnSpecial .ai').textContent = '↻'; $('#btnSpecial .al').textContent = 'התחמקות'; $('#btnSpecial').classList.remove('locked'); }
+      const gb = $('#btnGlider'); if (gb) { gb.classList.toggle('on', gOpen); gb.querySelector('.al').textContent = gOpen ? 'קיפול' : 'דאון'; }
       if (av) { const b = $('#btnAvatar'), ch = av.charge / 100, ready = !av.active && av.cool <= 0; b.querySelector('.ring').style.background = `conic-gradient(${av.active ? '#7fd0ff' : ready ? '#5aa8ff' : '#55606e'} ${ch * 360}deg, rgba(255,255,255,0.08) 0)`; b.classList.toggle('on', av.active); b.classList.toggle('ready', ready); b.classList.toggle('locked', !av.active && !ready); b.querySelector('.al').textContent = av.active ? 'יציאה' : ready ? 'אווטאר' : `${Math.ceil(av.cool)}ש׳`; }
     }
     const G = this.game.guard;

@@ -8,7 +8,7 @@ import { ABILITIES, ELEMENTS, SPECIAL_OF, BASIC_OF, LADDER } from '../elements/d
 
 const FINISHERS = new Set(['cone', 'aoe', 'storm', 'bolt']);   // big area spells; before any is learned the finisher is a heavy version of the basic shot
 const WALK = 1.7, STROLL = 2.5, RUN = 4.3, SPRINT = 7.6, SWIM = 2.4, GRAV = 21, JUMP = 7.4;
-const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _f = new THREE.Vector3();
+const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _f = new THREE.Vector3(), _q0 = new THREE.Quaternion(), _up0 = new THREE.Vector3(0, 1, 0);
 
 export class Player {
   constructor(game, char) {
@@ -19,11 +19,12 @@ export class Player {
     this.cds = {}; this.shield = null; this.dash = null; this.ride = null; this.frostWalk = false;
     this.aiming = false; this.castFace = 0; this.speedFov = 0; this.walkToggle = false; this.lastHurt = 99;
     this.stepPhase = 0; this.iceTimer = 0; this.stanceT = 0; this.dead = false; this.combatT = 99; this.power = 1;
+    this.gliding = false; this.gSpeed = 0; this.gGamma = 0; this.gSide = 0; this.iframes = 0; this.dodgeCd = 0; this.spin = null; this.spinA = 0; this.roll = null; this.dive = null; this.mount = null;
     char.footIK = true; char.ground = (x, z) => game.collision.groundAt(x, z, this.pos.y + 0.6);
   }
   get center() { return _c.copy(this.pos).setY(this.pos.y + 1.0); }
   get radius() { return 0.4; }
-  place(x, z, yaw = 0) { this.pos.set(x, this.game.collision.groundAt(x, z, 1e9), z); this.yaw = yaw; this.vel.set(0, 0, 0); this.vy = 0; this.char.root.position.copy(this.pos); this.char.root.rotation.y = yaw; this.char.resetCloth?.(); }
+  place(x, z, yaw = 0) { if (this.mount) this.mount.dismount(true); this.pos.set(x, this.game.collision.groundAt(x, z, 1e9), z); this.yaw = yaw; this.vel.set(0, 0, 0); this.vy = 0; this.char.root.position.copy(this.pos); this.char.root.rotation.y = yaw; this.char.resetCloth?.(); }
   moveDir() { const v = _v2.set(this.vel.x, 0, this.vel.z); if (v.lengthSq() > 0.5) return v.normalize().clone(); return new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw)); }
   faceAim(dir) { this.yaw = Math.atan2(dir.x, dir.z); this.castFace = 0.6; }
   launch(v) { if (this.ride === null) { this.vy = v; this.grounded = false; this.state = 'air'; } }
@@ -47,7 +48,7 @@ export class Player {
     return { from: handFrom, dir: point.clone().sub(handFrom).normalize(), point, target: best };
   }
   hurt(dmg, el, dir) {
-    if (this.dead) return;
+    if (this.dead || this.iframes > 0) return;   // mid-dodge
     if (this.game.guard?.blocks(dir)) return;   // the shield / the element sphere stopped it
     let k = 1; if (this.shield) k -= this.shield.k; if (this.game.progress.start === 'earth') k *= 0.85;
     const d = dmg * Math.max(0.1, k); this.hp -= d; this.lastHurt = 0; this.combatT = 0;
@@ -57,6 +58,7 @@ export class Player {
   }
   heal(n) { this.hp = Math.min(this.maxHp, this.hp + n); }
   die() {
+    if (this.mount) this.mount.dismount();
     this.dead = true; this.hp = 0; this.game.hud?.banner('איבדת את ההכרה…', 'Rhea and the Keeper bring you back to Lumenreach'); this.game.audio.play('hurt');
     setTimeout(() => { const s = this.game.village.spots.well; this.place(s.x + 3, s.z + 3, 0); this.hp = this.maxHp; this.energy = this.maxEnergy; this.dead = false; this.game.companion?.teleportNear(); }, 3000);
   }
@@ -66,19 +68,21 @@ export class Player {
     const locked = g.uiBlocking || g.dialogue?.active || g.hud?.wheelOpen;
     // ---------- input ----------
     let [mx, my] = locked ? [0, 0] : input.move();
-    if (!this.flying && (input.hit('ControlLeft') || input.hit('KeyZ'))) this.walkToggle = !this.walkToggle;
+    if (!this.flying && !this.gliding && (input.hit('ControlLeft') || input.hit('KeyZ'))) this.walkToggle = !this.walkToggle;
     const sprintHeld = !locked && (input.down('ShiftLeft') || input.down('ShiftRight') || input.touch.sprint);
     this.aiming = !locked && (input.mouse.right || input.touch.aim);
     const cy = g.cam.yaw, fwd = _f.set(-Math.sin(cy), 0, -Math.cos(cy)), right = _v.set(Math.cos(cy), 0, -Math.sin(cy));
     const wish = new THREE.Vector3().addScaledVector(fwd, my).addScaledVector(right, mx);
     const mag = Math.min(1, wish.length()); if (mag > 0.01) wish.normalize();
+    if (this.mount) { this._riding(dt, input, locked, wish, mag, sprintHeld); return; }
     const inWater = this.state === 'swim';
     // walking is the default; the run button (or Shift) makes it a fast run
     const canSprint = sprintHeld && mag > 0.3;
     let target = inWater ? (canSprint ? SWIM * 1.6 : SWIM) : this.walkToggle ? WALK : canSprint ? SPRINT : STROLL;
     if (P.start === 'air' && !inWater) target *= 1.06;
     if (g.avatar?.active) target *= 1.35;   // Avatar State: faster, lighter
-    if (g.guard?.rooted) target = 0; else if (g.guard?.shield) target *= 0.5;   // standing behind a wall / walking slowly inside a ball
+    if (g.guard?.rooted) target = 0; else if (g.guard?.shield) target *= 0.5;
+    if (this.glider?.isOpen && !this.gliding) target *= 0.78;   // carrying the open glider   // standing behind a wall / walking slowly inside a ball
     target *= mag;
     if (canSprint && this.grounded) this.stamina = Math.max(0, this.stamina - dt * 14); else this.stamina = Math.min(100, this.stamina + dt * 18);
     // ---------- casting ----------
@@ -86,15 +90,17 @@ export class Player {
       // two buttons only: POWER (click / the big button) casts the chosen spell, SPECIAL (R / its button) the element's special
       const T = input.touch;
       // POWER: a four-press combo for every element - two light shots, a rapid volley, then a heavy blow
-      if (input.mouse.leftPressed || T.cast0) this.powerCombo();
+      if (input.hit('KeyF') || T.glider) this.toggleGlider();
+      if (input.mouse.leftPressed || T.cast0) { if (this.glider?.isOpen) this._gliderCombo(); else this.powerCombo(); }
       if (input.hit('Tab') || T.element) { if (P.cycle(1)) { g.hud?.elementChanged(); this.stanceT = 1.5; g.audio.play('ui'); this.combo = 0; } }
-      if (input.hit('KeyR') || T.cast4) { const id = SPECIAL_OF[P.active]; this.castId(id, true); }   // also in the Avatar State: the element's own special (air = flight)   // the special always answers: no cost, no lock
+      if (input.hit('KeyR') || T.cast4) { if (this.glider?.isOpen) this._gliderDodge(mx); else { const id = SPECIAL_OF[P.active]; this.castId(id, true); } }   // also in the Avatar State: the element's own special (air = flight)   // the special always answers: no cost, no lock
       if (input.hit('KeyT') || T.avatar) g.avatar?.press();
       // number keys pick a spell from the spell bar (1-9, 0 = tenth)
       // keys 1-4 pick the element (air, fire, earth, water), like the bar at the bottom
       ['air', 'fire', 'earth', 'water'].forEach((e, k) => { if (input.hit('Digit' + (k + 1))) g.hud?.pickElement?.(e); });
     }
     for (const k in this.cds) this.cds[k] = Math.max(0, this.cds[k] - dt);
+    this.iframes = Math.max(0, this.iframes - dt); this.dodgeCd = Math.max(0, this.dodgeCd - dt);
     this.energy = Math.min(this.maxEnergy, this.energy + dt * (this.combatT < 4 ? 6 : 11));
     this.lastHurt += dt; this.combatT += dt;
     if (this.lastHurt > 6) this.hp = Math.min(this.maxHp, this.hp + dt * (P.start === 'water' ? 4 : 2.5));
@@ -110,7 +116,8 @@ export class Player {
     if (!locked && (input.hit('Space') || input.touch.jumpPressed)) this.jumpBuffer = 0.15; else this.jumpBuffer -= dt;
     const jumpHeld = !locked && (input.down('Space') || input.touch.jump);
     this.coyote = this.grounded ? 0.12 : this.coyote - dt;
-    if (this.flying) this._fly(dt, input, locked, mx, my, sprintHeld);
+    if (this.gliding) this._glide(dt, input, locked, wish, mag, sprintHeld, jumpHeld);
+    else if (this.flying) this._fly(dt, input, locked, mx, my, sprintHeld);
     else if (this.ride) { this.pos.y = this.ride.y1; this.vy = 0; this.grounded = true; this.state = 'ground'; }
     else if (g.guard?.orb) {   // floating inside the element sphere
       const gy0 = C.groundAt(this.pos.x, this.pos.z, this.pos.y + 0.6), wy0 = T.waterAt(this.pos.x, this.pos.z), base = Math.max(gy0, wy0 ?? -1e9);
@@ -125,6 +132,7 @@ export class Player {
       if (this.jumpBuffer > 0 && (this.grounded || this.coyote > 0)) {
         this.jumpBuffer = 0; this.vy = (JUMP + (this.grounded && hv.length() > 6 ? 0.6 : 0)) * (g.avatar?.active ? 1.25 : 1); this.grounded = false; this.coyote = 0; this.jumpsUsed = 0; this.state = 'air'; this.jumpFrom = this.pos.y; this.jumpHold = 0; this.boosting = false;
         g.audio.play('jump', this.pos); this.char.landK = 0;
+        if (this.glider?.isOpen) { this.vy = 9.5 * (g.avatar?.active ? 1.25 : 1); this.liftOff = 0.25; g.audio.play('airJump', this.pos); g.particles.emit({ pos: this.pos.clone(), count: 26, radius: 0.6, spread: 0.1, radial: 4, vel: new THREE.Vector3(0, -1, 0), life: [0.3, 0.6], size: [0.1, 0.8], color: 0xffffff, alpha: [0.55, 0], sprite: 'streak', drag: 3 }); g.vegetation.push(this.pos.x, this.pos.z, 3, 0.8); }
       } else if (this.jumpBuffer > 0 && !this.grounded && P.has('air_jump') && this.jumpsUsed < 1 && this.energy >= 6 && this.state !== 'glide') {
         this.jumpBuffer = 0; this.jumpsUsed++; this.energy -= 6; this.vy = JUMP * 1.05; P.useAbility('air');
         g.audio.play('airJump', this.pos);
@@ -132,17 +140,19 @@ export class Player {
         g.particles.emit({ pos: this.pos.clone(), count: 10, radius: 0.3, radial: 2, life: [0.5, 1], size: [0.5, 1.6], color: 0xe8ecf0, alpha: [0.35, 0], sprite: 'swirl', drag: 2 });
       }
       // gliding: hold jump while falling (air element)
-      if (!this.grounded && jumpHeld && this.vy < 0 && P.has('glide') && this.jumpBuffer <= 0) { if (this.state !== 'glide') g.audio.play('glide', this.pos); this.state = 'glide'; }
+      if (!this.grounded && jumpHeld && this.vy < 0 && P.has('glide') && this.jumpBuffer <= 0 && !this.glider?.isOpen) { if (this.state !== 'glide') g.audio.play('glide', this.pos); this.state = 'glide'; }
       if (this.state === 'glide' && (!jumpHeld || this.grounded)) this.state = this.grounded ? 'ground' : 'air';
       if (this.state === 'glide') { this.vy = Math.max(this.vy - GRAV * 0.25 * dt, -2.0); if (Math.random() < 0.6) g.particles.emit({ pos: this.pos.clone().add(_v2.set(0, 1.2, 0)), vel: this.vel.clone().multiplyScalar(-0.3), count: 2, spread: 0.8, life: [0.3, 0.6], size: [0.06, 0.6], color: 0xffffff, alpha: [0.5, 0], sprite: 'streak', drag: 2, exact: true }); }
       // holding jump launches you into real flight: you shoot up, then fly where the crosshair points
-      else if (jumpHeld && this.jumpFrom != null && (this.jumpHold += dt) > 0.28) {
+      else if (jumpHeld && this.jumpFrom != null && !this.glider?.isOpen && (this.jumpHold += dt) > 0.28) {
         this.takeOff(); this.flyV.y = 15; this.liftT = 0.45; this.superJump = true;
         g.audio.play('airJump', this.pos); g.audio.play('glide', this.pos); g.magic._flight && g.magic.P.emit({ pos: this.pos.clone(), count: 40, radius: 0.6, spread: 0.1, radial: 6, vel: new THREE.Vector3(0, -1, 0), life: [0.4, 0.8], size: [0.1, 0.9], color: 0xffffff, alpha: [0.6, 0], sprite: 'streak', drag: 3 });
         g.vegetation.push(this.pos.x, this.pos.z, 5, 1);
       }
       else { if (this.boosting && !jumpHeld) this.boosting = false; this.vy -= GRAV * dt * (this.vy < 0 ? 1.25 : jumpHeld ? 1 : 1.4); }   // snappier fall, variable jump height
     }
+    this.liftOff = Math.max(0, (this.liftOff || 0) - dt);
+    if (this.glider?.isOpen && !this.gliding && !this.grounded && !this.flying && !this.mount && this.state !== 'swim' && this.vy < (this.liftOff > 0 ? -99 : 4)) this._startGlide();
     // ---------- integrate + collide ----------
     const prevY = this.pos.y, wasGrounded = this.grounded, fallV = this.vy;
     this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt; this.pos.y += this.vy * dt;
@@ -166,7 +176,7 @@ export class Player {
       else { this.grounded = false; this.state = 'fly'; }
     } else if (!this.ride) {
       if (this.pos.y <= gy + 0.02 && this.vy <= 0.5) {
-        if (!this.grounded && this.state !== 'swim') this._land(fallV);
+        if (!this.grounded && this.state !== 'swim') { if (this.gliding) { this._endGlide(); this._land(Math.max(fallV, -7)); this.char.landK = 0.6; } else this._land(fallV); }
         // smooth step up onto ledges/stairs
         this.pos.y = gy - this.pos.y < 0.6 && gy > this.pos.y ? damp(this.pos.y, gy, 25, dt) : gy;
         if (this.pos.y < gy) this.pos.y = gy;
@@ -182,32 +192,36 @@ export class Player {
     // swimming
     if (wy !== null && !this.ride && !this.flying) {
       const depth = wy - gy;
-      if (depth > 1.35 && this.pos.y < wy - 1.15 && !(this.frostWalk && this.pos.y >= wy - 0.3)) { if (this.state !== 'swim') { g.magic.splash(this.pos.clone().setY(wy), Math.min(1.5, 0.4 + Math.abs(this.vy) * 0.1)); } this.state = 'swim'; this.grounded = false; this.jumpsUsed = 0; }
+      if (depth > 1.35 && this.pos.y < wy - 1.15 && !(this.frostWalk && this.pos.y >= wy - 0.3)) { if (this.gliding) this._endGlide(); if (this.glider && this.glider.state !== 'back') this.glider.forceStow(); if (this.state !== 'swim') { g.magic.splash(this.pos.clone().setY(wy), Math.min(1.5, 0.4 + Math.abs(this.vy) * 0.1)); } this.state = 'swim'; this.grounded = false; this.jumpsUsed = 0; }
       else if (this.state === 'swim' && (depth < 1.25)) { this.state = 'ground'; }
     } else if (this.state === 'swim') this.state = 'ground';
     // ---------- facing ----------
     const sp = Math.hypot(this.vel.x, this.vel.z);
     this.castFace -= dt;
     if (this.aiming || this.castFace > 0) { this.yaw = dampAngle(this.yaw, this.aiming ? g.cam.yaw + Math.PI : this.yaw, 16, dt); }
-    else if (sp > 0.4) this.yaw = dampAngle(this.yaw, Math.atan2(this.vel.x, this.vel.z), this.grounded ? 10 : 4, dt);
+    else if (sp > 0.4 && !this.gliding) this.yaw = dampAngle(this.yaw, Math.atan2(this.vel.x, this.vel.z), this.grounded ? 10 : 4, dt);
+    // spinning with the glider (swings, spins, the spin leap)
+    if (this.spin) { const S = this.spin; S.t += dt; const e = Math.min(1, S.t / S.dur), k = e * e * (3 - 2 * e); this.spinA = S.swing ? S.a * Math.sin(Math.PI * e) : S.a * k; if (e >= 1) { this.spin = null; this.spinA = 0; } }
     // ---------- character ----------
-    ch.root.position.copy(this.pos); ch.root.rotation.y = this.yaw;
+    ch.root.position.copy(this.pos); ch.root.rotation.y = this.yaw + this.spinA;
     const turn = this._lastYaw !== undefined ? angleDiff(this._lastYaw, this.yaw) / Math.max(dt, 1e-3) : 0; this._lastYaw = this.yaw;
-    ch.turnLean = damp(ch.turnLean || 0, this.flying ? clamp(-turn * sp * 0.03, -0.6, 0.6) : clamp(-turn * sp * 0.012, -0.18, 0.18), this.flying ? 4 : 6, dt);   // banking into turns in flight
+    const air = this.flying || this.gliding; ch.turnLean = damp(ch.turnLean || 0, air ? clamp(-turn * sp * 0.03, -0.7, 0.7) : clamp(-turn * sp * 0.012, -0.18, 0.18), air ? 4 : 6, dt);   // banking into turns in flight
+    if (this.roll) { const R = this.roll; R.t += dt; const e = Math.min(1, R.t / R.dur); ch.turnLean = R.s * Math.PI * 2 * e * e * (3 - 2 * e); if (e >= 1) { this.roll = null; ch.turnLean = 0; } }   // barrel roll
     ch.leanK = damp(ch.leanK, sp > RUN + 0.5 && this.grounded ? 0.12 : 0, 5, dt);
     ch.speed = this.state === 'swim' ? sp : this.grounded ? sp : sp;
     const hover = !!g.guard?.orb && !this.flying;   // floating calmly inside the element sphere: standing pose, arms down, no foot planting
     ch.grounded = this.grounded || this.state === 'swim' || hover; ch.footIK = !hover; ch.vy = hover ? 0 : this.vy;
     ch.swimK = damp(ch.swimK, this.state === 'swim' ? 1 : 0, 6, dt); if (ch.swimK < 0.01) ch.swimK = 0;
     ch.glideK = damp(ch.glideK, this.state === 'glide' ? 1 : 0, 6, dt); if (ch.glideK < 0.01) ch.glideK = 0;
-    ch.flyK = damp(ch.flyK || 0, this.flying ? 1 : 0, 4, dt); if (ch.flyK < 0.01) ch.flyK = 0;
+    ch.flyK = damp(ch.flyK || 0, this.flying || this.gliding ? 1 : 0, this.gliding ? 5 : 4, dt); if (ch.flyK < 0.01) ch.flyK = 0;
     ch.flySpeed = Math.hypot(this.vel.x, this.vel.z); ch.flyVy = this.vy;
-    if (this.flying) ch.grounded = false;
-    ch.vel = this.flying ? _fv.set(this.vel.x, this.vy, this.vel.z) : this.vel; ch.windV.set(g.sky.cur.wind * 3, 0, g.sky.cur.wind * 1.5);
+    if (this.flying || this.gliding) ch.grounded = false;
+    ch.vel = this.flying || this.gliding ? _fv.set(this.vel.x, this.vy, this.vel.z) : this.vel; ch.windV.set(g.sky.cur.wind * 3, 0, g.sky.cur.wind * 1.5);
     if (this.shield?.el === 'air') ch.windV.set(Math.sin(performance.now() * 0.01) * 8, 4, Math.cos(performance.now() * 0.01) * 8);
     ch.lookTarget = this.aiming ? this.aim().point : g.lookAtForPlayer?.() || null;
     ch.update(dt, g.camera);
-    this.speedFov = damp(this.speedFov, (sp > RUN + 1 ? 6 : 0) + (this.dash ? 10 : 0) + (this.state === 'glide' ? 8 : 0) + (this.flying ? Math.min(14, sp * 0.45) : 0), 4, dt);
+    this.glider?.update(dt);   // after the body: the glider rides on the spine / sits in the hands
+    this.speedFov = damp(this.speedFov, (sp > RUN + 1 ? 6 : 0) + (this.dash ? 10 : 0) + (this.state === 'glide' ? 8 : 0) + (this.flying ? Math.min(14, sp * 0.45) : 0) + (this.gliding ? Math.min(16, this.gSpeed * 0.5) : 0), 4, dt);
     // ---------- footsteps ----------
     if (this.grounded && sp > 0.5) {
       const ph = ch.phase, prev = this.stepPhase; this.stepPhase = ph;
@@ -285,6 +299,125 @@ export class Player {
     if (this.flyDist > 25) { g.progress.trial('air.special', Math.floor(this.flyDist)); this.flyDist -= Math.floor(this.flyDist); }
     if (!locked && this.vel.lengthSq() > 1) this.yaw = dampAngle(this.yaw, Math.atan2(this.vel.x, this.vel.z), 6, dt);
     g.magic.flightFx(this, boost, dt);
+  }
+  // ---------- riding the bison ----------
+  // the bison carries you: you sit in the driver's seat, steer it, can still throw your element's basic spell
+  _riding(dt, input, locked, wish, mag, sprintHeld) {
+    const g = this.game, B = this.mount, ch = this.char, P = g.progress, T = input.touch;
+    for (const k in this.cds) this.cds[k] = Math.max(0, this.cds[k] - dt);
+    this.energy = Math.min(this.maxEnergy, this.energy + dt * 11); this.stamina = Math.min(100, this.stamina + dt * 18); this.lastHurt += dt; this.combatT += dt; this.iframes = 0;
+    if (this.lastHurt > 6) this.hp = Math.min(this.maxHp, this.hp + dt * 2.5);
+    if (!locked) {
+      if (input.mouse.leftPressed || T.cast0) { const id = BASIC_OF[P.active]; if (id) this.castId(id); }
+      if (input.hit('Tab') || T.element) { if (P.cycle(1)) { g.hud?.elementChanged(); g.audio.play('ui'); } }
+      if (input.hit('KeyF') || T.glider) this.toggleGlider();
+      if (input.hit('KeyT') || T.avatar) g.avatar?.press();
+    }
+    const jumpHeld = !locked && (input.down('Space') || T.jump), jumpPressed = !locked && (input.hit('Space') || T.jumpPressed);
+    const boarding = this.boardT < 1;
+    B.drive(dt, { wish, mag: boarding ? 0 : mag, sprint: sprintHeld, jumpHeld: !boarding && jumpHeld, jumpPressed: !boarding && jumpPressed, down: !locked && (input.down('ControlLeft') || input.down('KeyZ')), camPitch: g.cam.pitch });
+    // climbing up: a hop up the flank onto the seat, then sitting down
+    const seat = B.seatWorld(0, _v2);
+    B.seats[0].getWorldQuaternion(_q0);
+    if (boarding) {
+      this.boardT = Math.min(1, this.boardT + dt / 0.85); const e = this.boardT * this.boardT * (3 - 2 * this.boardT);
+      this.pos.lerpVectors(this.boardFrom, seat, e); this.pos.y += Math.sin(Math.PI * e) * 1.4; ch.grounded = e > 0.9; ch.vy = e < 0.5 ? 6 : -3; ch.speed = 0;
+      if (this.boardT >= 1) g.audio.play('land', this.pos, 0.5);
+      this.yaw = dampAngle(this.yaw, B.yaw, 8, dt); ch.root.quaternion.setFromAxisAngle(_up0, this.yaw);
+      if (e > 0.7) ch.play('sit', 0.25);
+    } else {
+      ch.play('sit', 0.25); ch.grounded = true; ch.vy = 0; ch.speed = 0;
+      // hips on the cushion: keep measuring where the sitting clip puts the hips and cancel it out
+      const off = ch._sitOff ||= new THREE.Vector3(0, 0.55, -0.1);
+      if (ch.overrideW > 0.9) { const h = ch.bones.hips.getWorldPosition(_v); ch.root.worldToLocal(h); off.lerp(h, Math.min(1, dt * 4)); }
+      ch.root.quaternion.copy(_q0); this.yaw = B.yaw;
+      this.pos.copy(seat).sub(_v.set(off.x, off.y - 0.06, off.z).applyQuaternion(_q0));
+    }
+    this.vel.copy(B.vel); this.vy = B.vy; this.grounded = !B.air; this.state = 'ride'; this.flying = false; this.gliding = false;
+    ch.root.position.copy(this.pos); ch.flyK = 0; ch.turnLean = 0; ch.vel = this.vel;
+    ch.update(dt, g.camera);
+    this.glider?.update(dt);
+    const sp = B.vel.length(); this.speedFov = damp(this.speedFov, B.air ? Math.min(14, sp * 0.4) : sp > 9 ? 5 : 0, 3, dt);
+  }
+  // ---------- the glider ----------
+  toggleGlider() {
+    const g = this.game, G = this.glider; if (!G || this.dead) return;
+    if (this.mount) { g.hud?.toast('אי אפשר לפתוח את הדאון בזמן רכיבה'); return; }
+    if (this.state === 'swim') { g.hud?.toast('אי אפשר לפתוח את הדאון במים'); return; }
+    if (G.state === 'back' && this.flying) this.land(false);   // from air-flight straight onto the glider
+    const quick = !this.grounded || this.combatT < 4;            // in a fight or in the air it comes out fast
+    if (G.toggle(quick) && G.state === 'stow' && this.gliding) this._endGlide();
+  }
+  _startGlide() {
+    const h = Math.hypot(this.vel.x, this.vel.z);
+    this.gliding = true; this.state = 'glider'; this.grounded = false; this.dash = null;
+    this.gHead = h > 1 ? Math.atan2(this.vel.x, this.vel.z) : this.yaw; this.gSpeed = Math.max(9, h + 3); this.gGamma = clamp(Math.atan2(this.vy, Math.max(1, h)), -0.5, 0.45); this.gSide = 0;
+    this.game.audio.play('glide', this.pos);
+  }
+  _endGlide() { this.gliding = false; this.dive = null; this.roll = null; if (this.state === 'glider') this.state = this.grounded ? 'ground' : 'air'; }
+  // glider flight: you fly where you steer; the glide angle follows the camera (look down = dive and speed up,
+  // look up = climb and slow down), jump = an updraft of air under the wings, run = a gust behind you, Ctrl/Z = dive
+  _glide(dt, input, locked, wish, mag, sprintHeld, jumpHeld) {
+    const g = this.game, av = !!g.avatar?.active;
+    if (!locked && mag > 0.2) { const want = Math.atan2(wish.x, wish.z), d = Math.atan2(Math.sin(want - this.gHead), Math.cos(want - this.gHead)); this.gHead += clamp(d, -1, 1) * Math.min(1, dt * 2.6); }
+    const diveKey = !locked && (input.down('ControlLeft') || input.down('KeyZ'));
+    let gt = clamp(-(g.cam.pitch - 0.28) * 0.95, -0.8, 0.32) - (diveKey ? 0.5 : 0);
+    if (this.dive) { this.dive.t += dt; gt = -1.1; }
+    if (this.gSpeed < 7.5) gt = Math.min(gt, -0.4);   // too slow: the nose drops (no stalling in mid-air)
+    this.gGamma = damp(this.gGamma, gt, this.dive ? 5 : 2.4, dt);
+    const updraft = jumpHeld && !locked && this.energy > 1 && !this.dive, gust = sprintHeld && !locked && this.energy > 1 && !this.dive;
+    if (updraft) { this.energy -= dt * 7; if (Math.random() < 0.5) g.particles.emit({ pos: this.pos.clone().add(_v2.set(0, 0.6, 0)), count: 2, spread: 0.6, vel: new THREE.Vector3(0, 4, 0), life: [0.3, 0.5], size: [0.05, 0.7], color: 0xffffff, alpha: [0.4, 0], sprite: 'streak', exact: true }); }
+    if (gust) this.energy -= dt * 6;
+    const acc = -9.8 * Math.sin(this.gGamma) - 0.0042 * this.gSpeed * this.gSpeed + (gust ? 9 : 0) + (av ? 2 : 0);
+    this.gSpeed = clamp(this.gSpeed + acc * dt, 5, this.dive ? 34 : 28);
+    const hs = this.gSpeed * Math.cos(this.gGamma);
+    this.gSide = damp(this.gSide, 0, 3, dt);
+    const fx = Math.sin(this.gHead), fz = Math.cos(this.gHead);
+    this.vel.x = fx * hs + fz * this.gSide; this.vel.z = fz * hs - fx * this.gSide;
+    this.vy = this.gSpeed * Math.sin(this.gGamma) - 0.55 + (updraft ? 7.5 : 0);
+    this.yaw = dampAngle(this.yaw, this.gHead, 8, dt);
+    // the air thins out high above the land
+    const top = g.terrain.heightAt(this.pos.x, this.pos.z) + (av ? 150 : 60);
+    if (this.pos.y > top && this.vy > 0) this.vy = 0;
+    // the dive strike: a plunge that ends in a blast of wind on the ground, and you swoop back up
+    const gy = g.collision.groundAt(this.pos.x, this.pos.z, this.pos.y + 0.5);
+    if (this.dive && (this.pos.y - gy < 1.4 || this.dive.t > 2.2)) {
+      if (this.pos.y - gy < 1.4) { const pw = (ABILITIES.air_blast.dmg || 10) * (g.progress.power('air_blast') || 1) * (av ? 2.1 : 1); g.magic.windRing(this, 5.2, pw * 2.4, 14, 5); g.cam.shake = Math.max(g.cam.shake, 0.5); }
+      this.dive = null; this.gGamma = 0.55; this.gSpeed = Math.max(this.gSpeed * 0.75, 16);
+    }
+    this.grounded = false; this.state = 'glider';
+  }
+  // the Power button with the glider open: on the ground staff swings, a spin and a spin leap; in the air wind
+  // blasts from the glider's nose and, on the fourth press, a dive strike
+  _gliderCombo() {
+    const g = this.game, P = g.progress, now = performance.now(), av = !!g.avatar?.active;
+    if (this.glider.busy) return;
+    this.combo = this.lastPower && now - this.lastPower < 1300 ? this.combo % 4 + 1 : 1; this.lastPower = now;
+    const aim = this.aim(), pw = (ABILITIES.air_blast.dmg || 10) * (P.power('air_blast') || 1) * (av ? 2.1 : 1);
+    this.combatT = 0; this.stanceT = 2;
+    if (this.gliding) {
+      if (this.combo < 4) { g.magic.gliderBolt(this, aim, pw * 1.1); }
+      else { this.dive = { t: 0 }; this.gSpeed = Math.max(this.gSpeed, 22); g.audio.play('airBlast', this.pos); }
+    } else if (this.combo <= 2) {
+      const s = this.combo === 1 ? 1 : -1; this.faceAim(aim.dir); this.spin = { t: 0, dur: 0.34, a: s * 1.5, swing: true };
+      g.audio.play('gliderSwing', this.pos); g.magic.later(0.1, () => g.magic.gliderSlash(this, aim.dir, s, pw * 1.25));
+    } else if (this.combo === 3) {
+      this.spin = { t: 0, dur: 0.5, a: Math.PI * 2 }; g.audio.play('gliderSwing', this.pos); g.magic.later(0.16, () => g.magic.windRing(this, 3.9, pw * 1.5, 10, 2));
+    } else {
+      // the spin leap: a whirl that throws everyone back and carries you up into the air, already gliding
+      this.spin = { t: 0, dur: 0.6, a: Math.PI * 3 }; this.vy = 12.5 * (av ? 1.2 : 1); this.grounded = false; this.state = 'air'; this.liftOff = 0.35;
+      g.audio.play('airJump', this.pos); g.audio.play('gliderSwing', this.pos); g.magic.windRing(this, 4.8, pw * 2, 13, 6);
+    }
+    g.quests?.event('cast', { el: 'air' }); g.hud?.comboStep?.(this.combo);
+  }
+  // the Special button with the glider open: a barrel roll in the air, a spinning hop aside on the ground
+  _gliderDodge(mx) {
+    const g = this.game; if (this.dodgeCd > 0 || this.glider.busy) return;
+    this.dodgeCd = 0.85; this.iframes = 0.5; const s = mx < -0.2 ? -1 : 1;
+    g.audio.play('dash', this.pos); g.audio.play('gliderSwing', this.pos);
+    if (this.gliding) { this.roll = { t: 0, dur: 0.55, s }; this.gSide = s * 11; }
+    else { const r = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw)).multiplyScalar(-s); this.dash = { dir: r, speed: 11, t: 0.24, el: 'air' }; this.spin = { t: 0, dur: 0.42, a: Math.PI * 2 * s }; }
+    g.particles.emit({ pos: this.pos.clone().add(_v2.set(0, 1, 0)), count: 18, spread: 0.5, radial: 3, life: [0.3, 0.55], size: [0.05, 0.7], color: 0xffffff, alpha: [0.5, 0], sprite: 'streak', drag: 3 });
   }
   castId(id, power = false) {
     const g = this.game, P = g.progress, A = ABILITIES[id];
