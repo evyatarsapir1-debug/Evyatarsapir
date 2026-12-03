@@ -916,6 +916,28 @@ export class Magic {
     this.audio.play('glide', G.target.pos);
   }
   // ================= POWER COMBO: the third press - a rapid volley of small shots =================
+  // the fourth Power press with air: a huge burst of wind out to every side (and a stronger gust forward)
+  airNova(c, aim) {
+    const g = this.game, P = this.P, f = aim.dir.clone().setY(0).normalize(), k = c.avatarCast ? 1.4 : 1;
+    if (c.char) c.char.pose = { kind: 'raise', k: 0, dur: 0.55 };
+    c.faceAim?.(aim.dir);
+    this.later(0.18, () => {
+      const at = c.pos.clone().add(_v.set(0, 1, 0));
+      this.audio.play('airBlast', at); this.audio.play('airBlast', at); this.shake(0.4, at);
+      // a ring of wind racing outward in every direction, dust and leaves off the ground, and a shock ring
+      for (let i = 0; i < 28; i++) { const a = (i / 28) * Math.PI * 2, d = _v2.set(Math.sin(a), 0, Math.cos(a)); P.emit({ pos: at.clone().addScaledVector(d, 0.4), count: 3, spread: 0.25, vel: d.clone().multiplyScalar(16 * k).setY(rand(-0.5, 1.2)), life: [0.35, 0.6], size: [0.08, 1.1], color: 0xffffff, alpha: [0.6, 0], sprite: 'streak', drag: 2.2 }); }
+      P.emit({ pos: c.pos.clone().add(_v.set(0, 0.15, 0)), count: 50, radius: 0.8, radial: 11 * k, life: [0.6, 1.2], size: [0.8, 2.8], color: 0xd8d0c0, alpha: [0.4, 0], sprite: 'dust', drag: 2.4 });
+      P.emit({ pos: c.pos.clone().add(_v.set(0, 0.4, 0)), count: 26, radius: 1, radial: 9, vel: new THREE.Vector3(0, 2, 0), life: [0.8, 1.4], size: [0.1, 0.07], color: 0x5a7a30, alpha: [0.9, 0], sprite: 'leaf', rotV: 8, drag: 1.5 });
+      P.emit({ pos: at.clone(), count: 2, life: [0.4, 0.55], size: [0.8, 9 * k], color: 0xffffff, alpha: [0.55, 0], sprite: 'ring' });
+      // forward: a wide gust that goes further
+      for (let i = 0; i < 18; i++) P.emit({ pos: at.clone().addScaledVector(f, 0.6), count: 1, spread: 0.6, vel: f.clone().multiplyScalar(rand(18, 26) * k).add(_v2.set(rand(-3, 3), rand(-0.5, 1.5), rand(-3, 3))), life: [0.35, 0.6], size: [0.1, 1.4], color: 0xffffff, alpha: [0.6, 0], sprite: 'streak', drag: 1.6 });
+      g.vegetation.push(c.pos.x, c.pos.z, 10 * k, 1);
+      const dmg = (ABILITIES.air_blast?.dmg || 12) * 1.6 * (c.power || 1);
+      this.hitSphere(at, 6.5 * k, dmg, 'air', c, 11, { falloff: true });
+      this.hitSphere(at.clone().addScaledVector(f, 5), 3.5 * k, dmg * 0.5, 'air', c, 12);
+      g.enemyProjectilesNear?.(at, 7 * k, true);
+    });
+  }
   barrage(c, el, aim) {
     const self = this, n = 6;
     this.audio.play(el === 'fire' ? 'fireCast' : el === 'water' ? 'waterStream' : el === 'earth' ? 'earthRise' : 'airBlast', c.pos);
