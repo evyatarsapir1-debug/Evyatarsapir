@@ -226,17 +226,25 @@ export class AvatarState {
     const fing = ch.model.getObjectByName(`Bip01_${side}_Finger2`) || A.c, ft = fing.getWorldPosition(new THREE.Vector3());
     const other = ch.arm[side === 'R' ? 'L' : 'R'].a.getWorldPosition(new THREE.Vector3());
     const lat = sh.clone().sub(other).setY(0).normalize();   // straight out to the side of the body
-    const raw = [];
-    for (let i = 0; i <= 7; i++) raw.push([sh.clone().lerp(el, -0.06 + i * 1.06 / 7), (i === 0 ? 0.058 : 0.05) * wide, A.a]);
-    for (let i = 1; i <= 8; i++) raw.push([el.clone().lerp(hd, i / 8), (0.045 - i * 0.0022) * wide, A.b]);
-    for (let i = 1; i <= 3; i++) raw.push([hd.clone().lerp(ft, i / 3 * 0.75), 0.024 * wide, A.c]);
-    return raw.map(([q, r, bone], i) => {
-      const axis = raw[Math.min(i + 1, raw.length - 1)][0].clone().sub(raw[Math.max(i - 1, 0)][0]).normalize();
+    // one straight direction per bone (upper arm, forearm, hand), so the line runs straight along each
+    const segs = [[sh, el, A.a], [el, hd, A.b], [hd, ft, A.c]].map(([p0, p1, bone]) => {
+      const axis = p1.clone().sub(p0).normalize();
       const n = Math.abs(lat.dot(axis)) > 0.7 ? new THREE.Vector3(0, 1, 0) : lat.clone();   // arm held out sideways (T-pose): its top is the side that faces out when it hangs
       n.addScaledVector(axis, -n.dot(axis)); if (n.lengthSq() < 1e-4) n.set(0, 1, 0); n.normalize();
-      const d = this._skinDepth(ch, q, axis, n) ?? r, w = q.clone().addScaledVector(n, d + 0.0025);   // right on the skin
-      const inv = new THREE.Matrix4().copy(bone.matrixWorld).invert();
-      return { b: bone, p: w.applyMatrix4(inv), n: n.clone().transformDirection(inv) };
+      return { axis, n, bone };
+    });
+    const raw = [];
+    for (let i = 0; i <= 7; i++) raw.push([sh.clone().lerp(el, 0.02 + i * 0.98 / 7), 0.05 * wide, 0]);
+    for (let i = 1; i <= 8; i++) raw.push([el.clone().lerp(hd, i / 8), (0.045 - i * 0.0022) * wide, 1]);
+    for (let i = 1; i <= 3; i++) raw.push([hd.clone().lerp(ft, i / 3 * 0.75), 0.024 * wide, 2]);
+    // how deep the skin is at each point, then smoothed (median, then average) so bumps in the mesh make no zigzag
+    let d = raw.map(([q, r, si]) => { const v = this._skinDepth(ch, q, segs[si].axis, segs[si].n); return v != null ? clamp(v, r * 0.7, r * 1.5) : r; });
+    const med = d.map((_, i) => { const w = [d[Math.max(0, i - 1)], d[i], d[Math.min(d.length - 1, i + 1)]].sort((x, y) => x - y); return w[1]; });
+    d = med.map((_, i) => { let sum = 0, n = 0; for (let j = i - 2; j <= i + 2; j++) if (j >= 0 && j < med.length && raw[j][2] === raw[i][2]) { sum += med[j]; n++; } return sum / n; });
+    return raw.map(([q, , si], i) => {
+      const S = segs[si], w = q.clone().addScaledVector(S.n, d[i] + 0.003);   // right on the skin
+      const inv = new THREE.Matrix4().copy(S.bone.matrixWorld).invert();
+      return { b: S.bone, p: w.applyMatrix4(inv), n: S.n.clone().transformDirection(inv) };
     });
   }
   toJSON() { return { charge: this.charge, cool: this.cool }; }
