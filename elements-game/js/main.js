@@ -189,7 +189,7 @@ class Game {
     const H = this.state.hero = { ...HERO, name: this.state.hero?.name || HERO.name };   // the one fixed hero
     if (this.preview) { this.preview.removeFrom(this.scene); this.preview = null; }
     const ch = await this.humans.make(H.head, H.body, { height: H.height, footIK: true });
-    ch.addTo(this.scene); ch.youthful(1.07); ch.makeBald(); ch.recolorOutfit({ shirt: 0xf5921f, sleeveless: true }); ch.broaden(1.25); ch.addHalfCape(this.scene, 0xa8231a);   // orange sleeveless top, short red cape
+    ch.addTo(this.scene); ch.youthful(1.07); ch.makeBald(); ch.recolorOutfit({ shirt: 0xf5921f, sleeveless: true }); ch.broaden(1.25); ch.addHalfCape(this.scene, 0xa8231a); for (const e of [ch.bones.eyeL, ch.bones.eyeR]) e?.scale.setScalar(1.45);   // bigger, clearer eyes   // orange sleeveless top, short red cape
     this.player = new Player(this, ch);
     this.avatar ||= new AvatarState(this);
     this.guard ||= new Guard(this);

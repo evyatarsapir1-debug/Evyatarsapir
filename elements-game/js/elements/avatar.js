@@ -32,7 +32,7 @@ class Ribbon {
     const n = Math.max(2, Math.min(pts.length, Math.ceil(pts.length * reveal))), P = this.pos, N = this.nrm;
     for (let i = 0; i < this.max; i++) {
       const j = Math.min(i, n - 1), p = pts[j], q = pts[Math.min(j + 1, n - 1)], o = pts[Math.max(j - 1, 0)];
-      const t = _a.copy(q).sub(o).normalize(), view = _b.copy(cam).sub(p).normalize(), side = _c.crossVectors(t, view).normalize();
+      const t = _a.copy(q).sub(o).normalize(), view = N && nrms ? nrms[j] : _b.copy(cam).sub(p).normalize(), side = _c.crossVectors(t, view).normalize();   // with normals: lying flat on the skin
       const w = this.w * (j === n - 1 ? 0.3 : 1) * (i < n ? 1 : 0);
       P.set([p.x + side.x * w, p.y + side.y * w, p.z + side.z * w, p.x - side.x * w, p.y - side.y * w, p.z - side.z * w], i * 6);
       if (N && nrms) { const q2 = nrms[j]; N.set([q2.x, q2.y, q2.z, q2.x, q2.y, q2.z], i * 6); }
@@ -43,8 +43,8 @@ class Ribbon {
 }
 class Arrow {   // a small glowing arrowhead (triangle facing the camera)
   constructor(scene, mat) { const g = new THREE.BufferGeometry(); this.pos = new Float32Array(9); g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); this.nrm = new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0]); g.setAttribute('normal', new THREE.BufferAttribute(this.nrm, 3)); /* lit materials need a normal (without one the colour is NaN) */ g.setIndex([0, 1, 2]); this.mesh = new THREE.Mesh(g, mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 9; scene.add(this.mesh); this.g = g; }
-  set(base, dir, size, cam) {
-    const view = _d.copy(cam).sub(base).normalize(), side = _e.crossVectors(dir, view).normalize().multiplyScalar(size * 0.6);
+  set(base, dir, size, cam, nrm = null) {
+    const view = nrm ? _d.copy(nrm) : _d.copy(cam).sub(base).normalize(), side = _e.crossVectors(dir, view).normalize().multiplyScalar(size * 0.6);
     this.pos.set([base.x + dir.x * size, base.y + dir.y * size, base.z + dir.z * size, base.x + side.x, base.y + side.y, base.z + side.z, base.x - side.x, base.y - side.y, base.z - side.z]);
     for (let i = 0; i < 3; i++) this.nrm.set([view.x, view.y, view.z], i * 3);
     this.g.attributes.position.needsUpdate = true; this.g.attributes.normal.needsUpdate = true;
@@ -197,13 +197,15 @@ export class AvatarState {
       for (let i = 0; i <= 7; i++) { raw.push(sh.clone().lerp(el, -0.06 + i * 1.06 / 7)); radius.push((i === 0 ? 0.058 : 0.05) * wide); }   // from the top of the shoulder
       for (let i = 1; i <= 8; i++) { raw.push(el.clone().lerp(hd, i / 8)); radius.push((0.045 - i * 0.0022) * wide); }
       for (let i = 1; i <= 3; i++) { raw.push(hd.clone().lerp(ft, i / 3 * 0.75)); radius.push(0.024 * wide); }
-      // ride on the outside of the limb, turned toward the camera; the normal is the skin's (out from the bone)
-      const nr = raw.map((q, i) => { const axis = _a.copy(raw[Math.min(i + 1, raw.length - 1)]).sub(raw[Math.max(i - 1, 0)]).normalize(); const o = _b.copy(cam).sub(q); o.addScaledVector(axis, -o.dot(axis)).normalize(); return o.clone(); });
-      const pts = raw.map((q, i) => q.clone().addScaledVector(nr[i], radius[i]));
+      // painted on the outer side of the arm (toward the back), fixed to the body: it does not turn with the camera
+      const yaw = ch.root.rotation.y, fwd = _d.set(Math.sin(yaw), 0, Math.cos(yaw)), lat = _e.copy(sh).sub(ch.arm[side === 'R' ? 'L' : 'R'].a.getWorldPosition(_v)).setY(0).normalize();
+      const outW = lat.clone().multiplyScalar(0.8).addScaledVector(fwd, -0.6).normalize();
+      const nr = raw.map((q, i) => { const axis = _a.copy(raw[Math.min(i + 1, raw.length - 1)]).sub(raw[Math.max(i - 1, 0)]).normalize(); const o = outW.clone(); o.addScaledVector(axis, -o.dot(axis)); if (o.lengthSq() < 1e-4) o.set(0, 1, 0); return o.normalize(); });
+      const pts = raw.map((q, i) => q.clone().addScaledVector(nr[i], radius[i] * 1.08));
       this.lines['arm' + side].set(pts, cam, 1, nr);
       if (k > 0.02) this.glows['arm' + side].set(pts, cam, Math.max(0.05, this.reveal));
       const tip = pts[pts.length - 1], dir = ft.clone().sub(hd).normalize();
-      this.arrows[side].set(tip, dir, 0.05, cam);
+      this.arrows[side].set(tip, dir, 0.05, cam, nr[nr.length - 1]);
     }
   }
   toJSON() { return { charge: this.charge, cool: this.cool }; }
