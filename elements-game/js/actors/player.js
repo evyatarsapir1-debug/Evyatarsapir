@@ -88,7 +88,7 @@ export class Player {
       // POWER: a four-press combo for every element - two light shots, a rapid volley, then a heavy blow
       if (input.mouse.leftPressed || T.cast0) this.powerCombo();
       if (input.hit('Tab') || T.element) { if (P.cycle(1)) { g.hud?.elementChanged(); this.stanceT = 1.5; g.audio.play('ui'); this.combo = 0; } }
-      if (input.hit('KeyR') || T.cast4) { const id = g.avatar?.active ? 'avatar_burst' : SPECIAL_OF[P.active]; this.castId(id, true); }   // the special always answers: no cost, no lock
+      if (input.hit('KeyR') || T.cast4) { const id = SPECIAL_OF[P.active]; this.castId(id, true); }   // also in the Avatar State: the element's own special (air = flight)   // the special always answers: no cost, no lock
       if (input.hit('KeyT') || T.avatar) g.avatar?.press();
       // number keys pick a spell from the spell bar (1-9, 0 = tenth)
       // keys 1-4 pick the element (air, fire, earth, water), like the bar at the bottom
@@ -196,7 +196,8 @@ export class Player {
     ch.turnLean = damp(ch.turnLean || 0, this.flying ? clamp(-turn * sp * 0.03, -0.6, 0.6) : clamp(-turn * sp * 0.012, -0.18, 0.18), this.flying ? 4 : 6, dt);   // banking into turns in flight
     ch.leanK = damp(ch.leanK, sp > RUN + 0.5 && this.grounded ? 0.12 : 0, 5, dt);
     ch.speed = this.state === 'swim' ? sp : this.grounded ? sp : sp;
-    ch.grounded = this.grounded || this.state === 'swim'; ch.vy = this.vy;
+    const hover = !!g.guard?.orb && !this.flying;   // floating calmly inside the element sphere: standing pose, arms down, no foot planting
+    ch.grounded = this.grounded || this.state === 'swim' || hover; ch.footIK = !hover; ch.vy = hover ? 0 : this.vy;
     ch.swimK = damp(ch.swimK, this.state === 'swim' ? 1 : 0, 6, dt); if (ch.swimK < 0.01) ch.swimK = 0;
     ch.glideK = damp(ch.glideK, this.state === 'glide' ? 1 : 0, 6, dt); if (ch.glideK < 0.01) ch.glideK = 0;
     ch.flyK = damp(ch.flyK || 0, this.flying ? 1 : 0, 4, dt); if (ch.flyK < 0.01) ch.flyK = 0;

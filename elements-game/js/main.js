@@ -465,6 +465,8 @@ class Game {
     const now = performance.now(), real = (now - this.last) / 1000; let dt = Math.min(0.05, real); this.last = now;
     if (!this.__fixedDt) this._adapt(Math.min(0.25, real));
     if (this.__fixedDt) dt = this.__fixedDt;
+    // a slow frame never slows the game down (no "slow motion"): the world catches up in extra steps without drawing
+    else { let rem = Math.min(0.15, real); while (rem > 0.05) { this.__noRender = true; this.tick(0.04); rem -= 0.04; } this.__noRender = false; dt = rem; }
     this.tick(dt);
   }
   tick(dt) {

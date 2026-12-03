@@ -97,7 +97,7 @@ export class HUD {
       for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) sb.addEventListener(ev, () => { T.shield = false; }); }
     // the buttons are rewritten only when something they show has changed (no per-frame DOM work)
     const now = performance.now(), live = pl.lastPower && now - pl.lastPower < 1300, combo = live ? pl.combo : 0;
-    const pid = BASIC_OF[P.active], sid = av?.active ? 'avatar_burst' : SPECIAL_OF[P.active];
+    const pid = BASIC_OF[P.active], sid = SPECIAL_OF[P.active];
     const key = [P.active, sid, pl.flying ? 1 : 0, combo, av ? Math.round(av.charge) : 0, av?.active ? 1 : 0, av ? Math.ceil(av.cool) : 0].join('|');
     if (key !== this._btnKey) {
       this._btnKey = key;

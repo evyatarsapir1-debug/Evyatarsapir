@@ -138,7 +138,7 @@ export class Guard {
     if (!els.length) els.push('air');
     this.orb = { t: 0, els, tick: 0 };
     if (!p.flying) { p.pos.y += 0.35; p.vy = 0; p.grounded = false; p.state = 'air'; }
-    p.char.pose = { kind: 'raise', k: 0, dur: 0.9 };   // a moment of arms up to raise it, then they come down and the sphere stays
+    p.char.pose = { kind: 'sweep', k: 0, dur: 0.8 };   // a moment of arms up to raise it, then they come down and the sphere stays
     this._camWas = g.cam.distWant; g.cam.distWant = Math.max(g.cam.distWant, 5.6);   // step the camera back so the whole sphere is seen
     g.audio.play('avatarOn', p.pos); g.audio.play('airBlast', p.pos); g.cam.shake = Math.max(g.cam.shake, 0.3); g.vegetation.push(p.pos.x, p.pos.z, 7, 1);
     g.particles.emit({ pos: p.pos.clone().add(_v.set(0, 0.2, 0)), count: 50, radius: 0.6, radial: 8, life: [0.5, 1.1], size: [0.8, 2.6], color: 0xd8e4f0, alpha: [0.45, 0], sprite: 'dust', drag: 2.5 });

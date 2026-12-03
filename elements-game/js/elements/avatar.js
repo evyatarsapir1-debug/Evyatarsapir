@@ -60,7 +60,7 @@ export class AvatarState {
     this.glowMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.15, 0.55, 1.4), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
     this.lines = {}; this.glows = {};
     // the arm tattoos: lit like the skin (a normal per point), the ink colour turning into blazing blue in the state
-    this.inkMat = new THREE.MeshLambertMaterial({ color: INK.clone(), emissive: new THREE.Color(0, 0, 0), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 });
+    this.inkMat = new THREE.MeshLambertMaterial({ color: INK.clone(), emissive: new THREE.Color(0, 0, 0), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
     for (const k of ['armR', 'armL', 'head']) { this.lines[k] = new Ribbon(s, 24, k === 'head' ? 0.0065 : 0.012, k === 'head' ? this.mat : this.inkMat, k !== 'head'); this.glows[k] = new Ribbon(s, 24, k === 'head' ? 0.024 : 0.016, this.glowMat, k !== 'head'); }
     this.arrows = { R: new Arrow(s, this.inkMat), L: new Arrow(s, this.inkMat), head: new Arrow(s, this.mat) };
     this.cool = 0;
@@ -242,7 +242,7 @@ export class AvatarState {
     const med = d.map((_, i) => { const w = [d[Math.max(0, i - 1)], d[i], d[Math.min(d.length - 1, i + 1)]].sort((x, y) => x - y); return w[1]; });
     d = med.map((_, i) => { let sum = 0, n = 0; for (let j = i - 2; j <= i + 2; j++) if (j >= 0 && j < med.length && raw[j][2] === raw[i][2]) { sum += med[j]; n++; } return sum / n; });
     return raw.map(([q, , si], i) => {
-      const S = segs[si], w = q.clone().addScaledVector(S.n, d[i] + 0.003);   // right on the skin
+      const S = segs[si], w = q.clone().addScaledVector(S.n, d[i] * 0.97 + 0.0008);   // right on the skin
       const inv = new THREE.Matrix4().copy(S.bone.matrixWorld).invert();
       return { b: S.bone, p: w.applyMatrix4(inv), n: S.n.clone().transformDirection(inv) };
     });

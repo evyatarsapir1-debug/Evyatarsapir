@@ -41,7 +41,8 @@ export function createRenderer(canvas, quality) {
   const coarse = matchMedia('(pointer: coarse)').matches, pr = coarse ? { low: 1.1, medium: 1.35, high: 1.75 }[quality] || 1.35 : Q.pixelRatio;
   renderer.setPixelRatio(Math.min(devicePixelRatio, pr));
   renderer.setSize(innerWidth, innerHeight);
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = coarse ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;   // phones: the soft filter costs too much
+  if (coarse) renderer.shadowMap.autoUpdate = false;   // phones redraw the shadows every other frame (see Post.draw)
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.55;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   return renderer;
@@ -54,10 +55,12 @@ export class Post {
     const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: quality === 'high' ? 4 : 0 });
     this.composer = new EffectComposer(renderer, rt);
     this.render = new RenderPass(scene, camera); this.composer.addPass(this.render);
-    if (this.Q.bloom) { this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.35, 0.55, 0.92); this.composer.addPass(this.bloom); }
+    this.coarse = matchMedia('(pointer: coarse)').matches; this.frameN = 0;
+    if (this.Q.bloom) { const d = this.coarse ? 4 : 2; this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / d, size.y / d), 0.35, 0.55, 0.92); this.composer.addPass(this.bloom); }
     this.composer.addPass(new OutputPass());
     this.grade = new ShaderPass(GradeShader); this.composer.addPass(this.grade); this.grade.uniforms.uTexel.value.set(1 / size.x, 1 / size.y);
-    if (this.Q.aa === 'fxaa' && quality !== 'high') { this.fxaa = new ShaderPass(FXAAShader); this._fx(size); this.composer.addPass(this.fxaa); }
+    if (this.Q.aa === 'fxaa' && quality !== 'high' && !this.coarse) {   // phones: dense screens need no FXAA pass
+      this.fxaa = new ShaderPass(FXAAShader); this._fx(size); this.composer.addPass(this.fxaa); }
     addEventListener('resize', () => this.resize());
   }
   _fx(size) { if (this.fxaa) this.fxaa.material.uniforms.resolution.value.set(1 / size.x, 1 / size.y); this.grade?.uniforms.uTexel.value.set(1 / size.x, 1 / size.y); }
@@ -66,5 +69,5 @@ export class Post {
     this._fx(r.getDrawingBufferSize(new THREE.Vector2()));
   }
   setCamera(cam) { this.render.camera = cam; }
-  draw() { this.composer.render(); }
+  draw() { if (this.coarse && (this.frameN++ & 1) === 0) this.renderer.shadowMap.needsUpdate = true; this.composer.render(); }
 }
