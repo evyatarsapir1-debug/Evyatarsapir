@@ -7,7 +7,7 @@ import { clamp, damp, dampAngle, lerp, angleDiff, rand } from '../core/util.js';
 import { ABILITIES, ELEMENTS, SPECIAL_OF, BASIC_OF, LADDER } from '../elements/defs.js';
 
 const FINISHERS = new Set(['cone', 'aoe', 'storm', 'bolt']);   // big area spells; before any is learned the finisher is a heavy version of the basic shot
-const WALK = 1.7, STROLL = 2.5, RUN = 4.3, SPRINT = 7.6, SWIM = 2.4, GRAV = 21, JUMP = 7.4;
+const WALK = 0.85, STROLL = 1.15, RUN = 3.2, SPRINT = 5.4, SWIM = 2.4, GRAV = 21, JUMP = 7.4;
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _f = new THREE.Vector3(), _q0 = new THREE.Quaternion(), _up0 = new THREE.Vector3(0, 1, 0);
 
 export class Player {
@@ -141,17 +141,9 @@ export class Player {
         g.particles.emit({ pos: this.pos.clone(), count: 24, radius: 0.5, spread: 0.1, radial: 3, vel: new THREE.Vector3(0, -1, 0), life: [0.3, 0.6], size: [0.1, 0.7], color: 0xffffff, alpha: [0.6, 0], sprite: 'streak', drag: 3 });
         g.particles.emit({ pos: this.pos.clone(), count: 10, radius: 0.3, radial: 2, life: [0.5, 1], size: [0.5, 1.6], color: 0xe8ecf0, alpha: [0.35, 0], sprite: 'swirl', drag: 2 });
       }
-      // gliding: hold jump while falling (air element)
-      if (!this.grounded && jumpHeld && this.vy < 0 && P.has('glide') && this.jumpBuffer <= 0 && !this.glider?.isOpen) { if (this.state !== 'glide') g.audio.play('glide', this.pos); this.state = 'glide'; }
-      if (this.state === 'glide' && (!jumpHeld || this.grounded)) this.state = this.grounded ? 'ground' : 'air';
-      if (this.state === 'glide') { this.vy = Math.max(this.vy - GRAV * 0.25 * dt, -2.0); if (Math.random() < 0.6) g.particles.emit({ pos: this.pos.clone().add(_v2.set(0, 1.2, 0)), vel: this.vel.clone().multiplyScalar(-0.3), count: 2, spread: 0.8, life: [0.3, 0.6], size: [0.06, 0.6], color: 0xffffff, alpha: [0.5, 0], sprite: 'streak', drag: 2, exact: true }); }
-      // holding jump launches you into real flight: you shoot up, then fly where the crosshair points
-      else if (jumpHeld && this.jumpFrom != null && !this.glider?.isOpen && (this.jumpHold += dt) > 0.28) {
-        this.takeOff(); this.flyV.y = 15; this.liftT = 0.45; this.superJump = true;
-        g.audio.play('airJump', this.pos); g.audio.play('glide', this.pos); g.magic._flight && g.magic.P.emit({ pos: this.pos.clone(), count: 40, radius: 0.6, spread: 0.1, radial: 6, vel: new THREE.Vector3(0, -1, 0), life: [0.4, 0.8], size: [0.1, 0.9], color: 0xffffff, alpha: [0.6, 0], sprite: 'streak', drag: 3 });
-        g.vegetation.push(this.pos.x, this.pos.z, 5, 1);
-      }
-      else { if (this.boosting && !jumpHeld) this.boosting = false; this.vy -= GRAV * dt * (this.vy < 0 ? 1.25 : jumpHeld ? 1 : 1.4); }   // snappier fall, variable jump height
+      // (holding jump no longer floats or launches flight: jumps are just jumps - flight is the Special button)
+      if (this.state === 'glide') this.state = this.grounded ? 'ground' : 'air';
+      { if (this.boosting && !jumpHeld) this.boosting = false; this.vy -= GRAV * dt * (this.vy < 0 ? 1.25 : jumpHeld ? 1 : 1.4); }   // snappier fall, variable jump height
     }
     this.liftOff = Math.max(0, (this.liftOff || 0) - dt);
     if (this.glider?.isOpen && !this.gliding && !this.grounded && !this.flying && !this.mount && this.state !== 'swim' && this.vy < (this.liftOff > 0 ? -99 : 4)) this._startGlide();
@@ -267,7 +259,7 @@ export class Player {
   // ---------- flight (air, special mode) ----------
   takeOff() {
     this.flying = true; this.grounded = false; this.state = 'fly'; this.ride = null; this.dash = null;
-    this.flyV = new THREE.Vector3(this.vel.x, Math.max(6, this.vy), this.vel.z); this.flyDist = 0;
+    this.flyV = new THREE.Vector3(this.vel.x, Math.max(6, this.vy), this.vel.z); this.flyDist = 0; this.descending = false;
   }
   land(soft) {
     if (!this.flying) return; this.flying = false; this.flyV?.set(0, 0, 0); this.superJump = true; this.jumpFrom = null; this.jumpBuffer = 0;   // no fall damage after flying
@@ -284,19 +276,24 @@ export class Player {
     if (want.lengthSq() > 1) want.normalize(); want.multiplyScalar(speed);
     const up = !locked && (input.down('Space') || input.touch.jump);
     // a short tap on jump while flying lets go (you drop and land softly); holding it climbs
-    if (up) this.upHold = (this.upHold || 0) + dt; else { if (this.upHold > 0 && this.upHold < 0.2 && !(this.liftT > 0)) { this.upHold = 0; this.land(false); return; } this.upHold = 0; }
-    if (up) { want.x *= 0.35; want.z *= 0.35; want.y = this.upHold > 0.25 ? 15 : 9; }   // holding jump: straight up, fast
+    // a short tap on jump lets you float gently down to land; holding it rises slowly, as high as you like
+    if (up) { this.upHold = (this.upHold || 0) + dt; this.descending = false; } else { if (this.upHold > 0 && this.upHold < 0.2 && !(this.liftT > 0)) this.descending = true; this.upHold = 0; }
+    if (up) { want.x *= 0.4; want.z *= 0.4; want.y = lerp(1.2, 3, clamp(this.upHold / 1.5, 0, 1)); }
+    else if (this.descending) want.y = Math.min(want.y, -3.2);
     if (!locked && (input.down('ControlLeft') || input.down('KeyZ'))) want.y -= 9;
     this.liftT = (this.liftT || 0) - dt;
     if (this.liftT <= 0) this.flyV.lerp(want, 1 - Math.exp(-(boost ? 1.6 : 2.2) * dt));
     const idle = want.lengthSq() < 0.1;
     this.vel.x = this.flyV.x; this.vel.z = this.flyV.z; this.vy = this.flyV.y + (idle ? Math.sin(performance.now() * 0.0025) * 0.25 : 0);
     // ceiling: the air thins out high above the valley
-    const top = g.terrain.heightAt(this.pos.x, this.pos.z) + (g.avatar?.active ? 150 : 70);   // holding jump climbs high (the Avatar State higher still)
+    const top = g.terrain.heightAt(this.pos.x, this.pos.z) + 3000;   // no real ceiling: hold jump and keep rising
     if (this.pos.y > top) { if (this.vy > 0) { this.vy = 0; this.flyV.y = Math.min(0, this.flyV.y); } this.pos.y = damp(this.pos.y, top, 4, dt); }
     // touching the ground while coming down = landing
     const gy = g.collision.groundAt(this.pos.x, this.pos.z, this.pos.y + 0.5);
-    if (this.liftT <= 0 && this.vy <= 0.5 && this.pos.y - gy < 0.25) { this.land(true); return; }
+    // coming down near the ground: slow to a soft touch-down on a cushion of air
+    const agl = this.pos.y - gy;
+    if (this.vy < 0 && agl < 5) { const lim = -lerp(0.9, 4, clamp(agl / 5, 0, 1)); if (this.flyV.y < lim) this.flyV.y = damp(this.flyV.y, lim, 6, dt); this.vy = Math.max(this.vy, lim); if (agl < 2.5 && Math.random() < 0.5) g.particles.emit({ pos: _v.set(this.pos.x, gy + 0.1, this.pos.z), count: 3, spread: 0.6, radial: 3, vel: new THREE.Vector3(0, 0.4, 0), life: [0.5, 0.9], size: [0.3, 1.4], color: 0xd8d0c0, alpha: [0.3, 0], sprite: 'dust', drag: 2 }); if (agl < 2.5) g.vegetation.push(this.pos.x, this.pos.z, 3, 0.6); }
+    if (this.liftT <= 0 && this.vy <= 0.5 && agl < 0.25) { this.descending = false; this.land(true); return; }
     this.flyDist += Math.hypot(this.vel.x, this.vel.z, this.vy) * dt;
     if (this.flyDist > 25) { g.progress.trial('air.special', Math.floor(this.flyDist)); this.flyDist -= Math.floor(this.flyDist); }
     if (!locked && this.vel.lengthSq() > 1) this.yaw = dampAngle(this.yaw, Math.atan2(this.vel.x, this.vel.z), 6, dt);

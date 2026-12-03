@@ -258,6 +258,7 @@ export class Bison {
   command(c) {
     const g = this.game, H = g.hud;
     if (!this.present) { if (c !== 'leave') this.summon(); return; }
+    if (c === 'dismount') { this.dismount(); return; }
     if (this.rider && c !== 'follow') { H?.toast('רד/י מהביזון קודם'); return; }
     if (c === 'come') { this.mode = 'come'; this.spot = null; H?.toast('🦬 הביזון בא אליך'); g.audio.play('bisonWhistle', g.player.pos); }
     else if (c === 'wait') { this.mode = 'wait'; this.spot = this.air ? this.findSpot(this.pos, 0) : null; H?.toast('🦬 הביזון מחכה כאן'); g.audio.play('bisonSnort', this.pos); }
@@ -304,7 +305,7 @@ export class Bison {
     this.rider = pl; pl.mount = this; pl.boardT = 0; pl.boardFrom = pl.pos.clone(); this.mode = 'ride'; this.gSpeed = 0;
     g.collision.removeDynamic(this.solid); g.audio.play('bisonSnort', this.pos);
     const r = g.companion; if (r?.inParty && !r.seat && !r.downed && r.pos.distanceTo(this.pos) < 25) r.board?.(this, 1);
-    g.hud?.toast('🦬 רווח — המראה · Shift — מהר יותר · E — ירידה');
+    g.hud?.toast('🦬 קפיצה — המראה למעלה · ריצה — מהר יותר · ירידה בתפריט הביזון 🦬');
   }
   dismount(force = false) {
     const g = this.game, pl = this.rider; if (!pl) return;
@@ -321,7 +322,7 @@ export class Bison {
   drive(dt, c) {
     const T = this.game.terrain; this._ctl = c;
     if (!this.air) {
-      if (c.jumpPressed) { this.takeOff(9); return; }
+      if (c.jumpPressed || c.jumpHeld) { this.takeOff(9); return; }   // jump = up into the sky
       const spd = c.mag > 0.1 ? (c.sprint ? 13 : 6.5) * c.mag : 0;
       if (c.mag > 0.1) { const want = Math.atan2(c.wish.x, c.wish.z), d = angleDiff(this.yaw, want); this.yaw += clamp(d, -1, 1) * Math.min(1, dt * (c.sprint ? 2 : 2.6)); }
       this.gSpeed = damp(this.gSpeed, spd, 2.2, dt);
@@ -333,7 +334,7 @@ export class Bison {
       this.vel.set(Math.sin(this.yaw) * this.gSpeed, 0, Math.cos(this.yaw) * this.gSpeed);
       const vyT = (c.jumpHeld ? 8 : 0) + (c.down ? -9 : 0) + (c.mag > 0.1 ? clamp(-Math.sin(c.camPitch - 0.22) * this.gSpeed * 0.6, -14, 10) : 0);
       this.vy = damp(this.vy, vyT, 2.2, dt);
-      const top = T.heightAt(this.pos.x, this.pos.z) + 130; if (this.pos.y > top && this.vy > 0) this.vy = 0;
+      const top = T.heightAt(this.pos.x, this.pos.z) + 3000; if (this.pos.y > top && this.vy > 0) this.vy = 0;
     }
   }
   // ---------- autonomous movement ----------

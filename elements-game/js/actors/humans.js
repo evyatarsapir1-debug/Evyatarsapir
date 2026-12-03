@@ -271,6 +271,7 @@ export class Character {
     this.actions = {}; this.nat = {};
     for (const [k, pair] of Object.entries(CLIPS)) { const c = H.clips[pair[g]] || H.clips[pair[0]]; if (!c) continue; const a = this.mixer.clipAction(c); a.play(); a.setEffectiveWeight(0); this.actions[k] = a; this.nat[k] = H.speeds[c.name] || 0; }
     this.nat.walk ||= 1.4; this.nat.run ||= 3.6; this.nat.sprint ||= 6;
+    { const hk = (this.height || 1.8) / 1.8; for (const k of ['walk', 'run', 'sprint']) this.nat[k] *= hk; }   // a smaller body takes shorter, quicker steps
     this.w = { idle: 1 }; this.phase = 0; this.override = null; this.overrideW = 0;
     const bone = (n) => model.getObjectByName(n);
     this.bones = {
@@ -571,7 +572,8 @@ export class Character {
     let w = { idle: 0, walk: 0, run: 0, sprint: 0 };
     if (s < 0.15) w.idle = 1;
     else if (s < nw) { const t = clamp((s - 0.15) / (nw * 0.6), 0, 1); w.idle = 1 - t; w.walk = t; }
-    else if (s < nr) { const t = clamp((s - nw) / (nr - nw), 0, 1); w.walk = 1 - t; w.run = t; }
+    else if (s < nw * 1.5) w.walk = 1;   // a brisk walk is still a walk (quicker steps), not half a run
+    else if (s < nr) { const t = clamp((s - nw * 1.5) / (nr - nw * 1.5), 0, 1); w.walk = 1 - t; w.run = t; }
     else { const t = clamp((s - nr) / (ns - nr), 0, 1); w.run = 1 - t; w.sprint = t; }
     if (!this.grounded && !this.swimK) { w = { idle: 0, walk: 0, run: 1, sprint: 0 }; }
     // phase sync: one shared step cycle, stride blended between the gaits

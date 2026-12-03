@@ -413,7 +413,7 @@ class Game {
   _interactables() {
     const p = this.player.pos; let best = null, bd = 2.8;
     const B = this.bison;
-    if (this.player.mount) return { label: B.air ? 'קפוץ/י מהביזון' : 'רד/י מהביזון', act: () => B.dismount() };
+    if (this.player.mount) return null;   // getting off is in the bison's menu (top left)
     const fw = this.cam.dir(new THREE.Vector3()).setY(0).normalize();
     for (const n of this.npcs) { if (n.hidden || n.downed || n.seat) continue; const d = n.pos.distanceTo(p); if (d >= bd) continue;
       // the companion walks beside you: only offer to talk when you look at her

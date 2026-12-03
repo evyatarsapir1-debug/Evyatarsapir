@@ -253,7 +253,7 @@ body.touch .sp { width: 44px; height: 44px; }
 .act .ai { font-size: 30px; line-height: 1; } .act.sp2 .ai { font-size: 22px; }
 .act .al { font-size: 12px; font-weight: 700; margin-top: 2px; } .act .ak { font-size: 9px; color: var(--gold); }
 .act .cd { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.6); transform-origin: bottom; transform: scaleY(0); }
-.act.gl { width: 56px; height: 56px; margin-bottom: 118px; --c: #e8b45a; } .act.gl .ai { font-size: 20px; } .act.gl.on { box-shadow: 0 0 22px 0 #ffd27a; border-color: #ffd27a; }
+.act.gl { width: 60px; height: 60px; margin-bottom: 0; --c: #e8b45a; } .act.gl .ai { font-size: 20px; } .act.gl.on { box-shadow: 0 0 22px 0 #ffd27a; border-color: #ffd27a; }
 .act.locked { filter: grayscale(1) brightness(0.6); }
 body.touch .act .ak { display: none; }
 .sp.lock { filter: grayscale(1) brightness(0.55); cursor: default; } .sp.lock .lk { position: absolute; bottom: 1px; left: 0; right: 0; font-size: 9px; text-align: center; color: #ddd; }
@@ -375,3 +375,10 @@ body.touch #bisonCmds { left: calc(max(12px, env(safe-area-inset-left, 0px)) + 3
 #bisonCmds button b { color: var(--gold); margin-inline-end: 8px; font-size: 11px; }
 #bisonCmds button.on { border-color: var(--gold); background: rgba(232,180,90,.18); }
 body.touch #bisonCmds button b { display: none; }
+
+#bisonCmds button.dm { border-color: #e07a5a; color: #ffd0c0; }
+body.touch .act.gl { width: 58px; height: 58px; margin-bottom: 6px; }
+body.touch #bisonCmds.show { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; padding: 8px; min-width: 230px; }
+body.touch #bisonCmds .bh { grid-column: 1 / -1; }
+body.touch #bisonCmds button { padding: 7px 8px; font-size: 13px; }
+body.touch #bisonCmds button.dm { grid-column: 1 / -1; }

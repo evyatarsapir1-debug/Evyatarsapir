@@ -21,7 +21,7 @@ export class HUD {
     // the bison: call it, then give it orders
     const bb = $('#btnBison'); bb.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); game.audio.start(); this.bisonButton(); });
     document.querySelectorAll('#bisonCmds [data-c]').forEach((b) => b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); game.bison?.command(b.dataset.c); this.bisonPanel(false); }));
-    addEventListener('keydown', (e) => { if (!this.bisonOpen) return; const k = { Digit1: 'come', Digit2: 'wait', Digit3: 'follow', Digit4: 'leave' }[e.code]; if (k) { game.bison?.command(k); this.bisonPanel(false); } else if (e.code === 'KeyB' || e.code === 'Escape') this.bisonPanel(false); });
+    addEventListener('keydown', (e) => { if (!this.bisonOpen) return; const k = { Digit1: 'come', Digit2: 'wait', Digit3: 'follow', Digit4: 'leave', Digit5: 'dismount', KeyE: 'dismount' }[e.code]; if (k) { game.bison?.command(k); this.bisonPanel(false); } else if (e.code === 'KeyB' || e.code === 'Escape') this.bisonPanel(false); });
     document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => this.tab(b.dataset.t));
   }
   show(on) { this.root.classList.toggle('show', on); }
@@ -32,7 +32,7 @@ export class HUD {
   }
   bisonPanel(on) {
     const g = this.game, P = $('#bisonCmds'); if (on === !!this.bisonOpen) return; this.bisonOpen = on; P.classList.toggle('show', on);
-    if (on) { const m = g.bison.mode; P.querySelectorAll('[data-c]').forEach((b) => b.classList.toggle('on', b.dataset.c === m || (b.dataset.c === 'follow' && m === 'ride'))); P.querySelector('.bs').textContent = g.bison.modeLabel(); if (!g.input.isTouch) { g.uiBlocking = true; document.exitPointerLock?.(); } }
+    if (on) { const m = g.bison.mode; P.querySelectorAll('[data-c]').forEach((b) => b.classList.toggle('on', b.dataset.c === m || (b.dataset.c === 'follow' && m === 'ride'))); P.querySelector('.bs').textContent = g.bison.modeLabel(); P.querySelector('[data-c=dismount]').style.display = g.player.mount ? '' : 'none'; P.querySelector('[data-c=dismount]').textContent = g.bison.air ? 'קפוץ/י מהביזון' : 'רד/י מהביזון'; if (!g.input.isTouch) { g.uiBlocking = true; document.exitPointerLock?.(); } }
     else if (!g.input.isTouch && g.uiBlocking && !$('#menu').classList.contains('show')) { g.uiBlocking = false; g.input.requestLock?.(); }
   }
   // ---------- map picture (shaded relief of the real terrain) ----------

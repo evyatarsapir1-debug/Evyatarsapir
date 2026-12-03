@@ -82,7 +82,7 @@ export class Magic {
     caster.cds ||= {};
     // second press of a held ability releases it (no cost)
     if (id === 'bloodbend' && caster.grip) { this.releaseGrip(caster); return true; }
-    if (id === 'flight' && caster.flying) { caster.land?.(true); if (caster.flying) caster.land?.(false); this.audio.play('glide', caster.pos); return true; }
+    if (id === 'flight' && caster.flying) { caster.land?.(true); if (caster.flying) caster.descending = true; this.audio.play('glide', caster.pos); return true; }   // high up: float gently down to land
     if ((caster.cds[id] || 0) > 0) return false;
     if (A.kind === 'passive') return false;
     if (caster.energy !== undefined && caster.energy < A.cost) { if (caster.isPlayer) { this.game.hud?.flash('energy'); this.audio.play('nope'); } return false; }
