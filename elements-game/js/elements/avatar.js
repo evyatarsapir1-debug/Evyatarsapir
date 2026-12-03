@@ -14,8 +14,8 @@ import { clamp, damp, rand } from '../core/util.js';
 
 const BLUE = new THREE.Color(0.55, 1.9, 4.2);   // HDR: blooms
 const DUR = 28, COOL = 20;                       // seconds of state on a full charge / until it can be entered again after it ends
-const INK = new THREE.Color(0x3f6ab0);           // the tattoo ink: the same blue as the arrow on the head
-const INK_GLOW = new THREE.Color(0.02, 0.05, 0.12);   // a touch of its own light, so in shade it stays blue (not black)
+const INK = new THREE.Color(0x6a88b4);           // the tattoo ink: the same blue as the arrow on the head
+const INK_GLOW = new THREE.Color(0.035, 0.05, 0.08);   // a touch of its own light, so in shade it stays blue (not black)
 const _col = new THREE.Color();
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3();
 
@@ -32,7 +32,7 @@ class Ribbon {
     const n = Math.max(2, Math.min(pts.length, Math.ceil(pts.length * reveal))), P = this.pos, N = this.nrm;
     for (let i = 0; i < this.max; i++) {
       const j = Math.min(i, n - 1), p = pts[j], q = pts[Math.min(j + 1, n - 1)], o = pts[Math.max(j - 1, 0)];
-      const t = _a.copy(q).sub(o).normalize(), view = N && nrms ? nrms[j] : _b.copy(cam).sub(p).normalize(), side = _c.crossVectors(t, view).normalize();   // with normals: lying flat on the skin
+      const t = _a.copy(q).sub(o).normalize(), view = N && nrms ? nrms[j] : _b.copy(cam).sub(p).normalize(), side = (N && nrms ? _c.crossVectors(view, t) : _c.crossVectors(t, view)).normalize();   // with normals: lying flat on the skin, wound so its front faces out along the normal (lit from the right side)
       const w = this.w * (j === n - 1 ? 0.3 : 1) * (i < n ? 1 : 0);
       P.set([p.x + side.x * w, p.y + side.y * w, p.z + side.z * w, p.x - side.x * w, p.y - side.y * w, p.z - side.z * w], i * 6);
       if (N && nrms) { const q2 = nrms[j]; N.set([q2.x, q2.y, q2.z, q2.x, q2.y, q2.z], i * 6); }
@@ -44,7 +44,7 @@ class Ribbon {
 class Arrow {   // a small glowing arrowhead (triangle facing the camera)
   constructor(scene, mat) { const g = new THREE.BufferGeometry(); this.pos = new Float32Array(9); g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); this.nrm = new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0]); g.setAttribute('normal', new THREE.BufferAttribute(this.nrm, 3)); /* lit materials need a normal (without one the colour is NaN) */ g.setIndex([0, 1, 2]); this.mesh = new THREE.Mesh(g, mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 9; scene.add(this.mesh); this.g = g; }
   set(base, dir, size, cam, nrm = null) {
-    const view = nrm ? _d.copy(nrm) : _d.copy(cam).sub(base).normalize(), side = _e.crossVectors(dir, view).normalize().multiplyScalar(size * 0.6);
+    const view = nrm ? _d.copy(nrm) : _d.copy(cam).sub(base).normalize(), side = (nrm ? _e.crossVectors(view, dir) : _e.crossVectors(dir, view)).normalize().multiplyScalar(size * 0.6);
     this.pos.set([base.x + dir.x * size, base.y + dir.y * size, base.z + dir.z * size, base.x + side.x, base.y + side.y, base.z + side.z, base.x - side.x, base.y - side.y, base.z - side.z]);
     for (let i = 0; i < 3; i++) this.nrm.set([view.x, view.y, view.z], i * 3);
     this.g.attributes.position.needsUpdate = true; this.g.attributes.normal.needsUpdate = true;
@@ -222,6 +222,7 @@ export class AvatarState {
     return best > 0 ? best : null;
   }
   _measure(ch, side, wide) {
+    ch.model.updateMatrixWorld(true); ch.model.traverse((m) => { if (m.isSkinnedMesh) m.skeleton.update(); });   // the skin's bone matrices in step with the bones now (they are otherwise only updated when drawn)
     const A = ch.arm[side], sh = A.a.getWorldPosition(new THREE.Vector3()), el = A.b.getWorldPosition(new THREE.Vector3()), hd = A.c.getWorldPosition(new THREE.Vector3());
     const fing = ch.model.getObjectByName(`Bip01_${side}_Finger2`) || A.c, ft = fing.getWorldPosition(new THREE.Vector3());
     const other = ch.arm[side === 'R' ? 'L' : 'R'].a.getWorldPosition(new THREE.Vector3());
@@ -238,11 +239,20 @@ export class AvatarState {
     for (let i = 1; i <= 8; i++) raw.push([el.clone().lerp(hd, i / 8), (0.045 - i * 0.0022) * wide, 1]);
     for (let i = 1; i <= 3; i++) raw.push([hd.clone().lerp(ft, i / 3 * 0.75), 0.024 * wide, 2]);
     // how deep the skin is at each point, then smoothed (median, then average) so bumps in the mesh make no zigzag
-    let d = raw.map(([q, r, si]) => { const v = this._skinDepth(ch, q, segs[si].axis, segs[si].n); return v != null ? clamp(v, r * 0.7, r * 1.5) : r; });
+    let d = raw.map(([q, r, si]) => { const v = this._skinDepth(ch, q, segs[si].axis, segs[si].n); return v != null ? clamp(v, r * 0.2, r * 1.5) : r; });
     const med = d.map((_, i) => { const w = [d[Math.max(0, i - 1)], d[i], d[Math.min(d.length - 1, i + 1)]].sort((x, y) => x - y); return w[1]; });
-    d = med.map((_, i) => { let sum = 0, n = 0; for (let j = i - 2; j <= i + 2; j++) if (j >= 0 && j < med.length && raw[j][2] === raw[i][2]) { sum += med[j]; n++; } return sum / n; });
+    // each segment becomes a perfectly straight line: a least-squares line through its depths, raised just enough
+    // that it hardly sinks under the skin anywhere along it (but never floated more than 3 mm for one bump)
+    d = med.slice();
+    for (let s = 0; s < 3; s++) {
+      const ix = raw.map((r, i) => (r[2] === s ? i : -1)).filter((i) => i >= 0), n = ix.length; if (n < 2) continue;
+      let sx = 0, sy = 0, sxx = 0, sxy = 0; ix.forEach((i, t) => { sx += t; sy += med[i]; sxx += t * t; sxy += t * med[i]; });
+      const b = (n * sxy - sx * sy) / (n * sxx - sx * sx || 1), a = (sy - b * sx) / n;
+      let lift = 0; ix.forEach((i, t) => { lift = Math.max(lift, med[i] - 0.0015 - (a + b * t)); });
+      lift = Math.min(lift, 0.003); ix.forEach((i, t) => { d[i] = a + b * t + lift; });
+    }
     return raw.map(([q, , si], i) => {
-      const S = segs[si], w = q.clone().addScaledVector(S.n, d[i] * 0.97 + 0.0008);   // right on the skin
+      const S = segs[si], w = q.clone().addScaledVector(S.n, d[i] + 0.0003);   // right on the skin
       const inv = new THREE.Matrix4().copy(S.bone.matrixWorld).invert();
       return { b: S.bone, p: w.applyMatrix4(inv), n: S.n.clone().transformDirection(inv) };
     });

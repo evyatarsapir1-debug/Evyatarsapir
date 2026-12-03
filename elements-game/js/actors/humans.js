@@ -388,6 +388,16 @@ export class Character {
     // below the equator the cap only continues at the back, down over the skull to the nape
     const capG = new THREE.SphereGeometry(1, 48, 32, 0, Math.PI * 2, 0, TH), cp = capG.attributes.position, stretch = Math.max(1, 0.14 / ry);
     for (let i = 0; i < cp.count; i++) { const y = cp.getY(i); if (y >= 0) continue; const r = Math.hypot(cp.getX(i), cp.getZ(i)) || 1, back = THREE.MathUtils.smoothstep(-cp.getZ(i) / r, 0.05, 0.75); cp.setY(i, y * back * stretch); }
+    // at the front the cap ends higher, on the forehead, and fades out there: no rim over the brows and eyes
+    const cAl = new Float32Array(cp.count * 4).fill(1), HP = Math.PI / 2;
+    for (let i = 0; i < cp.count; i++) {
+      const y = cp.getY(i); if (y < 0) continue;
+      const r = Math.hypot(cp.getX(i), cp.getZ(i)); if (r < 1e-5) continue;
+      const fr = THREE.MathUtils.smoothstep(cp.getZ(i) / r, 0.15, 0.75), th = Math.atan2(r, y), th2 = th * (1 - 0.17 * fr), sk = 1 - 0.055 * fr * THREE.MathUtils.smoothstep(th / HP, 0.45, 1);   // ...and tucks in to the forehead (no ridge in profile)
+      cp.setXYZ(i, cp.getX(i) / r * Math.sin(th2) * sk, Math.cos(th2) * sk, cp.getZ(i) / r * Math.sin(th2) * sk);
+      cAl[i * 4 + 3] = 1 - fr * THREE.MathUtils.smoothstep(th / HP, 0.8, 1);
+    }
+    capG.setAttribute('color', new THREE.BufferAttribute(cAl, 4)); mat.vertexColors = true;
     capG.computeVertexNormals();
     const cap = new THREE.Mesh(capG, mat); cap.castShadow = true; cap.receiveShadow = true;
     const M = new THREE.Matrix4().makeBasis(side.clone().multiplyScalar(rs), up.clone().multiplyScalar(ry), fwd.clone().multiplyScalar(rf));
@@ -458,7 +468,7 @@ export class Character {
         const mx = masks[cc - 1].getContext('2d'); mx.fillStyle = '#fff'; mx.strokeStyle = '#fff'; mx.lineWidth = 2; mx.beginPath();
         mx.moveTo(uv.getX(a[t]) * W, Y(uv.getY(a[t]))); mx.lineTo(uv.getX(a[t + 1]) * W, Y(uv.getY(a[t + 1]))); mx.lineTo(uv.getX(a[t + 2]) * W, Y(uv.getY(a[t + 2]))); mx.closePath(); mx.fill(); mx.stroke();
       }
-      const D = x.getImageData(0, 0, W, H), px = D.data, cols = [shirt, pants, boots, shirt].map((h) => new THREE.Color(h).convertSRGBToLinear()).concat([(() => { const c = new THREE.Color(skinC), l = c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722; return c.lerp(new THREE.Color(l, l, l), 0.14).multiplyScalar(1.3); })()]);   // skin: converted once; the forehead sample includes the brows and the head is lit more softly, so the arms are lifted to look the same as the head
+      const D = x.getImageData(0, 0, W, H), px = D.data, cols = [shirt, pants, boots, shirt].map((h) => new THREE.Color(h).convertSRGBToLinear()).concat([(() => { const c = new THREE.Color(skinC), l = c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722; return c.lerp(new THREE.Color(l, l, l), -0.06).multiplyScalar(1.1); })()]);   // skin: converted once; the forehead sample is a touch darker and warmer than it renders on the arm, so the arms get a little more warmth and light to look the same as the head
       masks.forEach((mk, ci) => {
         const md = mk.getContext('2d').getImageData(0, 0, W, H).data; let sum = 0, sum2 = 0, n = 0;
         const only = ci === 3 ? (i) => (px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114) / 255 < 0.2 : () => true;   // collar: only the dark fabric
@@ -496,7 +506,7 @@ export class Character {
     // a shell just inside the scalp cap (above eye level) and a round skull below it at the back
     const ch = eyeH + 0.004, ryUp = (hmax - ch) * 0.985, ryDown = 0.125;
     for (const m of heads) {
-      m.geometry = m.geometry.clone(); const g = m.geometry, P = g.attributes.position; let moved = 0;
+      m.geometry = m.geometry.clone(); const g = m.geometry, P = g.attributes.position, N0 = g.attributes.normal?.array.slice(), mv = new Uint8Array(P.count); let moved = 0;
       for (let i = 0; i < P.count; i++) {
         m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); const d = v.clone().sub(head), h = d.dot(up), f = d.dot(fwd), sd = d.dot(side);
         const top = h > eyeH + 0.022; if (h < eyeH - 0.2 || (!top && f > fmid - 0.005)) continue;
@@ -507,9 +517,9 @@ export class Character {
         si.fromBufferAttribute(g.attributes.skinIndex, i); sw.fromBufferAttribute(g.attributes.skinWeight, i); e.fill(0);
         for (let j = 0; j < 4; j++) { const w = sw.getComponent(j); if (!w) continue; const b = si.getComponent(j); T.multiplyMatrices(m.skeleton.bones[b].matrixWorld, m.skeleton.boneInverses[b]); for (let q2 = 0; q2 < 16; q2++) e[q2] += T.elements[q2] * w; }
         S.fromArray(e); A.copy(m.matrixWorld).multiply(m.bindMatrixInverse).multiply(S).multiply(m.bindMatrix);
-        target.applyMatrix4(A.invert()); P.setXYZ(i, target.x, target.y, target.z); moved++;
+        target.applyMatrix4(A.invert()); P.setXYZ(i, target.x, target.y, target.z); moved++; mv[i] = 1;
       }
-      if (moved) { P.needsUpdate = true; g.computeVertexNormals(); }
+      if (moved) { P.needsUpdate = true; g.computeVertexNormals(); if (N0) { const N = g.attributes.normal.array; for (let i = 0; i < mv.length; i++) if (!mv[i]) { N[i * 3] = N0[i * 3]; N[i * 3 + 1] = N0[i * 3 + 1]; N[i * 3 + 2] = N0[i * 3 + 2]; } } }   // only the reshaped back of the head gets new normals: the face keeps its smooth modelled ones
     }
   }
   setTattooGlow(k) {
