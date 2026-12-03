@@ -217,6 +217,8 @@ export class HUD {
     const dt = d < 8 ? 'כאן!' : `${Math.round(d)} מ׳`; if (dt !== this._gDist) { this._gDist = dt; box.querySelector('.gd').textContent = dt; }
   }
   update(dt) {
+    // on the bison the jump button flies it up
+    const up = !!this.game.player?.mount; if (up !== this._jumpUp) { this._jumpUp = up; const jb = document.querySelector('#tbtns [data-b=jump]'); if (jb) jb.innerHTML = up ? '⬆<small>למעלה</small>' : '⤒<small>קפיצה</small>'; }
     this.t += dt; const g = this.game, pl = g.player;
     if (!this._elsDone) { this._els(); this._elsDone = true; }
     this._bar();

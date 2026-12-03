@@ -572,8 +572,8 @@ export class Character {
     let w = { idle: 0, walk: 0, run: 0, sprint: 0 };
     if (s < 0.15) w.idle = 1;
     else if (s < nw) { const t = clamp((s - 0.15) / (nw * 0.6), 0, 1); w.idle = 1 - t; w.walk = t; }
-    else if (s < nw * 1.5) w.walk = 1;   // a brisk walk is still a walk (quicker steps), not half a run
-    else if (s < nr) { const t = clamp((s - nw * 1.5) / (nr - nw * 1.5), 0, 1); w.walk = 1 - t; w.run = t; }
+    else if (s < nw * 1.9) w.walk = 1;   // a brisk walk is still a walk (quicker steps), not half a run
+    else if (s < nr) { const t = clamp((s - nw * 1.9) / (nr - nw * 1.9), 0, 1); w.walk = 1 - t; w.run = t; }
     else { const t = clamp((s - nr) / (ns - nr), 0, 1); w.run = 1 - t; w.sprint = t; }
     if (!this.grounded && !this.swimK) { w = { idle: 0, walk: 0, run: 1, sprint: 0 }; }
     // phase sync: one shared step cycle, stride blended between the gaits

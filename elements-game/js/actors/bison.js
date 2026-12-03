@@ -328,7 +328,7 @@ export class Bison {
       this.gSpeed = damp(this.gSpeed, spd, 2.2, dt);
       this.vel.set(Math.sin(this.yaw) * this.gSpeed, 0, Math.cos(this.yaw) * this.gSpeed);
     } else {
-      const cruise = c.sprint ? 30 : 18, spd = c.mag > 0.1 ? cruise * Math.max(0.5, c.mag) : 3;
+      const cruise = c.sprint ? 21 : 12.5, spd = c.mag > 0.1 ? cruise * Math.max(0.5, c.mag) : 3;
       if (c.mag > 0.1) { const want = Math.atan2(c.wish.x, c.wish.z), d = angleDiff(this.yaw, want); this.yaw += clamp(d, -1, 1) * Math.min(1, dt * 1.7); }
       this.gSpeed = damp(this.gSpeed, spd, 1.1, dt);
       this.vel.set(Math.sin(this.yaw) * this.gSpeed, 0, Math.cos(this.yaw) * this.gSpeed);

@@ -7,7 +7,7 @@ import { clamp, damp, dampAngle, lerp, angleDiff, rand } from '../core/util.js';
 import { ABILITIES, ELEMENTS, SPECIAL_OF, BASIC_OF, LADDER } from '../elements/defs.js';
 
 const FINISHERS = new Set(['cone', 'aoe', 'storm', 'bolt']);   // big area spells; before any is learned the finisher is a heavy version of the basic shot
-const WALK = 0.85, STROLL = 1.15, RUN = 3.2, SPRINT = 5.4, SWIM = 2.4, GRAV = 21, JUMP = 7.4;
+const WALK = 0.95, STROLL = 1.45, RUN = 3.2, SPRINT = 5.4, SWIM = 2.4, GRAV = 21, JUMP = 7.4;
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _f = new THREE.Vector3(), _q0 = new THREE.Quaternion(), _up0 = new THREE.Vector3(0, 1, 0);
 
 export class Player {
@@ -271,7 +271,7 @@ export class Player {
     const look = _v2.set(-Math.sin(cy) * Math.cos(cp), -Math.sin(cp), -Math.cos(cy) * Math.cos(cp)).normalize();
     const right = new THREE.Vector3(Math.cos(cy), 0, -Math.sin(cy));
     const boost = !locked && sprintHeld && my > 0.1;
-    const speed = boost ? 30 : 16;
+    const speed = boost ? 17 : 9.5;   // a calmer flight
     const want = new THREE.Vector3().addScaledVector(look, my).addScaledVector(right, mx);
     if (want.lengthSq() > 1) want.normalize(); want.multiplyScalar(speed);
     const up = !locked && (input.down('Space') || input.touch.jump);
