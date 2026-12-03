@@ -707,6 +707,12 @@ export class Character {
         reach(this.arm.R, T(chest, 0.35, 0.2, 0.08), poleR, w); reach(this.arm.L, T(chest, 0.35, 0.2, -0.08), poleL, w);
         break;
       }
+      case 'spread': {   // air strike: both hands drawn in to the chest, then flung forward and out wide to both sides
+        const pull = k < 0.35, kk = pull ? k / 0.35 : (k - 0.35) / 0.65, e2 = 1 - Math.pow(1 - kk, 3);
+        if (pull) { reach(this.arm.R, T(chest, 0.18, -0.05 - 0.1 * kk, 0.1), poleR, w); reach(this.arm.L, T(chest, 0.18, -0.05 - 0.1 * kk, -0.1), poleL, w); }
+        else { reach(this.arm.R, T(chest, 0.18 + 0.32 * e2, -0.15 + 0.2 * e2, 0.1 + 0.42 * e2), poleR, w); reach(this.arm.L, T(chest, 0.18 + 0.32 * e2, -0.15 + 0.2 * e2, -0.1 - 0.42 * e2), poleL, w); }
+        break;
+      }
       case 'raise': {    // both arms high (summon / call)
         reach(this.arm.R, T(sR, 0.15, 0.55, 0.15), poleR, w); reach(this.arm.L, T(sL, 0.15, 0.55, -0.15), poleL, w);
         break;
@@ -782,7 +788,7 @@ export class Character {
     // blinking
     this.blinkT -= dt; if (this.blinkT < 0) { this.blinkT = 2 + Math.random() * 4; this.blinkK = 1; }
     this.blinkK = Math.max(0, this.blinkK - dt * 9);
-    const bk = Math.sin(Math.min(1, this.blinkK) * Math.PI);
+    const bk = Math.max(Math.sin(Math.min(1, this.blinkK) * Math.PI), this.eyesClosed || 0);   // eyesClosed: held shut (entering the Avatar State)
     for (const b of B.blink) if (b) { const R = this.faceRest.get(b); b.position.copy(R.p); b.position.y -= bk * 0.55; }
     for (const b of B.blinkB) if (b) { const R = this.faceRest.get(b); b.position.copy(R.p); b.position.y += bk * 0.15; }
     // speaking: jaw and lower lip move with a syllable rhythm (or with the voice's word boundaries)

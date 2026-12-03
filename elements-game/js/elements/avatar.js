@@ -61,7 +61,7 @@ export class AvatarState {
     this.lines = {}; this.glows = {};
     // the arm tattoos: lit like the skin (a normal per point), the ink colour turning into blazing blue in the state
     this.inkMat = new THREE.MeshLambertMaterial({ color: INK.clone(), emissive: new THREE.Color(0, 0, 0), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 });
-    for (const k of ['armR', 'armL', 'head']) { this.lines[k] = new Ribbon(s, 24, k === 'head' ? 0.0065 : 0.012, k === 'head' ? this.mat : this.inkMat, k !== 'head'); this.glows[k] = new Ribbon(s, 24, 0.024, this.glowMat); }
+    for (const k of ['armR', 'armL', 'head']) { this.lines[k] = new Ribbon(s, 24, k === 'head' ? 0.0065 : 0.012, k === 'head' ? this.mat : this.inkMat, k !== 'head'); this.glows[k] = new Ribbon(s, 24, k === 'head' ? 0.024 : 0.016, this.glowMat, k !== 'head'); }
     this.arrows = { R: new Arrow(s, this.inkMat), L: new Arrow(s, this.inkMat), head: new Arrow(s, this.mat) };
     this.cool = 0;
     // eyes: two small blazing sprites on the eye bones and a soft horizontal flare
@@ -94,13 +94,16 @@ export class AvatarState {
     if (g.dialogue?.active || this.player?.dead) return;
     this.begin();
   }
+  // entering: the hero shuts his eyes for a moment (the world goes quiet), then - boom - they open blazing
   begin() {
-    const g = this.game, p = this.player; this.active = true; this.intro = 1.6; this.t = 0; this.charge = 100; this.cool = 0;
+    const g = this.game, p = this.player; if (this._closing) return;
+    this._closing = 0.4; p.char.eyesClosed = 1;
+    g.particles.emit({ pos: p.pos.clone().add(_v.set(0, 1, 0)), count: 26, radius: 1.6, spread: 0.1, vel: new THREE.Vector3(0, 0.4, 0), life: [0.35, 0.45], size: [0.1, 0.02], color: 0x8fd0ff, intensity: 2, alpha: [0, 1], sprite: 'glow', add: true, swirl: -6, swirlC: p.pos.clone(), drag: 1 });
+    g.audio.play('glide', p.pos);
+  }
+  _boom() {
+    const g = this.game, p = this.player; this.active = true; this.intro = 1.6; this.t = 0; this.charge = 100; this.cool = 0; p.char.eyesClosed = 0;
     g.audio.play('avatarOn', p.pos);
-    // the transformation happens right where the camera is: arms thrown up, the eyes and markings ignite at once,
-    // a pillar of light and a ring of wind burst out (no camera cut, no slow motion)
-    p.char.pose = { kind: 'raise', k: 0, dur: 0.9 };
-    p.vy = Math.max(p.vy, 3.2); p.grounded = false; if (p.state === 'ground') p.state = 'air';
     g.cam.shake = Math.max(g.cam.shake, 0.45); g.flash = Math.max(g.flash, 0.45); this.k = Math.max(this.k, 0.35); this.reveal = Math.max(this.reveal, 0.4);
     const P = g.particles, at = p.pos.clone().add(_v.set(0, 1, 0));
     P.emit({ pos: p.pos.clone().add(_v.set(0, 0.2, 0)), count: 90, radius: 0.5, spread: 0.1, radial: 14, life: [0.4, 0.9], size: [0.5, 0.1], color: 0x8fd0ff, intensity: 3, alpha: [1, 0], sprite: 'glow', add: true, drag: 3 });
@@ -131,6 +134,7 @@ export class AvatarState {
     if (this._slow > 0) { this._slow -= rdt; if (this._slow <= 0 && g.timeScale === 0.4) g.timeScale = 1; }
     this.t += dt; this.intro = Math.max(0, this.intro - dt);
     if (this._cine > 0) { this._cine -= rdt; const ch = p.char, hd = ch.bones.head.getWorldPosition(new THREE.Vector3()); if (g.cam.cine) g.cam.cine.look.copy(hd).add(_v.set(0, -0.1, 0)); if (this._cine <= 0 && g.cam.mode === 'cine' && !g.dialogue?.active) g.cam.endCine(); }
+    if (this._closing > 0) { this._closing -= rdt; if (this._closing <= 0) { this._closing = 0; if (!p.dead) this._boom(); else p.char.eyesClosed = 0; } }
     if (this.active) { this.charge = Math.max(0, this.charge - dt * 100 / DUR); if (this.charge <= 0) this.end(); }
     else { this.cool = Math.max(0, this.cool - dt); this.charge = 100 * (1 - this.cool / COOL); }
     this.k = damp(this.k, this.active ? 1 : 0, this.active ? 5 : 1.5, dt);
@@ -196,10 +200,26 @@ export class AvatarState {
       const T = this._tat[side], pts = [], nr = [];
       for (const q of T) { pts.push(q.b.localToWorld(_v.copy(q.p)).clone()); nr.push(_a.copy(q.n).transformDirection(q.b.matrixWorld).clone()); }
       this.lines['arm' + side].set(pts, cam, 1, nr);
-      if (k > 0.02) this.glows['arm' + side].set(pts, cam, Math.max(0.05, this.reveal));
+      if (k > 0.02) this.glows['arm' + side].set(pts, cam, Math.max(0.05, this.reveal), nr);
       const tip = pts[pts.length - 1], dir = tip.clone().sub(pts[pts.length - 3]).normalize();
       this.arrows[side].set(tip, dir, 0.05, cam, nr[nr.length - 1]);
     }
+  }
+  // how far the skin is from the bone along `n` at point q: the outermost vertex of the real (skinned) body there
+  _skinDepth(ch, q, axis, n) {
+    const v = new THREE.Vector3(), rel = new THREE.Vector3(); let best = -1;
+    ch.model.traverse((m) => {
+      if (!m.isSkinnedMesh || (ch.skinMats || []).includes(m.material) || m === ch.cap) return;
+      const P = m.geometry.attributes.position;
+      for (let i = 0; i < P.count; i++) {
+        m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); rel.copy(v).sub(q);
+        const along = rel.dot(axis); if (Math.abs(along) > 0.02) continue;
+        rel.addScaledVector(axis, -along); const dn = rel.dot(n); if (dn <= 0 || dn > 0.12) continue;
+        if (rel.addScaledVector(n, -dn).length() > 0.018) continue;   // only vertices straight out along n
+        if (dn > best) best = dn;
+      }
+    });
+    return best > 0 ? best : null;
   }
   _measure(ch, side, wide) {
     const A = ch.arm[side], sh = A.a.getWorldPosition(new THREE.Vector3()), el = A.b.getWorldPosition(new THREE.Vector3()), hd = A.c.getWorldPosition(new THREE.Vector3());
@@ -214,7 +234,7 @@ export class AvatarState {
       const axis = raw[Math.min(i + 1, raw.length - 1)][0].clone().sub(raw[Math.max(i - 1, 0)][0]).normalize();
       const n = Math.abs(lat.dot(axis)) > 0.7 ? new THREE.Vector3(0, 1, 0) : lat.clone();   // arm held out sideways (T-pose): its top is the side that faces out when it hangs
       n.addScaledVector(axis, -n.dot(axis)); if (n.lengthSq() < 1e-4) n.set(0, 1, 0); n.normalize();
-      const w = q.clone().addScaledVector(n, r * 1.08);
+      const d = this._skinDepth(ch, q, axis, n) ?? r, w = q.clone().addScaledVector(n, d + 0.0025);   // right on the skin
       const inv = new THREE.Matrix4().copy(bone.matrixWorld).invert();
       return { b: bone, p: w.applyMatrix4(inv), n: n.clone().transformDirection(inv) };
     });

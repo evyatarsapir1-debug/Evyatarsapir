@@ -13,7 +13,7 @@
 import * as THREE from 'three';
 import { clamp, rand } from '../core/util.js';
 
-const ORB_T = 12, ORB_CD = 25;
+const ORB_CD = 4;
 const _v = new THREE.Vector3(), _f = new THREE.Vector3();
 const NOISE = `float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
   float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }`;
@@ -138,7 +138,7 @@ export class Guard {
     if (!els.length) els.push('air');
     this.orb = { t: 0, els, tick: 0 };
     if (!p.flying) { p.pos.y += 0.35; p.vy = 0; p.grounded = false; p.state = 'air'; }
-    p.char.pose = { kind: 'raise', k: 0, dur: 0.6, hold: true };
+    p.char.pose = { kind: 'raise', k: 0, dur: 0.9 };   // a moment of arms up to raise it, then they come down and the sphere stays
     this._camWas = g.cam.distWant; g.cam.distWant = Math.max(g.cam.distWant, 5.6);   // step the camera back so the whole sphere is seen
     g.audio.play('avatarOn', p.pos); g.audio.play('airBlast', p.pos); g.cam.shake = Math.max(g.cam.shake, 0.3); g.vegetation.push(p.pos.x, p.pos.z, 7, 1);
     g.particles.emit({ pos: p.pos.clone().add(_v.set(0, 0.2, 0)), count: 50, radius: 0.6, radial: 8, life: [0.5, 1.1], size: [0.8, 2.6], color: 0xd8e4f0, alpha: [0.45, 0], sprite: 'dust', drag: 2.5 });
@@ -157,7 +157,7 @@ export class Guard {
   }
   _orbUpdate(dt) {
     const g = this.game, p = this.player, O = this.orb; O.t += dt; O.tick -= dt;
-    const grow = clamp(O.t / 0.4, 0, 1), fade = clamp((ORB_T - O.t) / 0.4, 0, 1), k = (1 - Math.pow(1 - grow, 3)) * fade;
+    const grow = clamp(O.t / 0.4, 0, 1), k = 1 - Math.pow(1 - grow, 3);
     const c = _v.copy(p.pos).setY(p.pos.y + 1.0), t = O.t;
     this.orbAir.position.copy(c); this.orbAir.scale.setScalar(1.55 * (0.3 + 0.7 * k)); this.airMat.uniforms.uOp.value = k;
     if (this.orbFire.visible) { this.orbFire.position.copy(c); this.orbFire.scale.setScalar(k); this.orbFire.rotation.set(Math.PI / 2 + Math.sin(t * 0.8) * 0.12, 0, t * 3); this.fireMat.uniforms.uOp.value = k; }
@@ -172,7 +172,7 @@ export class Guard {
       for (const e of g.enemies) { if (!e.alive) continue; const tp = e.center || e.pos, d = tp.distanceTo(c); if (d < 3.4) e.hit?.(5 + O.els.length * 3, el, tp.clone().sub(c).setY(0).normalize(), 8, p); }
       g.vegetation.push(p.pos.x, p.pos.z, 3.5, 0.6);
     }
-    if (O.t >= ORB_T) this.endOrb();
+    // it stays until the button is pressed again (or the Avatar State ends)
   }
   update(dt, input, locked) {
     const g = this.game, p = this.player; if (!p) return;

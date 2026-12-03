@@ -89,7 +89,7 @@ export class Magic {
     const aim = caster.aim();
     if (caster.char) { caster.char.pose = { kind: A.pose, k: 0, dur: A.dur || 0.5, aim: aim.dir.clone().setY(clamp(aim.dir.y, -0.3, 0.4)).normalize() }; }
     if (caster.isPlayer) { caster.faceAim?.(aim.dir); this.game.progress?.useAbility(A.el); }
-    caster.fxK = 0.8 + 0.2 * (caster.isPlayer ? this.game.progress.rank(id) || 1 : 1) + (caster.avatarCast ? 0.5 : 0);   // higher ranks: bigger, brighter effects
+    caster.fxK = 0.8 + 0.2 * (caster.isPlayer ? this.game.progress.rank(id) || 1 : 1) + (caster.avatarCast ? 0.7 : 0);   // higher ranks: bigger, brighter effects
     const fn = this['_' + id]; if (fn) fn.call(this, caster, A, aim);
     return true;
   }
@@ -916,35 +916,39 @@ export class Magic {
     this.audio.play('glide', G.target.pos);
   }
   // ================= POWER COMBO: the third press - a rapid volley of small shots =================
-  // the fourth Power press with air: a huge wave of wind thrown forward that fans out to the front, left and right
-  // (never behind) - a wall of air like a waterfall rolling outward, throwing back everyone it passes
+  // the fourth Power press with air: the hands are drawn in and flung out wide - the wind leaves the palms and
+  // spreads as a wave to the front, left and right (never behind), throwing back everyone it passes
   airNova(c, aim) {
-    const g = this.game, P = this.P, f = aim.dir.clone().setY(0).normalize(), k = c.avatarCast ? 1.4 : 1, self = this;
-    if (c.char) c.char.pose = { kind: 'push', k: 0, dur: 0.5, aim: f.clone() };
+    const g = this.game, P = this.P, f = aim.dir.clone().setY(0).normalize(), k = c.avatarCast ? 1.35 : 1, self = this;
+    if (c.char) c.char.pose = { kind: 'spread', k: 0, dur: 0.55, aim: f.clone() };
     c.faceAim?.(aim.dir);
-    const yaw0 = Math.atan2(f.x, f.z), SPAN = 1.75, R = 11 * k, T = 0.6;   // +-100 degrees, 11 m, in 0.6 s
-    this.later(0.16, () => {
-      const at = c.pos.clone(), hitSet = new Set(), dmg = (ABILITIES.air_blast?.dmg || 12) * 1.7 * (c.power || 1);
-      this.audio.play('airBlast', at); this.audio.play('airBlast', at); this.audio.play('glide', at); this.shake(0.45, at);
-      P.emit({ pos: at.clone().add(_v.set(0, 1.1, 0)).addScaledVector(f, 0.6), count: 30, spread: 0.3, radial: 5, life: [0.2, 0.4], size: [0.3, 0.05], color: 0xffffff, alpha: [0.8, 0], sprite: 'glow', drag: 3 });
+    const yaw0 = Math.atan2(f.x, f.z), SPAN = 1.4, R = 7.5 * k, T = 0.45;   // +-80 degrees, 7.5 m, in under half a second
+    this.later(0.2, () => {
+      const hR = this._from(c, 'R'), hL = this._from(c, 'L'), at = c.pos.clone(), hitSet = new Set(), dmg = (ABILITIES.air_blast?.dmg || 12) * 1.8 * (c.power || 1);
+      this.audio.play('airBlast', hR); this.audio.play('glide', hR); this.shake(0.35, at);
+      // a burst of air out of each palm, sweeping to its own side
+      for (const [h, s1] of [[hR, -1], [hL, 1]]) for (let i = 0; i < 16; i++) {
+        const a = yaw0 + s1 * rand(0, SPAN), d = _v2.set(Math.sin(a), rand(-0.05, 0.12), Math.cos(a));
+        P.emit({ pos: h.clone(), count: 1, spread: 0.05, vel: d.clone().multiplyScalar(rand(14, 20) * k), life: [0.25, 0.4], size: [0.05, rand(0.6, 1.1)], color: 0xffffff, alpha: [0.5, 0], sprite: 'streak', drag: 2.5, exact: true });
+      }
+      P.emit({ pos: hR.clone().lerp(hL, 0.5), count: 1, life: [0.25, 0.35], size: [0.3, 2.2], color: 0xffffff, alpha: [0.35, 0], sprite: 'ring', exact: true });
       let t = 0;
       this.add({ update(dt) {
         t += dt; const e = Math.min(1, t / T), r = 0.8 + (1 - Math.pow(1 - e, 2)) * R, fade = 1 - e;
-        // the front of the wave: tall curtains of streaks falling and rolling forward, dust thrown up from the ground
-        const n = 22 + Math.round(r * 3.5);
+        // the front of the wave: thin, fast streaks low over the ground, dust and grass torn up as it passes
+        const n = 10 + Math.round(r * 1.6);
         for (let i = 0; i < n; i++) {
-          const a = yaw0 + (i / (n - 1) - 0.5) * 2 * SPAN + rand(-0.04, 0.04), d = _v2.set(Math.sin(a), 0, Math.cos(a));
-          const px = at.x + d.x * r, pz = at.z + d.z * r, gy = self.ground(px, pz), h = rand(0.2, 2.8 + r * 0.12);
-          P.emit({ pos: new THREE.Vector3(px, gy + h, pz), count: 2, spread: 0.25, vel: d.clone().multiplyScalar(14 * k).setY(-rand(2, 6)), life: [0.3, 0.55], size: [0.16, 1.9], color: 0xffffff, alpha: [0.75 * fade + 0.2, 0], sprite: 'streak', drag: 2, exact: true });
-          if (Math.random() < 0.35) P.emit({ pos: new THREE.Vector3(px, gy + 0.2, pz), count: 1, spread: 0.3, vel: d.clone().multiplyScalar(6).setY(1.5), life: [0.6, 1.1], size: [1, 3], color: 0xdcd6c8, alpha: [0.45 * fade + 0.1, 0], sprite: 'dust', drag: 2, exact: true });
-          if (Math.random() < 0.3) P.emit({ pos: new THREE.Vector3(px, gy + h * 0.6, pz), count: 1, life: [0.5, 0.9], size: [1, 3.2], color: 0xf4f8fc, alpha: [0.5 * fade + 0.1, 0], sprite: 'swirl', vel: d.clone().multiplyScalar(6).setY(-1), exact: true });
+          const a = yaw0 + (i / (n - 1) - 0.5) * 2 * SPAN + rand(-0.05, 0.05), d = _v2.set(Math.sin(a), 0, Math.cos(a));
+          const px = at.x + d.x * r, pz = at.z + d.z * r, gy = self.ground(px, pz);
+          if (Math.random() < 0.6) P.emit({ pos: new THREE.Vector3(px, gy + rand(0.3, 1.8), pz), count: 1, spread: 0.15, vel: d.clone().multiplyScalar(13 * k).setY(rand(-1, 0.5)), life: [0.2, 0.35], size: [0.05, 0.9], color: 0xffffff, alpha: [0.35 * fade + 0.1, 0], sprite: 'streak', drag: 2, exact: true });
+          if (Math.random() < 0.2) P.emit({ pos: new THREE.Vector3(px, gy + 0.15, pz), count: 1, spread: 0.2, vel: d.clone().multiplyScalar(5).setY(1), life: [0.5, 0.9], size: [0.6, 1.8], color: 0xd8d0c0, alpha: [0.3 * fade, 0], sprite: 'dust', drag: 2, exact: true });
+          if (Math.random() < 0.05) P.emit({ pos: new THREE.Vector3(px, gy + 0.3, pz), count: 1, vel: d.clone().multiplyScalar(4).setY(2), life: [0.6, 1], size: [0.08, 0.06], color: 0x5a7a30, alpha: [0.9, 0], sprite: 'leaf', rotV: 8, drag: 1.5, exact: true });
         }
-        if (Math.random() < 0.5) g.vegetation.push(at.x + f.x * r * 0.7, at.z + f.z * r * 0.7, r * 0.8, 1);
-        // everyone the wave passes over (in front or to the sides, not behind) is thrown back
+        if (Math.random() < 0.5) g.vegetation.push(at.x + f.x * r * 0.6, at.z + f.z * r * 0.6, r * 0.7, 1);
         for (const tg of self.targets(c.team)) {
           if (hitSet.has(tg)) continue; const tp = tg.center || tg.pos, to = _v.copy(tp).sub(at).setY(0), dd = to.length(); if (dd > r + 0.6 || dd < 0.3) continue;
           const ang = Math.atan2(Math.sin(Math.atan2(to.x, to.z) - yaw0), Math.cos(Math.atan2(to.x, to.z) - yaw0)); if (Math.abs(ang) > SPAN) continue;
-          hitSet.add(tg); tg.hit?.(dmg * (1 - dd / (R + 2) * 0.5), 'air', to.normalize().clone(), 12, c);
+          hitSet.add(tg); tg.hit?.(dmg, 'air', to.normalize().clone(), 12, c);
         }
         g.enemyProjectilesNear?.(at.clone().add(_v.set(0, 1, 0)).addScaledVector(f, r * 0.6), r * 0.6, true);
         return t < T;

@@ -290,7 +290,7 @@ export class Player {
     if (id === 'air_blast') this.airHeavyNext = this.airHeavy;   // the Power button never waits for a recharge
     if (this.state === 'swim' && A.el !== 'water') { g.hud?.toast('אי אפשר להטיל את זה בזמן שחייה'); return; }
     const av = !!g.avatar?.active;
-    this.power = (P.known[id] ? P.power(id) : 1) * (av ? 1.6 : 1); this.avatarCast = av;
+    this.power = (P.known[id] ? P.power(id) : 1) * (av ? 2.1 : 1); this.avatarCast = av;   // the Avatar State: every spell much stronger
     const savedCost = A.cost; A.cost = av || power ? 0 : P.cost(id);   // in the Avatar State the state's own energy pays
     this.airHeavy = id === 'air_blast' && !!this.airHeavyNext; this.airHeavyNext = false;
     const ok = g.magic.cast(this, id);
