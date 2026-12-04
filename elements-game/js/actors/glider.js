@@ -13,6 +13,7 @@ import { clamp, damp, lerp } from '../core/util.js';
 const L = 1.62;                    // staff length (m)
 const TOP = 1.52, ROOT = 0.74;     // the wings hinge on the staff between these heights
 const HANDLE = 1.0, HDROP = 0.1, HW = 0.2;   // the hand bar: where on the staff, how far below it, half its width
+const BACK_K = 0.7;                // folded on the back it is carried smaller (strapped tight), so it hides less of the view
 const NU = 9, NV = 6;              // cloth grid per wing (root -> tip, leading -> trailing edge)
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4(), _s = new THREE.Vector3();
 const smooth = (t) => t * t * (3 - 2 * t);
@@ -169,7 +170,7 @@ export class Glider {
     const dir = Bf.up.clone().multiplyScalar(0.92).addScaledVector(Bf.right, 0.4).normalize();   // diagonal across the back: low on the left hip, up past the right shoulder
     const n = Bf.fwd.clone().negate(); n.addScaledVector(dir, -n.dot(dir)).normalize();
     const c = spine.addScaledVector(Bf.fwd, -0.17).addScaledVector(Bf.up, 0.05);
-    return { s: c.addScaledVector(dir, -L * 0.48), dir, n };
+    return { s: c.addScaledVector(dir, -L * 0.48 * BACK_K), dir, n };
   }
   _holdXf(Bf) {
     // on the ground: carried in front, nose up, the wings above the head
@@ -238,6 +239,7 @@ export class Glider {
       xf = { s: back.s.clone().lerp(hold.s, k).addScaledVector(Bf.right, arc), dir: back.dir.clone().lerp(hold.dir, k).normalize(), n: back.n.clone().lerp(hold.n, k).normalize() };
       xf.n.addScaledVector(xf.dir, -xf.n.dot(xf.dir)).normalize();
     }
+    this.root.scale.setScalar(lerp(BACK_K, 1, this.held));
     this._apply(xf); this.root.updateMatrixWorld(true);
     // hands: the right hand fetches it from the back, then both hands hold the grips
     const pre = this.state === 'draw' ? smooth(clamp(this.t / 0.28, 0, 1)) : this.state === 'stow' ? 1 - smooth(clamp((this.t - 0.6) / 0.05, 0, 1)) : 0;

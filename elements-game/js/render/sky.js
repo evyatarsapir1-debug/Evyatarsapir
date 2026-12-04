@@ -38,6 +38,9 @@ export class SkySystem {
     this._clouds(scene); this._stars(scene); this._moon(scene); this._rain(scene);
     // environment map from the sky
     this.pmrem = new THREE.PMREMGenerator(R);
+    // a small lighting map: the sky light is soft anyway, and a 64-128 px cube costs a fraction of the default 256 px
+    // one - so refreshing it never makes a frame stutter (it used to at dusk, when the light changes fastest)
+    { const px = matchMedia('(pointer: coarse)').matches ? 64 : 128, P = this.pmrem; P._setSize = function () { THREE.PMREMGenerator.prototype._setSize.call(this, px); }; }
     this.envScene = new THREE.Scene(); this.envSky = new Sky(); this.envSky.scale.setScalar(1000); this.envScene.add(this.envSky);
     this.envTimer = 0; this.envRT = null;
     this.flash = 0; this.nextBolt = 5;
@@ -162,16 +165,19 @@ export class SkySystem {
     if (this.flash > 0) { this.hemi.intensity += this.flash * 2.5; }
     // environment map refresh
     this.envTimer -= dt;
-    // rebuilding the lighting map is heavy (a cube render + blur): the light of the day changes slowly, so rarely
-    if (this.envTimer <= 0) { this.envTimer = matchMedia('(pointer: coarse)').matches ? 60 : 40; this._env(); }
+    // the lighting map follows the sky: every few seconds, sooner when the sun has moved a lot (dawn and dusk);
+    // its brightness glides every frame, so the light never jumps in steps
+    const moved = Math.abs(this.sunDir.y - (this._envSunY ?? 99)) > 0.035;
+    if (this.envTimer <= 0 || (moved && this.envTimer < 12)) { this.envTimer = 15; this._env(); }
+    const envI = lerp(0.05, 0.55, this.dayFactor) * lerp(1, 0.6, this.cur.cover);
+    g.scene.environmentIntensity = this._envInit ? lerp(g.scene.environmentIntensity, envI, Math.min(1, dt * 2)) : envI; this._envInit = true;
   }
   _env() {
     const eu = this.envSky.material.uniforms, u = this.sky.material.uniforms;
     for (const k of ['turbidity', 'rayleigh', 'mieCoefficient', 'mieDirectionalG']) eu[k].value = u[k].value;
     eu.sunPosition.value.copy(this.sunDir.y > -0.1 ? this.sunDir : _tmp.set(this.sunDir.x, -0.1, this.sunDir.z));
     const old = this.envRT; this.envRT = this.pmrem.fromScene(this.envScene, 0, 0.1, 2000);
-    this.game.scene.environment = this.envRT.texture;
-    this.game.scene.environmentIntensity = lerp(0.05, 0.55, this.dayFactor) * lerp(1, 0.6, this.cur.cover);
+    this.game.scene.environment = this.envRT.texture; this._envSunY = this.sunDir.y;
     old?.dispose();
   }
   // values the audio and gameplay read

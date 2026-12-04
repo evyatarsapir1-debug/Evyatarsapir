@@ -18,7 +18,7 @@ import { clamp, damp, dampAngle, angleDiff, lerp, smoothstep } from '../core/uti
 const SC = 1.28;                           // the whole animal is modelled in "model metres" and scaled up by this
 const BODY_Y = 2.0;                        // body centre above the hooves (model metres)
 const WHITE = new THREE.Color(0.78, 0.77, 0.74), GREY = new THREE.Color(0.52, 0.52, 0.53), CREAM = new THREE.Color(0.8, 0.75, 0.66), BLUE = new THREE.Color(0.1, 0.36, 0.78);
-const NOSE = new THREE.Color(0.2, 0.17, 0.17), PINK = new THREE.Color(0.72, 0.5, 0.5), HOOF = new THREE.Color(0.2, 0.18, 0.17);
+const FACE = new THREE.Color(0.4, 0.31, 0.25), NOSE = new THREE.Color(0.2, 0.17, 0.17), PINK = new THREE.Color(0.72, 0.5, 0.5), HOOF = new THREE.Color(0.2, 0.18, 0.17);
 const HEAD_AT = new THREE.Vector3(0, 0.32, 2.88);   // the head's pivot in the body
 const TAIL_AT = new THREE.Vector3(0, 0.42, -2.42), TAIL_N = 6, TAIL_SEG = 0.42;
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4();
@@ -131,7 +131,7 @@ function hornGeo(points) {
   for (let i = 0; i <= seg; i++) {
     const t = i / seg; curve.getPointAt(t, c);
     const r = lerp(0.135, 0.022, Math.pow(t, 0.85)) * (1 + 0.07 * Math.sin(t * 46) * (1 - smoothstep(0.3, 0.6, t)));
-    const cc = new THREE.Color(0.9, 0.86, 0.76).lerp(new THREE.Color(0.66, 0.55, 0.38), smoothstep(0.45, 1, t)).multiplyScalar(1 - 0.12 * (Math.sin(t * 46) * 0.5 + 0.5) * (1 - smoothstep(0.3, 0.6, t)));
+    const cc = new THREE.Color(0.5, 0.38, 0.27).lerp(new THREE.Color(0.13, 0.09, 0.07), smoothstep(0.35, 1, t)).multiplyScalar(1 - 0.12 * (Math.sin(t * 46) * 0.5 + 0.5) * (1 - smoothstep(0.3, 0.6, t)));
     for (let j = 0; j <= rad; j++) { const k = i * (rad + 1) + j; p.fromBufferAttribute(P, k).sub(c).multiplyScalar(r).add(c); P.setXYZ(k, p.x, p.y, p.z); col.set([cc.r, cc.g, cc.b], k * 3); }
   }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals(); return g;
@@ -228,60 +228,77 @@ export class Bison {
       if (u.y > 0) X *= 1 + 0.06 * u.y;                              // a broad brow
       if (Z > 0.2) { const t = (Z - 0.2) / 0.58; Y -= 0.12 * t * t; }
       p.set(X, Y, Z);
-      o.f = 0.7 + 0.8 * smoothstep(0.3, 0.8, u.y) + 0.5 * smoothstep(0.5, 0.9, Math.abs(u.x)) * smoothstep(0.3, -0.4, u.y);   // crown and cheeks longer
+      const face = smoothstep(0.25, 0.5, u.z) * smoothstep(0.3, 0.12, u.y) * smoothstep(0.82, 0.55, Math.abs(u.x));   // the face below the brow
+      o.f = lerp(0.7 + 0.8 * smoothstep(0.3, 0.8, u.y) + 0.5 * smoothstep(0.5, 0.9, Math.abs(u.x)) * smoothstep(0.3, -0.4, u.y), 0.25, face);
       const q = H(p), up = u.y > 0.12 ? Math.max(u.y, u.y * 0.4 + u.z * 0.75) : 0;
-      return coat(WHITE, p).lerp(GREY, smoothstep(-0.1, -0.9, u.y) * 0.25).lerp(BLUE, arrowMask(q.x, q.z, up));
+      return coat(WHITE, p).lerp(GREY, smoothstep(-0.1, -0.9, u.y) * 0.25).lerp(coat(FACE, p), face).lerp(BLUE, arrowMask(q.x, q.z, up) * (1 - face));
     }, true);
     addFur(skull, head);
     addHair(skull, head, 80, (p) => (p.y > 0.45 && p.z < 0.45 ? 1 : 0), { len: 0.3, w: 0.18, out: 1, down: 0.15, back: 0.7, droop: 0.2 });                // the crown
     addHair(skull, head, 70, (p) => (Math.abs(p.x) > 0.6 && p.y < 0.05 && p.z < 0.45 ? 1 : 0), { len: 0.3, w: 0.16, out: 1, down: 0.6, back: 0.35 });  // cheeks
+    // the fur cap: a thick fluffy forelock over the brow with the arrow on it, its fringe hanging over the eyes
+    const cap = blob(48, (p, u, o) => {
+      const X = u.x * 0.86, Y = u.y * 0.5 * (u.y < 0 ? 0.7 : 1), Z = u.z * 0.62;
+      p.set(X, Y, Z); p.add(_v.set(0, 0.32, 0.24)); o.f = 1.5 + 0.5 * smoothstep(0.2, 0.9, u.z);
+      // the arrow: its shaft over the top of the cap, the arrowhead down its front pointing at the nose
+      let m = 0;
+      if (u.z > 0.3) { const t = clamp((u.y + 0.6) / 1.15, 0, 1), hw = 0.62 * t; m = u.y > -0.6 ? smoothstep(hw + 0.04, hw - 0.03, Math.abs(X)) : 0; }
+      else if (u.y > 0.15) m = smoothstep(SHAFT_HW + 0.04, SHAFT_HW - 0.03, Math.abs(X));
+      return coat(WHITE, p).lerp(BLUE, m);
+    }, true);
+    addFur(cap, head);
+    addHair(cap, head, 110, (p, n) => (p.z > 0.6 && n.y < 0.2 && n.z > 0.3 && Math.abs(p.x) > 0.12 ? 1 : 0), { len: 0.2, w: 0.2, out: 0.4, down: 1, back: -0.2, droop: 0.4 });
+    addHair(cap, head, 70, (p) => (p.y > 0.55 && Math.abs(p.x) > 0.3 ? 1 : 0), { len: 0.26, w: 0.2, out: 1, down: 0.2, back: 0.6 });
     // the muzzle: wide, soft, short-haired, a big dark nose pad with flared nostrils
     const muzzle = blob(48, (p, u, o) => {
       let X = u.x * 0.7, Y = u.y * 0.44, Z = u.z * 0.4;
       if (u.z > 0) { Z *= 0.75; X *= 1 + 0.08 * u.z; }                      // a flat, broad front
       if (u.y < 0) X *= 1 + 0.12 * -u.y;                                     // full, drooping lips
-      p.set(X, Y, Z); p.add(_v.set(0, -0.3, 0.6)); o.f = 0.4;
-      return coat(CREAM, p).lerp(WHITE, 0.35).lerp(GREY, smoothstep(0.1, -0.9, u.y) * 0.2);
+      p.set(X, Y, Z); p.add(_v.set(0, -0.3, 0.6)); o.f = 0.22;
+      return coat(FACE, p).multiplyScalar(lerp(0.85, 1.1, smoothstep(-0.8, 0.6, u.y)));
     });
     addFur(muzzle, head);
-    const noseM = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.32, 0.25, 0.25), roughness: 0.55, metalness: 0, bumpScale: 0.5 });
-    const nose = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 16), noseM); nose.scale.set(0.36, 0.12, 0.05); nose.position.set(0, -0.15, 0.91); nose.rotation.x = -0.45; nose.castShadow = true; head.add(nose);
+    const noseM = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.09, 0.075, 0.07), roughness: 0.32, metalness: 0, bumpScale: 0.5 });
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 16), noseM); nose.scale.set(0.5, 0.17, 0.08); nose.position.set(0, -0.15, 0.9); nose.rotation.x = -0.4; nose.castShadow = true; head.add(nose);
     const nostrilM = new THREE.MeshStandardMaterial({ color: 0x050404, roughness: 0.9 });
-    for (const s of [-1, 1]) { const n = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), nostrilM); n.scale.set(0.075, 0.035, 0.03); n.position.set(s * 0.2, -0.165, 0.94); n.rotation.y = s * 0.45; n.rotation.z = s * 0.5; head.add(n); }
+    for (const s of [-1, 1]) { const n = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), nostrilM); n.scale.set(0.1, 0.045, 0.04); n.position.set(s * 0.25, -0.175, 0.955); n.rotation.y = s * 0.45; n.rotation.z = s * 0.5; head.add(n); }
     // a gentle smile: the line of the mouth under the nose and the cleft of the upper lip
-    { const lineM = new THREE.MeshStandardMaterial({ color: 0x3a2a2a, roughness: 0.8 });
+    { const lineM = new THREE.MeshStandardMaterial({ color: 0x1e1512, roughness: 0.8 });
       const smile = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-0.58, -0.36, 0.66), new THREE.Vector3(-0.3, -0.47, 0.86), new THREE.Vector3(0, -0.43, 0.91), new THREE.Vector3(0.3, -0.47, 0.86), new THREE.Vector3(0.58, -0.36, 0.66)]), 24, 0.013, 5);
       head.add(new THREE.Mesh(smile, lineM));
-      head.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0, -0.22, 0.925), new THREE.Vector3(0, -0.33, 0.93), new THREE.Vector3(0, -0.43, 0.912)]), 8, 0.01, 5), lineM)); }
+      head.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0, -0.22, 0.925), new THREE.Vector3(0, -0.33, 0.93), new THREE.Vector3(0, -0.43, 0.912)]), 8, 0.01, 5), lineM));
+      // soft folds of skin across the chin and the throat
+      const foldM = new THREE.MeshStandardMaterial({ color: FACE.clone().multiplyScalar(0.7), roughness: 0.9 });
+      for (let k = 0; k < 3; k++) { const y = -0.7 - k * 0.1, z = 0.62 - k * 0.12, w = 0.5 + k * 0.06; const f = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-w, y + 0.08, z - 0.22), new THREE.Vector3(-w * 0.5, y, z - 0.03), new THREE.Vector3(0, y - 0.02, z), new THREE.Vector3(w * 0.5, y, z - 0.03), new THREE.Vector3(w, y + 0.08, z - 0.22)]), 20, 0.03, 6); head.add(new THREE.Mesh(f, foldM)); } }
     // the mouth: a lower jaw that opens (calls, snorts, a friendly yawn) over a dark mouth
     const mouthIn = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 10), new THREE.MeshStandardMaterial({ color: 0x5a2a2a, roughness: 0.7 })); mouthIn.scale.set(0.5, 0.1, 0.28); mouthIn.position.set(0, -0.56, 0.66); head.add(mouthIn);
     const jaw = this.jaw = new THREE.Group(); jaw.position.set(0, -0.56, 0.4); head.add(jaw);
-    const jawG = blob(32, (p, u, o) => { p.set(u.x * 0.6, u.y * 0.16, u.z * 0.36); p.add(_v.set(0, -0.03, 0.26)); o.f = 0.5; return coat(CREAM, p); }); addFur(jawG, jaw);
+    const jawG = blob(32, (p, u, o) => { p.set(u.x * 0.6, u.y * 0.16, u.z * 0.36); p.add(_v.set(0, -0.03, 0.26)); o.f = 0.3; return coat(FACE, p).multiplyScalar(0.9); }); addFur(jawG, jaw);
     addHair(jawG, jaw, 40, (p) => (p.y < -0.1 ? 1 : 0), { len: 0.26, w: 0.15, out: 0.4, down: 1, back: 0.3 });   // a short beard under the chin
     // eyes: big, round and kind - white, a warm brown iris, a big pupil, a wet glint; fur eyelids that blink
-    const scleraM = new THREE.MeshStandardMaterial({ color: 0xf2eee6, roughness: 0.3 }), irisM = new THREE.MeshStandardMaterial({ color: 0x6b3f1d, roughness: 0.35 }), pupilM = new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.2 });
+    const scleraM = new THREE.MeshStandardMaterial({ color: 0xf2eee6, roughness: 0.3 }), irisM = new THREE.MeshStandardMaterial({ color: 0x2e1a0e, roughness: 0.3 }), pupilM = new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.2 });
     const glintM = new THREE.MeshBasicMaterial({ color: 0xffffff }), corneaM = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.18 });
     this.lids = [];
     for (const s of [-1, 1]) {
-      const eye = new THREE.Group(); eye.position.set(s * 0.55, 0.13, 0.52); eye.rotation.y = s * 0.62; eye.scale.setScalar(1.18); head.add(eye);
+      const eye = new THREE.Group(); eye.position.set(s * 0.56, 0.08, 0.5); eye.rotation.y = s * 0.66; eye.scale.setScalar(0.92); head.add(eye);
       eye.add(new THREE.Mesh(new THREE.SphereGeometry(0.13, 20, 14), scleraM));
       const iris = new THREE.Mesh(new THREE.CircleGeometry(0.088, 24), irisM); iris.position.z = 0.122; eye.add(iris);
       const pupil = new THREE.Mesh(new THREE.CircleGeometry(0.05, 20), pupilM); pupil.position.z = 0.1235; eye.add(pupil);
       const gl = new THREE.Mesh(new THREE.CircleGeometry(0.018, 10), glintM); gl.position.set(0.03, 0.035, 0.1245); eye.add(gl);
       eye.add(new THREE.Mesh(new THREE.SphereGeometry(0.134, 20, 14), corneaM));
-      const lidG = colored(new THREE.SphereGeometry(0.146, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), WHITE.clone().multiplyScalar(0.92)); withFur(lidG, 0.35);
+      const lidG = colored(new THREE.SphereGeometry(0.146, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), FACE.clone().multiplyScalar(0.85)); withFur(lidG, 0.35);
       const lid = new THREE.Mesh(lidG, furM); eye.add(lid); lid.rotation.x = -0.35; this.lids.push(lid);
-      const low = new THREE.Mesh(withFur(colored(new THREE.SphereGeometry(0.144, 20, 8, 0, Math.PI * 2, 0, Math.PI * 0.42), WHITE.clone().multiplyScalar(0.9)), 0.35), furM); low.rotation.x = Math.PI + 0.55; eye.add(low);
+      const low = new THREE.Mesh(withFur(colored(new THREE.SphereGeometry(0.144, 20, 8, 0, Math.PI * 2, 0, Math.PI * 0.42), FACE.clone().multiplyScalar(0.9)), 0.35), furM); low.rotation.x = Math.PI + 0.55; eye.add(low);
       // a soft brow ridge of fur over each eye
-      const brow = blob(16, (p, u, o) => { p.set(u.x * 0.2, u.y * 0.07, u.z * 0.12); o.f = 0.8; return coat(WHITE, p); }); brow.translate(s * 0.55, 0.27, 0.5); const bm = addFur(brow, head); bm.rotation.z = 0;
+      const brow = blob(16, (p, u, o) => { p.set(u.x * 0.22, u.y * 0.08, u.z * 0.14); o.f = 0.5; return coat(FACE, p); }); brow.translate(s * 0.55, 0.2, 0.52); const bm = addFur(brow, head); bm.rotation.z = 0;
     }
     // ears: big, soft and drooping, pink inside; they flick, perk up and lie back in flight
     this.ears = [];
     for (const s of [-1, 1]) {
       const ear = new THREE.Group(); ear.position.set(s * 0.74, 0.2, -0.2); head.add(ear);
-      const outer = blob(24, (p, u, o) => { const t = clamp((u.x * s + 1) / 2, 0, 1); p.set(u.x * 0.4, u.y * 0.24 * (1 - 0.35 * t * t), u.z * 0.06); p.x += s * 0.36; o.f = 0.6; return coat(WHITE, p); });
+      const outer = blob(24, (p, u, o) => { const t = clamp((u.x * s + 1) / 2, 0, 1); p.set(u.x * 0.34, u.y * 0.2 * (1 - 0.6 * t * t), u.z * 0.06); p.x += s * 0.32; o.f = 0.6; return coat(WHITE, p); });
       addFur(outer, ear);
-      const inner = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 10), new THREE.MeshStandardMaterial({ color: PINK, roughness: 0.75 })); inner.scale.set(0.3, 0.15, 0.03); inner.position.set(s * 0.38, 0, 0.045); ear.add(inner);
+      const inner = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 10), new THREE.MeshStandardMaterial({ color: PINK, roughness: 0.75 })); inner.scale.set(0.25, 0.11, 0.03); inner.position.set(s * 0.33, 0, 0.045); ear.add(inner);
       addHair(outer, ear, 16, (p) => (Math.abs(p.x) > 0.5 ? 1 : 0), { len: 0.16, w: 0.1, out: 0.6, down: 0.6, back: 0 });
       ear.rotation.z = -s * 0.55; this.ears.push({ g: ear, s });
     }
@@ -669,7 +686,7 @@ export class Bison {
     // blinking
     this.blinkT = (this.blinkT ?? 2) - dt; if (this.blinkT < -0.16) this.blinkT = 2.5 + Math.random() * 4;
     const bl = this.blinkT < 0 ? Math.sin((-this.blinkT / 0.16) * Math.PI) : 0, sleepy = !air && sp < 0.3 && !near ? 0.18 + Math.max(0, Math.sin(t * 0.13)) * 0.2 : 0;
-    for (const l of this.lids) l.rotation.x = lerp(-0.35, 1.45, clamp(Math.max(bl, sleepy), 0, 1));
+    for (const l of this.lids) l.rotation.x = lerp(-0.1, 1.45, clamp(Math.max(bl, sleepy), 0, 1));
     // ears
     for (const [i, E] of this.ears.entries()) {
       const flick = Math.max(0, Math.sin(t * 0.8 + i * 2.3) - 0.95) * 14, perk = this.perkT > 0 || near ? 1 : 0;
