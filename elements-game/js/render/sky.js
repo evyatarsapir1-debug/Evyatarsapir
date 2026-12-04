@@ -42,6 +42,10 @@ export class SkySystem {
     // one - so refreshing it never makes a frame stutter (it used to at dusk, when the light changes fastest)
     { const px = matchMedia('(pointer: coarse)').matches ? 64 : 128, P = this.pmrem; P._setSize = function () { THREE.PMREMGenerator.prototype._setSize.call(this, px); }; }
     this.envScene = new THREE.Scene(); this.envSky = new Sky(); this.envSky.scale.setScalar(1000); this.envScene.add(this.envSky);
+    // three.js draws each refresh's backdrop with a throw-away material and frees it afterwards, so its shader was
+    // deleted and compiled again every time; a twin that never goes away keeps that shader alive (an invisible speck
+    // inside the near plane, never culled)
+    { const keep = new THREE.Mesh(new THREE.BoxGeometry(0.001, 0.001, 0.001), new THREE.MeshBasicMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false })); keep.frustumCulled = false; this.envScene.add(keep); }
     this.envTimer = 0; this.envRT = null;
     this.flash = 0; this.nextBolt = 5;
   }
@@ -176,9 +180,22 @@ export class SkySystem {
     const eu = this.envSky.material.uniforms, u = this.sky.material.uniforms;
     for (const k of ['turbidity', 'rayleigh', 'mieCoefficient', 'mieDirectionalG']) eu[k].value = u[k].value;
     eu.sunPosition.value.copy(this.sunDir.y > -0.1 ? this.sunDir : _tmp.set(this.sunDir.x, -0.1, this.sunDir.z));
-    const old = this.envRT; this.envRT = this.pmrem.fromScene(this.envScene, 0, 0.1, 2000);
-    this.game.scene.environment = this.envRT.texture; this._envSunY = this.sunDir.y;
-    old?.dispose();
+    this._envSunY = this.sunDir.y;
+    // the first time: let three.js build the map; afterwards redraw into the SAME target - allocating a new GPU
+    // buffer (and freeing the old one, and handing every material a new texture) each refresh is what made the
+    // frames hitch at dusk, when the sky changes fastest
+    const P = this.pmrem, r = this.envRT;
+    if (!r || !P._sceneToCubeUV || !P._applyPMREM) {
+      const old = r; this.envRT = P.fromScene(this.envScene, 0, 0.1, 2000); this.game.scene.environment = this.envRT.texture; if (old) old.dispose(); return;
+    }
+    const R = P._renderer, rt0 = R.getRenderTarget(), cf = R.getActiveCubeFace(), ml = R.getActiveMipmapLevel(), xr = R.xr.enabled;
+    try {
+      R.xr.enabled = false; r.depthBuffer = true;
+      P._sceneToCubeUV(this.envScene, 0.1, 2000, r);
+      P._applyPMREM(r);
+    } finally {
+      R.setRenderTarget(rt0, cf, ml); R.xr.enabled = xr; r.scissorTest = false; r.viewport.set(0, 0, r.width, r.height); r.scissor.set(0, 0, r.width, r.height);
+    }
   }
   // values the audio and gameplay read
   env() { return { day: this.dayFactor, rain: this.cur.rain, wind: this.cur.wind, cover: this.cur.cover }; }

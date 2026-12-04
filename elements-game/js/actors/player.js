@@ -168,7 +168,7 @@ export class Player {
       // flying: never below the ground; touching down slowly = landing
       const wyF = T.waterAt(this.pos.x, this.pos.z);
       if (this.pos.y < gy) this.pos.y = gy;
-      const descending = this.flyV.y <= 0.3 && !(input.down('Space') || input.touch.jump);
+      const descending = this.flyV.y <= 0.3 && !(input.down('Space') || input.down('ShiftLeft') || input.touch.flyUp);
       if (wyF !== null && this.pos.y < wyF - 0.4) { this.flying = false; g.hud?.toast('נחתת במים'); }
       else if (this.pos.y - gy < 0.35 && descending && this.vy <= 0.3) this.land(true);
       else { this.grounded = false; this.state = 'fly'; }
@@ -242,6 +242,8 @@ export class Player {
     this.combo = this.lastPower && now - this.lastPower < 1300 ? this.combo % 4 + 1 : 1; this.lastPower = now;
     const basic = BASIC_OF[el], aim = this.aim();
     if (this.combo <= 2) this.castId(basic, true);
+    // up in the air (flying or mid-jump): the third power is a three-second storm of wind around you
+    else if (this.combo === 3 && !this.grounded && !this.state?.startsWith?.('swim')) { this.stanceT = 3; this.combatT = 0; this.cds[basic] = 0; g.magic.airStorm(this, el); g.quests?.event('cast', { el }); }
     else if (this.combo === 3) { this.faceAim(aim.dir); this.stanceT = 2.5; this.combatT = 0; g.magic.barrage(this, el, aim); this.cds[basic] = 0; }
     else {
       // air: a huge burst of wind to every side
@@ -276,19 +278,23 @@ export class Player {
     const g = this.game, cy = g.cam.yaw, cp = g.cam.pitch - 0.3;   // the follow camera looks a little down: level flight when it rests
     const look = _v2.set(-Math.sin(cy) * Math.cos(cp), -Math.sin(cp), -Math.cos(cy) * Math.cos(cp)).normalize();
     const right = new THREE.Vector3(Math.cos(cy), 0, -Math.sin(cy));
-    const boost = !locked && sprintHeld && my > 0.1;
-    const speed = boost ? 17 : 9.5;   // a calmer flight
+    // flying at full speed is the normal flight now (no need to hold sprint)
+    const boost = !locked && my > 0.1;
+    const speed = 17;
     const want = new THREE.Vector3().addScaledVector(look, my).addScaledVector(right, mx);
     if (want.lengthSq() > 1) want.normalize(); want.multiplyScalar(speed);
-    const up = !locked && (input.down('Space') || input.touch.jump);
-    // a short tap on jump while flying lets go (you drop and land softly); holding it climbs
-    // a short tap on jump lets you float gently down to land; holding it rises slowly, as high as you like
-    if (up) { this.upHold = (this.upHold || 0) + dt; this.descending = false; } else { if (this.upHold > 0 && this.upHold < 0.2 && !(this.liftT > 0)) this.descending = true; this.upHold = 0; }
-    if (up) { want.x *= 0.4; want.z *= 0.4; want.y = lerp(1.2, 3, clamp(this.upHold / 1.5, 0, 1)); }
+    // controls in the air: sprint (Shift / the sprint button) or Space = UP, the jump button (touch) / Ctrl / Z = DOWN
+    // holding up climbs (faster the longer it is held); holding down dives; a short tap on down floats you gently down to land
+    const up = !locked && (input.down('Space') || input.down('ShiftLeft') || input.down('ShiftRight') || input.touch.flyUp);
+    const down = !locked && (input.touch.jump || input.down('ControlLeft') || input.down('KeyZ'));
+    if (up) { this.upHold = (this.upHold || 0) + dt; this.descending = false; } else this.upHold = 0;
+    if (down) this.downHold = (this.downHold || 0) + dt;
+    else { if (this.downHold > 0 && this.downHold < 0.22) this.descending = true; this.downHold = 0; }
+    if (up) { want.x *= 0.55; want.z *= 0.55; want.y = lerp(3, 8, clamp(this.upHold / 1.2, 0, 1)); }
+    else if (down && this.downHold >= 0.22) { want.x *= 0.6; want.z *= 0.6; want.y = -lerp(4, 10, clamp((this.downHold - 0.22) / 1, 0, 1)); this.descending = false; }
     else if (this.descending) want.y = Math.min(want.y, -3.2);
-    if (!locked && (input.down('ControlLeft') || input.down('KeyZ'))) want.y -= 9;
     this.liftT = (this.liftT || 0) - dt;
-    if (this.liftT <= 0) this.flyV.lerp(want, 1 - Math.exp(-(boost ? 1.6 : 2.2) * dt));
+    if (this.liftT <= 0) this.flyV.lerp(want, 1 - Math.exp(-2.4 * dt));
     const idle = want.lengthSq() < 0.1;
     this.vel.x = this.flyV.x; this.vel.z = this.flyV.z; this.vy = this.flyV.y + (idle ? Math.sin(performance.now() * 0.0025) * 0.25 : 0);
     // ceiling: the air thins out high above the valley

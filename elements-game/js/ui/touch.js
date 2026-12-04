@@ -27,12 +27,14 @@ export function setupTouch(game) {
       e.preventDefault(); e.stopPropagation(); game.audio.start();
       if (k === 'jump') { T.jump = true; T.jumpPressed = true; }
       else if (k.startsWith('cast')) T[k] = true;
+      else if (k === 'sprint' && game.player?.flying) T.flyUp = true;   // flying: the sprint button is held to climb
       else if (k === 'sprint') { T.sprint = !T.sprint; b.style.background = T.sprint ? 'rgba(232,199,122,0.4)' : ''; }
       else if (k === 'interact') I.pressed.add('KeyE');
       else if (k === 'mode') T.modePressed = true;
       else if (k === 'wheel') { if (game.hud.wheelOpen) game.hud.closeWheel(false); else game.hud.openWheel(); }
     });
-    b.addEventListener('pointerup', () => { if (k === 'jump') T.jump = false; });
+    const rel = () => { if (k === 'jump') T.jump = false; if (k === 'sprint') T.flyUp = false; };
+    b.addEventListener('pointerup', rel); b.addEventListener('pointercancel', rel); b.addEventListener('lostpointercapture', rel);
   });
   // tapping the "talk to..." prompt = E
   document.getElementById('prompt').addEventListener('pointerdown', (e) => { e.stopPropagation(); I.pressed.add('KeyE'); });

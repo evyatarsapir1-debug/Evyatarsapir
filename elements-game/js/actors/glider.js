@@ -167,9 +167,10 @@ export class Glider {
   // world transform (staff bottom, staff direction, cloth normal) on the back and in the hands
   _backXf(Bf) {
     const spine = (this.char.bones.spine2 || this.char.bones.spine).getWorldPosition(new THREE.Vector3());
-    const dir = Bf.up.clone().multiplyScalar(0.92).addScaledVector(Bf.right, 0.4).normalize();   // diagonal across the back: low on the left hip, up past the right shoulder
+    // diagonal across the back, strapped flat against it: low on the left hip, up past the right shoulder blade
+    const dir = Bf.up.clone().multiplyScalar(0.95).addScaledVector(Bf.right, 0.3).addScaledVector(Bf.fwd, 0.07).normalize();
     const n = Bf.fwd.clone().negate(); n.addScaledVector(dir, -n.dot(dir)).normalize();
-    const c = spine.addScaledVector(Bf.fwd, -0.17).addScaledVector(Bf.up, 0.05);
+    const c = spine.addScaledVector(Bf.fwd, -0.125).addScaledVector(Bf.up, 0.0);
     return { s: c.addScaledVector(dir, -L * 0.48 * BACK_K), dir, n };
   }
   _holdXf(Bf) {

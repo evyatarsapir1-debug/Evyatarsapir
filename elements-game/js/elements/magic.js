@@ -989,6 +989,53 @@ export class Magic {
       } });
     });
   }
+  // the third power in the air: a storm of wind around you for three seconds - a spinning cyclone that throws
+  // everything near you out to the sides and up into the sky, hitting again and again while it lasts
+  airStorm(c, el = 'air') {
+    const g = this.game, P = this.P, self = this, k = c.avatarCast ? 1.3 : 1, DUR = 3, R = 8 * k;
+    const tint = new THREE.Color(ELEMENT_COLORS?.[el] ?? 0xffffff).lerp(new THREE.Color(1, 1, 1), el === 'air' ? 1 : 0.55);
+    const dmg = (ABILITIES.air_blast?.dmg || 12) * 0.75 * (c.power || 1);
+    this._stormGeo ||= [new THREE.TorusGeometry(1, 0.09, 6, 40), new THREE.CylinderGeometry(1, 0.35, 1, 24, 1, true)];
+    const grp = new THREE.Group(), rings = [], funnel = new THREE.Mesh(this._stormGeo[1], this._swirlMat(tint.clone(), 0.0));
+    funnel.position.y = 1.4; grp.add(funnel);
+    for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(this._stormGeo[0], this._swirlMat(tint.clone(), 0)); m.rotation.x = Math.PI / 2; grp.add(m); rings.push(m); }
+    g.scene.add(grp);
+    if (c.char) c.char.pose = { kind: 'spread', k: 0, dur: 0.6 };
+    this.audio.play('airBlast', c.pos); this.audio.play('glide', c.pos); this.shake(0.45, c.pos);
+    let t = 0, tick = 0, spin = 0;
+    this.add({ update(dt) {
+      t += dt; tick -= dt; spin += dt * 9;
+      const at = c.pos, grow = Math.min(1, t / 0.35), fade = t > DUR - 0.5 ? Math.max(0, (DUR - t) / 0.5) : 1, r = R * grow;
+      grp.position.set(at.x, at.y, at.z);
+      // the funnel: wide at the top, narrow at your feet, spinning
+      funnel.scale.set(r * 0.55, 4.5 * grow, r * 0.55); funnel.rotation.y = spin; funnel.material.uniforms.uOpacity.value = 0.22 * fade;
+      rings.forEach((m, i) => {
+        const ph = (t * 1.6 + i / rings.length) % 1;   // rings rolling outwards and upwards, one after another
+        m.position.y = -0.5 + ph * 4.5; m.scale.setScalar(1 + ph * r); m.rotation.z = spin * (i % 2 ? -1 : 1);
+        m.material.uniforms.uOpacity.value = 0.5 * (1 - ph) * fade;
+      });
+      // streaks spiralling out to the sides and up
+      for (let i = 0; i < 6; i++) {
+        const a = spin * 0.6 + rand(0, Math.PI * 2), rr = rand(0.6, r), d = _v2.set(Math.cos(a), 0, Math.sin(a));
+        const tan = new THREE.Vector3(-d.z, 0, d.x);
+        P.emit({ pos: new THREE.Vector3(at.x + d.x * rr, at.y + rand(-0.8, 3), at.z + d.z * rr), count: 1, spread: 0.1,
+          vel: tan.multiplyScalar(14 * k).addScaledVector(d, 6).setY(rand(4, 9)), life: [0.3, 0.55], size: [0.06, rand(0.6, 1.2)],
+          color: Math.random() < 0.6 ? 0xffffff : tint.getHex(), alpha: [0.55 * fade, 0], sprite: 'streak', drag: 2, exact: true });
+      }
+      const gy = self.ground(at.x, at.z);
+      if (at.y - gy < 10 && Math.random() < 0.6) P.emit({ pos: new THREE.Vector3(at.x + rand(-r, r) * 0.7, gy + 0.2, at.z + rand(-r, r) * 0.7), count: 1, spread: 0.3, radial: 5, vel: new THREE.Vector3(0, 3, 0), life: [0.6, 1.1], size: [0.6, 2.2], color: 0xd8d0c0, alpha: [0.3 * fade, 0], sprite: 'dust', drag: 2, exact: true });
+      if (at.y - gy < 10 && Math.random() < 0.15) g.vegetation.push(at.x, at.z, r * 1.2, 1);
+      // a hit every few tenths of a second: thrown out to the sides and up into the air
+      if (tick <= 0 && fade > 0.2) {
+        tick = 0.3;
+        self.hitSphere(at.clone().add(_v.set(0, 0.6, 0)), r, dmg, 'air', c, 9, { falloff: true, lift: 7 });
+        g.enemyProjectilesNear?.(at.clone().add(_v.set(0, 1, 0)), r, true);
+        if (Math.random() < 0.5) self.audio.play('glide', at);
+      }
+      if (t >= DUR) { g.scene.remove(grp); funnel.material.dispose(); rings.forEach((m) => m.material.dispose()); return false; }
+      return true;
+    } });
+  }
   // water volley (third press): quick streams of water from one hand, then the other
   _waterVolley(c, aim) {
     const k = c.fxK || 1, dmg = 9 * (c.power || 1);

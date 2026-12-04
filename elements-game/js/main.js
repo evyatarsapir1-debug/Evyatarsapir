@@ -455,12 +455,14 @@ class Game {
       const grp = new THREE.Group(), geo = new THREE.SphereGeometry(0.1, 8, 6);
       for (const m of Object.values(this.magic.mat)) if (m?.isMaterial) { const o = new THREE.Mesh(geo, m); o.position.copy(this.player.pos).add(new THREE.Vector3(0, -50, 0)); grp.add(o); }
       this.scene.add(grp);
+      // the night's hollows: their shaders compiled now, so the first ones that come out at dusk do not freeze the frame
+      const hw = ['wisp', 'stalker'].map((k) => new Hollow(this, k, this.player.pos.clone().add(new THREE.Vector3(0, -55, 0))));
       const bz = this.bison; if (bz) { bz.root.visible = true; bz.root.position.copy(this.player.pos).add(new THREE.Vector3(0, -60, 0)); }
       const av = this.avatar, keep = [...Object.values(av.lines), ...Object.values(av.glows), ...Object.values(av.arrows)].map((r) => r.mesh).concat(av.eyes, av.flares, av.orbs.map((o) => o.m), this.guard.meshes());
       for (const o of keep) o.visible = true; if (this.player.char.cap) this.player.char.setTattooGlow(0.01);
       this.renderer.compile(this.scene, this.camera);
       this.avatar.k = 1; this.avatar.reveal = 1; this.avatar.active = true; this.avatar.update(0.016); this.post.draw(); this.avatar.active = false; this.avatar.k = 0; this.avatar.reveal = 0;   // a real draw uploads every texture now, not on the first use
-      for (const o of keep) o.visible = false; this.scene.remove(grp); if (bz && !bz.present) bz.root.visible = false; this.avatar._arms(0, 0);
+      for (const o of keep) o.visible = false; this.scene.remove(grp); for (const h of hw) this.scene.remove(h.group); if (bz && !bz.present) bz.root.visible = false; this.avatar._arms(0, 0);
     } catch (e) { console.warn('warmup', e); }
   }
   // if a device cannot keep up, lower the render resolution a little (and raise it again when it can)

@@ -229,7 +229,14 @@ export class HUD {
   }
   update(dt) {
     // on the bison the jump button flies it up
-    const up = !!this.game.player?.mount; if (up !== this._jumpUp) { this._jumpUp = up; const jb = document.querySelector('#tbtns [data-b=jump]'); if (jb) jb.innerHTML = up ? '⬆<small>למעלה</small>' : '⤒<small>קפיצה</small>'; }
+    // the touch buttons change job: on the bison jump = up; flying, sprint = UP and jump = DOWN
+    { const pl = this.game.player, md = pl?.mount ? 'ride' : pl?.flying ? 'fly' : 'ground';
+      if (md !== this._jumpUp) {
+        this._jumpUp = md; const jb = document.querySelector('#tbtns [data-b=jump]'), sb = document.querySelector('#tbtns [data-b=sprint]');
+        if (jb) jb.innerHTML = md === 'ride' ? '⬆<small>למעלה</small>' : md === 'fly' ? '⬇<small>למטה</small>' : '⤒<small>קפיצה</small>';
+        if (sb) { sb.innerHTML = md === 'fly' ? '⬆<small>למעלה</small>' : '⇧<small>ריצה</small>'; sb.style.background = md !== 'fly' && this.game.input.touch.sprint ? 'rgba(232,199,122,0.4)' : ''; }
+        if (md !== 'fly') this.game.input.touch.flyUp = false;
+      } }
     this.t += dt; const g = this.game, pl = g.player;
     if (!this._elsDone) { this._els(); this._elsDone = true; }
     this._bar();

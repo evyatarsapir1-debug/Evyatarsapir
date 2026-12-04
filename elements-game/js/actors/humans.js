@@ -469,12 +469,12 @@ export class Character {
         const mx = masks[cc - 1].getContext('2d'); mx.fillStyle = '#fff'; mx.strokeStyle = '#fff'; mx.lineWidth = 2; mx.beginPath();
         mx.moveTo(uv.getX(a[t]) * W, Y(uv.getY(a[t]))); mx.lineTo(uv.getX(a[t + 1]) * W, Y(uv.getY(a[t + 1]))); mx.lineTo(uv.getX(a[t + 2]) * W, Y(uv.getY(a[t + 2]))); mx.closePath(); mx.fill(); mx.stroke();
       }
-      const D = x.getImageData(0, 0, W, H), px = D.data, cols = [shirt, pants, boots, shirt].map((h) => new THREE.Color(h).convertSRGBToLinear()).concat([(() => { const c = new THREE.Color(skinC), l = c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722; return c.lerp(new THREE.Color(l, l, l), -0.06).multiplyScalar(1.1); })()]);   // skin: converted once; the forehead sample is a touch darker and warmer than it renders on the arm, so the arms get a little more warmth and light to look the same as the head
+      const D = x.getImageData(0, 0, W, H), px = D.data, cols = [shirt, pants, boots, shirt].map((h) => new THREE.Color(h).convertSRGBToLinear()).concat([(() => { const c = new THREE.Color(skinC), l = c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722; return c.lerp(new THREE.Color(l, l, l), -0.06).multiplyScalar(1.1); })()]); cols[3] = cols[4].clone();   // the neck: bare skin (the dark collar used to be painted in the shirt colour, so the head seemed to sit right on the shoulders)   // skin: converted once; the forehead sample is a touch darker and warmer than it renders on the arm, so the arms get a little more warmth and light to look the same as the head
       masks.forEach((mk, ci) => {
         const md = mk.getContext('2d').getImageData(0, 0, W, H).data; let sum = 0, sum2 = 0, n = 0;
         const only = ci === 3 ? (i) => (px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114) / 255 < 0.2 : () => true;   // collar: only the dark fabric
         for (let i = 0; i < md.length; i += 4) if (md[i] > 128 && only(i)) { const L = (px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114) / 255; sum += L; sum2 += L * L; n++; }
-        if (!n) return; const mean = sum / n, sd = Math.max(0.025, Math.sqrt(Math.max(0, sum2 / n - mean * mean))), C = cols[ci], base = ci === 4 ? 1 : ci === 2 ? 0.85 : 0.86, con = ci === 4 ? 0.02 : 0.11;   // skin: almost no fabric folds
+        if (!n) return; const mean = sum / n, sd = Math.max(0.025, Math.sqrt(Math.max(0, sum2 / n - mean * mean))), C = cols[ci], base = ci >= 3 ? 1 : ci === 2 ? 0.85 : 0.86, con = ci >= 3 ? 0.02 : 0.11;   // skin: almost no fabric folds
         for (let i = 0; i < md.length; i += 4) if (md[i] > 128 && only(i)) {
           const L = (px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114) / 255, s = Math.min(1.25, Math.max(0.35, base + (L - mean) / sd * con));
           px[i] = Math.min(255, Math.pow(C.r * s, 1 / 2.2) * 255); px[i + 1] = Math.min(255, Math.pow(C.g * s, 1 / 2.2) * 255); px[i + 2] = Math.min(255, Math.pow(C.b * s, 1 / 2.2) * 255);
@@ -629,6 +629,12 @@ export class Character {
     m.rotation.z = this.turnLean || 0;
     if (sw || gl || this.leanK || this.flyPitch || this.hangPitch || this.bentK) this.root.updateMatrixWorld(true);
   }
+  _legLen() {
+    if (this._LL) return this._LL;
+    const L = this.leg.R, a = L.a.getWorldPosition(new THREE.Vector3()), b = L.b.getWorldPosition(new THREE.Vector3()), c = L.c.getWorldPosition(new THREE.Vector3());
+    const len = a.distanceTo(b) + b.distanceTo(c);
+    return len > 0.3 ? (this._LL = len) : 0.85;
+  }
   _frame() {
     const yaw = this.root.rotation.y;
     return { f: _F.set(Math.sin(yaw), 0, Math.cos(yaw)), r: _R.set(-Math.cos(yaw), 0, Math.sin(yaw)), u: _U.set(0, 1, 0) };
@@ -670,7 +676,10 @@ export class Character {
       reach(this.arm.R, armR, poleUp, k);
       const armL = arm(sL, -1), side = _PJ.copy(sL).addScaledVector(bu, -0.55).addScaledVector(r, -0.13).addScaledVector(bf, -0.02);
       reach(this.arm.L, armL.lerp(side, lead * 0.8), _PL.copy(r).multiplyScalar(-1).addScaledVector(bu, -0.4).addScaledVector(bf, -1), k);
-      const leg = (s1, ph) => _PT.copy(hips).addScaledVector(bu, -lerp(0.8, 0.88, fsp)).addScaledVector(r, s1 * 0.08).addScaledVector(bf, lerp(0.06, 0, fsp) + Math.sin(t * (1.3 + fsp * 2) + ph) * lerp(0.05, 0.025, fsp));
+      // legs measured from the rig (not fixed metres) so they stay straight and long whatever the hero's height -
+      // fixed targets shorter than the leg made the knees buckle and the body look folded
+      const LL = this._legLen(), legOut = LL * lerp(0.95, 0.99, fsp);
+      const leg = (s1, ph) => _PT.copy(hips).addScaledVector(bu, -legOut).addScaledVector(r, s1 * 0.08).addScaledVector(bf, lerp(0.06, 0, fsp) + Math.sin(t * (1.3 + fsp * 2) + ph) * lerp(0.05, 0.025, fsp));
       reach(this.leg.R, leg(1, 0), bf, k * 0.95);
       reach(this.leg.L, leg(-1, 2), bf, k * 0.95);
       if (!P) return;
@@ -681,7 +690,8 @@ export class Character {
       const k = this.hangK, p = this.model.rotation.x, t = performance.now() * 0.0018, hs = clamp((this.hangSpeed || 0) / 25, 0, 1);
       const bu = _PF.copy(u).multiplyScalar(Math.cos(p)).addScaledVector(f, Math.sin(p)), bf = _PG.copy(f).multiplyScalar(Math.cos(p)).addScaledVector(u, -Math.sin(p));
       const hips = this.bones.hips.getWorldPosition(_PE), lean = this.turnLean || 0;
-      const leg = (s1, ph, back) => _PT.copy(hips).addScaledVector(bu, -lerp(0.8, 0.84, hs)).addScaledVector(r, s1 * 0.1 + lean * 0.05).addScaledVector(bf, -back - 0.06 * hs + Math.sin(t * (1.2 + hs) + ph) * 0.04);
+      const LL = this._legLen();
+      const leg = (s1, ph, back) => _PT.copy(hips).addScaledVector(bu, -LL * lerp(0.93, 0.97, hs)).addScaledVector(r, s1 * 0.1 + lean * 0.05).addScaledVector(bf, -back - 0.06 * hs + Math.sin(t * (1.2 + hs) + ph) * 0.04);
       reach(this.leg.R, leg(1, 0, 0.16), bf, k * 0.95);
       reach(this.leg.L, leg(-1, 2.1, 0.06), bf, k * 0.95);
       if (!P) return;
