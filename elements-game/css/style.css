@@ -382,3 +382,10 @@ body.touch #bisonCmds.show { display: grid; grid-template-columns: 1fr 1fr; gap:
 body.touch #bisonCmds .bh { grid-column: 1 / -1; }
 body.touch #bisonCmds button { padding: 7px 8px; font-size: 13px; }
 body.touch #bisonCmds button.dm { grid-column: 1 / -1; }
+/* the glider switch: swipe left = staff, right = open, tap = away. Three dots show where it is now */
+.act.gl { touch-action: none; }
+.act.gl .ai { transition: transform 0.12s; } .act.gl.drag .ai { transition: none; }
+.act.gl .sw { display: flex; gap: 4px; margin-top: 3px; }
+.act.gl .sw i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, 0.28); }
+.act.gl .sw i.on { background: var(--gold, #ffd27a); box-shadow: 0 0 6px #ffd27a; }
+.act.gl.drag { box-shadow: 0 0 22px 0 #ffd27a; }

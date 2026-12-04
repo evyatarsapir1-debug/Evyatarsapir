@@ -91,6 +91,7 @@ export class Player {
       const T = input.touch;
       // POWER: a four-press combo for every element - two light shots, a rapid volley, then a heavy blow
       if (input.hit('KeyF') || T.glider) this.toggleGlider();
+      if (T.gliderMode) this.setGlider(T.gliderMode);
       if (input.mouse.leftPressed || T.cast0) { if (this.glider?.inHand) this._gliderCombo(); else this.powerCombo(); }
       if (input.hit('Tab') || T.element) { if (P.cycle(1)) { g.hud?.elementChanged(); this.stanceT = 1.5; g.audio.play('ui'); this.combo = 0; } }
       if (input.hit('KeyR') || T.cast4) { if (this.glider?.inHand) this._gliderDodge(mx); else { const id = SPECIAL_OF[P.active]; this.castId(id, true); } }   // also in the Avatar State: the element's own special (air = flight)   // the special always answers: no cost, no lock
@@ -154,6 +155,7 @@ export class Player {
         g.audio.play('airJump', this.pos); g.particles.emit({ pos: this.pos.clone(), count: 26, radius: 0.6, spread: 0.1, radial: 4, vel: new THREE.Vector3(0, -1, 0), life: [0.3, 0.6], size: [0.1, 0.8], color: 0xffffff, alpha: [0.55, 0], sprite: 'streak', drag: 3 }); g.vegetation.push(this.pos.x, this.pos.z, 3, 0.8);
       }
     }
+    if (this.gliding && !this.glider?.isOpen) this._endGlide();   // wings folded in mid-air: you drop (and can fold right back out)
     if (this.glider?.isOpen && !this.gliding && !this.grounded && !this.flying && !this.mount && this.state !== 'swim' && this.vy < (this.liftOff > 0 ? -99 : 4)) this._startGlide();
     // ---------- integrate + collide ----------
     const prevY = this.pos.y, wasGrounded = this.grounded, fallV = this.vy;
@@ -319,7 +321,7 @@ export class Player {
     if (!locked) {
       if (input.mouse.leftPressed || T.cast0) { const id = BASIC_OF[P.active]; if (id) this.castId(id); }
       if (input.hit('Tab') || T.element) { if (P.cycle(1)) { g.hud?.elementChanged(); g.audio.play('ui'); } }
-      if (input.hit('KeyF') || T.glider) this.toggleGlider();
+      if (input.hit('KeyF') || T.glider || T.gliderMode) this.toggleGlider();
       if (input.hit('KeyT') || T.avatar) g.avatar?.press();
     }
     const jumpHeld = !locked && (input.down('Space') || T.jump), jumpPressed = !locked && (input.hit('Space') || T.jumpPressed);
@@ -357,6 +359,15 @@ export class Player {
     if (fromFlight) this.land(false);   // from air-flight straight onto the open glider (no staff step)
     const quick = !this.grounded || this.combatT < 4;            // in a fight or in the air it comes out fast
     if (G.toggle(quick, fromFlight) && G.state === 'stow' && this.gliding) this._endGlide();
+  }
+  // the glider switch on the button: swipe left = staff, right = open, tap (the middle) = away on the back
+  setGlider(m) {
+    const g = this.game, G = this.glider; if (!G || this.dead) return;
+    if (this.mount) { g.hud?.toast('אי אפשר לפתוח את הדאון בזמן רכיבה'); return; }
+    if (this.state === 'swim' && m !== 'back') { g.hud?.toast('אי אפשר לפתוח את הדאון במים'); return; }
+    if (m === 'back' && G.mode === 'back') { g.hud?.toast('גלול/י את כפתור הדאון: שמאלה = מקל · ימינה = דאון פתוח'); return; }
+    if (m === 'open' && this.flying) this.land(false);   // from air-flight straight onto the glider
+    G.setMode(m, !this.grounded || this.combatT < 4);
   }
   _startGlide() {
     const h = Math.hypot(this.vel.x, this.vel.z);

@@ -102,10 +102,21 @@ export class HUD {
   comboStep(n) { $('#btnPower').animate?.([{ transform: 'scale(1)' }, { transform: 'scale(0.9)' }, { transform: 'scale(1)' }], { duration: 180 });   // no forced page layout (that stalled every press)
     if (n === 4) this.game.cam.shake = Math.max(this.game.cam.shake, 0.15); }
   pulseAvatar() { $('#btnAvatar').animate?.([{ transform: 'scale(1)' }, { transform: 'scale(1.2)', offset: 0.4 }, { transform: 'scale(1)' }], { duration: 600 }); }
+  // the glider button is a three-way switch: swipe left = draw it as a staff to fight with, swipe right = spread the
+  // wings and fly, a plain tap (the middle) = fold it and put it away on the back. The icon follows the finger.
+  _gliderSwitch(T) {
+    const b = $('#btnGlider'), ic = b.querySelector('.ai'), lb = b.querySelector('.al'); let x0 = null, id = null;
+    const pick = (dx) => dx < -18 ? 'staff' : dx > 18 ? 'open' : 'back';
+    const NAME = { staff: 'מקל', open: 'פתוח', back: 'לגב' };
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.game.audio.start(); x0 = e.clientX; id = e.pointerId; try { b.setPointerCapture(id); } catch (_) {} b.classList.add('drag'); });
+    b.addEventListener('pointermove', (e) => { if (x0 === null || e.pointerId !== id) return; const dx = e.clientX - x0; ic.style.transform = `translateX(${Math.max(-18, Math.min(18, dx))}px)`; lb.textContent = NAME[pick(dx)]; });
+    const end = (e, ok) => { if (x0 === null || e.pointerId !== id) return; const dx = e.clientX - x0; x0 = null; ic.style.transform = ''; b.classList.remove('drag'); this._btnKey = null; if (ok) T.gliderMode = pick(dx); };
+    b.addEventListener('pointerup', (e) => end(e, true)); b.addEventListener('pointercancel', (e) => end(e, false));
+  }
   _bar() {
     const P = this.game.progress, pl = this.game.player, av = this.game.avatar;
     const SP = { air_blast: '🌬', wind_dash: '»', air_orb: '◯', flight: '🕊', wind_shield: '◍', cyclone: '🌪', water_whip: '〰', water_shield: '◍', ice_spear: '❄', mend: '✚', tide_step: '»', ice_wall: '▥', healing_tide: '✚', heal_zone: '◌', ice_path: '❅', tidal_wave: '🌊', bloodbend: '✋', fireball: '🔥', flame_dash: '»', fire_wave: '◥', heat_shield: '◍', lightning: 'ϟ', fire_wall: '▥', flame_ring: '◎', thunderstrike: '⚡', storm_call: '⛈', rock_throw: '🪨', stone_wall: '▥', rock_wave: '⛰', earth_step: '»', earth_pillar: '▲', metal_shards: '⟋', stone_armor: '◍', metal_pull: '🧲', quake: '◎', metal_shield: '🛡', metal_forge: '▦', lava_burst: '🌋' };
-    if (!this._actInit) { this._actInit = true; const T = this.game.input.touch; const hold = (el, k) => el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.game.audio.start(); T[k] = true; }); hold($('#btnPower'), 'cast0'); hold($('#btnSpecial'), 'cast4'); hold($('#btnAvatar'), 'avatar'); hold($('#btnSphere'), 'sphere'); hold($('#btnElement'), 'element'); hold($('#btnGlider'), 'glider');
+    if (!this._actInit) { this._actInit = true; const T = this.game.input.touch; const hold = (el, k) => el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.game.audio.start(); T[k] = true; }); hold($('#btnPower'), 'cast0'); hold($('#btnSpecial'), 'cast4'); hold($('#btnAvatar'), 'avatar'); hold($('#btnSphere'), 'sphere'); hold($('#btnElement'), 'element'); this._gliderSwitch(T);
       // the shield stays up while its button is held
       const sb = $('#btnShield'); sb.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.game.audio.start(); T.shield = true; try { sb.setPointerCapture(e.pointerId); } catch (_) {} });
       for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) sb.addEventListener(ev, () => { T.shield = false; }); }
@@ -122,7 +133,7 @@ export class HUD {
       $('#btnSpecial .al').textContent = sid === 'flight' && pl.flying ? 'נחיתה' : sid === 'avatar_burst' ? '4 יסודות' : sid && ABILITIES[sid] ? ABILITIES[sid].he : 'מיוחד';
       const gs = pl.glider?.state, gOpen = gs === 'open' || gs === 'draw' || gs === 'staff' || gs === 'unfold';
       if (gOpen) { $('#btnPower').style.setProperty('--c', '#e8b45a'); $('#btnPower .ai').textContent = '🪁'; $('#btnSpecial').style.setProperty('--c', '#e8b45a'); $('#btnSpecial .ai').textContent = '↻'; $('#btnSpecial .al').textContent = 'התחמקות'; $('#btnSpecial').classList.remove('locked'); }
-      const gb = $('#btnGlider'); if (gb) { gb.classList.toggle('on', gOpen); gb.querySelector('.al').textContent = gs === 'staff' || gs === 'draw' ? 'פתיחה' : gOpen ? 'קיפול' : 'דאון'; }
+      const gb = $('#btnGlider'); if (gb) { gb.classList.toggle('on', gOpen); const gm = pl.glider?.mode || 'back'; if (!gb.classList.contains('drag')) gb.querySelector('.al').textContent = gm === 'staff' ? 'מקל' : gm === 'open' ? 'פתוח' : 'דאון'; gb.querySelectorAll('.sw i').forEach((d) => d.classList.toggle('on', d.dataset.m === gm)); }
       if (av) { const b = $('#btnAvatar'), ch = av.charge / 100, ready = !av.active && av.cool <= 0; b.querySelector('.ring').style.background = `conic-gradient(${av.active ? '#7fd0ff' : ready ? '#5aa8ff' : '#55606e'} ${ch * 360}deg, rgba(255,255,255,0.08) 0)`; b.classList.toggle('on', av.active); b.classList.toggle('ready', ready); b.classList.toggle('locked', !av.active && !ready); b.querySelector('.al').textContent = av.active ? 'יציאה' : ready ? 'אווטאר' : `${Math.ceil(av.cool)}ש׳`; }
     }
     const G = this.game.guard;

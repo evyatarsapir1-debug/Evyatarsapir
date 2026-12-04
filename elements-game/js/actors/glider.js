@@ -97,7 +97,7 @@ export class Glider {
   get inHand() { return this.state === 'staff' || this.state === 'open' || this.state === 'unfold' || this.state === 'fold'; }   // a weapon in the hands (folded staff or open)
   get busy() { return this.state === 'draw' || this.state === 'stow' || this.state === 'unfold' || this.state === 'fold'; }
   // landed from a glide: let go of the hand bar and fold the wings back into a staff (stays in the hands)
-  foldToStaff() { if (this.state !== 'open') return; this.state = 'fold'; this.t = 0; this.game.audio.play('gliderClose', this.player.pos); }
+  foldToStaff() { if (this.state !== 'open') return; this.state = 'fold'; this.t = 0; this.wing0 = this.wing; this.game.audio.play('gliderClose', this.player.pos); }
   // press the button: 1st press draws it as a folded staff (a fighting stick, no flying), the 2nd spreads the wings
   // (now it flies), the 3rd folds it and puts it away. quick = in a fight / in the air: twice as fast.
   // full = draw and open in one go (from air-flight straight onto the glider)
@@ -106,10 +106,24 @@ export class Glider {
     this.quick = quick; this.t = 0;
     if (this.state === 'back') { this.state = 'draw'; this.full = full; this.game.audio.play('gliderDraw', this.player.pos); return true; }
     if (this.state === 'staff') { this.state = 'unfold'; return true; }
-    if (this.state === 'open') { this.state = 'stow'; this.game.audio.play('gliderClose', this.player.pos); return true; }
+    if (this.state === 'open') { this.state = 'stow'; this.wing0 = this.wing; this.game.audio.play('gliderClose', this.player.pos); return true; }
     return false;
   }
-  forceStow() { this.state = 'back'; this.held = 0; this.wing = 0; this.t = 0; this.full = false; this._snapped = false; }
+  forceStow() { this.state = 'back'; this.held = 0; this.wing = 0; this.t = 0; this.full = false; this._snapped = false; this.want = null; }
+  // go straight to a mode: 'back' (folded away on the back), 'staff' (in the hands, folded: a fighting stick) or
+  // 'open' (wings spread: flying). Asked while it is still moving, it goes there as soon as the move ends.
+  get mode() { return this.state === 'draw' ? (this.full ? 'open' : 'staff') : this.state === 'unfold' ? 'open' : this.state === 'fold' ? 'staff' : this.state === 'stow' ? 'back' : this.state; }
+  setMode(m, quick = false) {
+    if (this.busy) { this.want = m === this.mode ? null : m; this.wantQuick = quick; return true; }
+    this.want = null; const cur = this.state;
+    if (m === cur) return false;
+    this.quick = quick; this.t = 0; this.wing0 = this.wing;
+    if (m === 'back') { this.state = 'stow'; this.game.audio.play('gliderClose', this.player.pos); }
+    else if (cur === 'back') { this.state = 'draw'; this.full = m === 'open'; this.game.audio.play('gliderDraw', this.player.pos); }
+    else if (m === 'open') this.state = 'unfold';
+    else { this.state = 'fold'; this.game.audio.play('gliderClose', this.player.pos); }
+    return true;
+  }
   // ---- the wings at fold amount f (0 folded along the staff, 1 spread) ----
   _fold(f) {
     for (const P of this.panels) {
@@ -198,13 +212,14 @@ export class Glider {
       if (!this._snapped) { this._snapped = true; g.audio.play('gliderOpen', this.player.pos); }
       if (this.t >= 0.3) { this.state = 'open'; this.wing = 1; this._snapped = false; this.justOpened = true; this._puff(); }
     } else if (this.state === 'fold') {
-      this.held = 1; this.wing = 1 - smooth(clamp(this.t / 0.3, 0, 1));
+      this.held = 1; this.wing = (this.wing0 ?? 1) * (1 - smooth(clamp(this.t / 0.3, 0, 1)));
       if (this.t >= 0.3) { this.state = 'staff'; this.wing = 0; }
     } else if (this.state === 'stow') {
       // wings fold in (0-0.3), back over the shoulder (0.3-0.65)
-      this.wing = 1 - smooth(clamp(this.t / 0.3, 0, 1)); this.held = 1 - smooth(clamp((this.t - 0.3) / 0.35, 0, 1));
+      this.wing = (this.wing0 ?? 1) * (1 - smooth(clamp(this.t / 0.3, 0, 1))); this.held = 1 - smooth(clamp((this.t - 0.3) / 0.35, 0, 1));
       if (this.t >= 0.65) { this.state = 'back'; this.held = 0; this.wing = 0; g.audio.play('gliderStrap', this.player.pos); }
     }
+    if (this.want && !this.busy) { const w = this.want; this.want = null; this.setMode(w, this.wantQuick); }   // a mode asked for mid-move
     if (Math.abs(this.wing - this.lastWing) > 0.002) { this._fold(this.wing); this.lastWing = this.wing; }
     // place it: on the back, in the hands, or on the way between
     const Bf = this._body(), back = this._backXf(Bf), hk = clamp(ch.hangK || 0, 0, 1);
