@@ -120,9 +120,9 @@ export class HUD {
       $('#btnPower').querySelectorAll('.dots i').forEach((d, i) => d.classList.toggle('on', i < combo));
       $('#btnPower .al').textContent = combo === 3 ? 'חזק!' : 'כוח'; $('#btnPower .cd').style.transform = 'scaleY(0)'; $('#btnPower').classList.remove('locked');
       $('#btnSpecial .al').textContent = sid === 'flight' && pl.flying ? 'נחיתה' : sid === 'avatar_burst' ? '4 יסודות' : sid && ABILITIES[sid] ? ABILITIES[sid].he : 'מיוחד';
-      const gs = pl.glider?.state, gOpen = gs === 'open' || gs === 'draw';
+      const gs = pl.glider?.state, gOpen = gs === 'open' || gs === 'draw' || gs === 'staff' || gs === 'unfold';
       if (gOpen) { $('#btnPower').style.setProperty('--c', '#e8b45a'); $('#btnPower .ai').textContent = '🪁'; $('#btnSpecial').style.setProperty('--c', '#e8b45a'); $('#btnSpecial .ai').textContent = '↻'; $('#btnSpecial .al').textContent = 'התחמקות'; $('#btnSpecial').classList.remove('locked'); }
-      const gb = $('#btnGlider'); if (gb) { gb.classList.toggle('on', gOpen); gb.querySelector('.al').textContent = gOpen ? 'קיפול' : 'דאון'; }
+      const gb = $('#btnGlider'); if (gb) { gb.classList.toggle('on', gOpen); gb.querySelector('.al').textContent = gs === 'staff' || gs === 'draw' ? 'פתיחה' : gOpen ? 'קיפול' : 'דאון'; }
       if (av) { const b = $('#btnAvatar'), ch = av.charge / 100, ready = !av.active && av.cool <= 0; b.querySelector('.ring').style.background = `conic-gradient(${av.active ? '#7fd0ff' : ready ? '#5aa8ff' : '#55606e'} ${ch * 360}deg, rgba(255,255,255,0.08) 0)`; b.classList.toggle('on', av.active); b.classList.toggle('ready', ready); b.classList.toggle('locked', !av.active && !ready); b.querySelector('.al').textContent = av.active ? 'יציאה' : ready ? 'אווטאר' : `${Math.ceil(av.cool)}ש׳`; }
     }
     const G = this.game.guard;

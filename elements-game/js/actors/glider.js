@@ -80,16 +80,21 @@ export class Glider {
     this._fold(0); this.lastWing = -1;
   }
   get isOpen() { return this.state === 'open'; }
-  get busy() { return this.state === 'draw' || this.state === 'stow'; }
-  // press the button: draw it (and open) or fold it (and put it away). quick = in a fight / in the air: twice as fast
-  toggle(quick = false) {
+  get isStaff() { return this.state === 'staff'; }
+  get inHand() { return this.state === 'staff' || this.state === 'open' || this.state === 'unfold'; }   // a weapon in the hands (folded staff or open)
+  get busy() { return this.state === 'draw' || this.state === 'stow' || this.state === 'unfold'; }
+  // press the button: 1st press draws it as a folded staff (a fighting stick, no flying), the 2nd spreads the wings
+  // (now it flies), the 3rd folds it and puts it away. quick = in a fight / in the air: twice as fast.
+  // full = draw and open in one go (from air-flight straight onto the glider)
+  toggle(quick = false, full = false) {
     if (this.busy) return false;
     this.quick = quick; this.t = 0;
-    if (this.state === 'back') { this.state = 'draw'; this.game.audio.play('gliderDraw', this.player.pos); return true; }
+    if (this.state === 'back') { this.state = 'draw'; this.full = full; this.game.audio.play('gliderDraw', this.player.pos); return true; }
+    if (this.state === 'staff') { this.state = 'unfold'; return true; }
     if (this.state === 'open') { this.state = 'stow'; this.game.audio.play('gliderClose', this.player.pos); return true; }
     return false;
   }
-  forceStow() { this.state = 'back'; this.held = 0; this.wing = 0; this.t = 0; }
+  forceStow() { this.state = 'back'; this.held = 0; this.wing = 0; this.t = 0; this.full = false; this._snapped = false; }
   // ---- the wings at fold amount f (0 folded along the staff, 1 spread) ----
   _fold(f) {
     for (const P of this.panels) {
@@ -159,11 +164,15 @@ export class Glider {
     this.root.visible = ch.visible !== false && !this.player.dead;
     this.U.uTime.value += dt;
     this.t += dt * sp;
-    // the draw: reach over the shoulder (0-0.3), bring it round (0.3-0.6), wings spring open (0.6-0.9)
+    // the draw: reach over the shoulder (0-0.3), bring it round into both hands (0.3-0.6), still folded: a staff
     if (this.state === 'draw') {
-      this.held = smooth(clamp((this.t - 0.28) / 0.32, 0, 1)); this.wing = smooth(clamp((this.t - 0.6) / 0.3, 0, 1));
-      if (this.t >= 0.6 && !this._snapped) { this._snapped = true; g.audio.play('gliderOpen', this.player.pos); }
-      if (this.t >= 0.9) { this.state = 'open'; this.held = 1; this.wing = 1; this._snapped = false; this._puff(); }
+      this.held = smooth(clamp((this.t - 0.28) / 0.32, 0, 1)); this.wing = 0;
+      if (this.t >= 0.6) { this.held = 1; this.t = 0; this.state = this.full ? 'unfold' : 'staff'; this.full = false; if (this.state === 'staff') g.audio.play('gliderStrap', this.player.pos); }
+    } else if (this.state === 'unfold') {
+      // the wings spring open on their hinges and fill with air
+      this.held = 1; this.wing = smooth(clamp(this.t / 0.3, 0, 1));
+      if (!this._snapped) { this._snapped = true; g.audio.play('gliderOpen', this.player.pos); }
+      if (this.t >= 0.3) { this.state = 'open'; this.wing = 1; this._snapped = false; this.justOpened = true; this._puff(); }
     } else if (this.state === 'stow') {
       // wings fold in (0-0.3), back over the shoulder (0.3-0.65)
       this.wing = 1 - smooth(clamp(this.t / 0.3, 0, 1)); this.held = 1 - smooth(clamp((this.t - 0.3) / 0.35, 0, 1));
@@ -182,7 +191,7 @@ export class Glider {
     this._apply(xf); this.root.updateMatrixWorld(true);
     // hands: the right hand fetches it from the back, then both hands hold the grips
     const pre = this.state === 'draw' ? smooth(clamp(this.t / 0.28, 0, 1)) : this.state === 'stow' ? 1 - smooth(clamp((this.t - 0.6) / 0.05, 0, 1)) : 0;
-    const both = this.state === 'open' ? 1 : this.held;
+    const both = this.state === 'open' || this.state === 'staff' || this.state === 'unfold' ? 1 : this.held;
     const poleR = Bf.right.clone().addScaledVector(Bf.up, -0.8).addScaledVector(Bf.fwd, -0.2), poleL = Bf.right.clone().negate().addScaledVector(Bf.up, -0.8).addScaledVector(Bf.fwd, -0.2);
     const fk = clamp(ch.flyK || 0, 0, 1);
     if (Math.max(pre, both) > 0.01) reach(ch.arm.R, this.grip(lerp(1.36, lerp(0.62, 0.74, fk), this.held)), poleR, Math.max(pre, both));   // on the back it is taken by the end over the shoulder

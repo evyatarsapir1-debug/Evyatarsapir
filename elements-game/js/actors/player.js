@@ -91,9 +91,9 @@ export class Player {
       const T = input.touch;
       // POWER: a four-press combo for every element - two light shots, a rapid volley, then a heavy blow
       if (input.hit('KeyF') || T.glider) this.toggleGlider();
-      if (input.mouse.leftPressed || T.cast0) { if (this.glider?.isOpen) this._gliderCombo(); else this.powerCombo(); }
+      if (input.mouse.leftPressed || T.cast0) { if (this.glider?.inHand) this._gliderCombo(); else this.powerCombo(); }
       if (input.hit('Tab') || T.element) { if (P.cycle(1)) { g.hud?.elementChanged(); this.stanceT = 1.5; g.audio.play('ui'); this.combo = 0; } }
-      if (input.hit('KeyR') || T.cast4) { if (this.glider?.isOpen) this._gliderDodge(mx); else { const id = SPECIAL_OF[P.active]; this.castId(id, true); } }   // also in the Avatar State: the element's own special (air = flight)   // the special always answers: no cost, no lock
+      if (input.hit('KeyR') || T.cast4) { if (this.glider?.inHand) this._gliderDodge(mx); else { const id = SPECIAL_OF[P.active]; this.castId(id, true); } }   // also in the Avatar State: the element's own special (air = flight)   // the special always answers: no cost, no lock
       if (input.hit('KeyT') || T.avatar) g.avatar?.press();
       // number keys pick a spell from the spell bar (1-9, 0 = tenth)
       // keys 1-4 pick the element (air, fire, earth, water), like the bar at the bottom
@@ -146,6 +146,14 @@ export class Player {
       { if (this.boosting && !jumpHeld) this.boosting = false; this.vy -= GRAV * dt * (this.vy < 0 ? 1.25 : jumpHeld ? 1 : 1.4); }   // snappier fall, variable jump height
     }
     this.liftOff = Math.max(0, (this.liftOff || 0) - dt);
+    // the wings just spread on the ground: a gust under them lifts you off and you fly away on it
+    if (this.glider?.justOpened) {
+      this.glider.justOpened = false;
+      if (this.grounded && !this.flying && !this.mount && this.state !== 'swim') {
+        this.vy = 9.5 * (g.avatar?.active ? 1.25 : 1); this.liftOff = 0.25; this.grounded = false; this.coyote = 0; this.state = 'air'; this.jumpFrom = this.pos.y;
+        g.audio.play('airJump', this.pos); g.particles.emit({ pos: this.pos.clone(), count: 26, radius: 0.6, spread: 0.1, radial: 4, vel: new THREE.Vector3(0, -1, 0), life: [0.3, 0.6], size: [0.1, 0.8], color: 0xffffff, alpha: [0.55, 0], sprite: 'streak', drag: 3 }); g.vegetation.push(this.pos.x, this.pos.z, 3, 0.8);
+      }
+    }
     if (this.glider?.isOpen && !this.gliding && !this.grounded && !this.flying && !this.mount && this.state !== 'swim' && this.vy < (this.liftOff > 0 ? -99 : 4)) this._startGlide();
     // ---------- integrate + collide ----------
     const prevY = this.pos.y, wasGrounded = this.grounded, fallV = this.vy;
@@ -343,9 +351,10 @@ export class Player {
     const g = this.game, G = this.glider; if (!G || this.dead) return;
     if (this.mount) { g.hud?.toast('אי אפשר לפתוח את הדאון בזמן רכיבה'); return; }
     if (this.state === 'swim') { g.hud?.toast('אי אפשר לפתוח את הדאון במים'); return; }
-    if (G.state === 'back' && this.flying) this.land(false);   // from air-flight straight onto the glider
+    const fromFlight = G.state === 'back' && this.flying;
+    if (fromFlight) this.land(false);   // from air-flight straight onto the open glider (no staff step)
     const quick = !this.grounded || this.combatT < 4;            // in a fight or in the air it comes out fast
-    if (G.toggle(quick) && G.state === 'stow' && this.gliding) this._endGlide();
+    if (G.toggle(quick, fromFlight) && G.state === 'stow' && this.gliding) this._endGlide();
   }
   _startGlide() {
     const h = Math.hypot(this.vel.x, this.vel.z);
@@ -399,9 +408,15 @@ export class Player {
       else { this.dive = { t: 0 }; this.gSpeed = Math.max(this.gSpeed, 22); g.audio.play('airBlast', this.pos); }
     } else if (this.combo <= 2) {
       const s = this.combo === 1 ? 1 : -1; this.faceAim(aim.dir); this.spin = { t: 0, dur: 0.34, a: s * 1.5, swing: true };
+      if (!this.grounded && this.state !== 'swim') this.vy = Math.max(this.vy, 0.5);   // striking in mid-air: a short hang in the swing
       g.audio.play('gliderSwing', this.pos); g.magic.later(0.1, () => g.magic.gliderSlash(this, aim.dir, s, pw * 1.25));
     } else if (this.combo === 3) {
-      this.spin = { t: 0, dur: 0.5, a: Math.PI * 2 }; g.audio.play('gliderSwing', this.pos); g.magic.later(0.16, () => g.magic.windRing(this, 3.9, pw * 1.5, 10, 2));
+      this.spin = { t: 0, dur: 0.5, a: Math.PI * 2 }; if (!this.grounded && this.state !== 'swim') this.vy = Math.max(this.vy, 1); g.audio.play('gliderSwing', this.pos); g.magic.later(0.16, () => g.magic.windRing(this, 3.9, pw * 1.5, 10, 2));
+    } else if (!this.glider.isOpen) {
+      // folded staff: a whirling finisher - on the ground a hop, in the air it holds you up for a moment (no flying)
+      this.spin = { t: 0, dur: 0.55, a: Math.PI * 3 };
+      if (this.grounded) { this.vy = 7 * (av ? 1.2 : 1); this.grounded = false; this.state = 'air'; } else this.vy = Math.max(this.vy, 2.5);
+      g.audio.play('gliderSwing', this.pos); g.magic.windRing(this, 4.6, pw * 2, 12, 4);
     } else {
       // the spin leap: a whirl that throws everyone back and carries you up into the air, already gliding
       this.spin = { t: 0, dur: 0.6, a: Math.PI * 3 }; this.vy = 12.5 * (av ? 1.2 : 1); this.grounded = false; this.state = 'air'; this.liftOff = 0.35;
