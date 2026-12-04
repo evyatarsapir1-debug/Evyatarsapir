@@ -204,6 +204,7 @@ class Game {
     this._warmup();
     await this.step(60, 'אנשי לומנריץ׳ מתעוררים…');
     await this._spawnCast();
+    this._warmAll();
     await this.step(100, '');
     $('#loading').classList.remove('show'); this.hud.show(true); document.body.classList.add('playing');
     this.state.phase = 'playing'; this.input.wantLock = true; this.input.requestLock();
@@ -458,12 +459,27 @@ class Game {
       // the night's hollows: their shaders compiled now, so the first ones that come out at dusk do not freeze the frame
       const hw = ['wisp', 'stalker'].map((k) => new Hollow(this, k, this.player.pos.clone().add(new THREE.Vector3(0, -55, 0))));
       const bz = this.bison; if (bz) { bz.root.visible = true; bz.root.position.copy(this.player.pos).add(new THREE.Vector3(0, -60, 0)); }
-      const av = this.avatar, keep = [...Object.values(av.lines), ...Object.values(av.glows), ...Object.values(av.arrows)].map((r) => r.mesh).concat(av.eyes, av.flares, av.orbs.map((o) => o.m), this.guard.meshes());
+      const av = this.avatar, keep = [...Object.values(av.lines), ...Object.values(av.glows), ...Object.values(av.arrows)].map((r) => r.mesh).concat(av.eyes, av.flares, av.orbs.map((o) => o.m), this.guard.meshes(), (this.birds || []).map((b) => b.m), this.sky.rainPts ? [this.sky.rainPts] : []);   // birds / rain are hidden at times: compile them now too
       for (const o of keep) o.visible = true; if (this.player.char.cap) this.player.char.setTattooGlow(0.01);
       this.renderer.compile(this.scene, this.camera);
       this.avatar.k = 1; this.avatar.reveal = 1; this.avatar.active = true; this.avatar.update(0.016); this.post.draw(); this.avatar.active = false; this.avatar.k = 0; this.avatar.reveal = 0;   // a real draw uploads every texture now, not on the first use
       for (const o of keep) o.visible = false; this.scene.remove(grp); for (const h of hw) this.scene.remove(h.group); if (bz && !bz.present) bz.root.visible = false; this.avatar._arms(0, 0);
     } catch (e) { console.warn('warmup', e); }
+  }
+  // Once everyone is in the world (the villagers are made after _warmup): one full draw of EVERYTHING - hidden things
+  // shown and nothing culled for that single frame, behind the loading screen - so every shader (main + shadow) is
+  // compiled and every texture uploaded now. Otherwise each one was built the first time it came into view (a
+  // villager walking out at dawn, a house behind you, a reflection) and that frame froze.
+  _pinPrograms() { for (const pr of this.renderer.info.programs || []) if (!pr.__pin) { pr.__pin = 1; pr.usedTimes++; } }
+  _warmAll() {
+    const shown = [], culled = [];
+    try {
+      this.scene.traverse((o) => { if (!o.visible) { shown.push(o); o.visible = true; } if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; } });
+      this.renderer.compile(this.scene, this.camera);
+      this.renderer.shadowMap.needsUpdate = true; this.post.draw();
+    } catch (e) { console.warn('warmAll', e); }
+    for (const o of shown) o.visible = false; for (const o of culled) o.frustumCulled = true;
+    this.renderer.shadowMap.needsUpdate = true; this._pinPrograms();
   }
   // if a device cannot keep up, lower the render resolution a little (and raise it again when it can)
   _adapt(realDt) {
@@ -483,6 +499,12 @@ class Game {
     this.tick(dt);
   }
   tick(dt) {
+    // shaders, once built, stay built: a spell's material freed at the end of its effect used to take its shader
+    // with it, so the next cast compiled it all over again (a hitch every time) - pin each program (~200, tiny)
+    // (checked every step: an effect can make and free its material in well under a second; ~200 flag reads)
+    this._pinPrograms();
+    // the view (as last drawn) for "is it on screen?" tests by the cheap-update logic
+    { const c = this.camera; (this._pvm ||= new THREE.Matrix4()).multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); (this.viewFrustum ||= new THREE.Frustum()).setFromProjectionMatrix(this._pvm); }
     const I = this.input, playing = this.state.phase === 'playing' && this.player;
     if (this.paused) dt = 0;
     dt *= this.timeScale || 1;

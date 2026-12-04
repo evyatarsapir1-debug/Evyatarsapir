@@ -8,6 +8,7 @@ import { clamp, damp, dampAngle, rand, pick } from '../core/util.js';
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3();
 
+const _sph = new THREE.Sphere();
 export class NPC {
   constructor(game, char, o) {
     this.game = game; this.char = char; this.o = o; this.id = o.id; this.name = o.name; this.nameEn = o.nameEn || o.name;
@@ -106,7 +107,12 @@ export class NPC {
     }
     const near = player.pos.distanceTo(this.pos);
     // far away: animate at a lower rate (cheap)
-    this.skip = (this.skip || 0) + dt; const far = near > 45; if (far && this.skip < 0.1) { return; } const sdt = far ? this.skip : dt; this.skip = 0;
+    this.skip = (this.skip || 0) + dt; const far = near > 45;
+    // off screen (behind you / outside the view): 5 updates a second; middle distance: 30 a second - nobody sees the
+    // difference, and the skeleton animation of every villager every frame was the biggest cost of a game step
+    const seen = !g.viewFrustum || near < 6 || g.viewFrustum.intersectsSphere(_sph.set(_v2.copy(this.pos).setY(this.pos.y + 1), 1.4));
+    const every = this.talking || near < 20 ? 0 : !seen ? 0.2 : far ? 0.1 : 1 / 31;
+    if (this.skip < every) { return; } const sdt = Math.min(this.skip, 0.25); this.skip = 0;
     if (this.talking) { this.speed = 0; this._face(Math.atan2(player.pos.x - this.pos.x, player.pos.z - this.pos.z)); }
     else if (this.mode === 'walk' && this.path.length) {
       const t = this.path[0], d = _v.copy(t).sub(this.pos).setY(0), dist = d.length();

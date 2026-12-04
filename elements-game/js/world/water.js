@@ -80,7 +80,9 @@ export class Water {
     lake.onBeforeRender = function (r, s, c) {
       if (q === 'low' || game.input?.isTouch || self._skip) return;
       self._skip = true; const hidden = game.reflectionHide?.() || [];
-      orig.call(this, r, s, c);
+      // the mirror reuses this frame's shadow map (it was just drawn for the main view) instead of drawing it again
+      const SM = r.shadowMap, au = SM.autoUpdate, nu = SM.needsUpdate; SM.autoUpdate = false; SM.needsUpdate = false;
+      try { orig.call(this, r, s, c); } finally { SM.autoUpdate = au; SM.needsUpdate = nu; }
       for (const o of hidden) o.visible = true; self._skip = false;
     };
     scene.add(lake);

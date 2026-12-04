@@ -4,11 +4,37 @@
 // the Broken Shrine. Every building is solid (collision boxes, walkable floors and steps).
 import * as THREE from 'three';
 import { mulberry32 } from '../core/util.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PLACES } from './layout.js';
 
 export const ELEMENT_COLORS = { water: 0x3fa9ff, fire: 0xff6a1f, earth: 0x9bd14a, air: 0xe8f4ff };
 
 // world-scaled box uvs (texture repeats every `tile` metres on each face)
+// A built thing made of many small static parts (a house: ~80-170 boxes, but only ~11 materials) is drawn as one
+// mesh per material (and shadow setting) instead of one per part - identical on screen, a fraction of the draw calls
+// (the village used to cost ~1000 draw calls a frame plus ~600 more in the shadow pass).
+export function mergeStatic(g) {
+  g.updateMatrix(); const buckets = new Map(), drop = [];
+  for (const o of g.children) {
+    if (!o.isMesh || o.children.length || Array.isArray(o.material)) continue;
+    o.updateMatrix(); let geo = o.geometry.clone().applyMatrix4(o.matrix);
+    for (const k of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(k)) geo.deleteAttribute(k);
+    if (!geo.attributes.uv || !geo.attributes.normal) continue;
+    if (geo.index) geo = geo.toNonIndexed();
+    geo.morphAttributes = {};
+    const key = o.material.uuid + (o.castShadow ? 's' : '') + (o.receiveShadow ? 'r' : '');
+    (buckets.get(key) || buckets.set(key, { mat: o.material, cast: o.castShadow, recv: o.receiveShadow, geos: [] }).get(key)).geos.push(geo);
+    drop.push(o);
+  }
+  const merged = [];
+  for (const b of buckets.values()) {
+    const geo = mergeGeometries(b.geos, false); b.geos.forEach((x) => x.dispose());
+    if (!geo) { merged.forEach((m) => m.geometry.dispose()); return; }   // something did not fit: keep the parts as they are
+    const m = new THREE.Mesh(geo, b.mat); m.castShadow = b.cast; m.receiveShadow = b.recv; merged.push(m);
+  }
+  for (const o of drop) { g.remove(o); o.geometry.dispose(); }
+  for (const m of merged) g.add(m);
+}
 function boxGeo(w, h, d, tile = 2) {
   const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv;
   const dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
@@ -113,6 +139,7 @@ export class Village {
     // ridge end ornaments (carved spirals), chimney
     for (const sx of [-1, 1]) { const orn = m(new THREE.TorusGeometry(0.22, 0.06, 6, 12, Math.PI * 1.4), M.beam, sx * (w / 2 + oh + 0.25), roofY + rh + 0.2, 0, 0, Math.PI / 2); }
     if (opts.chimney !== false) { const cx = w / 2 - 0.9; m(boxGeo(0.8, rh + 1.6, 0.8, 1), M.stone, cx, roofY + rh * 0.5 + 0.6, -d / 4); this.smokes = this.smokes || []; g.updateMatrixWorld(); }
+    mergeStatic(g);   // ~80-170 separate parts -> one mesh per material: the same house in a handful of draw calls
     g.position.set(x, base, z); g.rotation.y = yaw; this.scene.add(g); g.updateMatrixWorld(true);
     if (opts.chimney !== false) { const v = new THREE.Vector3(w / 2 - 0.9, roofY + rh + 1.5, -d / 4).applyMatrix4(g.matrixWorld); this.smokes.push(v); }
     // collision: walls (solid), and the steps

@@ -167,36 +167,61 @@ export class SkySystem {
     this.flash = Math.max(0, this.flash - dt * 4);
     if (this.weather === 'storm' && C.rain > 0.6) { this.nextBolt -= dt; if (this.nextBolt < 0) { this.nextBolt = rand(6, 18); this.flash = 1; setTimeout(() => g.audio.play('thunder'), rand(300, 1800)); } }
     if (this.flash > 0) { this.hemi.intensity += this.flash * 2.5; }
-    // environment map refresh
-    this.envTimer -= dt;
-    // the lighting map follows the sky: every few seconds, sooner when the sun has moved a lot (dawn and dusk);
-    // its brightness glides every frame, so the light never jumps in steps
-    const moved = Math.abs(this.sunDir.y - (this._envSunY ?? 99)) > 0.035;
-    if (this.envTimer <= 0 || (moved && this.envTimer < 12)) { this.envTimer = 15; this._env(); }
+    // the lighting map: a smooth blend of the two nearest precomputed times of day (see _envBlend)
+    this._envBlend();
     const envI = lerp(0.05, 0.55, this.dayFactor) * lerp(1, 0.6, this.cur.cover);
     g.scene.environmentIntensity = this._envInit ? lerp(g.scene.environmentIntensity, envI, Math.min(1, dt * 2)) : envI; this._envInit = true;
   }
-  _env() {
-    const eu = this.envSky.material.uniforms, u = this.sky.material.uniforms;
-    for (const k of ['turbidity', 'rayleigh', 'mieCoefficient', 'mieDirectionalG']) eu[k].value = u[k].value;
-    eu.sunPosition.value.copy(this.sunDir.y > -0.1 ? this.sunDir : _tmp.set(this.sunDir.x, -0.1, this.sunDir.z));
-    this._envSunY = this.sunDir.y;
-    // the first time: let three.js build the map; afterwards redraw into the SAME target - allocating a new GPU
-    // buffer (and freeing the old one, and handing every material a new texture) each refresh is what made the
-    // frames hitch at dusk, when the sky changes fastest
-    const P = this.pmrem, r = this.envRT;
-    if (!r || !P._sceneToCubeUV || !P._applyPMREM) {
-      const old = r; this.envRT = P.fromScene(this.envScene, 0, 0.1, 2000); this.game.scene.environment = this.envRT.texture; if (old) old.dispose(); return;
-    }
-    const R = P._renderer, rt0 = R.getRenderTarget(), cf = R.getActiveCubeFace(), ml = R.getActiveMipmapLevel(), xr = R.xr.enabled;
-    try {
-      R.xr.enabled = false; r.depthBuffer = true;
-      P._sceneToCubeUV(this.envScene, 0.1, 2000, r);
-      P._applyPMREM(r);
-    } finally {
-      R.setRenderTarget(rt0, cf, ml); R.xr.enabled = xr; r.scissorTest = false; r.viewport.set(0, 0, r.width, r.height); r.scissor.set(0, 0, r.width, r.height);
-    }
+  // The lighting map (the sky's light on every surface) used to be rebuilt from the sky every time the sun moved a
+  // little in height. The sun's height changes fastest at the horizon, so those rebuilds - some 30 render passes
+  // each - piled up exactly at sunset and sunrise and made the game stutter there (and only there).
+  // Now the maps for 14 times of day are rendered ONCE while loading; during play the two nearest are blended into
+  // one live map with a single tiny pass. Same look, changing continuously instead of in steps, and no rebuilds.
+  _envKeys() {
+    const P = this.pmrem, eu = this.envSky.material.uniforms, gD = this.sky.material.uniforms.mieDirectionalG.value;
+    const TIMES = [4.5, 5.5, 6, 6.5, 7, 8, 9.5, 12, 14.5, 16, 17, 17.5, 18, 18.5, 19.5];
+    let night = null;
+    this.envKeys = TIMES.map((t, i) => {
+      if (night && (i === TIMES.length - 1)) return { t, rt: night };   // 19.5 and 4.5 are both deep night: one map
+      const a = ((t - 6) / 12) * Math.PI, d = new THREE.Vector3(Math.cos(a), Math.sin(a), -0.35).normalize();
+      if (i === 0) d.set(Math.cos(Math.PI * 1.5), -0.5, -0.35);   // midnight sky (the sun far below, clamped as before)
+      const up = d.y, dusk = smoothstep(0.35, 0.02, Math.abs(up)) * smoothstep(-0.2, 0.0, up);
+      eu.turbidity.value = lerp(3.5, 12, 0.3 * 0.8); eu.rayleigh.value = lerp(1.2, 3.2, dusk) * lerp(1, 0.4, 0.18);
+      eu.mieCoefficient.value = lerp(0.002, 0.008, dusk); eu.mieDirectionalG.value = gD;
+      eu.sunPosition.value.copy(d.y > -0.1 ? d : d.setY(-0.1));
+      const rt = P.fromScene(this.envScene, 0, 0.1, 2000);
+      if (i === 0) night = rt;
+      return { t, rt };
+    });
+    const k0 = this.envKeys[0].rt;
+    this.envRT = k0.clone(); this.envRT.depthBuffer = false; this.envRT.texture.mapping = k0.texture.mapping;
+    this._blendMat = new THREE.ShaderMaterial({
+      uniforms: { tA: { value: null }, tB: { value: null }, uK: { value: 0 }, uSize: { value: new THREE.Vector2(k0.width, k0.height) } },
+      vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: 'uniform sampler2D tA, tB; uniform float uK; uniform vec2 uSize; void main(){ vec2 uv = gl_FragCoord.xy / uSize; gl_FragColor = mix(texture2D(tA, uv), texture2D(tB, uv), uK); }',
+      depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false,
+    });
+    const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+    this._blendMesh = new THREE.Mesh(tri, this._blendMat); this._blendMesh.frustumCulled = false;
+    this._blendScene = new THREE.Scene(); this._blendScene.add(this._blendMesh); this._blendCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    this.game.scene.environment = this.envRT.texture;   // never replaced afterwards: no material ever has to update
+    this._envLast = null;
   }
+  _envBlend(force) {
+    if (!this.envKeys) this._envKeys();
+    const K = this.envKeys, t = this.time; let i = K.length - 1;
+    for (let j = 0; j < K.length; j++) if (K[j].t <= t) i = j;
+    const A = t < K[0].t ? K[K.length - 1] : K[i], B = t < K[0].t ? K[0] : K[(i + 1) % K.length];
+    let span = B.t - A.t; if (span <= 0) span += 24; let dt = t - A.t; if (dt < 0) dt += 24;
+    const k = smoothstep(0, 1, clamp(dt / span, 0, 1));
+    const L = this._envLast;
+    if (!force && L && L.a === A.rt && L.b === B.rt && Math.abs(L.k - k) < 0.004) return;   // nothing visible changed: skip the pass
+    this._envLast = { a: A.rt, b: B.rt, k };
+    const R = this.pmrem._renderer, rt0 = R.getRenderTarget(), ac = R.autoClear;
+    this._blendMat.uniforms.tA.value = A.rt.texture; this._blendMat.uniforms.tB.value = B.rt.texture; this._blendMat.uniforms.uK.value = k;
+    R.autoClear = false; R.setRenderTarget(this.envRT); R.render(this._blendScene, this._blendCam); R.setRenderTarget(rt0); R.autoClear = ac;
+  }
+  _env() { this._envBlend(true); }   // kept for callers that ask for a refresh (e.g. after jumping the clock)
   // values the audio and gameplay read
   env() { return { day: this.dayFactor, rain: this.cur.rain, wind: this.cur.wind, cover: this.cur.cover }; }
 }
