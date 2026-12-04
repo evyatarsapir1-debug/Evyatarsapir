@@ -178,7 +178,7 @@ export class Player {
       else { this.grounded = false; this.state = 'fly'; }
     } else if (!this.ride) {
       if (this.pos.y <= gy + 0.02 && this.vy <= 0.5) {
-        if (!this.grounded && this.state !== 'swim') { if (this.gliding) { this._endGlide(); this._land(Math.max(fallV, -7)); this.char.landK = 0.6; } else this._land(fallV); }
+        if (!this.grounded && this.state !== 'swim') { if (this.gliding) { this._endGlide(); this._land(Math.max(fallV, -7)); this.char.landK = 0.6; this.glider?.foldToStaff(); } else this._land(fallV); }
         // smooth step up onto ledges/stairs
         this.pos.y = gy - this.pos.y < 0.6 && gy > this.pos.y ? damp(this.pos.y, gy, 25, dt) : gy;
         if (this.pos.y < gy) this.pos.y = gy;
@@ -215,7 +215,9 @@ export class Player {
     ch.grounded = this.grounded || this.state === 'swim' || hover; ch.footIK = !hover; ch.vy = hover ? 0 : this.vy;
     ch.swimK = damp(ch.swimK, this.state === 'swim' ? 1 : 0, 6, dt); if (ch.swimK < 0.01) ch.swimK = 0;
     ch.glideK = damp(ch.glideK, this.state === 'glide' ? 1 : 0, 6, dt); if (ch.glideK < 0.01) ch.glideK = 0;
-    ch.flyK = damp(ch.flyK || 0, this.flying || this.gliding ? 1 : 0, this.gliding ? 5 : 4, dt); if (ch.flyK < 0.01) ch.flyK = 0;
+    ch.flyK = damp(ch.flyK || 0, this.flying ? 1 : 0, 4, dt); if (ch.flyK < 0.01) ch.flyK = 0;
+    ch.hangK = damp(ch.hangK || 0, this.gliding ? 1 : 0, 4.5, dt); if (ch.hangK < 0.005) ch.hangK = 0;   // hanging under the glider
+    ch.hangDive = this.gliding ? -this.gGamma + (this.dive ? 0.4 : 0) : 0; ch.hangSpeed = this.gliding ? this.gSpeed : 0;
     ch.flySpeed = Math.hypot(this.vel.x, this.vel.z); ch.flyVy = this.vy;
     if (this.flying || this.gliding) ch.grounded = false;
     ch.vel = this.flying || this.gliding ? _fv.set(this.vel.x, this.vy, this.vel.z) : this.vel; ch.windV.set(g.sky.cur.wind * 3, 0, g.sky.cur.wind * 1.5);
@@ -341,7 +343,7 @@ export class Player {
       this.pos.copy(seat).sub(_v.set(off.x, off.y - 0.06, off.z).applyQuaternion(_q0));
     }
     this.vel.copy(B.vel); this.vy = B.vy; this.grounded = !B.air; this.state = 'ride'; this.flying = false; this.gliding = false;
-    ch.root.position.copy(this.pos); ch.flyK = 0; ch.turnLean = 0; ch.vel = this.vel;
+    ch.root.position.copy(this.pos); ch.flyK = 0; ch.hangK = 0; ch.turnLean = 0; ch.vel = this.vel;
     ch.update(dt, g.camera);
     this.glider?.update(dt);
     const sp = B.vel.length(); this.speedFov = damp(this.speedFov, B.air ? Math.min(14, sp * 0.4) : sp > 9 ? 5 : 0, 3, dt);

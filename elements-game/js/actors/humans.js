@@ -616,12 +616,16 @@ export class Character {
     const fk = this.flyK || 0, fsp = Math.min(1, (this.flySpeed || 0) / 15);
     // flying: upright when hovering, stretched out flat like an arrow at speed (nose up a little when climbing)
     this.flyPitch = damp(this.flyPitch || 0, fk * (fsp * 1.42 - clamp((this.flyVy || 0) * 0.04, -0.15, 0.35)), 4, dt);
-    m.rotation.x = sw * 1.25 + gl * 0.55 + this.leanK + this.flyPitch + (this.bentK || 0) * 0.15;
-    const fp = this.flyPitch || 0;   // flying tilts the body about the hips (not the feet), so it stays where the hero is
-    m.position.y = sw * 0.9 + 0.95 * (1 - Math.cos(fp)) - (this.pose?.kind === 'lift' ? Math.sin(Math.min(1, this.pose.k) * Math.PI) * 0.12 : 0);
-    m.position.z = -sw * 0.2 - 0.95 * Math.sin(fp);
+    // hanging under the glider: leaning forward a little; diving leans it further, climbing / slowing down lets it
+    // swing back towards upright (a pendulum under the wing)
+    const hk = this.hangK || 0, hs = this.hangSpeed || 0;
+    this.hangPitch = damp(this.hangPitch || 0, hk * clamp(0.3 + (this.hangDive || 0) * 0.75 + (hs - 12) * 0.012, 0.08, 0.95), 3, dt);
+    m.rotation.x = sw * 1.25 + gl * 0.55 + this.leanK + this.flyPitch + this.hangPitch + (this.bentK || 0) * 0.15;
+    const fp = this.flyPitch || 0, hp = this.hangPitch;   // flying tilts the body about the hips; hanging about the shoulders (the hands stay up on the bar)
+    m.position.y = sw * 0.9 + 0.95 * (1 - Math.cos(fp)) + 1.45 * (1 - Math.cos(hp)) - (this.pose?.kind === 'lift' ? Math.sin(Math.min(1, this.pose.k) * Math.PI) * 0.12 : 0);
+    m.position.z = -sw * 0.2 - 0.95 * Math.sin(fp) - 1.45 * Math.sin(hp);
     m.rotation.z = this.turnLean || 0;
-    if (sw || gl || this.leanK || this.flyPitch || this.bentK) this.root.updateMatrixWorld(true);
+    if (sw || gl || this.leanK || this.flyPitch || this.hangPitch || this.bentK) this.root.updateMatrixWorld(true);
   }
   _frame() {
     const yaw = this.root.rotation.y;
@@ -669,6 +673,17 @@ export class Character {
       reach(this.leg.L, leg(-1, 2), bf, k * 0.95);
       if (!P) return;
     }
+    // hanging under the glider (the arms are on the bar - the glider sets them): the legs trail behind and below,
+    // knees softly bent, loose in the wind; they swing back further in a dive and drop under you when slowing down
+    if ((this.hangK || 0) > 0.05) {
+      const k = this.hangK, p = this.model.rotation.x, t = performance.now() * 0.0018, hs = clamp((this.hangSpeed || 0) / 25, 0, 1);
+      const bu = _PF.copy(u).multiplyScalar(Math.cos(p)).addScaledVector(f, Math.sin(p)), bf = _PG.copy(f).multiplyScalar(Math.cos(p)).addScaledVector(u, -Math.sin(p));
+      const hips = this.bones.hips.getWorldPosition(_PE), lean = this.turnLean || 0;
+      const leg = (s1, ph, back) => _PT.copy(hips).addScaledVector(bu, -lerp(0.8, 0.84, hs)).addScaledVector(r, s1 * 0.1 + lean * 0.05).addScaledVector(bf, -back - 0.06 * hs + Math.sin(t * (1.2 + hs) + ph) * 0.04);
+      reach(this.leg.R, leg(1, 0, 0.16), bf, k * 0.95);
+      reach(this.leg.L, leg(-1, 2.1, 0.06), bf, k * 0.95);
+      if (!P) return;
+    }
     // held by Bloodbending: arms pulled out stiffly, legs dangling, small struggling twitches
     if ((this.bentK || 0) > 0.05) {
       const k = this.bentK, t = performance.now() * 0.006, hips = this.bones.hips.getWorldPosition(_PE);
@@ -678,7 +693,7 @@ export class Character {
       return;
     }
     // jump / fall: legs tucked (IK), arms out for balance
-    if (!this.grounded && !this.glideK && !((this.flyK || 0) > 0.3)) {
+    if (!this.grounded && !this.glideK && !((this.flyK || 0) > 0.3) && !((this.hangK || 0) > 0.05)) {
       const hips = this.bones.hips.getWorldPosition(_PE), up = this.vy > 0;
       const k = clamp(Math.abs(this.vy) / 6, 0.3, 1);
       const lr = _PF.copy(r);
@@ -804,6 +819,12 @@ export class Character {
         B.head.parent.getWorldQuaternion(_q1); _q1.invert(); B.head.quaternion.copy(_q1.multiply(_q2));
         B.neck.updateMatrixWorld(true);
       }
+    }
+    // hanging under the glider with the body leaning forward: the head comes up to look ahead where you fly
+    if (B.head && (this.hangPitch || 0) > 0.01) {
+      const yaw = this.root.rotation.y; _q1.setFromAxisAngle(_v1.set(Math.cos(yaw), 0, -Math.sin(yaw)), -this.hangPitch * 0.75);
+      B.head.getWorldQuaternion(_q2); _q2.premultiply(_q1);
+      B.head.parent.getWorldQuaternion(_q1); _q1.invert(); B.head.quaternion.copy(_q1.multiply(_q2)); B.head.updateMatrixWorld(true);
     }
     // blinking
     this.blinkT -= dt; if (this.blinkT < 0) { this.blinkT = 2 + Math.random() * 4; this.blinkK = 1; }

@@ -12,6 +12,7 @@ import { clamp, damp, lerp } from '../core/util.js';
 
 const L = 1.62;                    // staff length (m)
 const TOP = 1.52, ROOT = 0.74;     // the wings hinge on the staff between these heights
+const HANDLE = 1.0, HDROP = 0.1, HW = 0.2;   // the hand bar: where on the staff, how far below it, half its width
 const NU = 9, NV = 6;              // cloth grid per wing (root -> tip, leading -> trailing edge)
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4(), _s = new THREE.Vector3();
 const smooth = (t) => t * t * (3 - 2 * t);
@@ -50,10 +51,22 @@ export class Glider {
     const wood = new THREE.MeshStandardMaterial({ map: woodTexture(), color: 0xffffff, roughness: 0.55, metalness: 0 });
     const brass = new THREE.MeshStandardMaterial({ color: 0xc9a24a, roughness: 0.32, metalness: 0.85 });
     const leather = new THREE.MeshStandardMaterial({ color: 0x4a2e1c, roughness: 0.8 });
+    const ribMat0 = new THREE.MeshStandardMaterial({ color: 0x5e3a1f, roughness: 0.6 });
     const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.021, L, 10, 1), wood); staff.position.y = L / 2; root.add(staff);
     for (const [y, h] of [[0.3, 0.16], [0.62, 0.12]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, h, 10), leather); w.position.y = y; root.add(w); }
     for (const y of [0.012, L - 0.012]) { const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.022, 0.05, 10), brass); cap.position.y = y; root.add(cap); }
     for (const y of [ROOT, TOP]) { const hinge = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.009, 6, 12), brass); hinge.position.y = y; hinge.rotation.x = Math.PI / 2; root.add(hinge); }
+    // ---- the hand bar: a crossbar hanging just under the staff at the centre of lift, with two leather grips.
+    // Gliding, the hero hangs from it by both hands. It folds flat against the staff with the wings. ----
+    const bar = this.bar = new THREE.Group(); bar.position.set(0, HANDLE, 0); root.add(bar);
+    const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, HDROP, 6), wood); strut.rotation.x = Math.PI / 2; strut.position.z = -HDROP / 2; bar.add(strut);
+    const cross = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, HW * 2 + 0.12, 8), wood); cross.rotation.z = Math.PI / 2; cross.position.z = -HDROP; bar.add(cross);
+    for (const s of [1, -1]) {
+      const w = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.11, 8), leather); w.rotation.z = Math.PI / 2; w.position.set(s * HW, 0, -HDROP); bar.add(w);
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.019, 8, 6), brass); cap.position.set(s * (HW + 0.065), 0, -HDROP); bar.add(cap);
+      const brace = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 5), ribMat0); bar.add(brace);
+      const a = new THREE.Vector3(0, 0.12 * s, 0), b = new THREE.Vector3(s * HW * 0.7, 0, -HDROP); this._seg(brace, a, b, 0.006);
+    }
     // ---- wings: cloth panels on hinged ribs ----
     const clothMat = this.clothMat = new THREE.MeshStandardMaterial({ map: clothTexture(), roughness: 0.85, side: THREE.DoubleSide });
     clothMat.onBeforeCompile = (sh) => {
@@ -81,8 +94,10 @@ export class Glider {
   }
   get isOpen() { return this.state === 'open'; }
   get isStaff() { return this.state === 'staff'; }
-  get inHand() { return this.state === 'staff' || this.state === 'open' || this.state === 'unfold'; }   // a weapon in the hands (folded staff or open)
-  get busy() { return this.state === 'draw' || this.state === 'stow' || this.state === 'unfold'; }
+  get inHand() { return this.state === 'staff' || this.state === 'open' || this.state === 'unfold' || this.state === 'fold'; }   // a weapon in the hands (folded staff or open)
+  get busy() { return this.state === 'draw' || this.state === 'stow' || this.state === 'unfold' || this.state === 'fold'; }
+  // landed from a glide: let go of the hand bar and fold the wings back into a staff (stays in the hands)
+  foldToStaff() { if (this.state !== 'open') return; this.state = 'fold'; this.t = 0; this.game.audio.play('gliderClose', this.player.pos); }
   // press the button: 1st press draws it as a folded staff (a fighting stick, no flying), the 2nd spreads the wings
   // (now it flies), the 3rd folds it and puts it away. quick = in a fight / in the air: twice as fast.
   // full = draw and open in one go (from air-flight straight onto the glider)
@@ -143,14 +158,23 @@ export class Glider {
     return { s: c.addScaledVector(dir, -L * 0.48), dir, n };
   }
   _holdXf(Bf) {
-    const fk = clamp(this.char.flyK || 0, 0, 1);
-    // ground: carried in front, nose up, wings above the head; flight: under the body, nose ahead of the head
-    const gDir = Bf.fwd.clone().multiplyScalar(0.9).addScaledVector(Bf.up, 0.42).normalize();
-    const gS = Bf.chest.clone().addScaledVector(Bf.up, -0.36).addScaledVector(Bf.fwd, 0.16);
-    const fDir = Bf.up.clone().multiplyScalar(0.96).addScaledVector(Bf.fwd, 0.12).normalize();
-    const fS = Bf.chest.clone().addScaledVector(Bf.up, -0.5).addScaledVector(Bf.fwd, 0.24);
-    const dir = gDir.lerp(fDir, fk).normalize(), s = gS.lerp(fS, fk);
-    const n = Bf.up.clone().lerp(Bf.fwd.clone().negate(), fk); n.addScaledVector(dir, -n.dot(dir)).normalize();
+    // on the ground: carried in front, nose up, the wings above the head
+    const dir = Bf.fwd.clone().multiplyScalar(0.9).addScaledVector(Bf.up, 0.42).normalize();
+    const s = Bf.chest.clone().addScaledVector(Bf.up, -0.36).addScaledVector(Bf.fwd, 0.16);
+    const n = Bf.up.clone(); n.addScaledVector(dir, -n.dot(dir)).normalize();
+    return { s, dir, n };
+  }
+  // gliding: the wing is overhead, level with the air (it pitches with the glide angle and banks into turns), the
+  // staff pointing where you fly and the hand bar right above the shoulders - the body hangs from it.
+  // The wing is placed from the shoulders + world up (not the body's up): the body swings under it like a pendulum.
+  _hangXf(Bf) {
+    const p = this.player, ch = this.char, yaw = p.yaw, gam = clamp((p.gliding ? p.gGamma : 0) * 0.55, -0.6, 0.3) + 0.07;
+    const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(gam), Math.sin(gam), Math.cos(yaw) * Math.cos(gam));
+    const n = new THREE.Vector3(0, 1, 0); n.addScaledVector(dir, -n.dot(dir)).normalize(); n.applyAxisAngle(dir, (ch.turnLean || 0) * 0.85);
+    const sc = (ch.height || 1.78) / 1.8;
+    // the bar: above the shoulders by a little less than an arm (elbows soft, carrying the weight), a touch ahead
+    const bar = Bf.chest.clone().addScaledVector(n, 0.45 * sc).addScaledVector(dir, 0.04);
+    const s = bar.addScaledVector(dir, -HANDLE).addScaledVector(n, HDROP);   // from the grips back to the staff's foot
     return { s, dir, n };
   }
   _apply(xf) {
@@ -173,6 +197,9 @@ export class Glider {
       this.held = 1; this.wing = smooth(clamp(this.t / 0.3, 0, 1));
       if (!this._snapped) { this._snapped = true; g.audio.play('gliderOpen', this.player.pos); }
       if (this.t >= 0.3) { this.state = 'open'; this.wing = 1; this._snapped = false; this.justOpened = true; this._puff(); }
+    } else if (this.state === 'fold') {
+      this.held = 1; this.wing = 1 - smooth(clamp(this.t / 0.3, 0, 1));
+      if (this.t >= 0.3) { this.state = 'staff'; this.wing = 0; }
     } else if (this.state === 'stow') {
       // wings fold in (0-0.3), back over the shoulder (0.3-0.65)
       this.wing = 1 - smooth(clamp(this.t / 0.3, 0, 1)); this.held = 1 - smooth(clamp((this.t - 0.3) / 0.35, 0, 1));
@@ -180,7 +207,15 @@ export class Glider {
     }
     if (Math.abs(this.wing - this.lastWing) > 0.002) { this._fold(this.wing); this.lastWing = this.wing; }
     // place it: on the back, in the hands, or on the way between
-    const Bf = this._body(), back = this._backXf(Bf), hold = this._holdXf(Bf);
+    const Bf = this._body(), back = this._backXf(Bf), hk = clamp(ch.hangK || 0, 0, 1);
+    let hold = this._holdXf(Bf);
+    if (hk > 0.001) {
+      // from carrying it in front to holding it up overhead: swing it up on an arc in front of the face
+      const hg = this._hangXf(Bf), arc = Math.sin(hk * Math.PI) * 0.3;
+      hold = { s: hold.s.lerp(hg.s, hk).addScaledVector(Bf.fwd, arc), dir: hold.dir.lerp(hg.dir, hk).normalize(), n: hold.n.lerp(hg.n, hk).normalize() };
+      hold.n.addScaledVector(hold.dir, -hold.n.dot(hold.dir)).normalize();
+    }
+    this.bar.scale.set(Math.max(0.02, this.wing), 1, Math.max(0.02, this.wing));
     let xf = back;
     if (this.held > 0) {
       // on the way round it swings out to the right side of the body
@@ -191,11 +226,16 @@ export class Glider {
     this._apply(xf); this.root.updateMatrixWorld(true);
     // hands: the right hand fetches it from the back, then both hands hold the grips
     const pre = this.state === 'draw' ? smooth(clamp(this.t / 0.28, 0, 1)) : this.state === 'stow' ? 1 - smooth(clamp((this.t - 0.6) / 0.05, 0, 1)) : 0;
-    const both = this.state === 'open' || this.state === 'staff' || this.state === 'unfold' ? 1 : this.held;
+    const both = this.inHand ? 1 : this.held;
     const poleR = Bf.right.clone().addScaledVector(Bf.up, -0.8).addScaledVector(Bf.fwd, -0.2), poleL = Bf.right.clone().negate().addScaledVector(Bf.up, -0.8).addScaledVector(Bf.fwd, -0.2);
-    const fk = clamp(ch.flyK || 0, 0, 1);
-    if (Math.max(pre, both) > 0.01) reach(ch.arm.R, this.grip(lerp(1.36, lerp(0.62, 0.74, fk), this.held)), poleR, Math.max(pre, both));   // on the back it is taken by the end over the shoulder
-    if (both > 0.01) reach(ch.arm.L, this.grip(lerp(0.3, 0.46, fk)), poleL, both);
+    // hanging: both hands up on the bar's grips, elbows out to the sides and a little forward
+    const gR = this.grip(lerp(1.36, 0.62, this.held)), gL = this.grip(0.3);
+    if (hk > 0.001) {
+      gR.lerp(this.root.localToWorld(_a.set(HW, HANDLE, -HDROP)), hk); gL.lerp(this.root.localToWorld(_a.set(-HW, HANDLE, -HDROP)), hk);
+      poleR.lerp(_b.copy(Bf.right).addScaledVector(Bf.fwd, 0.35).addScaledVector(Bf.up, -0.15), hk); poleL.lerp(_c.copy(Bf.right).negate().addScaledVector(Bf.fwd, 0.35).addScaledVector(Bf.up, -0.15), hk);
+    }
+    if (Math.max(pre, both) > 0.01) reach(ch.arm.R, gR, poleR, Math.max(pre, both));   // on the back it is taken by the end over the shoulder
+    if (both > 0.01) reach(ch.arm.L, gL, poleL, both);
     // the cloth: still on the ground, alive in flight
     const v = this.player.vel.length() + Math.abs(this.player.vy) * 0.5;
     this.flutter = damp(this.flutter, this.state === 'open' ? clamp(0.12 + v / 22, 0, 1.2) : 0.05, 4, dt); this.U.uFlutter.value = this.flutter * this.wing;
