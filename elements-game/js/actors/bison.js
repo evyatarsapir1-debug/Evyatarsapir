@@ -1,29 +1,52 @@
-// The flying bison: a huge, gentle four-legged sky beast with feathered wings, the hero's own mount.
-// Original design: an ash-grey shaggy bison with a deep umber mane over the hump and head, curved ivory horns, a
-// lion-like tail tuft and great grey feathered wings that fold along its flanks when it walks.
-// Everything is built in code (geometry + canvas textures) and animated procedurally: breathing, trot, gallop,
-// take-off, wing beats, gliding, banking, landing, fur moving in the wind.
+// The flying sky bison: a huge, gentle, six-ton fantasy beast and the hero's own mount. It has no wings: it swims
+// through the air with its broad flat tail, as a fish swims through water.
+// Original design: a long, deep, round-shouldered bison body on four short pillar legs; thick white-and-pale-grey fur,
+// long and shaggy on the head, the neck ruff, the chest, the belly and the legs; a broad friendly face with big round
+// brown eyes, a wide soft muzzle, big drooping ears, two great pale horns curving out and up from the sides of the head;
+// a blue arrow growing in the fur from the forehead down the whole spine to the tail, with matching blue chevrons on
+// the forelegs and an arrowhead on the tail paddle.
+// Everything is built in code (geometry + canvas textures) and animated procedurally: breathing, blinking, ears, a
+// heavy walk and a rolling gallop, the crouch and tail-slam of the take-off, swimming through the sky with the tail
+// (it beats harder to climb and steers like a rudder in turns), the legs paddling in flight, soft landings, the fur
+// (shells + hair cards) moving in the wind.
 // It lives in the world: you call it (it flies in from far away and lands near you on clear ground), it follows you on
 // foot or in the air, takes orders (come / wait here / follow / go), and you and your companions ride it on a saddle
 // with a seat for each of you.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp, damp, dampAngle, angleDiff, lerp, smoothstep } from '../core/util.js';
 
-const BODY_Y = 2.08;                       // body centre above the hooves
-const ASH = new THREE.Color(0.6, 0.58, 0.55), MANE = new THREE.Color(0.25, 0.18, 0.14), MUZZLE = new THREE.Color(0.66, 0.62, 0.57), NOSE = new THREE.Color(0.12, 0.1, 0.1);
-const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4();
+const SC = 1.28;                           // the whole animal is modelled in "model metres" and scaled up by this
+const BODY_Y = 2.0;                        // body centre above the hooves (model metres)
+const WHITE = new THREE.Color(0.78, 0.77, 0.74), GREY = new THREE.Color(0.52, 0.52, 0.53), CREAM = new THREE.Color(0.8, 0.75, 0.66), BLUE = new THREE.Color(0.1, 0.36, 0.78);
+const NOSE = new THREE.Color(0.2, 0.17, 0.17), PINK = new THREE.Color(0.72, 0.5, 0.5), HOOF = new THREE.Color(0.2, 0.18, 0.17);
+const HEAD_AT = new THREE.Vector3(0, 0.32, 2.88);   // the head's pivot in the body
+const TAIL_AT = new THREE.Vector3(0, 0.42, -2.42), TAIL_N = 6, TAIL_SEG = 0.42;
+const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4();
 const MODE_HE = { come: 'בא אליך', wait: 'מחכה', follow: 'עוקב', leave: 'עף משם', ride: 'ברכיבה', arrive: 'בדרך אליך', away: '' };
+
+// ---------- the blue arrow, grown into the fur ----------
+// in body coordinates: an arrowhead on the forehead pointing at the nose, then a shaft down the neck and the spine
+const ARROW_TIP = HEAD_AT.z + 0.74, ARROW_BASE = HEAD_AT.z - 0.12, ARROW_HW = 0.62, SHAFT_HW = 0.22;
+function arrowMask(x, z, up) {
+  if (up < 0.05) return 0;
+  let hw;
+  if (z > ARROW_TIP) return 0;
+  if (z > ARROW_BASE) hw = ARROW_HW * (ARROW_TIP - z) / (ARROW_TIP - ARROW_BASE);     // the arrowhead
+  else hw = SHAFT_HW;
+  return smoothstep(hw + 0.05, hw - 0.04, Math.abs(x)) * smoothstep(0.05, 0.35, up);
+}
+// a little colour noise so the white coat is not flat
+const hash = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
+function coat(base, p) { const n = hash(Math.round(p.x * 6), Math.round(p.y * 6), Math.round(p.z * 6)); return base.clone().multiplyScalar(0.94 + n * 0.1); }
 
 // ---------- textures ----------
 function furTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d');
-  x.fillStyle = '#a4a4a4'; x.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 9000; i++) {
-    const px = Math.random() * 512, py = Math.random() * 512, l = 105 + Math.random() * 130 | 0, a = Math.PI / 2 + (Math.random() - 0.5) * 0.5, L = 6 + Math.random() * 14;
-    x.strokeStyle = `rgba(${l},${l},${l},${0.35 + Math.random() * 0.4})`; x.lineWidth = 0.6 + Math.random() * 1.4;
-    x.beginPath(); x.moveTo(px, py); x.quadraticCurveTo(px + Math.cos(a) * L * 0.5 + 2, py + Math.sin(a) * L * 0.5, px + Math.cos(a) * L, py + Math.sin(a) * L); x.stroke();
-    if (px > 490 || py > 490) { x.beginPath(); x.moveTo(px - 512, py - 512); x.lineTo(px - 512 + Math.cos(a) * L, py - 512 + Math.sin(a) * L); x.stroke(); }
+  x.fillStyle = '#d8d8d8'; x.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 14000; i++) {
+    const px = Math.random() * 512, py = Math.random() * 512, l = 150 + Math.random() * 105 | 0, a = Math.PI / 2 + (Math.random() - 0.5) * 0.45, L = 5 + Math.random() * 13;
+    x.strokeStyle = `rgba(${l},${l},${l},${0.3 + Math.random() * 0.45})`; x.lineWidth = 0.5 + Math.random() * 1.1;
+    for (const [ox, oy] of [[0, 0], [-512, 0], [0, -512], [-512, -512]]) { x.beginPath(); x.moveTo(px + ox, py + oy); x.quadraticCurveTo(px + ox + Math.cos(a) * L * 0.5 + 1.5, py + oy + Math.sin(a) * L * 0.5, px + ox + Math.cos(a) * L, py + oy + Math.sin(a) * L); x.stroke(); }
   }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
@@ -31,20 +54,21 @@ function furTexture() {
 function strandTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
   x.fillStyle = '#000'; x.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 5200; i++) { const l = 90 + Math.random() * 165 | 0; x.fillStyle = `rgb(${l},${l},${l})`; const r = 0.8 + Math.random() * 1.4; x.beginPath(); x.ellipse(Math.random() * 256, Math.random() * 256, r, r * 1.8, 0, 0, 7); x.fill(); }
+  for (let i = 0; i < 7000; i++) { const l = 80 + Math.random() * 175 | 0; x.fillStyle = `rgb(${l},${l},${l})`; const r = 0.6 + Math.random() * 1.1; x.beginPath(); x.ellipse(Math.random() * 256, Math.random() * 256, r, r * 2.2, 0, 0, 7); x.fill(); }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 }
-function featherTexture() {
-  const c = document.createElement('canvas'); c.width = 64; c.height = 256; const x = c.getContext('2d');
-  x.clearRect(0, 0, 64, 256);
-  // vane outline: narrow at the quill (bottom), rounded tip (top)
-  const g = x.createLinearGradient(0, 256, 0, 0); g.addColorStop(0, '#9a9ca2'); g.addColorStop(0.55, '#c9cbd0'); g.addColorStop(0.86, '#eceef0'); g.addColorStop(1, '#5b5d63');
-  x.fillStyle = g; x.beginPath(); x.moveTo(32, 256); x.bezierCurveTo(4, 200, 2, 60, 26, 4); x.quadraticCurveTo(32, 0, 40, 6); x.bezierCurveTo(62, 70, 58, 200, 32, 256); x.fill();
-  // barbs
-  x.globalCompositeOperation = 'source-atop';
-  for (let y = 250; y > 4; y -= 3) { x.strokeStyle = `rgba(40,40,48,${0.08 + Math.random() * 0.1})`; x.lineWidth = 1; x.beginPath(); x.moveTo(32, y); x.lineTo(2, y - 14); x.moveTo(32, y); x.lineTo(62, y - 14); x.stroke(); }
-  x.globalCompositeOperation = 'source-over';
-  x.strokeStyle = '#efe9dc'; x.lineWidth = 2; x.beginPath(); x.moveTo(32, 256); x.lineTo(32, 8); x.stroke();   // the quill
+// a lock of hair for the hair cards: many tapering strands growing from the bottom edge
+function hairTexture() {
+  const W = 64, H = 256, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+  x.clearRect(0, 0, W, H); x.lineCap = 'round';
+  for (let i = 0; i < 70; i++) {
+    const x0 = 6 + Math.random() * (W - 12), len = H * (0.55 + Math.random() * 0.45), bend = (Math.random() - 0.5) * 18, l = 205 + Math.random() * 50 | 0;
+    for (let k = 0; k < 12; k++) {
+      const t0 = k / 12, t1 = (k + 1) / 12;
+      x.strokeStyle = `rgba(${l},${l},${l},${(1 - t0) * 0.85})`; x.lineWidth = (1 - t0) * 2.6 + 0.3;
+      x.beginPath(); x.moveTo(x0 + bend * t0 * t0, H - len * t0); x.lineTo(x0 + bend * t1 * t1, H - len * t1); x.stroke();
+    }
+  }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 function blanketTexture() {
@@ -57,33 +81,88 @@ function blanketTexture() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
-// fur: the base coat plus shells pushed out along the normal; the wind (and the flight speed) combs them back
+// fur: the base coat plus shells pushed out along the normal (longer where the vertex says the fur is longer, drooping
+// with gravity); the roots are shaded darker than the tips, the wind (and the flight speed) combs the shells back
 function furMaterial(tex, U, shell = 0, strands = null) {
-  const m = new THREE.MeshStandardMaterial({ map: tex, vertexColors: true, roughness: 0.95, metalness: 0, bumpMap: tex, bumpScale: 1.2 });
-  if (shell) { m.alphaMap = strands; m.alphaTest = 0.25 + shell * 0.35; m.bumpMap = null; }
+  const m = new THREE.MeshStandardMaterial({ map: tex, vertexColors: true, roughness: 0.96, metalness: 0, bumpMap: tex, bumpScale: 1.4 });
+  if (shell) { m.alphaMap = strands; m.alphaTest = 0.2 + shell * 0.42; m.bumpMap = null; }
   m.onBeforeCompile = (s) => {
     s.uniforms.uTime = U.uTime; s.uniforms.uWind = U.uWind; s.uniforms.uShell = { value: shell };
-    s.vertexShader = 'uniform float uTime, uShell; uniform vec3 uWind;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      float sh = uShell * 0.06;
+    s.vertexShader = 'uniform float uTime, uShell; uniform vec3 uWind; attribute float flen;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      float sh = uShell * 0.1 * flen;
       transformed += objectNormal * sh;
+      transformed.y -= uShell * uShell * flen * 0.035;
       float wv = sin(uTime * 3.1 + position.x * 2.3 + position.z * 1.7) * 0.5 + 0.5;
-      transformed += uWind * (uShell * uShell) * (0.6 + 0.4 * wv) * 0.06;`);
+      transformed += uWind * (uShell * uShell) * flen * (0.6 + 0.4 * wv) * 0.07;`);
+    s.fragmentShader = 'uniform float uShell;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix(0.7, 1.06, uShell);');
   };
-  m.customProgramCacheKey = () => 'bisonfur' + shell;
+  m.customProgramCacheKey = () => 'bisonfur2-' + shell;
   return m;
 }
-// deform a sphere: fn(p, unit) moves the vertex (p) and returns its colour
-function blob(seg, fn) {
-  const g = new THREE.SphereGeometry(1, seg, Math.round(seg * 0.66)), P = g.attributes.position, col = new Float32Array(P.count * 3), u = new THREE.Vector3(), p = new THREE.Vector3();
-  for (let i = 0; i < P.count; i++) { u.fromBufferAttribute(P, i); p.copy(u); const c = fn(p, u); P.setXYZ(i, p.x, p.y, p.z); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+// the hair cards: locks of long hair (neck ruff, crown, cheeks, chest, belly fringe, legs, tail edges) that sway
+function hairMaterial(U) {
+  const m = new THREE.MeshStandardMaterial({ map: hairTexture(), vertexColors: true, alphaTest: 0.32, side: THREE.DoubleSide, roughness: 0.95 });
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uTime = U.uTime; s.uniforms.uWind = U.uWind;
+    s.vertexShader = 'uniform float uTime; uniform vec3 uWind;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      float hk = uv.y * uv.y;
+      transformed += uWind * hk * 0.22;
+      transformed.x += sin(uTime * 2.3 + position.x * 3.1 + position.z * 2.2) * 0.03 * hk;
+      transformed.z += cos(uTime * 1.9 + position.y * 2.7 + position.x * 1.3) * 0.03 * hk;`);
+    s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix(0.72, 1.05, vMapUv.y);');
+  };
+  m.customProgramCacheKey = () => 'bisonhair';
+  return m;
+}
+// deform a sphere: fn(p, unit, o) moves the vertex (p), returns its colour and may set o.f (the fur length there).
+// polesZ: the sphere's poles point forward / back (hidden where the neck and tail join, not on the back)
+function blob(seg, fn, polesZ = false) {
+  const g = new THREE.SphereGeometry(1, seg, Math.round(seg * 0.66)); if (polesZ) g.rotateX(Math.PI / 2);
+  const P = g.attributes.position, col = new Float32Array(P.count * 3), fl = new Float32Array(P.count), u = new THREE.Vector3(), p = new THREE.Vector3(), o = {};
+  for (let i = 0; i < P.count; i++) { u.fromBufferAttribute(P, i); p.copy(u); o.f = 1; const c = fn(p, u, o); P.setXYZ(i, p.x, p.y, p.z); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; fl[i] = o.f; }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('flen', new THREE.BufferAttribute(fl, 1)); g.computeVertexNormals(); return g;
+}
+function withFur(g, f = 1) { if (!g.attributes.flen) g.setAttribute('flen', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(f), 1)); return g; }
+function colored(g, color) { const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = color.r; a[i * 3 + 1] = color.g; a[i * 3 + 2] = color.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; }
+// a horn: a tapering tube along a curve with growth rings near the base; pale ivory going honey-coloured to the tip
+function hornGeo(points) {
+  const seg = 30, rad = 12, curve = new THREE.CatmullRomCurve3(points), g = new THREE.TubeGeometry(curve, seg, 1, rad, false), P = g.attributes.position, c = new THREE.Vector3(), p = new THREE.Vector3();
+  const col = new Float32Array(P.count * 3);
+  for (let i = 0; i <= seg; i++) {
+    const t = i / seg; curve.getPointAt(t, c);
+    const r = lerp(0.135, 0.022, Math.pow(t, 0.85)) * (1 + 0.07 * Math.sin(t * 46) * (1 - smoothstep(0.3, 0.6, t)));
+    const cc = new THREE.Color(0.9, 0.86, 0.76).lerp(new THREE.Color(0.66, 0.55, 0.38), smoothstep(0.45, 1, t)).multiplyScalar(1 - 0.12 * (Math.sin(t * 46) * 0.5 + 0.5) * (1 - smoothstep(0.3, 0.6, t)));
+    for (let j = 0; j <= rad; j++) { const k = i * (rad + 1) + j; p.fromBufferAttribute(P, k).sub(c).multiplyScalar(r).add(c); P.setXYZ(k, p.x, p.y, p.z); col.set([cc.r, cc.g, cc.b], k * 3); }
+  }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals(); return g;
 }
-function taperedTube(points, r0, r1, seg = 24, rad = 10) {
-  const curve = new THREE.CatmullRomCurve3(points), g = new THREE.TubeGeometry(curve, seg, 1, rad, false), P = g.attributes.position, c = new THREE.Vector3(), p = new THREE.Vector3();
-  for (let i = 0; i <= seg; i++) { curve.getPointAt(i / seg, c); const r = lerp(r0, r1, Math.pow(i / seg, 0.8)); for (let j = 0; j <= rad; j++) { const k = i * (rad + 1) + j; p.fromBufferAttribute(P, k).sub(c).multiplyScalar(r).add(c); P.setXYZ(k, p.x, p.y, p.z); } }
-  g.computeVertexNormals(); return g;
+// hair cards grown on a geometry: pick(p, n) says how likely a lock grows there (0-1); each lock grows out along the
+// surface normal, falls with gravity and combs back, and takes the colour of the coat where it grows
+function hairCards(geo, n, pick, o) {
+  const P = geo.attributes.position, N = geo.attributes.normal, C = geo.attributes.color, cnt = P.count;
+  const pos = [], nor = [], uv = [], col = [], idx = [];
+  const p = new THREE.Vector3(), nm = new THREE.Vector3(), d = new THREE.Vector3(), s = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), cc = new THREE.Color();
+  let made = 0;
+  for (let tries = 0; made < n && tries < n * 40; tries++) {
+    const i = Math.random() * cnt | 0; p.fromBufferAttribute(P, i); nm.fromBufferAttribute(N, i);
+    if (Math.random() > pick(p, nm)) continue;
+    cc.fromBufferAttribute(C, i);
+    const len = o.len * 0.75 * (0.65 + Math.random() * 0.7), w = (o.w || 0.16) * 1.3 * (0.7 + Math.random() * 0.6);
+    d.copy(nm).multiplyScalar((o.out ?? 1) * 0.55).add(_v3.set((Math.random() - 0.5) * 0.5, -(o.down ?? 0.5), -(o.back ?? 0.3))).normalize();
+    s.crossVectors(d, nm); if (s.lengthSq() < 1e-4) s.set(1, 0, 0); s.normalize().applyAxisAngle(d, (Math.random() - 0.5) * 1.2);
+    const base = pos.length / 3; a.copy(p).addScaledVector(nm, -0.03);
+    for (let r = 0; r <= 2; r++) {
+      const t = r / 2; b.copy(a).addScaledVector(d, len * t); b.y -= len * t * t * ((o.droop ?? 0.35) + 0.15); b.addScaledVector(nm, -len * t * t * 0.12);
+      const ww = w * (1 - t * 0.35);
+      for (const side of [-1, 1]) { pos.push(b.x + s.x * ww * side * 0.5, b.y + s.y * ww * side * 0.5, b.z + s.z * ww * side * 0.5); nor.push(nm.x, nm.y, nm.z); uv.push(side < 0 ? 0 : 1, t); col.push(cc.r, cc.g, cc.b); }
+    }
+    for (let r = 0; r < 2; r++) { const k = base + r * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+    made++;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+  return g;
 }
-function colored(g, color) { const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = color.r; a[i * 3 + 1] = color.g; a[i * 3 + 2] = color.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; }
 
 // a rope whose two ends move (the reins): a sagging curve re-skinned every frame
 class Rope {
@@ -107,135 +186,192 @@ class Rope {
 export class Bison {
   constructor(game) {
     this.game = game; const U = this.U = { uTime: { value: 0 }, uWind: { value: new THREE.Vector3() } };
-    const phone = matchMedia('(pointer: coarse)').matches, SHELLS = phone ? 2 : 3;
-    const fur = furTexture(), strands = strandTexture(); fur.repeat.set(3, 2); strands.repeat.set(16, 9);
-    const furM = furMaterial(fur, U), shellM = [1, 2, 3].slice(0, SHELLS).map((k) => furMaterial(fur, U, k / SHELLS, strands));
-    this.mats = [furM, ...shellM];
+    const phone = matchMedia('(pointer: coarse)').matches, SHELLS = phone ? 3 : 5, HAIR = phone ? 0.55 : 1;
+    const fur = furTexture(), strands = strandTexture(); fur.repeat.set(4, 3); strands.repeat.set(26, 16);
+    const furM = furMaterial(fur, U), shellM = Array.from({ length: SHELLS }, (_, k) => furMaterial(fur, U, (k + 1) / SHELLS, strands));
+    const hairM = hairMaterial(U);
+    this.mats = [furM, ...shellM, hairM];
     const root = this.root = new THREE.Group(); root.name = 'bison';
-    const body = this.body = new THREE.Group(); body.position.y = BODY_Y; root.add(body);
-    const addFur = (geo, parent, shells = true) => { const m = new THREE.Mesh(geo, furM); m.castShadow = true; m.receiveShadow = true; parent.add(m); if (shells) for (const s of shellM) { const o = new THREE.Mesh(geo, s); o.castShadow = false; parent.add(o); } return m; };
+    const scaleG = this.scaleG = new THREE.Group(); scaleG.scale.setScalar(SC); root.add(scaleG);
+    const body = this.body = new THREE.Group(); body.position.y = BODY_Y; scaleG.add(body);
+    const addFur = (geo, parent, shells = true) => { withFur(geo); const m = new THREE.Mesh(geo, furM); m.castShadow = true; m.receiveShadow = true; parent.add(m); if (shells) for (const s of shellM) { const o = new THREE.Mesh(geo, s); o.castShadow = false; parent.add(o); } return m; };
+    const addHair = (geo, parent, n, pick, o) => { const m = new THREE.Mesh(hairCards(geo, Math.round(n * HAIR), pick, o), hairM); m.castShadow = !phone; m.frustumCulled = false; parent.add(m); return m; };
 
-    // ---- the body: a long barrel with a high hump over the shoulders, the mane darker over the hump ----
-    const torso = blob(56, (p, u) => {
-      const z = u.z, x = u.x, y = u.y;
-      let X = x * 1.1 * (1 - 0.16 * smoothstep(0, -1, z)), Y = y * (y > 0 ? 0.96 : 0.94), Z = z * 2.6;
-      const sh = Math.exp(-((z - 0.38) ** 2) / 0.09);
-      if (y > 0) Y += y * 0.72 * sh * (1 - 0.3 * Math.abs(x)); else Y += y * 0.3 * Math.exp(-((z - 0.45) ** 2) / 0.12);
-      X *= 1 + 0.16 * sh;
-      Y -= 0.12 * smoothstep(0, -1, z) * (y > 0 ? 1 : 0);   // the back slopes down to the rump
+    // ---- the body: long, deep and round; a broad, almost flat back (room for a saddle), full shoulders, a low
+    // belly; white on the back, pale grey on the lower flanks, creamy underneath ----
+    const torso = blob(96, (p, u, o) => {
+      const x = u.x, y = u.y, z = u.z;
+      let X = x * 1.24, Y = y * 1.04, Z = z * 2.6;
+      if (y > 0) { X *= 1 + 0.07 * y; Y = y * 0.94 - 0.1 * y * y * y; } else Y *= 1.04 + 0.1 * Math.exp(-(z * z) / 0.3);
+      const sh = Math.exp(-((z - 0.42) ** 2) / 0.1);                 // the shoulders: a little higher and fuller
+      if (y > 0) Y += 0.16 * y * sh; X *= 1 + 0.07 * sh;
+      if (z < -0.55) X *= 1 - 0.07 * (-z - 0.55);                    // a rounded rump
       p.set(X, Y, Z);
-      const mane = smoothstep(-0.1, 0.35, z) * smoothstep(-0.7, 0.1, y) + smoothstep(0.25, 0.7, y) * smoothstep(-0.4, 0.1, z) * 0.6;
-      return ASH.clone().lerp(MANE, clamp(mane, 0, 1)).multiplyScalar(y < -0.5 ? 1.08 : 1);
-    });
+      o.f = 1 + 0.9 * smoothstep(-0.55, -0.95, y) + 0.7 * smoothstep(0.55, 0.95, z);   // a shaggy belly and chest
+      let c = coat(WHITE, p).lerp(GREY, smoothstep(0.15, -0.75, y) * 0.45).lerp(CREAM, smoothstep(-0.7, -0.98, y) * 0.5);
+      return c.lerp(BLUE, arrowMask(X, Z, y));
+    }, true);
     this.torso = addFur(torso, body);
-    const neck = blob(32, (p, u) => { p.set(u.x * 0.78, u.y * 0.85 + (u.y > 0 ? 0.12 * u.y : 0), u.z * 0.75); return MANE.clone().lerp(ASH, smoothstep(0.2, -0.9, u.y) * 0.3); }); neck.translate(0, 0.3, 1.95); addFur(neck, body);
-    // ---- the head: broad skull, short wide muzzle, a dark beard under the jaw ----
-    const head = this.head = new THREE.Group(); head.position.set(0, 0.42, 2.42); body.add(head);
-    const skull = blob(40, (p, u) => {
-      let X = u.x * 0.66, Y = u.y * 0.62, Z = u.z * 0.72; let t = 0;
-      if (Z > 0) { t = Z / 0.72; Z *= 1 + 0.5 * t; Y = Y * (1 - 0.22 * t) - 0.14 * t * t; X *= 1 - 0.18 * t; }
-      p.set(X, Y, Z);
-      if (t > 0.94 && u.y > -0.5 && u.y < 0.35) return NOSE;
-      if (t > 0.62) return MUZZLE.clone().lerp(ASH, 0.3);
-      return ASH.clone().lerp(MANE, smoothstep(0.1, 0.7, u.y) * (1 - t));
-    });
-    addFur(skull, head);
-    const beard = blob(20, (p, u) => { p.set(u.x * 0.36, u.y * 0.42 - (u.y < 0 ? 0.12 * u.y * u.y : 0), u.z * 0.42); return MANE; }); beard.translate(0, -0.52, 0.18); addFur(beard, head);
-    const eyeM = new THREE.MeshStandardMaterial({ color: 0x1a1210, roughness: 0.15, metalness: 0 });
-    for (const s of [-1, 1]) {
-      const e = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 10), eyeM); e.position.set(s * 0.47, 0.13, 0.42); head.add(e);
-      const lid = new THREE.Mesh(colored(new THREE.SphereGeometry(0.095, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.45), MANE), furM); lid.position.copy(e.position); lid.rotation.x = -0.25; head.add(lid);
-      // ears: flat, drooping, flick now and then
-      const ear = new THREE.Group(); ear.position.set(s * 0.56, 0.28, -0.1); head.add(ear);
-      const eg = colored(new THREE.SphereGeometry(1, 14, 10), MANE.clone().lerp(ASH, 0.4)); eg.scale(0.26, 0.05, 0.13); eg.translate(s * 0.22, 0, 0); const em = new THREE.Mesh(eg, furM); em.castShadow = true; ear.add(em); ear.rotation.z = -s * 0.45;
-      (this.ears ||= []).push(ear);
-      // horns: out from the brow, curving up and forward, ivory darkening to the tip
-      const horn = taperedTube([new THREE.Vector3(0, 0, 0), new THREE.Vector3(s * 0.32, 0.1, -0.06), new THREE.Vector3(s * 0.58, 0.32, 0.06), new THREE.Vector3(s * 0.62, 0.58, 0.32), new THREE.Vector3(s * 0.52, 0.74, 0.5)], 0.11, 0.012);
-      const hc = new Float32Array(horn.attributes.position.count * 3); for (let i = 0; i < horn.attributes.position.count; i++) { const k = Math.floor(i / 11) / 24, c = new THREE.Color(0.93, 0.89, 0.8).lerp(new THREE.Color(0.35, 0.3, 0.26), smoothstep(0.55, 1, k)); hc.set([c.r, c.g, c.b], i * 3); } horn.setAttribute('color', new THREE.BufferAttribute(hc, 3));
-      const hm = new THREE.Mesh(horn, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45 })); hm.position.set(s * 0.32, 0.36, 0.02); hm.castShadow = true; head.add(hm);
-    }
-    // ---- legs: thick and shaggy at the top, feathered fetlocks, dark hooves ----
-    this.legs = [];
-    const legGeo = (r0, r1, L, c) => { const g = colored(new THREE.CylinderGeometry(r1, r0, L, 14, 3), c); g.translate(0, -L / 2, 0); return g; };
-    for (const [x, z, front] of [[0.72, 1.38, 1], [-0.72, 1.38, 1], [0.7, -1.55, 0], [-0.7, -1.55, 0]]) {
-      const hip = new THREE.Group(); hip.position.set(x, -0.62, z); body.add(hip);
-      addFur(legGeo(front ? 0.27 : 0.25, front ? 0.42 : 0.36, 0.72, front ? ASH.clone().lerp(MANE, 0.55) : ASH), hip, false);
-      const knee = new THREE.Group(); knee.position.y = -0.72; hip.add(knee);
-      addFur(legGeo(0.15, 0.2, 0.6, ASH), knee, false);
-      const fet = new THREE.Mesh(colored(new THREE.CylinderGeometry(0.17, 0.25, 0.28, 12, 1, true), MANE.clone().lerp(ASH, 0.3)), furM); fet.position.y = -0.5; knee.add(fet);
-      const hoof = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.2, 0.14, 12), new THREE.MeshStandardMaterial({ color: 0x23201d, roughness: 0.5 })); hoof.position.y = -0.67; hoof.castShadow = true; knee.add(hoof);
-      this.legs.push({ hip, knee, front, ph: (front ? 0 : Math.PI) + (x > 0 ? 0 : Math.PI), x });
-    }
-    // ---- tail: a swinging chain ending in a dark tuft ----
-    this.tail = []; let parent = body; const tailBase = new THREE.Vector3(0, 0.45, -2.48);
-    for (let i = 0; i < 6; i++) {
-      const g = new THREE.Group(); if (i === 0) g.position.copy(tailBase); else g.position.set(0, 0, -0.2); parent.add(g);
-      const sg = colored(new THREE.CylinderGeometry(0.07 - i * 0.006, 0.08 - i * 0.006, 0.22, 8), ASH); sg.rotateX(Math.PI / 2); sg.translate(0, 0, -0.1); const m = new THREE.Mesh(sg, furM); m.castShadow = true; g.add(m);
-      this.tail.push(g); parent = g;
-    }
-    const tuft = blob(16, (p, u) => { p.set(u.x * 0.12, u.y * 0.12, u.z * 0.26 - 0.22 - 0.06 * (u.z < 0 ? u.z * u.z : 0)); return MANE; }); addFur(tuft, parent);
+    addHair(torso, body, 160, (p) => (p.y < -0.72 ? 1 : 0), { len: 0.42, w: 0.2, out: 0.25, down: 1, back: 0.1, droop: 0.1 });                     // belly fringe
+    addHair(torso, body, 150, (p) => (p.z > 1.55 && p.y < 0.55 ? 1 : 0), { len: 0.48, w: 0.2, out: 1, down: 0.9, back: 0.2 });                        // chest
+    addHair(torso, body, 90, (p) => (p.z > 0.6 && p.z < 1.8 && p.y > 0.5 && Math.abs(p.x) > 0.5 ? 0.8 : 0), { len: 0.32, w: 0.16, out: 1, down: 0.5, back: 0.6 });   // shoulders
+    // ---- the neck: short and thick, buried in a long ruff ----
+    const neck = blob(48, (p, u, o) => { p.set(u.x * 1.0, u.y * 0.98 + (u.y > 0 ? 0.08 * u.y : 0), u.z * 0.8); p.add(_v.set(0, 0.28, 2.18)); o.f = 1.9; return coat(WHITE, p).lerp(GREY, smoothstep(0, -0.9, u.y) * 0.3).lerp(BLUE, arrowMask(p.x, p.z, u.y)); });
+    addFur(neck, body);
+    addHair(neck, body, 260, (p, n) => (n.z > -0.4 ? 0.9 : 0.3), { len: 0.55, w: 0.22, out: 1, down: 0.6, back: 0.55, droop: 0.4 });
 
-    // ---- wings: arm + hand, each fringed with layered feathers; they fold along the flanks on the ground ----
-    const featherM = new THREE.MeshStandardMaterial({ map: featherTexture(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.8 });
-    const feathers = (n, x0, x1, len0, len1, ang0, ang1, w, y = 0) => {
-      const parts = [];
-      for (let i = 0; i < n; i++) {
-        const s = i / Math.max(1, n - 1), L = lerp(len0, len1, s), g = new THREE.PlaneGeometry(w, L, 1, 5);
-        g.translate(0, L / 2, 0); g.rotateX(-Math.PI / 2);   // lies flat, quill at the origin, the vane trailing back (-Z)
-        const P = g.attributes.position; for (let k = 0; k < P.count; k++) { const t = -P.getZ(k) / L; P.setY(k, P.getY(k) - 0.12 * t * t * L * 0.3); }   // a gentle droop
-        g.rotateY(lerp(ang0, ang1, s)); g.translate(lerp(x0, x1, s), y + i * 0.002, 0); parts.push(g);
-      }
-      const m = new THREE.Mesh(mergeGeometries(parts), featherM); m.castShadow = true; return m;
+    // ---- the head: broad and round, a wide soft muzzle, a fluffy crown ----
+    const head = this.head = new THREE.Group(); head.position.copy(HEAD_AT); head.scale.setScalar(1.14); body.add(head);
+    const H = (p) => _v.copy(p).add(HEAD_AT);   // head point -> body point (for the arrow)
+    const skull = blob(72, (p, u, o) => {
+      let X = u.x * 0.84, Y = u.y * 0.74, Z = u.z * 0.78;
+      if (u.y > 0) X *= 1 + 0.06 * u.y;                              // a broad brow
+      if (Z > 0.2) { const t = (Z - 0.2) / 0.58; Y -= 0.12 * t * t; }
+      p.set(X, Y, Z);
+      o.f = 0.7 + 0.8 * smoothstep(0.3, 0.8, u.y) + 0.5 * smoothstep(0.5, 0.9, Math.abs(u.x)) * smoothstep(0.3, -0.4, u.y);   // crown and cheeks longer
+      const q = H(p), up = u.y > 0.12 ? Math.max(u.y, u.y * 0.4 + u.z * 0.75) : 0;
+      return coat(WHITE, p).lerp(GREY, smoothstep(-0.1, -0.9, u.y) * 0.25).lerp(BLUE, arrowMask(q.x, q.z, up));
+    }, true);
+    addFur(skull, head);
+    addHair(skull, head, 80, (p) => (p.y > 0.45 && p.z < 0.45 ? 1 : 0), { len: 0.3, w: 0.18, out: 1, down: 0.15, back: 0.7, droop: 0.2 });                // the crown
+    addHair(skull, head, 70, (p) => (Math.abs(p.x) > 0.6 && p.y < 0.05 && p.z < 0.45 ? 1 : 0), { len: 0.3, w: 0.16, out: 1, down: 0.6, back: 0.35 });  // cheeks
+    // the muzzle: wide, soft, short-haired, a big dark nose pad with flared nostrils
+    const muzzle = blob(48, (p, u, o) => {
+      let X = u.x * 0.7, Y = u.y * 0.44, Z = u.z * 0.4;
+      if (u.z > 0) { Z *= 0.75; X *= 1 + 0.08 * u.z; }                      // a flat, broad front
+      if (u.y < 0) X *= 1 + 0.12 * -u.y;                                     // full, drooping lips
+      p.set(X, Y, Z); p.add(_v.set(0, -0.3, 0.6)); o.f = 0.4;
+      return coat(CREAM, p).lerp(WHITE, 0.35).lerp(GREY, smoothstep(0.1, -0.9, u.y) * 0.2);
+    });
+    addFur(muzzle, head);
+    const noseM = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.32, 0.25, 0.25), roughness: 0.55, metalness: 0, bumpScale: 0.5 });
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 16), noseM); nose.scale.set(0.36, 0.12, 0.05); nose.position.set(0, -0.15, 0.91); nose.rotation.x = -0.45; nose.castShadow = true; head.add(nose);
+    const nostrilM = new THREE.MeshStandardMaterial({ color: 0x050404, roughness: 0.9 });
+    for (const s of [-1, 1]) { const n = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), nostrilM); n.scale.set(0.075, 0.035, 0.03); n.position.set(s * 0.2, -0.165, 0.94); n.rotation.y = s * 0.45; n.rotation.z = s * 0.5; head.add(n); }
+    // a gentle smile: the line of the mouth under the nose and the cleft of the upper lip
+    { const lineM = new THREE.MeshStandardMaterial({ color: 0x3a2a2a, roughness: 0.8 });
+      const smile = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-0.58, -0.36, 0.66), new THREE.Vector3(-0.3, -0.47, 0.86), new THREE.Vector3(0, -0.43, 0.91), new THREE.Vector3(0.3, -0.47, 0.86), new THREE.Vector3(0.58, -0.36, 0.66)]), 24, 0.013, 5);
+      head.add(new THREE.Mesh(smile, lineM));
+      head.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0, -0.22, 0.925), new THREE.Vector3(0, -0.33, 0.93), new THREE.Vector3(0, -0.43, 0.912)]), 8, 0.01, 5), lineM)); }
+    // the mouth: a lower jaw that opens (calls, snorts, a friendly yawn) over a dark mouth
+    const mouthIn = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 10), new THREE.MeshStandardMaterial({ color: 0x5a2a2a, roughness: 0.7 })); mouthIn.scale.set(0.5, 0.1, 0.28); mouthIn.position.set(0, -0.56, 0.66); head.add(mouthIn);
+    const jaw = this.jaw = new THREE.Group(); jaw.position.set(0, -0.56, 0.4); head.add(jaw);
+    const jawG = blob(32, (p, u, o) => { p.set(u.x * 0.6, u.y * 0.16, u.z * 0.36); p.add(_v.set(0, -0.03, 0.26)); o.f = 0.5; return coat(CREAM, p); }); addFur(jawG, jaw);
+    addHair(jawG, jaw, 40, (p) => (p.y < -0.1 ? 1 : 0), { len: 0.26, w: 0.15, out: 0.4, down: 1, back: 0.3 });   // a short beard under the chin
+    // eyes: big, round and kind - white, a warm brown iris, a big pupil, a wet glint; fur eyelids that blink
+    const scleraM = new THREE.MeshStandardMaterial({ color: 0xf2eee6, roughness: 0.3 }), irisM = new THREE.MeshStandardMaterial({ color: 0x6b3f1d, roughness: 0.35 }), pupilM = new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.2 });
+    const glintM = new THREE.MeshBasicMaterial({ color: 0xffffff }), corneaM = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.18 });
+    this.lids = [];
+    for (const s of [-1, 1]) {
+      const eye = new THREE.Group(); eye.position.set(s * 0.55, 0.13, 0.52); eye.rotation.y = s * 0.62; eye.scale.setScalar(1.18); head.add(eye);
+      eye.add(new THREE.Mesh(new THREE.SphereGeometry(0.13, 20, 14), scleraM));
+      const iris = new THREE.Mesh(new THREE.CircleGeometry(0.088, 24), irisM); iris.position.z = 0.122; eye.add(iris);
+      const pupil = new THREE.Mesh(new THREE.CircleGeometry(0.05, 20), pupilM); pupil.position.z = 0.1235; eye.add(pupil);
+      const gl = new THREE.Mesh(new THREE.CircleGeometry(0.018, 10), glintM); gl.position.set(0.03, 0.035, 0.1245); eye.add(gl);
+      eye.add(new THREE.Mesh(new THREE.SphereGeometry(0.134, 20, 14), corneaM));
+      const lidG = colored(new THREE.SphereGeometry(0.146, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), WHITE.clone().multiplyScalar(0.92)); withFur(lidG, 0.35);
+      const lid = new THREE.Mesh(lidG, furM); eye.add(lid); lid.rotation.x = -0.35; this.lids.push(lid);
+      const low = new THREE.Mesh(withFur(colored(new THREE.SphereGeometry(0.144, 20, 8, 0, Math.PI * 2, 0, Math.PI * 0.42), WHITE.clone().multiplyScalar(0.9)), 0.35), furM); low.rotation.x = Math.PI + 0.55; eye.add(low);
+      // a soft brow ridge of fur over each eye
+      const brow = blob(16, (p, u, o) => { p.set(u.x * 0.2, u.y * 0.07, u.z * 0.12); o.f = 0.8; return coat(WHITE, p); }); brow.translate(s * 0.55, 0.27, 0.5); const bm = addFur(brow, head); bm.rotation.z = 0;
+    }
+    // ears: big, soft and drooping, pink inside; they flick, perk up and lie back in flight
+    this.ears = [];
+    for (const s of [-1, 1]) {
+      const ear = new THREE.Group(); ear.position.set(s * 0.74, 0.2, -0.2); head.add(ear);
+      const outer = blob(24, (p, u, o) => { const t = clamp((u.x * s + 1) / 2, 0, 1); p.set(u.x * 0.4, u.y * 0.24 * (1 - 0.35 * t * t), u.z * 0.06); p.x += s * 0.36; o.f = 0.6; return coat(WHITE, p); });
+      addFur(outer, ear);
+      const inner = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 10), new THREE.MeshStandardMaterial({ color: PINK, roughness: 0.75 })); inner.scale.set(0.3, 0.15, 0.03); inner.position.set(s * 0.38, 0, 0.045); ear.add(inner);
+      addHair(outer, ear, 16, (p) => (Math.abs(p.x) > 0.5 ? 1 : 0), { len: 0.16, w: 0.1, out: 0.6, down: 0.6, back: 0 });
+      ear.rotation.z = -s * 0.55; this.ears.push({ g: ear, s });
+    }
+    // horns: from the upper sides of the head, out sideways, then sweeping up and a little back, tips turning in
+    for (const s of [-1, 1]) {
+      const g = hornGeo([new THREE.Vector3(0, 0, 0), new THREE.Vector3(s * 0.3, 0.04, 0), new THREE.Vector3(s * 0.58, 0.22, -0.04), new THREE.Vector3(s * 0.7, 0.52, -0.1), new THREE.Vector3(s * 0.64, 0.82, -0.17), new THREE.Vector3(s * 0.48, 1.0, -0.2)]);
+      const hm = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42 })); hm.position.set(s * 0.56, 0.42, -0.08); hm.castShadow = true; head.add(hm);
+      const ring = blob(16, (p, u, o) => { p.set(u.x * 0.17, u.y * 0.17, u.z * 0.17); o.f = 1.3; return coat(WHITE, p); }); ring.translate(s * 0.58, 0.42, -0.08); addFur(ring, head);   // fur bunched round the base
+    }
+
+    // ---- legs: four short, thick pillars, shaggy all the way down, a long cuff of hair over each wide cloven hoof;
+    // blue chevrons on the front of the forelegs ----
+    this.legs = [];
+    const legGeo = (r0, r1, L, chevron, flen) => {
+      const g = new THREE.CylinderGeometry(r1, r0, L, 22, 6); g.translate(0, -L / 2, 0);
+      const P = g.attributes.position, col = new Float32Array(P.count * 3);
+      for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i); let c = coat(WHITE, _v.set(x, y, z)).lerp(GREY, 0.25);
+        if (chevron && z > 0.1) { const cy = -0.62 + Math.abs(x) * 0.85, d = Math.abs(y - cy); c.lerp(BLUE, smoothstep(0.09, 0.04, d) * smoothstep(0.1, 0.25, z)); }
+        col.set([c.r, c.g, c.b], i * 3); }
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3)); withFur(g, flen); return g;
     };
-    this.wings = [];
-    for (const side of [1, -1]) {
-      const sideRoot = new THREE.Group(); sideRoot.position.set(side * 1.08, 0.6, 0.9); sideRoot.scale.x = side; body.add(sideRoot);
-      const yawG = new THREE.Group(); sideRoot.add(yawG); const flapG = new THREE.Group(); yawG.add(flapG); const twist = new THREE.Group(); flapG.add(twist);
-      const arm = colored(new THREE.CylinderGeometry(0.1, 0.17, 2.0, 10), ASH); arm.rotateZ(-Math.PI / 2); arm.translate(1.0, 0, 0); addFur(arm, twist, false);
-      const fe = [feathers(9, 0.25, 1.95, 1.25, 1.55, 0.05, -0.05, 0.36, -0.02), feathers(8, 0.2, 1.9, 0.6, 0.7, 0.08, 0, 0.3, 0.05)];   // flight feathers + coverts
-      twist.add(fe[0], fe[1]);
-      const elbow = new THREE.Group(); elbow.position.x = 2.0; twist.add(elbow);
-      const hand = colored(new THREE.CylinderGeometry(0.05, 0.1, 2.1, 8), ASH); hand.rotateZ(-Math.PI / 2); hand.translate(1.05, 0, 0); addFur(hand, elbow, false);
-      fe.push(feathers(10, 0.05, 2.15, 1.55, 2.25, -0.08, -1.15, 0.34, -0.02), feathers(8, 0.0, 1.7, 0.55, 0.75, -0.05, -0.6, 0.28, 0.05));
-      elbow.add(fe[2], fe[3]);
-      this.wings.push({ side, yawG, flapG, twist, elbow, fe });
+    const hoofM = new THREE.MeshStandardMaterial({ color: HOOF, roughness: 0.5 });
+    for (const [x, z, front] of [[0.76, 1.5, 1], [-0.76, 1.5, 1], [0.74, -1.62, 0], [-0.74, -1.62, 0]]) {
+      const hip = new THREE.Group(); hip.position.set(x, -0.28, z); body.add(hip);
+      const up = legGeo(front ? 0.36 : 0.34, front ? 0.5 : 0.47, 0.92, front, 1.6); addFur(up, hip);
+      addHair(up, hip, 55, (p) => (p.y < -0.15 ? 1 : 0.3), { len: 0.34, w: 0.18, out: 0.8, down: 1, back: 0.1 });
+      const knee = new THREE.Group(); knee.position.y = -0.92; hip.add(knee);
+      const lo = legGeo(0.31, 0.35, 0.5, false, 1.3); addFur(lo, knee);
+      addHair(lo, knee, 60, (p) => (p.y < -0.22 ? 1 : 0.15), { len: 0.36, w: 0.2, out: 0.35, down: 1, back: 0.05, droop: 0.1 });   // the cuff over the hoof
+      const foot = new THREE.Group(); foot.position.y = -0.5; knee.add(foot);
+      for (const sd of [-1, 1]) { const h = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.18, 0.2, 14, 1, false, 0, Math.PI), hoofM); h.rotation.y = sd > 0 ? 0 : Math.PI; h.position.set(sd * 0.02, -0.1, 0.03); h.scale.set(1, 1, 1.35); h.castShadow = true; foot.add(h); }
+      this.legs.push({ hip, knee, foot, front, ph: (front ? 0 : Math.PI) + (x > 0 ? 0 : Math.PI), x });
+    }
+
+    // ---- the tail: long, broad and flat - the bison's flying fin. It hangs down on the ground and streams out behind
+    // in flight, beating up and down to swim through the air and turning like a rudder. Fringed with long hair, the
+    // blue arrow running down it to an arrowhead on the paddle ----
+    this.tail = []; let parent = body;
+    for (let i = 0; i < TAIL_N; i++) {
+      const g = new THREE.Group(); if (i === 0) g.position.copy(TAIL_AT); else g.position.set(0, 0, -TAIL_SEG); parent.add(g);
+      const t0 = i / (TAIL_N - 1), hw = lerp(0.3, 0.86, smoothstep(0, 0.75, t0)) * (i === TAIL_N - 1 ? 0.92 : 1), th = lerp(0.2, 0.1, t0);
+      const sg = blob(28, (p, u, o) => {
+        p.set(u.x * hw, u.y * th, u.z * 0.3 - TAIL_SEG / 2);
+        if (i === TAIL_N - 1 && u.z < 0) { p.z = -TAIL_SEG / 2 + u.z * 0.42; p.x *= 1 - 0.5 * u.z * u.z; }   // the rounded end of the paddle
+        o.f = 1 + 0.5 * smoothstep(0.6, 1, Math.abs(u.x));
+        const along = i * TAIL_SEG - p.z, end = TAIL_N * TAIL_SEG + 0.1;                         // distance down the tail
+        let m = 0;
+        if (u.y > 0) { const head0 = end - 0.95, w = along > head0 ? 0.62 * (end - along) / 0.95 : 0.16; m = smoothstep(w + 0.05, w - 0.04, Math.abs(p.x)) * smoothstep(0.05, 0.4, u.y); if (along > head0 - 0.06 && along < head0 && Math.abs(p.x) > 0.16) m = 0; }
+        return coat(WHITE, p).lerp(GREY, smoothstep(0, -0.9, u.y) * 0.3).lerp(BLUE, m);
+      });
+      const m = addFur(sg, g); void m;
+      addHair(sg, g, 16, (p) => (Math.abs(p.x) > hw * 0.75 ? 1 : 0), { len: 0.16 + t0 * 0.06, w: 0.16, out: 0.6, down: 0.15, back: 0.8, droop: 0.2 });
+      this.tail.push(g); parent = g;
     }
 
     // ---- the saddle: a red blanket draped over the back, three leather seats, a low wooden rail, girth straps ----
-    body.updateMatrixWorld(true);
+    body.updateMatrixWorld(true); root.updateMatrixWorld(true);
     const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0), torsoMesh = this.torso;
-    const topAt = (x, z) => { ray.set(new THREE.Vector3(x, 5, z), down); const h = ray.intersectObject(torsoMesh, false)[0]; return h ? h.point.y - BODY_Y : 0.9; };
-    const blanket = new THREE.PlaneGeometry(1.9, 2.5, 14, 16); blanket.rotateX(-Math.PI / 2);
-    { const P = blanket.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i) - 0.15; P.setXYZ(i, x * (1 + 0.25 * Math.abs(x)), topAt(x * (1 + 0.25 * Math.abs(x)), z) + 0.12, z); } blanket.computeVertexNormals(); }
+    const topAt = (x, z) => { const o = body.localToWorld(new THREE.Vector3(x, 5, z)); ray.set(o, down); const h = ray.intersectObject(torsoMesh, false)[0]; return h ? body.worldToLocal(h.point.clone()).y : 0.95; };
+    const blanket = new THREE.PlaneGeometry(1.6, 2.7, 16, 18); blanket.rotateX(-Math.PI / 2);
+    { const P = blanket.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i) - 0.1, X = x * (1 + 0.3 * Math.abs(x)); P.setXYZ(i, X, topAt(X, z) + 0.16, z); } blanket.computeVertexNormals(); }
     const bm = new THREE.Mesh(blanket, new THREE.MeshStandardMaterial({ map: blanketTexture(), roughness: 0.9, side: THREE.DoubleSide })); bm.receiveShadow = true; bm.castShadow = true; body.add(bm);
     const leather = new THREE.MeshStandardMaterial({ color: 0x5a3820, roughness: 0.6 }), wood = new THREE.MeshStandardMaterial({ color: 0x6b4a2a, roughness: 0.7 }), brass = new THREE.MeshStandardMaterial({ color: 0xc8a050, roughness: 0.35, metalness: 0.8 });
     this.seats = [];
-    for (const [z, back] of [[0.62, 0], [-0.1, 1], [-0.78, 1]]) {
-      const y = topAt(0, z) + 0.12, cush = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 10), leather); cush.scale.set(0.34, 0.09, 0.3); cush.position.set(0, y + 0.06, z); cush.castShadow = true; body.add(cush);
-      if (back) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.32, 0.06), leather); b.position.set(0, y + 0.24, z - 0.3); b.rotation.x = -0.18; b.castShadow = true; body.add(b); }
-      const seat = new THREE.Object3D(); seat.position.set(0, y + 0.14, z); body.add(seat); this.seats.push(seat);
+    for (const [z, back] of [[0.7, 0], [-0.05, 1], [-0.8, 1]]) {
+      const y = topAt(0, z) + 0.16, cush = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 10), leather); cush.scale.set(0.36, 0.09, 0.3); cush.position.set(0, y + 0.06, z); cush.castShadow = true; body.add(cush);
+      if (back) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.32, 0.06), leather); b.position.set(0, y + 0.24, z - 0.3); b.rotation.x = -0.18; b.castShadow = true; body.add(b); }
+      const seat = new THREE.Object3D(); seat.position.set(0, y + 0.14, z); seat.scale.setScalar(1 / SC); body.add(seat); this.seats.push(seat);
     }
     // the rail: posts at the corners and the middle of each side, a bar along the top
     const railY = (x, z) => topAt(x, z) + 0.5, posts = [];
-    for (const z of [0.95, 0.15, -1.15]) for (const s of [-1, 1]) { const x = s * 0.62, y0 = topAt(x, z); const p = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, railY(x, z) - y0 + 0.05, 6), wood); p.position.set(x, (y0 + railY(x, z)) / 2, z); p.castShadow = true; body.add(p); posts.push(new THREE.Vector3(x, railY(x, z), z)); }
+    for (const z of [1.05, 0.2, -1.2]) for (const s of [-1, 1]) { const x = s * 0.74, y0 = topAt(x, z); const p = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, railY(x, z) - y0 + 0.05, 6), wood); p.position.set(x, (y0 + railY(x, z)) / 2, z); p.castShadow = true; body.add(p); posts.push(new THREE.Vector3(x, railY(x, z), z)); }
     for (const s of [-1, 1]) { const pts = posts.filter((p) => Math.sign(p.x) === s).sort((a, b) => b.z - a.z); const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.032, 6); const m = new THREE.Mesh(g, wood); m.castShadow = true; body.add(m); for (const p of pts) { const k = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), brass); k.position.copy(p); body.add(k); } }
     { const back = posts.filter((p) => p.z < -1); const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([back[0], new THREE.Vector3(0, back[0].y + 0.06, back[0].z - 0.05), back[1]]), 10, 0.032, 6); body.add(new THREE.Mesh(g, wood)); }
-    // girth straps around the barrel
-    for (const z of [0.25, -0.9]) {
+    // girth straps around the barrel (over the fur)
+    for (const z of [0.3, -0.95]) {
       let mx = 0, my0 = 9, my1 = -9; const P = torso.attributes.position; for (let i = 0; i < P.count; i++) if (Math.abs(P.getZ(i) - z) < 0.12) { mx = Math.max(mx, Math.abs(P.getX(i))); my0 = Math.min(my0, P.getY(i)); my1 = Math.max(my1, P.getY(i)); }
-      const t = new THREE.Mesh(new THREE.TorusGeometry(1, 0.04, 6, 56), leather); t.scale.set(mx + 0.09, (my1 - my0) / 2 + 0.09, 1); t.position.set(0, (my1 + my0) / 2, z); body.add(t);
+      const t = new THREE.Mesh(new THREE.TorusGeometry(1, 0.045, 6, 64), leather); t.scale.set(mx + 0.07, (my1 - my0) / 2 + 0.07, 1); t.position.set(0, (my1 + my0) / 2, z); body.add(t);
     }
-    // reins: from the bridle at the muzzle to the front of the driver's seat
-    const bridle = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.025, 6, 32), leather); bridle.scale.set(0.95, 0.8, 1); bridle.position.set(0, -0.12, 0.58); head.add(bridle);
+    // reins: from a bridle round the muzzle to the front of the driver's seat
+    const bridle = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.028, 6, 40), leather); bridle.scale.set(1.5, 0.66, 1); bridle.position.set(0, -0.3, 0.6); head.add(bridle);
     this.reins = [new Rope(leather), new Rope(leather)]; for (const r of this.reins) root.add(r.mesh);
-    this.reinA = [new THREE.Vector3(0.42, -0.14, 0.6), new THREE.Vector3(-0.42, -0.14, 0.6)]; this.reinB = [new THREE.Vector3(0.26, topAt(0.26, 1.0) + 0.3, 1.0), new THREE.Vector3(-0.26, topAt(-0.26, 1.0) + 0.3, 1.0)];
-    root.traverse((o) => { if (o.isMesh) o.frustumCulled = o.frustumCulled && true; });
+    this.reinA = [new THREE.Vector3(0.76, -0.3, 0.6), new THREE.Vector3(-0.76, -0.3, 0.6)]; this.reinB = [new THREE.Vector3(0.28, topAt(0.28, 1.1) + 0.32, 1.1), new THREE.Vector3(-0.28, topAt(-0.28, 1.1) + 0.32, 1.1)];
+    root.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
 
     // ---- state ----
     this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.vy = 0; this.yaw = 0; this.air = false;
-    this.mode = 'away'; this.target = null; this.spot = null; this.t = 0; this.gait = 0; this.flap = 0; this.airK = 0; this.wingK = 0; this.turn = 0; this.gSpeed = 0; this.lastYaw = 0; this.stuck = 0;
+    this.mode = 'away'; this.target = null; this.spot = null; this.t = 0; this.gait = 0; this.flap = 0; this.airK = 0; this.turn = 0; this.gSpeed = 0; this.lastYaw = 0; this.stuck = 0;
     this.rider = null; this.pitch = 0; this.roll = 0; this.landT = 0; this.callT = 0; this.flapSnd = 0; this.stepSnd = [0, 0, 0, 0];
-    this.solid = { type: 'c', x: 0, z: 0, r: 1.5, y0: 0, y1: 0, tag: 'bison' };
+    this.solid = { type: 'c', x: 0, z: 0, r: 2.1, y0: 0, y1: 0, tag: 'bison' };
     root.visible = false; game.scene.add(root);
   }
   get present() { return this.mode !== 'away'; }
@@ -251,7 +387,7 @@ export class Bison {
     this.pos.copy(p).addScaledVector(f, 150).addScaledVector(side, 30); const r = Math.hypot(this.pos.x, this.pos.z); if (r > 430) this.pos.multiplyScalar(430 / r);
     this.pos.y = Math.max(g.terrain.heightAt(this.pos.x, this.pos.z), p.y) + 45;
     this.yaw = Math.atan2(p.x - this.pos.x, p.z - this.pos.z); this.vel.set(Math.sin(this.yaw) * 20, 0, Math.cos(this.yaw) * 20); this.vy = 0; this.gSpeed = 20;
-    this.air = true; this.airK = this.wingK = 1; this.mode = 'arrive'; this.spot = null; this.root.visible = true;
+    this.air = true; this.airK = 1; this.mode = 'arrive'; this.spot = null; this.root.visible = true;
     g.audio.play('bisonWhistle', p); setTimeout(() => g.audio.play('bisonCall', this.pos), 900);
     g.hud?.toast('🦬 הביזון שמע את הקריאה שלך ובא בדרך'); g.save?.auto();
   }
@@ -264,7 +400,7 @@ export class Bison {
     else if (c === 'wait') { this.mode = 'wait'; this.spot = this.air ? this.findSpot(this.pos, 0) : null; H?.toast('🦬 הביזון מחכה כאן'); g.audio.play('bisonSnort', this.pos); }
     else if (c === 'follow') { this.mode = this.rider ? 'ride' : 'follow'; this.spot = null; H?.toast('🦬 הביזון עוקב אחריך'); g.audio.play('bisonSnort', this.pos); }
     else if (c === 'leave') { this.mode = 'leave'; this.t = 0; for (const n of [g.companion]) if (n?.seat?.b === this) n.unseat?.(); if (!this.air) this.takeOff(9); H?.toast('🦬 הביזון עף משם — קרא/י לו כשתצטרך/י'); g.audio.play('bisonCall', this.pos); }
-    g.save?.auto();
+    this.mouthT = 0.9; g.save?.auto();
   }
   modeLabel() { return MODE_HE[this.mode] || ''; }
   // a clear, flat, dry place for a big animal to land near a point (no water, roofs, trees or walls)
@@ -277,19 +413,19 @@ export class Bison {
         if (Math.hypot(x, z) > 430 || T.waterAt(x, z) !== null) continue;
         const h = T.heightAt(x, z); if (T.normalAt(x, z).y < 0.86) continue;
         let ok = true;
-        for (const [dx, dz] of [[2.6, 0], [-2.6, 0], [0, 2.6], [0, -2.6]]) { const hh = T.heightAt(x + dx, z + dz); if (Math.abs(hh - h) > 0.9 || T.waterAt(x + dx, z + dz) !== null) { ok = false; break; } }
+        for (const [dx, dz] of [[3.4, 0], [-3.4, 0], [0, 3.4], [0, -3.4], [2.4, 2.4], [-2.4, -2.4]]) { const hh = T.heightAt(x + dx, z + dz); if (Math.abs(hh - h) > 0.9 || T.waterAt(x + dx, z + dz) !== null) { ok = false; break; } }
         if (!ok) continue;
         for (const s of C.near(x, z, tmp)) {
           if (s === this.solid || s.y1 < h + 0.4) continue;
-          if (s.type === 'c') { if (Math.hypot(x - s.x, z - s.z) < s.r + 3) { ok = false; break; } }
-          else { const [lx, lz] = C._local(s, x, z); if (Math.abs(lx) < s.hx + 3 && Math.abs(lz) < s.hz + 3) { ok = false; break; } }
+          if (s.type === 'c') { if (Math.hypot(x - s.x, z - s.z) < s.r + 3.8) { ok = false; break; } }
+          else { const [lx, lz] = C._local(s, x, z); if (Math.abs(lx) < s.hx + 3.8 && Math.abs(lz) < s.hz + 3.8) { ok = false; break; } }
         }
         if (ok) return new THREE.Vector3(x, h, z);
       }
     }
     return new THREE.Vector3(c.x, T.heightAt(c.x, c.z), c.z);
   }
-  takeOff(vy = 8) { if (this.air) return; this.air = true; this.vy = vy; this.landT = 0; this.game.audio.play('bisonFlap', this.pos, 1.4); this._dust(1.2); this.game.collision.removeDynamic(this.solid); }
+  takeOff(vy = 8) { if (this.air) return; this.air = true; this.vy = vy; this.landT = 0; this.launchT = 1; this.mouthT = 0.6; this.game.audio.play('bisonFlap', this.pos, 1.4); this._dust(1.2); this.game.collision.removeDynamic(this.solid); }
   land() {
     if (!this.air) return; this.air = false; this.vy = 0; this.landT = 1;
     this.game.audio.play('bisonLand', this.pos); this._dust(1.6);
@@ -297,7 +433,7 @@ export class Bison {
   }
   _dust(k) { const P = this.game.particles, p = this.pos.clone(); p.y = this.game.terrain.heightAt(p.x, p.z) + 0.2; P.emit({ pos: p, count: 30 * k | 0, spread: 2, radial: 6 * k, vel: new THREE.Vector3(0, 0.8, 0), life: [0.8, 1.6], size: [1, 3.5], color: 0xb8a888, alpha: [0.35, 0], sprite: 'dust', drag: 2 }); this.game.vegetation.push(p.x, p.z, 8, 1); }
   // ---------- riding ----------
-  canMount(p) { return this.present && !['arrive', 'leave'].includes(this.mode) && !this.rider && Math.hypot(p.x - this.pos.x, p.z - this.pos.z) < 4.6 && Math.abs(p.y - this.pos.y) < 3.5; }
+  canMount(p) { return this.present && !['arrive', 'leave'].includes(this.mode) && !this.rider && Math.hypot(p.x - this.pos.x, p.z - this.pos.z) < 6 && Math.abs(p.y - this.pos.y) < 4.5; }
   mount(pl) {
     const g = this.game;
     if (pl.glider && pl.glider.state !== 'back') { if (pl.gliding) pl._endGlide(); pl.glider.forceStow(); }
@@ -312,7 +448,7 @@ export class Bison {
     this.rider = null; pl.mount = null; pl.char.play(null); pl.char.root.quaternion.identity(); pl.char.root.rotation.y = pl.yaw;
     this.mode = 'follow';
     if (force) return;
-    const sideV = _v.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw)).multiplyScalar(-3);   // off the left side
+    const sideV = _v.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw)).multiplyScalar(-3.9);   // off the left side
     if (!this.air) { const x = this.pos.x + sideV.x, z = this.pos.z + sideV.z; pl.place(x, z, this.yaw); g.collision.resolve(pl.pos, 0.36, 1.75, 0.55); pl.grounded = true; pl.state = 'ground'; pl.char.landK = 0.5; }
     else { this.seatWorld(0, pl.pos); pl.pos.add(sideV.multiplyScalar(0.5)); pl.vel.copy(this.vel); pl.vy = 2; pl.grounded = false; pl.state = 'air'; pl.jumpFrom = null; if (pl.glider) g.hud?.toast('פתח/י את הדאון! (F)'); }
     g.audio.play('jump', pl.pos);
@@ -433,7 +569,7 @@ export class Bison {
       if (!this.air) this.pos.y = th;
     } else {
       this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt;
-      C.removeDynamic(this.solid); C.resolve(this.pos, 1.4, 3, 0.9);
+      C.removeDynamic(this.solid); C.resolve(this.pos, 1.9, 4, 0.9);
       const gy = C.groundAt(this.pos.x, this.pos.z, this.pos.y + 1.2, 0.9), wy = T.waterAt(this.pos.x, this.pos.z);
       this.pos.y = damp(this.pos.y, gy, 12, dt);
       if (wy !== null && wy - gy > 0.9) { this.takeOff(5); }   // deep water: it lifts off and hovers over it
@@ -442,71 +578,118 @@ export class Bison {
     }
     const r = Math.hypot(this.pos.x, this.pos.z); if (r > 452) { this.pos.x *= 452 / r; this.pos.z *= 452 / r; }
     // a solid body you bump into (and can even stand on) while it stands on the ground without a rider
-    const S = this.solid; if (!this.air && !this.rider) { S.x = this.pos.x; S.z = this.pos.z; S.y0 = this.pos.y; S.y1 = this.pos.y + BODY_Y + 1.0; C.addDynamic(S); } else C.removeDynamic(S);
+    const S = this.solid; if (!this.air && !this.rider) { S.x = this.pos.x; S.z = this.pos.z; S.y0 = this.pos.y; S.y1 = this.pos.y + (BODY_Y + 1.15) * SC; C.addDynamic(S); } else C.removeDynamic(S);
     this._anim(dt);
   }
   // ---------- procedural animation ----------
   _anim(dt) {
-    const g = this.game, sp = Math.hypot(this.vel.x, this.vel.z), air = this.air;
-    this.airK = damp(this.airK, air ? 1 : 0, air ? 3 : 4, dt); this.wingK = damp(this.wingK, air ? 1 : 0, air ? 5 : 2.2, dt);
+    const g = this.game, sp = Math.hypot(this.vel.x, this.vel.z), air = this.air, t = this.t;
+    this.accel = damp(this.accel || 0, (sp - (this._lsp ?? sp)) / Math.max(dt, 1e-3), 3, dt); this._lsp = sp;
+    this.airK = damp(this.airK, air ? 1 : 0, air ? 2.6 : 3.5, dt);
     const turn = angleDiff(this.lastYaw, this.yaw) / Math.max(dt, 1e-3); this.lastYaw = this.yaw; this.turn = damp(this.turn, turn, 5, dt);
-    this.landT = Math.max(0, this.landT - dt * 1.6);
+    this.landT = Math.max(0, this.landT - dt * 1.4); this.launchT = Math.max(0, (this.launchT || 0) - dt * 1.3);
     const R = this.root; R.position.copy(this.pos); R.rotation.y = this.yaw;
-    // the gait: a trot whose stride lengthens into a gallop
-    const gallop = smoothstep(7, 12, sp); this.gait += dt * (sp / lerp(2.4, 4.2, gallop)) * Math.PI * 2 * (1 - this.airK);
-    const spk = clamp(sp / 6, 0, 1) * (1 - this.airK);
-    const breathe = Math.sin(this.t * 1.3);
-    const bob = Math.abs(Math.sin(this.gait)) * 0.07 * spk + Math.sin(this.gait * 2) * 0.05 * gallop * spk;
-    this.body.position.y = BODY_Y + bob + breathe * 0.015 - this.landT * 0.25 + this.airK * 0.1;
-    this.body.scale.set(1 + breathe * 0.008, 1 + breathe * 0.01, 1);
-    // flight attitude: nose up climbing, down diving, banking into turns
-    const pitchT = air ? -clamp(this.vy * 0.045, -0.35, 0.35) : -Math.sin(this.gait * 2) * 0.03 * gallop * spk;
-    this.pitch = damp(this.pitch, pitchT, 3, dt); this.roll = damp(this.roll, air ? clamp(-this.turn * 0.35, -0.5, 0.5) : clamp(-this.turn * 0.06, -0.08, 0.08), 3, dt);
+    const ak = this.airK, gk = 1 - ak;
+    // ---- the gait: a heavy, swaying walk whose stride lengthens into a rolling gallop ----
+    const gallop = smoothstep(6.5, 11, sp); this.gait += dt * (sp / lerp(3.4, 6, gallop)) * Math.PI * 2 * gk;
+    const spk = clamp(sp / 5, 0, 1) * gk, breathe = Math.sin(t * 1.15);
+    const walkSway = Math.sin(this.gait) * 0.045 * spk * (1 - gallop);           // the weight rolls from side to side with the steps
+    const bob = Math.abs(Math.sin(this.gait)) * 0.06 * spk * (1 - gallop) + (Math.sin(this.gait * 2) * 0.5 + 0.5) * 0.14 * gallop * spk;
+    // take-off: a crouch, then the spring up (launchT 1 -> 0); landing: the weight sinks into the legs
+    const crouch = this.launchT > 0.75 ? (1 - this.launchT) / 0.25 : this.launchT / 0.75;
+    this.body.position.y = BODY_Y + bob + breathe * 0.02 - this.landT * 0.28 - crouch * 0.22 * (this.launchT > 0.5 ? 1 : 0.3) + ak * 0.05;
+    this.body.scale.set(1 + breathe * 0.01, 1 + breathe * 0.012, 1);
+    // ---- attitude: in flight nose up climbing, down diving, banking into turns; galloping rocks fore and aft ----
+    const pitchT = air ? -clamp(this.vy * 0.04, -0.3, 0.3) - this.launchT * 0.25 : -Math.sin(this.gait * 2) * 0.05 * gallop * spk;
+    this.pitch = damp(this.pitch, pitchT, 2.5, dt);
+    this.roll = damp(this.roll, air ? clamp(-this.turn * 0.4, -0.45, 0.45) + Math.sin(t * 0.6) * 0.02 : clamp(-this.turn * 0.05, -0.06, 0.06) + walkSway, air ? 2.2 : 5, dt);
     this.body.rotation.set(this.pitch, 0, this.roll);
-    // legs: diagonal pairs on the ground, tucked under in flight
-    for (const L of this.legs) {
-      const ph = this.gait + L.ph + (gallop > 0.5 ? (L.front ? 0 : 0.6) : 0), s = Math.sin(ph), lift = Math.max(0, Math.cos(ph));
-      const amp = lerp(0.45, 0.75, gallop) * spk;
-      let hx = s * amp + (L.front ? 0 : -0.06), kx = lift * amp * (L.front ? 1.4 : -0.9) + (L.front ? 0 : 0.14);
-      hx = lerp(hx, L.front ? 0.95 : -0.55, this.airK) + (L.front ? 0 : 0) + this.landT * (L.front ? -0.15 : 0.15);
-      kx = lerp(kx, L.front ? 1.6 : -0.9, this.airK) + this.landT * (L.front ? 0.3 : -0.3);
-      L.hip.rotation.x = hx; L.knee.rotation.x = kx;
-      // footfall sounds (only close to the camera)
-      const k = this.legs.indexOf(L), planted = Math.cos(ph) < 0;
-      if (!air && spk > 0.2 && planted && !this.stepSnd[k] && this.pos.distanceTo(g.camera.position) < 35) g.audio.play('bisonStep', this.pos, 0.6 + gallop);
+    // ---- legs: diagonal pairs walking; galloping, front and back pairs together; in flight they paddle slowly through
+    // the air, trailing back with speed; landing, reached forward for the ground ----
+    const flyK = clamp(sp / 18, 0, 1);
+    for (const [k, L] of this.legs.entries()) {
+      const ph = this.gait + L.ph + (gallop > 0.5 ? (L.front ? 0 : 0.7) : 0), s = Math.sin(ph), lift = Math.max(0, Math.cos(ph));
+      const amp = lerp(0.36, 0.7, gallop) * spk;
+      let hx = s * amp, kx = lift * amp * (L.front ? 1.3 : -1.0);
+      // in the air: slow paddling, offset per leg, folding back as it speeds up
+      const pad = Math.sin(t * 1.6 + k * 1.7), fh = (L.front ? 0.25 : -0.35) - flyK * (L.front ? 0.55 : 0.5) + pad * 0.18 * (1 - flyK * 0.6), fkx = (L.front ? 0.55 : -0.6) + Math.max(0, pad) * 0.3 * (L.front ? 1 : -1);
+      hx = lerp(hx, fh, ak) + this.landT * (L.front ? -0.25 : 0.2) + crouch * (L.front ? 0.18 : -0.22) * (this.launchT > 0.5 ? 1 : 0);
+      kx = lerp(kx, fkx, ak) + this.landT * (L.front ? 0.35 : -0.35) + crouch * (L.front ? -0.35 : 0.4) * (this.launchT > 0.5 ? 1 : 0);
+      L.hip.rotation.x = hx; L.knee.rotation.x = kx; L.foot.rotation.x = -(hx + kx) * gk * 0.8 + ak * (L.front ? 0.5 : 0.4);   // the hoof stays flat on the ground
+      L.hip.rotation.z = (L.x > 0 ? -1 : 1) * ak * 0.06;
+      // footfalls (only near the camera)
+      const planted = Math.cos(ph) < 0;
+      if (!air && spk > 0.2 && planted && !this.stepSnd[k] && this.pos.distanceTo(g.camera.position) < 40) g.audio.play('bisonStep', this.pos, 0.7 + gallop);
       this.stepSnd[k] = planted ? 1 : 0;
     }
-    // wings: folded along the flanks on the ground; in the air slow powerful beats, held out to glide when fast and level
-    const climb = air ? clamp(0.6 + this.vy * 0.12 - (sp - 14) * 0.04, 0, 1) : 0, beat = air ? Math.max(climb, this.landT ? 1 : 0, sp < 8 ? 1 : 0) : 0;
-    this.flapK = damp(this.flapK || 0, beat, 2, dt);
-    this.flap += dt * Math.PI * 2 * lerp(0.75, 1.2, this.flapK) * this.wingK;
-    const fs = Math.sin(this.flap), wk = this.wingK;
-    for (const W of this.wings) {
-      for (const [i, m] of W.fe.entries()) m.scale.z = lerp(i % 2 ? 0.8 : 0.52, 1, smoothstep(0, 0.5, wk));   // folded: the feathers lie close, overlapping
-      W.yawG.rotation.y = lerp(1.36, -0.06 + fs * 0.08 * this.flapK, wk);
-      W.flapG.rotation.z = lerp(-0.32 + breathe * 0.01, 0.1 + fs * 0.62 * this.flapK + (1 - this.flapK) * Math.sin(this.t * 1.7) * 0.04 + (W.side * this.roll) * 0.25, wk);
-      W.twist.rotation.x = lerp(-1.45, fs * 0.12 * this.flapK, wk);
-      W.elbow.rotation.y = lerp(-2.55, Math.sin(this.flap - 0.7) * 0.32 * this.flapK - 0.02, wk); W.elbow.rotation.x = lerp(Math.PI, 0, smoothstep(0.15, 0.6, wk));   // the hand folds back under the arm, its feathers still hanging down
+    // ---- the tail: the flying fin. Ground: hangs down in a curve, swishing lazily. Air: streams out behind and beats
+    // up and down in a wave that runs to the tip (harder and faster to climb, to speed up and when hovering slowly),
+    // turns opposite to the steer like a rudder and tilts into the turn ----
+    const thrust = air ? clamp(0.35 + this.vy * 0.06 + Math.max(0, this.accel || 0) * 0.08 + (sp < 6 ? 0.4 : 0) + this.launchT, 0.2, 1.3) : 0;
+    this.thrustK = damp(this.thrustK || 0, thrust, 2, dt);
+    this.beat = (this.beat || 0) + dt * Math.PI * 2 * lerp(0.55, 1.25, clamp(this.thrustK, 0, 1)) * ak;
+    const amp = lerp(0.1, 0.32, clamp(this.thrustK, 0, 1.2)) * ak, rud = clamp(this.turn * 0.35, -0.5, 0.5);
+    for (const [i, s] of this.tail.entries()) {
+      const k = i / (this.tail.length - 1);
+      const gx = i === 0 ? -1.15 : 0.12 + k * 0.06, gy = Math.sin(t * 1.3 - i * 0.55) * (0.05 + k * 0.05);
+      const ax = (i === 0 ? 0.12 : 0) + Math.sin(this.beat - i * 0.75) * amp * (0.45 + k * 0.6);
+      s.rotation.x = lerp(gx, ax, ak) - this.launchT * (i === 0 ? 0.6 : 0) * Math.sin(Math.min(1, (1 - this.launchT) * 3) * Math.PI);
+      s.rotation.y = lerp(gy, -rud * (0.25 + k * 0.4), ak);
+      s.rotation.z = lerp(0, rud * 0.5 * (0.5 + k), ak);
     }
-    if (air && this.flapK > 0.4) { const down = fs < -0.95; if (down && !this.flapSnd && this.pos.distanceTo(g.camera.position) < 60) g.audio.play('bisonFlap', this.pos, this.flapK); this.flapSnd = down ? 1 : 0; }
-    // head: looks at you when you are near and it stands still, raised in flight, nods with the gait
-    const pl = g.player, toP = Math.atan2(pl.pos.x - this.pos.x, pl.pos.z - this.pos.z), look = !air && sp < 1 && this.pos.distanceTo(pl.pos) < 14 && !this.rider ? clamp(angleDiff(this.yaw, toP), -0.6, 0.6) : clamp(-this.turn * 0.25, -0.4, 0.4);
-    this.head.rotation.y = damp(this.head.rotation.y, look, 3, dt);
-    this.head.rotation.x = damp(this.head.rotation.x, (air ? -0.18 : 0.06) + Math.sin(this.gait * 2) * 0.05 * spk + Math.sin(this.t * 0.4) * 0.03, 3, dt);
-    for (const [i, e] of this.ears.entries()) { const s = i ? -1 : 1, flick = Math.max(0, Math.sin(this.t * 0.7 + i * 2.1) - 0.96) * 12; e.rotation.z = -s * (0.45 - this.airK * 0.35) + s * flick * 0.4; e.rotation.y = s * this.airK * 0.4; }
-    // tail: lazy swish, streams out behind in flight
-    for (const [i, t] of this.tail.entries()) { t.rotation.y = Math.sin(this.t * 1.6 - i * 0.6) * (0.12 + i * 0.03) * (1 - this.airK * 0.7); t.rotation.x = lerp(i ? -0.26 : -0.5, (i ? 0.02 : 0.25) + Math.sin(this.t * 4 - i) * 0.03, this.airK); }
-    // fur combed back by the wind of flight
-    this.U.uWind.value.set(g.sky?.cur?.wind * 0.6 || 0, -0.2, -clamp(sp / 22, 0, 1.4) - 0.1);
+    // the downstroke of a strong beat: a whoosh and a puff of wind off the paddle
+    const ds = Math.sin(this.beat);
+    if (air && this.thrustK > 0.45) {
+      const down = ds > 0.97;
+      if (down && !this.flapSnd) {
+        if (this.pos.distanceTo(g.camera.position) < 70) g.audio.play('bisonFlap', this.pos, clamp(this.thrustK, 0.4, 1.2));
+        const tip = this.tail[this.tail.length - 1].localToWorld(_v.set(0, 0, -0.4));
+        g.particles.emit({ pos: tip, count: 6, spread: 0.8, vel: _v2.set(0, -3, 0).applyQuaternion(R.quaternion), radial: 1.5, life: [0.5, 0.9], size: [0.8, 2.6], color: 0xe6f2ff, alpha: [0.22, 0], sprite: 'swirl', drag: 1.5 });
+      }
+      this.flapSnd = down ? 1 : 0;
+    }
+    // wind and a faint sky-blue shimmer streaming off the body in flight
+    if (air && sp > 7 && Math.random() < 0.6) {
+      const side = Math.random() < 0.5 ? 1 : -1, p = this.body.localToWorld(_v.set(side * 1.3, Math.random() * 0.8 - 0.2, (Math.random() - 0.3) * 4));
+      g.particles.emit({ pos: p, count: 1, vel: _v2.set(-this.vel.x * 0.25, 0, -this.vel.z * 0.25), life: [0.25, 0.5], size: [0.05, 0.9], color: Math.random() < 0.3 ? 0xa8d4ff : 0xffffff, alpha: [0.4, 0], sprite: 'streak', exact: true });
+    }
+    // ---- the head: looks at you when you are near and it stands still (and greets you when you come up), raised in
+    // flight, nods with the gait; blinks; ears flick, perk up when it looks at you, lie back in flight; the jaw opens
+    // for calls, snorts and a friendly greeting ----
+    const pl = g.player, pdist = this.pos.distanceTo(pl.pos), near = !air && sp < 1.2 && pdist < 16 && !this.rider;
+    if (near && pdist < 9 && !this._close && t - (this.greetT || -99) > 20) { this.greetT = t; this.mouthT = 0.9; this.perkT = 2.5; if (pdist < 30) g.audio.play('bisonSnort', this.pos, 0.7); }
+    this._close = near && pdist < 11;
+    const toP = Math.atan2(pl.pos.x - this.pos.x, pl.pos.z - this.pos.z);
+    const lookY = near ? clamp(angleDiff(this.yaw, toP), -0.75, 0.75) : clamp(-this.turn * 0.3, -0.45, 0.45);
+    const lookX = near ? clamp(-Math.atan2(pl.pos.y + 1.5 - (this.pos.y + 3.3), Math.max(1, pdist)) * 0.6, -0.25, 0.3) : 0;
+    this.head.rotation.y = damp(this.head.rotation.y, lookY, 2.6, dt);
+    this.head.rotation.x = damp(this.head.rotation.x, (air ? -0.16 + this.pitch * -0.4 : 0.06) + lookX + Math.sin(this.gait * 2) * 0.06 * spk + Math.sin(t * 0.37) * 0.03 - (this.perkT > 0 ? 0.08 : 0), 2.8, dt);
+    this.head.rotation.z = damp(this.head.rotation.z, near ? Math.sin(t * 0.5) * 0.06 + (this.perkT > 0 ? 0.08 : 0) : -this.roll * 0.3, 2, dt);   // a curious tilt
+    this.perkT = Math.max(0, (this.perkT || 0) - dt);
+    // blinking
+    this.blinkT = (this.blinkT ?? 2) - dt; if (this.blinkT < -0.16) this.blinkT = 2.5 + Math.random() * 4;
+    const bl = this.blinkT < 0 ? Math.sin((-this.blinkT / 0.16) * Math.PI) : 0, sleepy = !air && sp < 0.3 && !near ? 0.18 + Math.max(0, Math.sin(t * 0.13)) * 0.2 : 0;
+    for (const l of this.lids) l.rotation.x = lerp(-0.35, 1.45, clamp(Math.max(bl, sleepy), 0, 1));
+    // ears
+    for (const [i, E] of this.ears.entries()) {
+      const flick = Math.max(0, Math.sin(t * 0.8 + i * 2.3) - 0.95) * 14, perk = this.perkT > 0 || near ? 1 : 0;
+      E.g.rotation.z = damp(E.g.rotation.z, -E.s * (0.55 - perk * 0.3 - ak * 0.1) + E.s * flick * 0.25, 5, dt);
+      E.g.rotation.y = damp(E.g.rotation.y, E.s * (ak * 0.7 - perk * 0.15), 4, dt);
+    }
+    // the jaw
+    this.mouthT = Math.max(0, (this.mouthT || 0) - dt);
+    this.jaw.rotation.x = damp(this.jaw.rotation.x, (this.mouthT > 0 ? Math.sin(Math.min(1, this.mouthT / 0.9) * Math.PI) * 0.32 : 0) + breathe * 0.012 + 0.01, 8, dt);
+    // fur combed back by the wind of flight (and the weather)
+    this.U.uWind.value.set((g.sky?.cur?.wind || 0) * 0.6, -0.15, -clamp(sp / 20, 0, 1.4) - 0.08);
     // reins
     R.updateMatrixWorld(true);
-    for (let i = 0; i < 2; i++) { const a = this.head.localToWorld(_v.copy(this.reinA[i])), b = this.body.localToWorld(_v2.copy(this.reinB[i])); R.worldToLocal(a); R.worldToLocal(b); this.reins[i].set(a, b, 0.18); }
+    for (let i = 0; i < 2; i++) { const a = this.head.localToWorld(_v.copy(this.reinA[i])), b = this.body.localToWorld(_v2.copy(this.reinB[i])); R.worldToLocal(a); R.worldToLocal(b); this.reins[i].set(a, b, 0.25); }
   }
   // ---------- save ----------
   toJSON() { return { mode: this.mode === 'arrive' || this.mode === 'come' || this.mode === 'ride' ? 'follow' : this.mode === 'leave' ? 'away' : this.mode, pos: [this.pos.x, this.pos.z, this.yaw] }; }
   fromJSON(S) {
     if (!S || S.mode === 'away' || !S.pos) return;
     const p = new THREE.Vector3(S.pos[0], 0, S.pos[1]); const spot = this.findSpot(p, 0);
-    this.pos.copy(spot); this.yaw = S.pos[2] || 0; this.lastYaw = this.yaw; this.air = false; this.airK = this.wingK = 0; this.mode = S.mode; this.root.visible = true; this.vel.set(0, 0, 0);
+    this.pos.copy(spot); this.yaw = S.pos[2] || 0; this.lastYaw = this.yaw; this.air = false; this.airK = 0; this.mode = S.mode; this.root.visible = true; this.vel.set(0, 0, 0);
   }
 }
