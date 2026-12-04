@@ -68,8 +68,8 @@ export class AvatarState {
     const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
     gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(160,220,255,0.9)'); gr.addColorStop(1, 'rgba(40,120,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
     const tex = new THREE.CanvasTexture(c);
-    this.eyes = [0, 1].map(() => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: new THREE.Color(2.4, 3.4, 5), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); sp.renderOrder = 10; s.add(sp); return sp; });
-    this.flares = [0, 1].map(() => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: new THREE.Color(0.4, 1.2, 3), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.6 })); sp.renderOrder = 10; s.add(sp); return sp; });
+    this.eyes = [0, 1].map(() => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: new THREE.Color(2.4, 3.4, 5), blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true })); sp.renderOrder = 10; s.add(sp); return sp; });
+    this.flares = [0, 1].map(() => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: new THREE.Color(0.4, 1.2, 3), blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, opacity: 0.6 })); sp.renderOrder = 10; s.add(sp); return sp; });
     // lights exist from the start (no shader recompiles when the state begins): face and body
     this.faceLight = new THREE.PointLight(0x5ab8ff, 0, 2.2, 2); if (!matchMedia('(pointer: coarse)').matches) s.add(this.faceLight);   // phones: the body light is enough
     this.bodyLight = new THREE.PointLight(0x3a8cff, 0, 7, 2); s.add(this.bodyLight);
@@ -162,10 +162,12 @@ export class AvatarState {
     const hTip = hp[hp.length - 1], hDir = hTip.clone().sub(hp[hp.length - 3]).normalize();
     this.arrows.head.set(hTip, hDir, 0.032, cam); this.arrows.head.visible = showHead && !tattoo && this.reveal > 0.95;
     // ---- eyes: blazing blue ----
+    // drawn over the face (never lost inside the eye sockets), fading out as the face turns away from the camera
+    const face = clamp((_v.copy(cam).sub(eyes).normalize().dot(fwd) + 0.25) / 0.45, 0, 1);
     [eL, eR].forEach((e, i) => {
-      const pe = e.clone().addScaledVector(fwd, 0.03);
-      this.eyes[i].position.copy(pe); this.eyes[i].scale.setScalar(0.078 * (0.7 + 0.3 * k) * pulse); this.eyes[i].material.opacity = clamp(k * 1.2, 0, 1); this.eyes[i].visible = !fp && k > 0.02;
-      this.flares[i].position.copy(pe); this.flares[i].scale.set(0.15 * k, 0.034 * k, 1); this.flares[i].material.opacity = 0.85 * k; this.flares[i].visible = !fp && k > 0.02;
+      const pe = e.clone().addScaledVector(fwd, 0.035);
+      this.eyes[i].position.copy(pe); this.eyes[i].scale.setScalar(0.068 * (0.75 + 0.25 * k) * pulse); this.eyes[i].material.opacity = clamp(k * 1.3, 0, 1) * face; this.eyes[i].visible = !fp && k > 0.02 && face > 0.01;
+      this.flares[i].position.copy(pe); this.flares[i].scale.set(0.16 * k * pulse, 0.03 * k, 1); this.flares[i].material.opacity = 0.9 * k * face; this.flares[i].visible = !fp && k > 0.02 && face > 0.01;
     });
     // ---- light on the face and body ----
     this.faceLight.position.copy(eyes).addScaledVector(fwd, 0.25); this.faceLight.intensity = 0.45 * inten;

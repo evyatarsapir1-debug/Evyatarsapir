@@ -991,8 +991,8 @@ export class Magic {
   }
   // the third power in the air: a storm of wind around you for three seconds - a spinning cyclone that throws
   // everything near you out to the sides and up into the sky, hitting again and again while it lasts
-  airStorm(c, el = 'air') {
-    const g = this.game, P = this.P, self = this, k = c.avatarCast ? 1.3 : 1, DUR = 3, R = 8 * k;
+  airStorm(c, el = 'air', o = {}) {
+    const g = this.game, P = this.P, self = this, k = (c.avatarCast ? 1.3 : 1) * (o.big ? 1.25 : 1), DUR = 3, R = 8 * k;
     const tint = new THREE.Color(ELEMENT_COLORS?.[el] ?? 0xffffff).lerp(new THREE.Color(1, 1, 1), el === 'air' ? 1 : 0.55);
     const dmg = (ABILITIES.air_blast?.dmg || 12) * 0.75 * (c.power || 1);
     this._stormGeo ||= [new THREE.TorusGeometry(1, 0.09, 6, 40), new THREE.CylinderGeometry(1, 0.35, 1, 24, 1, true)];

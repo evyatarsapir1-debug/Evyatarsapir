@@ -93,6 +93,13 @@ export class Player {
       if (input.hit('KeyF') || T.glider) this.toggleGlider();
       if (T.gliderMode) this.setGlider(T.gliderMode);
       if (input.mouse.leftPressed || T.cast0) { if (this.glider?.inHand) this._gliderCombo(); else this.powerCombo(); }
+      // the 4th air press waits a moment: let go quickly = the burst of wind to the sides (as before); hold it =
+      // a storm of wind to every side for three seconds
+      if (this.airHold) {
+        const H = this.airHold, held = input.mouse.left || T.cast0Held; H.t += dt;
+        if (H.t >= 0.32 && held) { this.airHold = null; this.stanceT = 3.5; this.combatT = 0; g.magic.airStorm(this, 'air', { big: true }); g.quests?.event('cast', { el: 'air' }); g.hud?.comboStep?.(4); this.lastPower = performance.now(); }
+        else if (!held || H.t > 1.5 || P.active !== 'air') { this.airHold = null; if (P.active === 'air') { this.stanceT = 2.5; this.combatT = 0; g.magic.airNova(this, this.aim()); g.quests?.event('cast', { el: 'air' }); g.hud?.comboStep?.(4); this.lastPower = performance.now(); } }
+      }
       if (input.hit('Tab') || T.element) { if (P.cycle(1)) { g.hud?.elementChanged(); this.stanceT = 1.5; g.audio.play('ui'); this.combo = 0; } }
       if (input.hit('KeyR') || T.cast4) { if (this.glider?.inHand) this._gliderDodge(mx); else { const id = SPECIAL_OF[P.active]; this.castId(id, true); } }   // also in the Avatar State: the element's own special (air = flight)   // the special always answers: no cost, no lock
       if (input.hit('KeyT') || T.avatar) g.avatar?.press();
@@ -238,6 +245,7 @@ export class Player {
     g.vegetation.grassU && (g.vegetation.grassU.uPlayer.value.copy(this.pos));
   }
   powerCombo() {
+    if (this.airHold) return;   // still deciding tap / hold on the 4th air press
     const g = this.game, P = g.progress, el = P.active, now = performance.now();
     this.combo = this.lastPower && now - this.lastPower < 1300 ? this.combo % 4 + 1 : 1; this.lastPower = now;
     const basic = BASIC_OF[el], aim = this.aim();
@@ -248,7 +256,7 @@ export class Player {
     else {
       // air: a huge burst of wind to every side
       if (el === 'water') { this.stanceT = 2.5; this.combatT = 0; g.magic.waterFall(this, aim); g.quests?.event('cast', { el }); g.hud?.comboStep?.(4); return; }   // water: a great waterfall from both hands
-      if (el === 'air') { this.stanceT = 2.5; this.combatT = 0; g.magic.airNova(this, aim); g.quests?.event('cast', { el }); g.hud?.comboStep?.(4); return; }
+      if (el === 'air') { this.airHold = { t: 0 }; if (this.char) this.char.pose = { kind: 'raise', k: 0, dur: 0.4 }; return; }   // tap or hold: decided over the next frames (see update)
       // the finisher: the strongest attack spell this element has learned (each new spell makes it bigger)
       const fin = [...LADDER[el]].reverse().find((id) => P.known[id] && id !== basic && FINISHERS.has(ABILITIES[id].kind));
       if (fin) { this.castId(fin, true); g.hud?.comboStep?.(4); return; }
