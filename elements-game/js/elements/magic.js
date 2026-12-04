@@ -952,41 +952,59 @@ export class Magic {
   // ================= POWER COMBO: the third press - a rapid volley of small shots =================
   // the fourth Power press with air: the hands are drawn in and flung out wide - the wind leaves the palms and
   // spreads as a wave to the front, left and right (never behind), throwing back everyone it passes
-  airNova(c, aim) {
+  // the 4th air press: a sweep of wind out to both sides; held down it keeps blowing - fresh waves for three seconds
+  airNova(c, aim, o = {}) {
     const g = this.game, P = this.P, f = aim.dir.clone().setY(0).normalize(), k = c.avatarCast ? 1.35 : 1, self = this;
-    if (c.char) c.char.pose = { kind: 'spread', k: 0, dur: 0.55, aim: f.clone() };
+    const DUR = o.dur || 0, GAP = 0.32;
+    if (c.char) c.char.pose = { kind: 'spread', k: 0, dur: DUR ? DUR + 0.4 : 0.55, aim: f.clone() };
     c.faceAim?.(aim.dir);
-    const yaw0 = Math.atan2(f.x, f.z), SPAN = 1.4, R = 7.5 * k, T = 0.45;   // +-80 degrees, 7.5 m, in under half a second
-    this.later(0.2, () => {
-      const hR = this._from(c, 'R'), hL = this._from(c, 'L'), at = c.pos.clone(), hitSet = new Set(), dmg = (ABILITIES.air_blast?.dmg || 12) * 1.8 * (c.power || 1);
-      this.audio.play('airBlast', hR); this.audio.play('glide', hR); this.shake(0.35, at);
-      // a burst of air out of each palm, sweeping to its own side
-      for (const [h, s1] of [[hR, -1], [hL, 1]]) for (let i = 0; i < 16; i++) {
+    const SPAN = 1.4, R = 7.5 * k, T = 0.45;   // +-80 degrees, 7.5 m, in under half a second
+    const dmg = (ABILITIES.air_blast?.dmg || 12) * 1.8 * (c.power || 1) * (DUR ? 0.45 : 1);
+    const wave = (first) => {
+      // each wave starts from where you are now and faces where you face now
+      const fw = DUR ? new THREE.Vector3(Math.sin(c.yaw || 0), 0, Math.cos(c.yaw || 0)) : f, yaw0 = Math.atan2(fw.x, fw.z);
+      const hR = this._from(c, 'R'), hL = this._from(c, 'L'), at = c.pos.clone(), hitSet = new Set();
+      if (first || Math.random() < 0.5) this.audio.play('airBlast', hR); if (first) { this.audio.play('glide', hR); this.shake(0.35, at); } else this.shake(0.12, at);
+      // a burst of air out of each palm, sweeping to its own side (bright and thick, so it reads clearly)
+      for (const [h, s1] of [[hR, -1], [hL, 1]]) for (let i = 0; i < 18; i++) {
         const a = yaw0 + s1 * rand(0, SPAN), d = _v2.set(Math.sin(a), rand(-0.05, 0.12), Math.cos(a));
-        P.emit({ pos: h.clone(), count: 1, spread: 0.05, vel: d.clone().multiplyScalar(rand(14, 20) * k), life: [0.25, 0.4], size: [0.05, rand(0.6, 1.1)], color: 0xffffff, alpha: [0.5, 0], sprite: 'streak', drag: 2.5, exact: true });
+        P.emit({ pos: h.clone(), count: 1, spread: 0.05, vel: d.clone().multiplyScalar(rand(14, 20) * k), life: [0.3, 0.5], size: [0.08, rand(0.9, 1.5)], color: 0xffffff, alpha: [0.8, 0], sprite: 'streak', drag: 2.5, exact: true });
+        if (i % 3 === 0) P.emit({ pos: h.clone(), count: 1, spread: 0.1, vel: d.clone().multiplyScalar(rand(8, 12) * k), life: [0.5, 0.8], size: [0.5, 2.2], color: 0xe4f2ff, alpha: [0.35, 0], sprite: 'smoke', drag: 2, exact: true });
       }
-      P.emit({ pos: hR.clone().lerp(hL, 0.5), count: 1, life: [0.25, 0.35], size: [0.3, 2.2], color: 0xffffff, alpha: [0.35, 0], sprite: 'ring', exact: true });
+      P.emit({ pos: hR.clone().lerp(hL, 0.5), count: 1, life: [0.25, 0.35], size: [0.3, 2.6], color: 0xffffff, alpha: [0.55, 0], sprite: 'ring', exact: true });
+      // two bright arcs of wind sweeping out across the whole width (the shape you see clearly from anywhere)
+      if (!self._arcGeo) { self._arcGeo = new THREE.TorusGeometry(1, 0.05, 5, 48, SPAN * 2); self._arcGeo.rotateX(-Math.PI / 2); }
+      const arcs = [0.55, 1.35].map((h, i) => { const m = new THREE.Mesh(self._arcGeo, self._swirlMat(new THREE.Color(1, 1, 1), 0.8)); m.position.set(at.x, at.y + h, at.z); m.rotation.y = yaw0 - Math.atan2(Math.cos(SPAN), -Math.sin(SPAN)); m.renderOrder = 4; g.scene.add(m); return m; });
       let t = 0;
       this.add({ update(dt) {
         t += dt; const e = Math.min(1, t / T), r = 0.8 + (1 - Math.pow(1 - e, 2)) * R, fade = 1 - e;
-        // the front of the wave: thin, fast streaks low over the ground, dust and grass torn up as it passes
-        const n = 10 + Math.round(r * 1.6);
+        // the front of the wave: streaks and white gusts low over the ground, dust and grass torn up as it passes
+        const n = 12 + Math.round(r * 1.8);
         for (let i = 0; i < n; i++) {
           const a = yaw0 + (i / (n - 1) - 0.5) * 2 * SPAN + rand(-0.05, 0.05), d = _v2.set(Math.sin(a), 0, Math.cos(a));
-          const px = at.x + d.x * r, pz = at.z + d.z * r, gy = self.ground(px, pz);
-          if (Math.random() < 0.6) P.emit({ pos: new THREE.Vector3(px, gy + rand(0.3, 1.8), pz), count: 1, spread: 0.15, vel: d.clone().multiplyScalar(13 * k).setY(rand(-1, 0.5)), life: [0.2, 0.35], size: [0.05, 0.9], color: 0xffffff, alpha: [0.35 * fade + 0.1, 0], sprite: 'streak', drag: 2, exact: true });
+          const px = at.x + d.x * r, pz = at.z + d.z * r, gy = Math.max(self.ground(px, pz), at.y - 1.2);
+          if (Math.random() < 0.7) P.emit({ pos: new THREE.Vector3(px, gy + rand(0.3, 1.8), pz), count: 1, spread: 0.15, vel: d.clone().multiplyScalar(13 * k).setY(rand(-1, 0.5)), life: [0.25, 0.4], size: [0.08, 1.3], color: 0xffffff, alpha: [0.6 * fade + 0.2, 0], sprite: 'streak', drag: 2, exact: true });
+          if (Math.random() < 0.18) P.emit({ pos: new THREE.Vector3(px, gy + rand(0.4, 1.4), pz), count: 1, spread: 0.2, vel: d.clone().multiplyScalar(7 * k), life: [0.4, 0.7], size: [0.8, 2.6], color: 0xeef6ff, alpha: [0.3 * fade + 0.05, 0], sprite: 'smoke', drag: 2, exact: true });
           if (Math.random() < 0.2) P.emit({ pos: new THREE.Vector3(px, gy + 0.15, pz), count: 1, spread: 0.2, vel: d.clone().multiplyScalar(5).setY(1), life: [0.5, 0.9], size: [0.6, 1.8], color: 0xd8d0c0, alpha: [0.3 * fade, 0], sprite: 'dust', drag: 2, exact: true });
           if (Math.random() < 0.05) P.emit({ pos: new THREE.Vector3(px, gy + 0.3, pz), count: 1, vel: d.clone().multiplyScalar(4).setY(2), life: [0.6, 1], size: [0.08, 0.06], color: 0x5a7a30, alpha: [0.9, 0], sprite: 'leaf', rotV: 8, drag: 1.5, exact: true });
         }
-        if (Math.random() < 0.5) g.vegetation.push(at.x + f.x * r * 0.6, at.z + f.z * r * 0.6, r * 0.7, 1);
+        if (Math.random() < 0.5) g.vegetation.push(at.x + fw.x * r * 0.6, at.z + fw.z * r * 0.6, r * 0.7, 1);
         for (const tg of self.targets(c.team)) {
           if (hitSet.has(tg)) continue; const tp = tg.center || tg.pos, to = _v.copy(tp).sub(at).setY(0), dd = to.length(); if (dd > r + 0.6 || dd < 0.3) continue;
           const ang = Math.atan2(Math.sin(Math.atan2(to.x, to.z) - yaw0), Math.cos(Math.atan2(to.x, to.z) - yaw0)); if (Math.abs(ang) > SPAN) continue;
           hitSet.add(tg); tg.hit?.(dmg, 'air', to.normalize().clone(), 12, c);
         }
-        g.enemyProjectilesNear?.(at.clone().add(_v.set(0, 1, 0)).addScaledVector(f, r * 0.6), r * 0.6, true);
-        return t < T;
+        g.enemyProjectilesNear?.(at.clone().add(_v.set(0, 1, 0)).addScaledVector(fw, r * 0.6), r * 0.6, true);
+        arcs.forEach((m, i) => { const rr = r * (i ? 0.85 : 1); m.scale.set(rr, 1 + e * 2, rr); m.material.uniforms.uOpacity.value = 0.85 * Math.pow(fade, 0.8); });
+        if (t >= T) { for (const m of arcs) { g.scene.remove(m); m.material.dispose(); } return false; }
+        return true;
       } });
+    };
+    this.later(0.2, () => {
+      wave(true);
+      if (!DUR) return;
+      let t = 0, next = GAP;
+      this.add({ update(dt) { t += dt; if (t >= next && t < DUR - 0.1) { next += GAP; if (!c.dead) wave(false); } return t < DUR; } });
     });
   }
   // the third power in the air: a storm of wind around you for three seconds - a spinning cyclone that throws

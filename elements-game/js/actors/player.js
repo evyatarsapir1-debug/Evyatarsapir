@@ -97,7 +97,7 @@ export class Player {
       // a storm of wind to every side for three seconds
       if (this.airHold) {
         const H = this.airHold, held = input.mouse.left || T.cast0Held; H.t += dt;
-        if (H.t >= 0.32 && held) { this.airHold = null; this.stanceT = 3.5; this.combatT = 0; g.magic.airStorm(this, 'air', { big: true }); g.quests?.event('cast', { el: 'air' }); g.hud?.comboStep?.(4); this.lastPower = performance.now(); }
+        if (H.t >= 0.32 && held) { this.airHold = null; this.stanceT = 3.5; this.combatT = 0; g.magic.airNova(this, this.aim(), { dur: 3 }); g.quests?.event('cast', { el: 'air' }); g.hud?.comboStep?.(4); this.lastPower = performance.now(); }
         else if (!held || H.t > 1.5 || P.active !== 'air') { this.airHold = null; if (P.active === 'air') { this.stanceT = 2.5; this.combatT = 0; g.magic.airNova(this, this.aim()); g.quests?.event('cast', { el: 'air' }); g.hud?.comboStep?.(4); this.lastPower = performance.now(); } }
       }
       if (input.hit('Tab') || T.element) { if (P.cycle(1)) { g.hud?.elementChanged(); this.stanceT = 1.5; g.audio.play('ui'); this.combo = 0; } }
