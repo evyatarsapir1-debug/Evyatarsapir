@@ -900,7 +900,7 @@ export class Magic {
   _bloodbend(c, A, aim) {
     const g = this.game;
     // who is in front of the crosshair: enemies, or villagers (never the companion or the Keeper)
-    const cand = [...g.enemies.filter((e) => e.alive), ...g.npcs.filter((n) => !n.hidden && !n.downed && n !== g.companion && n.id !== 'ivo')];
+    const cand = [...g.enemies.filter((e) => e.alive), ...g.npcs.filter((n) => !n.hidden && !n.downed && n !== g.companion && n !== g.companion2 && n.o?.calm !== 'story' && n.id !== 'ivo')];
     // pick who is closest to the aim direction (horizontal, from the caster), within 18 m and a 35 degree cone
     const f = new THREE.Vector3(-Math.sin(g.cam.yaw), 0, -Math.cos(g.cam.yaw)); let best = null, bs = Infinity;
     for (const t of cand) { const to = _v.copy(t.pos).sub(c.pos).setY(0), d = to.length(); if (d > 18 || d < 1) continue; const cos = to.dot(f) / d; if (cos < 0.82) continue; const score = (1 - cos) * 40 + d; if (score < bs) { bs = score; best = t; } }

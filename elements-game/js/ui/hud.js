@@ -309,8 +309,12 @@ export class HUD {
       const D = Q.defs[id];
       return `<div class="qcard ${s.done ? 'done' : ''} ${Q.tracked === id ? 'tracked' : ''}" data-id="${id}"><h4>${D.main ? '★ ' : ''}${D.title}</h4><div class="en">${D.titleEn}</div><div>${s.done ? 'הושלמה' : Q.label(id)}</div>${!s.done ? '<button class="mbtn" style="padding:4px 10px;font-size:12px;margin-top:6px">עקוב</button>' : ''}</div>`;
     }).join('') || '<p class="hint">אין משימות עדיין.</p>';
-    B.innerHTML = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:20px"><div><h3>משימות</h3>${cards}</div><div><h3>יומן מסע</h3><div class="journal">${Q.log.map((l) => `<div>יום ${l.day} · ${l.t}</div>`).join('')}</div></div></div>`;
+    const CH = this.game.chapters, CL = CH?.list || [];
+    const sel = this.chapSel ?? CH?.index ?? -1, info = CL[sel];
+    const chaps = CH?.on ? `<h3>הסיפור · פרקים</h3><div class="chapters">${CL.map((c, i) => `<div class="chap ${i === CH.index ? 'cur' : ''} ${CH.isDone(i) ? 'done' : ''} ${c.ready ? '' : 'lock'}" data-i="${i}"><div class="cl">${c.label}</div><div class="ct">${c.title}</div><div class="ce">${c.en}</div></div>`).join('')}</div>${info ? `<div class="chapInfo"><b>${info.label} · ${info.title}</b>${info.teacher ? ` — ${info.teacher}` : ''}<br>${info.summary}${!info.ready && info.beats ? `<ul>${info.beats.map((b) => `<li>${b}</li>`).join('')}</ul>` : ''}</div>` : ''}` : '';
+    B.innerHTML = `${chaps}<div style="display:grid;grid-template-columns:1fr 1fr;gap:20px"><div><h3>משימות</h3>${cards}</div><div><h3>יומן מסע</h3><div class="journal">${Q.log.map((l) => `<div>יום ${l.day} · ${l.t}</div>`).join('')}</div></div></div>`;
     B.querySelectorAll('.qcard button').forEach((b) => b.onclick = () => { Q.tracked = b.closest('.qcard').dataset.id; this.questUpdate(); this.tab('quests'); });
+    B.querySelectorAll('.chap').forEach((b) => b.onclick = () => { this.chapSel = +b.dataset.i; this.tab('quests'); });
   }
   _tab_skills(B) {
     const P = this.game.progress, sel = this.skillEl && P.el[this.skillEl] ? this.skillEl : P.active, E = P.el[sel], C = ELEMENTS[sel];

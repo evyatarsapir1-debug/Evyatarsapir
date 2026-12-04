@@ -215,16 +215,34 @@ export class Audio {
     if (kind === 'kick') this._tone({ type: 'sine', f: 120, f2: 40, dur: 0.35, vol: 0.35 * this.combat });
     else this._burst(this.white, { type: 'bandpass', f: 1800, q: 0.8, dur: 0.12, vol: 0.12 * this.combat });
   }
+  // the story sets a mood for its scenes and chapters (its own chords, pace and drums); null = the world's own music
+  setMood(name) {
+    const M = MOODS[name] || null; if (M === this.mood) return;
+    this.mood = M; this.nextChord = 0; this.nextNote = 0.5; this.chordI = 0;
+    if (this.ctx && M?.swell) this._tone({ type: 'sine', f: this._mtof(M.chords[0][0] - 12), dur: 4, vol: 0.12, attack: 1.2 });
+  }
   _musicTick(dt, env) {
     if (this.vol.music <= 0) return;
     this.nextChord -= dt; this.nextNote -= dt; this.nextBeat -= dt;
-    const spd = this.combat > 0.3 ? 0.5 : 1;
-    if (this.nextChord <= 0) { this.chordI = (this.chordI + 1 + ((Math.random() * 2) | 0)) % this.chords.length; this.nextChord = 9 * spd; this._pad(this.chords[this.chordI], 10 * spd); }
+    const M = this.mood, chords = M?.chords || this.chords, fight = Math.max(this.combat, M?.drums || 0);
+    const spd = M ? M.spd : this.combat > 0.3 ? 0.5 : 1;
+    if (this.nextChord <= 0) { this.chordI = M ? (this.chordI + 1) % chords.length : (this.chordI + 1 + ((Math.random() * 2) | 0)) % chords.length; this.nextChord = 9 * spd; this._pad(chords[this.chordI % chords.length], 10 * spd); }
     if (this.nextNote <= 0) {
-      const ch = this.chords[this.chordI];
-      this._pluck(pick(ch) + (Math.random() < 0.5 ? 12 : 24), env.day > 0.3 ? 0.045 : 0.03);
-      this.nextNote = (this.combat > 0.3 ? rand(0.18, 0.35) : rand(0.6, 2.4));
+      const ch = chords[this.chordI % chords.length];
+      this._pluck(pick(ch) + (Math.random() < 0.5 ? 12 : 24), (env.day > 0.3 ? 0.045 : 0.03) * (M?.pluck ?? 1));
+      this.nextNote = M ? rand(M.notes[0], M.notes[1]) : (this.combat > 0.3 ? rand(0.18, 0.35) : rand(0.6, 2.4));
     }
-    if (this.combat > 0.05 && this.nextBeat <= 0) { this.beat++; this._drum(this.beat % 2 ? 'snare' : 'kick'); this.nextBeat = 0.32; }
+    if (fight > 0.05 && this.nextBeat <= 0) { this.beat++; const c = this.combat; this.combat = fight; this._drum(this.beat % 2 ? 'snare' : 'kick'); if (M?.drums && this.beat % 4 === 0) this._tone({ type: 'sine', f: 70, f2: 35, dur: 0.6, vol: 0.3 * fight }); this.combat = c; this.nextBeat = M?.beat || 0.32; }
   }
 }
+// the story's moods (MIDI notes per chord)
+const MOODS = {
+  sanctum: { chords: [[60, 64, 67, 71], [62, 66, 69, 74], [55, 62, 66, 71], [57, 64, 67, 71]], spd: 1.1, notes: [0.35, 1.3], pluck: 1.2 },   // bright, airy (lydian)
+  mystery: { chords: [[50, 57, 60, 65], [46, 53, 58, 62], [48, 55, 58, 63], [45, 52, 57, 60]], spd: 1.4, notes: [1.2, 3], pluck: 0.8, swell: true },
+  tension: { chords: [[45, 52, 55, 60], [44, 51, 56, 59], [46, 53, 56, 61], [45, 51, 55, 60]], spd: 0.55, notes: [0.3, 0.8], drums: 0.25, beat: 0.6 },
+  battle: { chords: [[45, 52, 57, 60], [41, 48, 53, 57], [43, 50, 55, 58], [40, 47, 52, 56]], spd: 0.45, notes: [0.16, 0.32], drums: 1, beat: 0.28, swell: true },
+  sad: { chords: [[45, 52, 57, 60], [41, 48, 53, 57], [48, 55, 60, 64], [43, 50, 55, 59]], spd: 1.6, notes: [1.4, 3.2], pluck: 0.9 },
+  hope: { chords: [[50, 57, 62, 66], [47, 54, 59, 62], [43, 50, 55, 59], [45, 52, 57, 61]], spd: 1.1, notes: [0.45, 1.4], pluck: 1.1, swell: true },
+  epic: { chords: [[50, 57, 62, 65], [46, 53, 58, 62], [48, 55, 60, 64], [45, 52, 57, 61]], spd: 0.6, notes: [0.2, 0.4], drums: 0.7, beat: 0.36, swell: true },
+};
+

@@ -24,7 +24,7 @@ export class NPC {
   // Thrown again and again (4 times within a minute) they do not get up: they fall unconscious, fade away, and are
   // back at home a while later (so nobody the story needs is lost for good).
   hit(dmg, el, dir, knock = 0, src) {
-    if (!src?.isPlayer || this.hidden || this.talking || this.bent || this.downed || this === this.game.companion) return;
+    if (!src?.isPlayer || this.hidden || this.talking || this.bent || this.downed || this === this.game.companion || this === this.game.companion2 || this.o.calm === 'story') return;
     if (this.flung && !this.flung.landed) return;   // already in the air: one throw at a time
     const k = el === 'air' ? Math.max(knock, 9) : knock;
     if (k < 4) { this.react(src.pos, el); return; }
@@ -63,6 +63,9 @@ export class NPC {
     }
   }
   goTo(p, run = false) { this.path = [p.clone()]; this.run = run; this.mode = 'walk'; }
+  // the story moves people on and off its stage
+  setOffstage(off) { this.offstage = off; this.hidden = off; this.char.visible = !off; if (off) { this.path = []; this.vel.set(0, 0, 0); this.talking = false; } }
+  placeAt(p, yaw) { this.pos.set(p.x, this.game.collision.groundAt(p.x, p.z, (p.y || 0) + 2), p.z); this.vel.set(0, 0, 0); this.path = []; if (yaw !== undefined) { this.yaw = this.faceYaw = yaw; if (this.o) this.o.yaw = yaw; } this.char.root.position.copy(this.pos); this.char.root.rotation.y = this.yaw; this.char.cape?.reset?.(); }
   // routine step: pick the next activity
   _next() {
     const g = this.game, night = g.sky.isNight, rain = g.sky.cur.rain > 0.4, R = this.routine;
@@ -86,6 +89,7 @@ export class NPC {
   }
   say(line) { this.game.voice.bark(this, line[0], line[1]); }
   update(dt, player) {
+    if (this.offstage) return;   // not part of the story's present moment (another era / not arrived yet)
     const g = this.game, ch = this.char;
     this.reactT -= dt; this.barkCD -= dt;
     if (this.downed) { this._downUpdate(dt); return; }
@@ -178,6 +182,15 @@ export class Companion extends NPC {
     this.pos.set(back.x, this.game.collision.groundAt(back.x, back.z, p.pos.y + 2), back.z); this.vel.set(0, 0, 0); this.char.cape?.reset();
   }
   hurt(d) { this.hp = Math.max(1, this.hp - d * (this.shield ? 0.5 : 1)); if (this.hp < 40) this.bark('lowhp'); }
+  // no element: a sling and a pouch of river stones (a quick throw, a stone that flies in an arc and stuns a little)
+  _sling(t) {
+    const g = this.game; if (!t) return; this.char.pose = { kind: 'throw', k: 0, dur: 0.45, aim: new THREE.Vector3(Math.sin(this.yaw), 0.15, Math.cos(this.yaw)) };
+    const from = this.pos.clone().setY(this.pos.y + 1.5), to = (t.center || t.pos).clone(), flight = Math.max(0.25, from.distanceTo(to) / 26);
+    const stone = new THREE.Mesh(g.magic.sphere, _stoneMat ||= new THREE.MeshStandardMaterial({ color: 0x6d655a, roughness: 0.8 })); stone.scale.setScalar(0.07); g.scene.add(stone);
+    let k = 0; g.audio.play('dash', from, 0.4);
+    g.magic.add({ update: (dt) => { k += dt / flight; const p = from.clone().lerp(t.center || to, Math.min(1, k)); p.y += Math.sin(Math.min(1, k) * Math.PI) * 0.8; stone.position.copy(p);
+      if (k >= 1) { g.scene.remove(stone); if (t.alive) t.hit?.(9, 'earth', (t.center || to).clone().sub(from).setY(0).normalize(), 2, this, { stun: 0.4 }); g.magic.dust?.(p, 0.25); return false; } return true; } });
+  }
   aim() { const t = this.target; const from = this.pos.clone().setY(this.pos.y + 1.35); const point = t ? (t.center || t.pos).clone() : from.clone().add(new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw)).multiplyScalar(10)); return { from, dir: point.clone().sub(from).normalize(), point, target: t }; }
   // riding the bison with the hero: climb up to her own seat, sit, get off when it lands and the hero is off
   board(b, i) { this.seat = { b, i, t: 0, from: this.pos.clone() }; this.vel.set(0, 0, 0); }
@@ -204,6 +217,7 @@ export class Companion extends NPC {
     ch.update(dt, g.camera); this.energy = 100;
   }
   update(dt, player) {
+    if (this.offstage) return;
     if (this.seat) return this._seated(dt);
     if (!this.inParty) return super.update(dt, player);
     const g = this.game, ch = this.char;
@@ -216,11 +230,11 @@ export class Companion extends NPC {
     if (this.target) {
       const tp = this.target.pos, d = tp.distanceTo(this.pos);
       goal = d > 11 ? tp.clone().lerp(this.pos, 9 / d) : d < 5 ? this.pos.clone().add(this.pos.clone().sub(tp).setY(0).normalize().multiplyScalar(2)) : this.pos.clone();
-      if (this.cd <= 0 && d < 16) { this.cd = rand(1.6, 2.6); this.yaw = Math.atan2(tp.x - this.pos.x, tp.z - this.pos.z); this.faceYaw = this.yaw; g.magic.cast(this, this.el === 'fire' ? (Math.random() < 0.25 && !this.cds.fire_wave ? 'fire_wave' : 'fireball') : 'water_whip'); }
+      if (this.cd <= 0 && d < 16) { this.cd = rand(1.6, 2.6); this.yaw = Math.atan2(tp.x - this.pos.x, tp.z - this.pos.z); this.faceYaw = this.yaw; if (this.el === 'sling') this._sling(this.target); else g.magic.cast(this, this.el === 'fire' ? (Math.random() < 0.25 && !this.cds.fire_wave ? 'fire_wave' : 'fireball') : 'water_whip'); }
       if (!this.fightBarked) { this.fightBarked = true; this.bark('combat'); }
     } else {
       this.fightBarked = false;
-      goal = player.pos.clone().addScaledVector(behind, 2.4).addScaledVector(side, -1.6);
+      goal = player.pos.clone().addScaledVector(behind, 2.4).addScaledVector(side, this.o.side ?? -1.6);
     }
     const toGoal = _v.copy(goal).sub(this.pos).setY(0), dist = toGoal.length(), pd = player.pos.distanceTo(this.pos);
     // catch up if left behind or stuck (out of the camera's view)
@@ -250,4 +264,4 @@ export class Companion extends NPC {
     this.energy = 100;
   }
 }
-const _c = new THREE.Vector3();
+const _c = new THREE.Vector3(); let _stoneMat = null;

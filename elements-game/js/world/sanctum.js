@@ -1,0 +1,211 @@
+// The Windmere Sanctum: the home of the Sky Orders on Windmere Heights. One set, two eras:
+//  - 'intact' (the prologue, a hundred years ago): white towers, slate-blue roofs, saffron banners, singing wind chimes,
+//    a bison stable and a melon garden;
+//  - 'ruined' (the present): broken walls, a snapped tower, rubble and moss, and a small memorial where the Elder fell.
+// Also holds the props the story uses there: the chime targets (air training), the flight rings and the fire of the attack.
+import * as THREE from 'three';
+import { PLACES } from './layout.js';
+import { boxGeo, cylGeo as cylRaw, mergeStatic } from './village.js';
+// cylinders with flat, evenly tiled caps (the caps of the plain version get squashed texture coordinates, which turns
+// the stone's normal map black on the terraces)
+function cylGeo(rt, rb, h, seg, tile = 2, open = false) {
+  const g = cylRaw(rt, rb, h, seg, tile, open), uv = g.attributes.uv, n = g.attributes.normal, p = g.attributes.position;
+  for (let i = 0; i < uv.count; i++) if (Math.abs(n.getY(i)) > 0.99) uv.setXY(i, p.getX(i) / tile, p.getZ(i) / tile);
+  return g;
+}
+import { rand, mulberry32 } from '../core/util.js';
+
+const _v = new THREE.Vector3();
+
+export class Sanctum {
+  constructor(game) {
+    this.game = game; const S = PLACES.sanctum, T = game.terrain, M = game.village.M;
+    this.c = new THREE.Vector3(S.x, 0, S.z);
+    let base = -1e9; for (let r = 0; r <= 20; r += 5) for (let a = 0; a < 6.28; a += 0.5) base = Math.max(base, T.heightAt(S.x + Math.cos(a) * r, S.z + Math.sin(a) * r));
+    this.base = base; const B = base, col = game.collision;
+    this.root = new THREE.Group(); this.root.position.set(S.x, 0, S.z); game.scene.add(this.root);
+    // materials: the village's (same shaders), and weathered copies for the ruins
+    const stone = M.stone, plaster = M.plaster, roof = M.roofBlue, wood = M.beam;
+    const oldStone = stone.clone(); oldStone.color.setHex(0x8f8c82);
+    const oldPlaster = plaster.clone(); oldPlaster.color.setHex(0x9a958a);
+    const moss = new THREE.MeshStandardMaterial({ color: 0x4d6b34, roughness: 1 });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x14100c, roughness: 1 });
+    const gold = new THREE.MeshStandardMaterial({ color: 0xd8a640, metalness: 0.8, roughness: 0.35 });
+    const saffron = new THREE.MeshStandardMaterial({ color: 0xe8901c, roughness: 0.9, side: THREE.DoubleSide });
+    const hay = new THREE.MeshStandardMaterial({ color: 0xc9a650, roughness: 1 });
+    this.mats = { stone, plaster, oldStone, oldPlaster };
+    const common = new THREE.Group(), intact = new THREE.Group(), ruin = new THREE.Group();
+    for (const g of [common, intact, ruin]) this.root.add(g);
+    this.intactG = intact; this.ruinG = ruin;
+    const add = (grp, geo, mat, x, y, z, ry = 0, shadow = true) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = shadow; m.receiveShadow = true; grp.add(m); return m; };
+
+    // ---- three stone terraces (each a step of 45 cm, so you can walk up) ----
+    const tiers = [[25, B + 0.45], [16, B + 0.9], [9.5, B + 1.35]];
+    for (const [r, top] of tiers) {
+      add(common, cylGeo(r, r + 0.3, 5, 24, 3), stone, 0, top - 2.5, 0, 0, false);
+      add(common, cylGeo(r + 0.05, r + 0.05, 0.12, 24, 3), oldStone, 0, top - 0.04, 0, 0, false);
+      col.addCircle(S.x, S.z, r - 0.4, top - 6, top, 'sanctum');
+    }
+    this.top = tiers.map((t) => t[1]);
+    const T1 = tiers[0][1], T3 = tiers[2][1];
+
+    // ---- the tower of the winds ----
+    const TH = 13;
+    add(intact, cylGeo(3.2, 3.6, TH, 20, 2.5), plaster, 0, T3 + TH / 2, 0);
+    for (const h of [4.5, 9]) add(intact, new THREE.TorusGeometry(3.45, 0.18, 6, 28), stone, 0, T3 + h, 0).rotation.x = Math.PI / 2;
+    add(intact, cylGeo(4.7, 4.7, 0.35, 24, 2), stone, 0, T3 + 9.2, 0);
+    add(intact, new THREE.ConeGeometry(5, 6, 20), roof, 0, T3 + TH + 2.9, 0);
+    add(intact, new THREE.CylinderGeometry(0.08, 0.12, 3, 6), gold, 0, T3 + TH + 6.8, 0);
+    add(intact, new THREE.SphereGeometry(0.32, 12, 8), gold, 0, T3 + TH + 8.4, 0);
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + 0.5; add(intact, boxGeo(0.7, 1.4, 0.3), dark, Math.sin(a) * 3.35, T3 + 6.5, Math.cos(a) * 3.35, a, false); add(intact, boxGeo(0.6, 1.1, 0.3), dark, Math.sin(a + 0.5) * 3.15, T3 + 11, Math.cos(a + 0.5) * 3.15, a + 0.5, false); }
+    add(intact, boxGeo(1.6, 2.6, 0.4), dark, 0, T3 + 1.3, 3.45, 0, false);   // door, facing south
+    // the ruined tower: snapped at a third of its height, jagged edge, moss at the foot
+    { const g = cylGeo(3.3, 3.6, 5.2, 20, 2.5, true), p = g.attributes.position, rr = mulberry32(7);
+      for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) p.setY(i, p.getY(i) + rr() * 2.4 - 0.4); g.computeVertexNormals();
+      const m = add(ruin, g, oldPlaster, 0, T3 + 2.6, 0); m.material = oldPlaster; oldPlaster.side = THREE.DoubleSide; }
+    add(ruin, boxGeo(1.6, 2.6, 0.4), dark, 0, T3 + 1.3, 3.45, 0, false);
+    col.addCircle(S.x, S.z, 3.55, T3 - 0.2, T3 + TH, 'sanctum');
+
+    // ---- four halls: kitchen, dormitory, library, meditation hall ----
+    this.halls = [];
+    for (let i = 0; i < 4; i++) {
+      const a = Math.PI / 4 + i * Math.PI / 2, x = Math.sin(a) * 19, z = Math.cos(a) * 19, yaw = Math.atan2(-x, -z);
+      const W = 7, H = 4.2, D = 6;
+      add(common, boxGeo(W + 0.6, 0.5, D + 0.6), stone, x, T1 + 0.25, z, yaw);
+      add(intact, boxGeo(W, H, D), plaster, x, T1 + 0.5 + H / 2, z, yaw);
+      const rf = add(intact, new THREE.ConeGeometry(5.9, 3.2, 4), roof, x, T1 + 0.5 + H + 1.6, z, yaw + Math.PI / 4); rf.scale.set(1, 1, D / W);
+      add(intact, boxGeo(0.4, 0.4, 0.4), gold, x, T1 + 0.5 + H + 3.3, z, yaw);
+      const dx = Math.sin(yaw), dz = Math.cos(yaw);
+      add(intact, boxGeo(1.4, 2.4, 0.2), dark, x + dx * (D / 2 + 0.05), T1 + 1.7, z + dz * (D / 2 + 0.05), yaw, false);
+      // ruins: broken walls of uneven height, no roof
+      for (const [lx, lz, w, d, h] of [[0, -D / 2 + 0.25, W, 0.5, 2.6], [-W / 2 + 0.25, 0, 0.5, D, 1.7], [W / 2 - 0.25, 0.6, 0.5, D - 1.2, 3.1], [-1.9, D / 2 - 0.25, 3.2, 0.5, 1.2]]) {
+        const wx = x + lx * Math.cos(yaw) + lz * Math.sin(yaw), wz = z - lx * Math.sin(yaw) + lz * Math.cos(yaw);
+        add(ruin, boxGeo(w, h, d), oldPlaster, wx, T1 + 0.5 + h / 2, wz, yaw);
+      }
+      col.addBox(S.x + x, S.z + z, W / 2, D / 2, yaw, T1, T1 + 0.5 + H, 'sanctum');
+      this.halls.push({ x, z, yaw, door: new THREE.Vector3(S.x + x + dx * (D / 2 + 1.4), 0, S.z + z + dz * (D / 2 + 1.4)), roofY: T1 + H + 1.5 });
+    }
+
+    // ---- the gate of winds (south): two pillars and a stone ring ----
+    for (const s of [-1, 1]) { add(common, cylGeo(0.75, 0.85, 6.4, 12, 2), stone, s * 3.9, T1 + 3.2, 24.3); col.addCircle(S.x + s * 3.9, S.z + 24.3, 0.85, T1 - 1, T1 + 6.4, 'sanctum'); }
+    add(intact, new THREE.TorusGeometry(3.6, 0.32, 8, 40), stone, 0, T1 + 6.4, 24.3);
+    { const t = add(ruin, new THREE.TorusGeometry(3.6, 0.32, 8, 40, Math.PI * 0.55), oldStone, 0, T1 + 6.4, 24.3); t.rotation.z = 0.2; }
+
+    // ---- the bison stable (west) ----
+    { const x = -19.5, z = 0;
+      for (const [px, pz] of [[-3, -4], [3, -4], [-3, 4], [3, 4]]) { add(intact, cylGeo(0.18, 0.2, 4.2, 8, 1), wood, x + px, T1 + 2.1, z + pz); col.addCircle(S.x + x + px, S.z + z + pz, 0.25, T1, T1 + 4.2, 'sanctum'); }
+      const r = add(intact, boxGeo(7.4, 0.3, 9.4), roof, x, T1 + 4.35, z); r.rotation.z = 0.12;
+      for (let k = 0; k < 4; k++) add(intact, cylGeo(0.55, 0.55, 1.1, 10, 1), hay, x - 1.8 + (k % 2) * 0.9, T1 + 0.55, z - 3 + k * 0.7).rotation.z = Math.PI / 2;
+      add(ruin, cylGeo(0.18, 0.2, 2.2, 8, 1), wood, x - 3, T1 + 1.1, z - 4); { const p = add(ruin, cylGeo(0.18, 0.2, 4, 8, 1), wood, x + 1, T1 + 0.25, z + 3); p.rotation.z = Math.PI / 2; } }
+    this.stableSpot = new THREE.Vector3(S.x - 19.5, T1, S.z);
+
+    // ---- rubble, moss and scorch marks (ruins) ----
+    { const rr = mulberry32(31), geo = new THREE.DodecahedronGeometry(1, 0);
+      for (let k = 0; k < 46; k++) { const a = rr() * 6.28, d = 4 + rr() * 20, s = 0.25 + rr() * 0.7, m = add(ruin, geo, rr() < 0.25 ? moss : oldStone, Math.sin(a) * d, (d < 9.5 ? T3 : d < 16 ? tiers[1][1] : T1) + s * 0.4, Math.cos(a) * d, rr() * 6, s > 0.6); m.scale.set(s * (0.8 + rr() * 0.6), s * 0.7, s); m.rotation.x = rr(); }
+      for (let k = 0; k < 6; k++) { const a = rr() * 6.28, d = 6 + rr() * 14, p = add(ruin, cylGeo(0.5, 0.5, 2.5 + rr() * 2, 10, 2), oldStone, Math.sin(a) * d, T1 + 0.5, Math.cos(a) * d, rr() * 6); p.rotation.z = Math.PI / 2; }
+      const scorch = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false, map: game.textures.get('scorch') });
+      for (let k = 0; k < 7; k++) { const a = rr() * 6.28, d = rr() * 20, m = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), scorch); m.rotation.x = -Math.PI / 2; m.position.set(Math.sin(a) * d, (d < 9.5 ? T3 : d < 16 ? tiers[1][1] : T1) + 0.03, Math.cos(a) * d); m.renderOrder = 1; this.root.add(m); (this.scorch ||= []).push(m); } }
+    // the memorial: a stone at the tower door with the Elder's wind chime, softly glowing
+    { const mx = 0, mz = 6.2;
+      add(ruin, boxGeo(0.9, 0.9, 0.6), oldStone, mx, T3 + 0.45, mz);
+      this.memorialMat = new THREE.MeshStandardMaterial({ color: 0xbfdfff, emissive: 0x6fb4ff, emissiveIntensity: 1.6, metalness: 0.6, roughness: 0.3 });
+      const ch = this.memorial = new THREE.Group(); ch.position.set(mx, T3 + 0.95, mz); this.root.add(ch);
+      for (let k = 0; k < 4; k++) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.28 + k * 0.06, 6), this.memorialMat); t.position.set(-0.12 + k * 0.08, -0.05 - k * 0.03, 0); ch.add(t); }
+      this.memorialPos = new THREE.Vector3(S.x + mx, T3, S.z + mz); }
+
+    // ---- banners (animated, intact only) ----
+    this.banners = [];
+    for (let i = 0; i < 8; i++) {
+      const a = i / 8 * Math.PI * 2 + Math.PI / 8, x = Math.sin(a) * 23.6, z = Math.cos(a) * 23.6;
+      add(intact, cylGeo(0.07, 0.09, 7, 6, 1), wood, x, T1 + 3.5, z, 0, false);
+      const b = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 3.6, 1, 6), saffron); b.geometry.translate(0.58, -1.9, 0);
+      b.position.set(S.x + x, T1 + 6.9, S.z + z); b.rotation.y = a; b.castShadow = true; game.scene.add(b); this.banners.push(b);
+    }
+
+    // ---- wind chimes: the targets of the morning drills ----
+    this.chimes = []; this.targets = [];
+    const post = cylGeo(0.06, 0.07, 2.6, 6, 1), bar = new THREE.BoxGeometry(1.1, 0.08, 0.08), tube = new THREE.CylinderGeometry(0.035, 0.035, 1, 8);
+    for (let i = 0; i < 8; i++) {
+      const a = i / 8 * Math.PI * 2 + Math.PI / 8, r = 12.5, x = Math.sin(a) * r, z = Math.cos(a) * r, y = tiers[1][1];
+      const g = new THREE.Group(); g.position.set(S.x + x, y, S.z + z); g.rotation.y = a; game.scene.add(g);
+      const mat = new THREE.MeshStandardMaterial({ color: 0xb8c4cc, metalness: 0.85, roughness: 0.3, emissive: 0x9fd8ff, emissiveIntensity: 0 });
+      for (const s of [-0.5, 0.5]) { const p = new THREE.Mesh(post, wood); p.position.set(s, 1.3, 0); p.castShadow = true; g.add(p); }
+      const cb = new THREE.Mesh(bar, wood); cb.position.y = 2.55; g.add(cb);
+      const tubes = [];
+      for (let k = 0; k < 5; k++) { const t = new THREE.Mesh(tube, mat), L = 0.55 + k * 0.1; t.scale.y = L; t.position.set(-0.36 + k * 0.18, 2.5 - L / 2, 0); g.add(t); tubes.push(t); }
+      const C = { g, mat, tubes, lit: false, glow: 0, swing: 0, i };
+      const tgt = { pos: g.position.clone(), center: g.position.clone().setY(y + 1.9), radius: 0.9, isChime: true,
+        hit: (d, el, dir, k, src) => this._chimeHit(C, el, src) };
+      C.tgt = tgt; this.chimes.push(C); this.targets.push(tgt); this.intactExtra = (this.intactExtra || []).concat(g);
+    }
+
+    // ---- the sky-melon garden (east, between the halls) ----
+    this.melons = [];
+    add(intact, boxGeo(5, 0.25, 7), dark, 20.5, T1 + 0.12, 0, 0, false);
+    { const mg = new THREE.SphereGeometry(0.38, 14, 10), mm = new THREE.MeshStandardMaterial({ color: 0x7ab048, roughness: 0.55 }), leaf = new THREE.MeshStandardMaterial({ color: 0x3f7a2a, roughness: 0.9, side: THREE.DoubleSide });
+      for (let k = 0; k < 6; k++) { const x = 19 + (k % 2) * 2.6, z = -2.6 + Math.floor(k / 2) * 2.6, m = new THREE.Mesh(mg, mm); m.scale.set(1, 0.85, 1.15); m.position.set(S.x + x, T1 + 0.55, S.z + z); m.castShadow = true; game.scene.add(m);
+        const l = new THREE.Mesh(new THREE.CircleGeometry(0.5, 6), leaf); l.rotation.x = -Math.PI / 2; l.position.set(0, -0.3, 0); m.add(l);
+        this.melons.push({ m, pos: m.position.clone(), taken: false, i: k }); } }
+
+    // ---- flight rings (shown during the flight lesson) ----
+    this.rings = [];
+    const ringMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.3, 1.8, 2.6), transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending });
+    [[-40, 18, 30], [-62, 26, -18], [-20, 32, -60], [38, 26, -52], [58, 20, 12]].forEach(([x, y, z], i) => {
+      const m = new THREE.Mesh(new THREE.TorusGeometry(5, 0.28, 8, 48), ringMat.clone()); m.position.set(S.x + x, B + y, S.z + z); m.visible = false; game.scene.add(m);
+      this.rings.push({ m, pos: m.position, done: false, i });
+    });
+
+    // fire of the attack: points on roofs and the tower where flames rise
+    this.fires = [...this.halls.map((h) => new THREE.Vector3(S.x + h.x, h.roofY, S.z + h.z)), new THREE.Vector3(S.x, T3 + TH + 1, S.z), new THREE.Vector3(S.x - 19.5, T1 + 4, S.z)];
+    this.burning = 0;
+
+    for (const g of [common, intact, ruin]) mergeStatic(g);
+    // named places for people and scenes (world positions, on the floor)
+    const at = (x, z, y) => new THREE.Vector3(S.x + x, y, S.z + z);
+    this.spots = {
+      door: at(0, 5.6, T3), court: at(0, 8.4, T3), ring: at(0, 13.6, tiers[1][1]), gate: at(0, 22, T1), outside: at(0, 36, T.heightAt(S.x, S.z + 36)),
+      kitchen: this.halls[0].door.clone().setY(T1), dorm: this.halls[3].door.clone().setY(T1), library: this.halls[1].door.clone().setY(T1), stable: at(-15, 0, T1), garden: at(17.5, 0, T1),
+      slope: at(0, 60, T.heightAt(S.x, S.z + 60)),
+    };
+    this.state = null; this.setState('ruined');
+  }
+  setState(s) {
+    if (this.state === s) return; this.state = s; const ok = s === 'intact';
+    this.intactG.visible = ok; this.ruinG.visible = !ok; this.memorial.visible = !ok; for (const m of this.scorch) m.visible = !ok;
+    for (const b of this.banners) b.visible = ok; for (const c of this.chimes) c.g.visible = ok; for (const m of this.melons) m.m.visible = ok && !m.taken;
+  }
+  resetChimes() { for (const c of this.chimes) { c.lit = false; c.glow = 0; c.mat.emissiveIntensity = 0; } }
+  _chimeHit(C, el, src) {
+    if (this.state !== 'intact' || !src?.isPlayer) return;
+    C.swing = 1; C.glow = 1;
+    const g = this.game, f = [523, 587, 659, 784, 880, 988, 1047, 1175][C.i];
+    g.audio._tone?.({ type: 'sine', f, dur: 1.6, vol: 0.12, pos: C.tgt.center }); g.audio._tone?.({ type: 'triangle', f: f * 1.5, dur: 1.1, vol: 0.05, pos: C.tgt.center, delay: 0.05 });
+    if (el !== 'air' || C.lit) return;
+    C.lit = true; g.particles.emit({ pos: C.tgt.center, count: 24, spread: 0.3, radial: 2.5, life: [0.5, 1], size: [0.25, 0.04], color: 0xcfeaff, intensity: 2.5, alpha: [1, 0], sprite: 'glow', add: true, drag: 3 });
+    g.quests.event('interact', { id: 'chime' });
+  }
+  showRings(on) { for (const r of this.rings) { r.m.visible = on && !r.done; if (!on) r.done = false; } }
+  burn(k) { this.burning = k; }
+  update(dt, t) {
+    const g = this.game, p = g.player?.pos; if (!p) return;
+    const near = Math.hypot(p.x - this.c.x, p.z - this.c.z) < 260; if (!near && !this.burning) return;
+    if (this.state === 'intact') {
+      const w = g.sky?.cur?.wind || 0.3;
+      for (let i = 0; i < this.banners.length; i++) { const b = this.banners[i]; b.rotation.x = Math.sin(t * 1.7 + i) * 0.12 * (0.5 + w); b.rotation.z = Math.sin(t * 1.1 + i * 2) * 0.05; }
+      for (const C of this.chimes) {
+        C.swing = Math.max(0, C.swing - dt * 0.6); C.glow = Math.max(C.lit ? 0.35 : 0, C.glow - dt * 1.2);
+        C.mat.emissiveIntensity = C.glow * 2.2;
+        C.tubes.forEach((tb, k) => { tb.rotation.z = Math.sin(t * (3 + k * 0.7) + k) * (0.04 + C.swing * 0.35); });
+      }
+    } else if (this.memorial.visible) { this.memorial.rotation.y += dt * 0.4; this.memorialMat.emissiveIntensity = 1.3 + Math.sin(t * 2) * 0.4; }
+    for (const r of this.rings) if (r.m.visible) { r.m.rotation.y += dt * 0.6; r.m.material.opacity = 0.55 + Math.sin(t * 3 + r.i) * 0.2; }
+    if (this.burning > 0) {
+      const P = g.particles;
+      for (const f of this.fires) {
+        if (Math.random() < 0.8 * this.burning) P.emit({ pos: _v.copy(f).add(new THREE.Vector3(rand(-2, 2), rand(-1, 0.5), rand(-2, 2))), count: 2, radius: 1.2, spread: 0.3, vel: new THREE.Vector3(0, 3, 0), life: [0.5, 1.1], size: [1.8, 0.4], color: 0xffc070, color1: 0xc0300a, intensity: 3, alpha: [1, 0], sprite: 'flame', add: true, gravity: -2 });
+        if (Math.random() < 0.35 * this.burning) P.emit({ pos: _v.copy(f).add(new THREE.Vector3(0, 1.5, 0)), count: 1, radius: 1.5, vel: new THREE.Vector3(rand(-0.5, 0.5), 2.2, rand(-0.5, 0.5)), life: [2.5, 4], size: [2.5, 7], color: 0x1c1410, color1: 0x403630, alpha: [0.55, 0], sprite: 'smoke', drag: 0.5, gravity: -0.4 });
+        if (Math.random() < 0.3 * this.burning) P.emit({ pos: f, count: 2, radius: 2, vel: new THREE.Vector3(0, 4, 0), life: [1, 2], size: [0.12, 0.03], color: 0xffa040, intensity: 3, alpha: [1, 0], sprite: 'glow', add: true, drag: 0.6, gravity: -1 });
+      }
+    }
+  }
+}

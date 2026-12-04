@@ -416,7 +416,7 @@ export class Bison {
     if (c === 'come') { this.mode = 'come'; this.spot = null; H?.toast('🦬 הביזון בא אליך'); g.audio.play('bisonWhistle', g.player.pos); }
     else if (c === 'wait') { this.mode = 'wait'; this.spot = this.air ? this.findSpot(this.pos, 0) : null; H?.toast('🦬 הביזון מחכה כאן'); g.audio.play('bisonSnort', this.pos); }
     else if (c === 'follow') { this.mode = this.rider ? 'ride' : 'follow'; this.spot = null; H?.toast('🦬 הביזון עוקב אחריך'); g.audio.play('bisonSnort', this.pos); }
-    else if (c === 'leave') { this.mode = 'leave'; this.t = 0; for (const n of [g.companion]) if (n?.seat?.b === this) n.unseat?.(); if (!this.air) this.takeOff(9); H?.toast('🦬 הביזון עף משם — קרא/י לו כשתצטרך/י'); g.audio.play('bisonCall', this.pos); }
+    else if (c === 'leave') { this.mode = 'leave'; this.t = 0; for (const n of [g.companion, g.companion2]) if (n?.seat?.b === this) n.unseat?.(); if (!this.air) this.takeOff(9); H?.toast('🦬 הביזון עף משם — קרא/י לו כשתצטרך/י'); g.audio.play('bisonCall', this.pos); }
     this.mouthT = 0.9; g.save?.auto();
   }
   modeLabel() { return MODE_HE[this.mode] || ''; }
@@ -458,6 +458,7 @@ export class Bison {
     this.rider = pl; pl.mount = this; pl.boardT = 0; pl.boardFrom = pl.pos.clone(); this.mode = 'ride'; this.gSpeed = 0;
     g.collision.removeDynamic(this.solid); g.audio.play('bisonSnort', this.pos);
     const r = g.companion; if (r?.inParty && !r.seat && !r.downed && r.pos.distanceTo(this.pos) < 25) r.board?.(this, 1);
+    const r2 = g.companion2; if (r2?.inParty && !r2.seat && !r2.downed && r2.pos.distanceTo(this.pos) < 25) r2.board?.(this, 2);
     g.hud?.toast('🦬 קפיצה — המראה למעלה · ריצה — מהר יותר · ירידה בתפריט הביזון 🦬');
   }
   dismount(force = false) {
@@ -473,6 +474,7 @@ export class Bison {
   // the rider's controls: on the ground walk / gallop where you steer, jump takes off; in the air fly where you steer,
   // climbing and diving with the camera (and Space / Ctrl), and come down to land by descending onto open ground
   drive(dt, c) {
+    if (this.autoCtl) c = this.autoCtl;   // a scene flies the bison (and its rider) along a set course
     const T = this.game.terrain; this._ctl = c;
     if (!this.air) {
       if (c.jumpPressed || c.jumpHeld) { this.takeOff(9); return; }   // jump = up into the sky
@@ -529,6 +531,16 @@ export class Bison {
         if (!this.air && this.mode === 'arrive') { this.mode = 'follow'; g.audio.play('bisonCall', this.pos); g.hud?.toast('🦬 הביזון הגיע — אפשר לעלות עליו (E)'); }
         else if (!this.air && this.mode === 'come' && Math.hypot(this.spot.x - this.pos.x, this.spot.z - this.pos.z) < 2) { this.mode = 'wait'; this.spot = null; }
         if (this.mode === 'arrive' && pd < 70 && this.callT < 0) { this.callT = 99; g.audio.play('bisonCall', this.pos); }
+        break;
+      }
+      case 'script': {   // moved by a story scene: walk / fly to a set point (or stand still)
+        const S = this.script || {};
+        if (S.goal) {
+          if (S.fly && !this.air) this.takeOff(9);
+          if (this.air) { const d = this._flyTo(dt, S.goal, S.speed || 16, !!S.land); if (S.land && d < 2.5 && this.pos.y - S.goal.y < 1.5) { this.land(); S.goal = null; } }
+          else if (this._walkTo(dt, S.goal, S.speed || 4) < 1) { this.vel.set(0, 0, 0); this.gSpeed = 0; S.goal = null; if (S.yaw !== undefined) this.yaw = S.yaw; }
+        } else if (!this.air) { this.gSpeed = damp(this.gSpeed, 0, 4, dt); this.vel.set(Math.sin(this.yaw) * this.gSpeed, 0, Math.cos(this.yaw) * this.gSpeed); }
+        else { this.vel.multiplyScalar(Math.exp(-dt)); this.vy = damp(this.vy, 0, 2, dt); }
         break;
       }
       case 'wait': {
@@ -703,7 +715,7 @@ export class Bison {
     for (let i = 0; i < 2; i++) { const a = this.head.localToWorld(_v.copy(this.reinA[i])), b = this.body.localToWorld(_v2.copy(this.reinB[i])); R.worldToLocal(a); R.worldToLocal(b); this.reins[i].set(a, b, 0.25); }
   }
   // ---------- save ----------
-  toJSON() { return { mode: this.mode === 'arrive' || this.mode === 'come' || this.mode === 'ride' ? 'follow' : this.mode === 'leave' ? 'away' : this.mode, pos: [this.pos.x, this.pos.z, this.yaw] }; }
+  toJSON() { return { mode: this.mode === 'script' ? 'wait' : this.mode === 'arrive' || this.mode === 'come' || this.mode === 'ride' ? 'follow' : this.mode === 'leave' ? 'away' : this.mode, pos: [this.pos.x, this.pos.z, this.yaw] }; }
   fromJSON(S) {
     if (!S || S.mode === 'away' || !S.pos) return;
     const p = new THREE.Vector3(S.pos[0], 0, S.pos[1]); const spot = this.findSpot(p, 0);

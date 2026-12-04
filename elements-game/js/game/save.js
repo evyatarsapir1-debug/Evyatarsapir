@@ -13,6 +13,7 @@ export class Save {
       pos: p.mount ? [p.mount.pos.x - Math.cos(p.mount.yaw) * 3, g.terrain.heightAt(p.mount.pos.x, p.mount.pos.z), p.mount.pos.z + Math.sin(p.mount.yaw) * 3, p.yaw] : [p.pos.x, p.pos.y, p.pos.z, p.yaw],
       bison: g.bison?.toJSON(), avatarCool: g.avatar?.cool, hp: p.hp, time: g.sky.time, weather: g.sky.weather,
       companion: { inParty: g.companion?.inParty, pos: g.companion ? [g.companion.pos.x, g.companion.pos.z] : null },
+      companion2: g.companion2 ? { inParty: g.companion2.inParty } : null,
       ivo: g.ivoAt || 'village', monoliths: Object.fromEntries(Object.entries(g.village.monoliths).map(([k, m]) => [k, m.lit])), heart: g.state.flags.heartLit || 0,
     };
   }

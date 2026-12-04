@@ -12,6 +12,7 @@ export const PLACES = {
   shrine:    { x: -25, z: -185, r: 26, h: 14, name: 'המקדש השבור', en: 'The Broken Shrine' },
   dock:      { x: 40, z: 70, name: 'המזח', en: 'Old Pier' },
   grove:     { x: -190, z: 120, r: 50, name: 'חורשת אור־הירח', en: 'Moonpetal Grove' },
+  sanctum:   { x: 226, z: -132, r: 27, name: 'מקדש וינדמיר', en: 'Windmere Sanctum' },
 };
 
 // dirt paths between places (polylines), they flatten the ground slightly and are drawn as trodden earth

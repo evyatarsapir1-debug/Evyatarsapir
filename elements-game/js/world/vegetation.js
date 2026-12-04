@@ -244,6 +244,7 @@ export class Vegetation {
     if (Math.hypot(x - S.x, z - S.z) < S.r + 4) return true;
     if (Math.hypot(x - D.x, z - D.z) < 14) return true;
     if (Math.hypot(x - PLACES.falls.x, z - PLACES.falls.z) < 14) return true;
+    if (PLACES.sanctum && Math.hypot(x - PLACES.sanctum.x, z - PLACES.sanctum.z) < PLACES.sanctum.r + 6) return true;
     for (const b of this.game.noGrow || []) if (Math.hypot(x - b[0], z - b[1]) < b[2]) return true;
     return false;
   }

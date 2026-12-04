@@ -1,0 +1,45 @@
+// The saga's chapters: the whole story's structure (eight chapters), which one you are in, which are done, and the
+// title card that opens each. Progress lives in game.state.chapter, so it is saved with everything else.
+// Chapters marked ready are playable; the rest are written (summary, teacher, main beats) and open in later updates.
+export const CHAPTERS = [
+  { id: 'prologue', label: 'פרולוג', labelEn: 'Prologue', title: 'הבוקר האחרון של המקדש', en: 'The Last Morning of the Sanctum', ready: true,
+    era: 'לפני מאה שנה', place: 'מקדש וינדמיר, רמת הרוחות',
+    summary: 'אָרִין, מאגי אוויר צעיר ממסדרי השמיים, מתאמן במקדש עם הנזירים ועם הביזון שלו, קֶלוֹ. הזקנה ספה מגלה לו שהוא "הארבע־פעמי" — זה שיכול לשמוע את כל ארבעת היסודות. באותו לילה צבא האפר תוקף את המקדש.',
+    quests: ['p_morning', 'p_chimes', 'p_flight', 'p_seal', 'p_attack'], side: ['p_melons'] },
+  { id: 'ch1', label: 'פרק 1', labelEn: 'Chapter 1', title: 'מאה שנות שתיקה', en: 'A Hundred Years of Silence', ready: true,
+    era: 'היום', place: 'אגם מירומיר ולומנריץ׳',
+    summary: 'ארין וקלו מתעוררים על חוף אגם מירומיר — מאה שנים אחרי. מאגי האוויר נשכחו, כס הגחלת כבש את העולם. שני מטיילים צעירים, ריאה וטאם, מוצאים אותם. יחד הם מגלים מה קרה למקדש.',
+    quests: ['c1_shore', 'c1_world', 'c1_patrol', 'c1_ruins'], side: ['c1_maps', 'mira_herbs', 'bram_trial'] },
+  { id: 'ch2', label: 'פרק 2', labelEn: 'Chapter 2', title: 'שבטי הגאות', en: 'The Tide-Clans', ready: false, element: 'water', teacher: 'המורה נאלה גלקורן, אמנית המים של שבטי הצפון',
+    summary: 'מסע לשוניות הצפון. ארין לומד מים מהמורה נאלה: אימוני גלים, שוט מים, ריפוי וקרח. משימות צד בכפרי הדייגים, ציד ספינות־אפר, רגעים מצחיקים עם טאם על הקרח, וקרב גדול על הנמל.',
+    beats: ['להגיע לשוניות הצפון על גב קלו', 'לזכות באמון שבט הגאות', 'אימוני מים בהדרגה: זרם, שוט, מגן, ריפוי, קרח', 'להציל את ספינות הדייגים מצי האפר', 'קרב הנמל — להשתמש בכל מה שנלמד'] },
+  { id: 'ch3', label: 'פרק 3', labelEn: 'Chapter 3', title: 'כתר האבן', en: 'The Stone Crown', ready: false, element: 'earth', teacher: 'בורגה, לוחם האבן העיקש מממלכות וארו',
+    summary: 'ממלכות וארו הכבושות. ארין לומד להזיז סלעים, להרים חומות ועמודים, לשריין את עצמו באבן ולהרגיש את האדמה. מרד במכרות, מבוך מנהרות ומלכה שנאלצת לבחור צד.',
+    beats: ['להיכנס לעיר האבן בתחפושת', 'למצוא את המורה שמסרב ללמד', 'אימוני אדמה: סלע, חומה, עמוד, שריון, תחושת אדמה', 'לשחרר את כורי המכרות', 'להחזיר למלכה את כתר האבן'] },
+  { id: 'ch4', label: 'פרק 4', labelEn: 'Chapter 4', title: 'לב הגחלת', en: 'The Ember Heart', ready: false, element: 'fire', teacher: 'ריאה סולוויין — והאמת על אחיה, קאן',
+    summary: 'חוף הגחלים, ארץ האויב. ריאה חושפת את האש שהסתירה ומלמדת את ארין שאש היא נשימה וחיים. הם מגלים את סוד כס הגחלת: הכס שואב את המעיינות — "ההשתקה" — ומתכנן את מנוע הליקוי.',
+    beats: ['לחצות את חוף הגחלים בסתר', 'ריאה מלמדת אש: נשימה, כדור, גל, ברק', 'למצוא את קאן במקדש הר הגעש', 'לגלות את סוד ההשתקה', 'לברוח מהמצודה'] },
+  { id: 'ch5', label: 'פרק 5', labelEn: 'Chapter 5', title: 'השבר', en: 'The Shattering', ready: false,
+    summary: 'בקרב על מנוע הליקוי ארין נכנס למצב האווטאר — ונפגע מחנית "אש־האין". הוא שורד, אבל מצב האווטאר נעלם. משימות בלי הכוח הגדול: להסתתר, להתאושש, לסמוך על החברים.',
+    beats: ['המתקפה על מנוע הליקוי', 'מצב האווטאר — והפגיעה', 'בריחה עם חבר פצוע', 'הימים השקטים: ארין בלי מצב האווטאר'] },
+  { id: 'ch6', label: 'פרק 6', labelEn: 'Chapter 6', title: 'האור שבפנים', en: 'The Light Within', ready: false,
+    summary: 'ארין מתחזק בדרך אחרת: משלב את ארבעת היסודות בלי מצב האווטאר. החברים מגייסים בעלי ברית — שבטי הגאות, ממלכות האבן ומורדי האש. הכנות למלחמה.',
+    beats: ['שילובי יסודות חדשים', 'לגייס את שבטי הגאות', 'לגייס את ממלכות האבן', 'לאחד את מורדי האש עם ריאה וקאן'] },
+  { id: 'ch7', label: 'פרק 7', labelEn: 'Chapter 7', title: 'השמיים הבוערים', en: 'The Burning Sky', ready: false,
+    summary: 'המלחמה הגדולה. ריאה מובילה את המורדים, טאם מחבל במנוע, קלו נושא את בעלי הברית. בצריח הגחלת ארין נלחם בריבון אזקר וורת׳. הריבון מטיח אותו בקיר — ומצב האווטאר מתעורר מחדש: עיניים כחולות, סימנים כחולים על הראש והידיים. השלב האחרון: כל ארבעת היסודות.',
+    beats: ['המערכה על השמיים', 'כל חבר בתפקידו', 'הדו־קרב בצריח הגחלת', 'ההתעוררות', 'השלב האחרון — ארבעת היסודות'] },
+];
+
+export class Chapters {
+  constructor(game) { this.game = game; this.list = CHAPTERS; }
+  get S() { return this.game.state.chapter; }
+  get on() { return !!this.game.state.chapter; }   // saves from before the saga do not use chapters
+  get cur() { return this.S ? CHAPTERS[this.S.cur] : null; }
+  get index() { return this.S ? this.S.cur : -1; }
+  isDone(i) { return !!this.S?.done?.includes(i); }
+  start() { this.game.state.chapter = { cur: 0, done: [] }; }
+  set(i) { const S = this.S; S.cur = i; this.game.quests?.journal(`${CHAPTERS[i].label}: ${CHAPTERS[i].title}`); this.game.save?.auto(); }
+  complete(i) { const S = this.S; if (!S.done.includes(i)) S.done.push(i); this.game.save?.auto(); }
+  // the chapter's opening card
+  async titleCard(c, i) { const C = CHAPTERS[i]; await c.card(C.label + ' · ' + C.labelEn, C.title, C.en, 4.2); }
+}

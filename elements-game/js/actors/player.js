@@ -59,13 +59,13 @@ export class Player {
   heal(n) { this.hp = Math.min(this.maxHp, this.hp + n); }
   die() {
     if (this.mount) this.mount.dismount();
-    this.dead = true; this.hp = 0; this.game.hud?.banner('איבדת את ההכרה…', 'Rhea and the Keeper bring you back to Lumenreach'); this.game.audio.play('hurt');
-    setTimeout(() => { const s = this.game.village.spots.well; this.place(s.x + 3, s.z + 3, 0); this.hp = this.maxHp; this.energy = this.maxEnergy; this.dead = false; this.game.companion?.teleportNear(); }, 3000);
+    this.dead = true; this.hp = 0; const sp = this.game.saga?.respawnPoint?.(); this.game.hud?.banner('איבדת את ההכרה…', sp ? 'The monks carry you back to the courtyard' : 'Rhea and the Keeper bring you back to Lumenreach'); this.game.audio.play('hurt');
+    setTimeout(() => { const s = sp || this.game.village.spots.well; this.place(s.x + (sp ? 0 : 3), s.z + 3, 0); this.hp = this.maxHp; this.energy = this.maxEnergy; this.dead = false; this.game.companion?.inParty && this.game.companion.teleportNear(); this.game.companion2?.inParty && this.game.companion2.teleportNear(); }, 3000);
   }
   update(dt, input) {
     const g = this.game, C = g.collision, T = g.terrain, ch = this.char, P = g.progress;
     if (this.dead) { this.vel.set(0, 0, 0); ch.speed = 0; ch.update(dt, g.camera); return; }
-    const locked = g.uiBlocking || g.dialogue?.active || g.hud?.wheelOpen;
+    const locked = g.uiBlocking || g.dialogue?.active || g.hud?.wheelOpen || g.cinema?.active;
     // ---------- input ----------
     let [mx, my] = locked ? [0, 0] : input.move();
     if (!this.flying && !this.gliding && (input.hit('ControlLeft') || input.hit('KeyZ'))) this.walkToggle = !this.walkToggle;

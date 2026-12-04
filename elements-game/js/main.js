@@ -29,11 +29,16 @@ import { Quests, Inventory } from './game/quests.js';
 import { CAST, DIALOGUES, QUESTS, routineFor } from './game/story.js';
 import { Voice, Dialogue } from './game/dialogue.js';
 import { Save } from './game/save.js';
+import { Chapters } from './game/chapters.js';
+import { Cinema } from './game/cinema.js';
+import { Saga, SAGA_DIALOGUES, SAGA_QUESTS } from './game/saga.js';
+import { Sanctum } from './world/sanctum.js';
 import { HUD, CAPE_COLORS } from './ui/hud.js';
 import { setupTouch } from './ui/touch.js';
 import { clamp, rand, pick, damp } from './core/util.js';
 
 const $ = (s) => document.querySelector(s);
+Object.assign(DIALOGUES, SAGA_DIALOGUES); Object.assign(QUESTS, SAGA_QUESTS);   // the saga's conversations and quests join the world's
 // the hero: a boy of about 13-14 - shaved head with an arrow tattoo, orange shirt, yellow trousers, long brown boots, a saffron cape
 const HERO = { name: 'Arin', gender: 'male', head: 'Male_Adult_09', body: 'Male_Adult_09', bodyName: 'גופייה כתומה, גלימה אדומה קצרה מאחור, מכנסיים צהובים ומגפיים חומים', height: 1.42 };
 const PL = layout.PLACES;
@@ -74,6 +79,7 @@ class Game {
     this.village = new Village(this);
     await this.step(60, 'מגדל עצים, דשא ופרחים…');
     this.vegetation = new Vegetation(this);
+    this.sanctum = new Sanctum(this);
     await this.step(70, 'מערכת היסודות…');
     this.particles = new Particles(this);
     this.magic = new Magic(this);
@@ -92,6 +98,7 @@ class Game {
     await Promise.all([this.humans.load(this.state.hero.head), this.humans.load(this.state.hero.body)]);
     this._moonpetals(); this._marker(); this._birds(); this._scraps();
     this.hud = new HUD(this);
+    this.chapters = new Chapters(this); this.cinema = new Cinema(this); this.saga = new Saga(this);
     setupTouch(this);
     await this.step(96, 'מחמם את המעיינות…');
     // warm up shaders
@@ -155,14 +162,12 @@ class Game {
   // ---------------- starting / continuing ----------------
   async newGame(el) {
     this.save.clear();
-    this.progress.reset(el); this.state.flags = {}; this.state.affinity = 0;
+    this.progress.reset('air'); this.state.flags = {}; this.state.affinity = 0;
+    this.chapters.start();   // the saga: chapters, starting with the Prologue a hundred years ago
     $('#creator').classList.remove('show'); $('#title').classList.remove('show');
+    this.cinema.black();
     await this._enterWorld();
-    const s = layout.SPAWN; this.player.place(s.x, s.z, s.yaw); this.cam.yaw = s.yaw + Math.PI; this.cam.pitch = 0.15;
-    this.sky.time = 8.5; this.sky.setWeather('clear'); this.sky.cur = { ...this.sky.cur, cover: 0.3, rain: 0, fog: 0.00055 }; this.sky.envTimer = 0;
-    this.quests.start('main1');
-    this.hud.banner(`${this.state.hero.name}`, 'Lumenreach · Sennvale — Chapter One', 5);
-    if (!this.input.isTouch) setTimeout(() => this.hud.toast('WASD תנועה · לחיצה = כוח · R = מיוחד · רווח קפיצה · Shift ריצה', 7), 1500);
+    await this.saga.startPrologue();
     this.save.write();
   }
   async continueGame() {
@@ -180,6 +185,7 @@ class Game {
     this.sky.time = S.time ?? 9; this.sky.setWeather(S.weather || 'clear'); this.sky.envTimer = 0;
     for (const [k, lit] of Object.entries(S.monoliths || {})) if (lit) this.lightMonolith(k, true);
     if (S.heart) this._heartGlow();
+    if (this.chapters.on) { this.saga.onLoad(S); if (S.companion2?.inParty && this.companion2 && this.chapters.index >= 1) { this.companion2.setOffstage(false); this.companion2.join(); this.companion2.teleportNear(); } }
     if (this.state.flags.rheaMet) { if (S.companion?.inParty) { this.companion.join(); this.companion.teleportNear(); } }
     this.bison?.fromJSON(S.bison);
     this.bringIvo(S.ivo || 'village');
@@ -224,12 +230,13 @@ class Game {
     for (const o of CAST.filter((c) => !c.villager)) await make(o);
     // everyone is loaded before play starts (loading them during play caused stalls)
     for (const o of CAST.filter((c) => c.villager)) { try { await make(o); } catch (e) { console.warn('villager', e); } }
+    if (this.chapters?.on) await this.saga.spawn();   // the saga's people (monks of the Sanctum, Tam)
   }
   // ---------------- systems API used by the modules ----------------
   hittables(team) {
-    if (team === 'enemy') return [this.player, this.companion?.inParty ? this.companion : null].filter(Boolean);
+    if (team === 'enemy') return [this.player, this.companion?.inParty ? this.companion : null, this.companion2?.inParty ? this.companion2 : null].filter(Boolean);
     const L = this.enemies.filter((e) => e.alive);
-    if (team === 'player') { for (const t of this.village.targets) { t.hit ||= (d, el, dir, k, src) => this._targetHit(t, el, dir, src); t.radius = 0.75; L.push(t); } L.push(...this._monolithTargets()); for (const n of this.npcs) if (n !== this.companion && !n.hidden && n.pos.distanceTo(this.player.pos) < 40) L.push(n); }
+    if (team === 'player') { for (const t of this.village.targets) { t.hit ||= (d, el, dir, k, src) => this._targetHit(t, el, dir, src); t.radius = 0.75; L.push(t); } L.push(...this._monolithTargets()); if (this.sanctum?.state === 'intact') L.push(...this.sanctum.targets); for (const n of this.npcs) if (n !== this.companion && n !== this.companion2 && !n.hidden && n.pos.distanceTo(this.player.pos) < 40) L.push(n); }
     return L;
   }
   _monolithTargets() {
@@ -280,7 +287,9 @@ class Game {
   // ---------------- story events ----------------
   talkTo(id, dlg, after) {
     const npc = this.npcById[id]; if (!npc) return;
-    const go = () => this.dialogue.run({ ...DIALOGUES[dlg], onEnd: () => after?.() }, { [id]: npc, rhea: this.companion, ivo: this.npcById.ivo });
+    // everyone the conversation gives a line to takes part (and only they stop what they are doing)
+    const T = DIALOGUES[dlg], actors = { [id]: npc }; for (const n of Object.values(T.nodes)) if (n.who && n.who !== 'hero' && this.npcById[n.who]) actors[n.who] = this.npcById[n.who];
+    const go = () => this.dialogue.run({ ...T, onEnd: () => after?.() }, actors);
     if (this.dialogue.active) { const w = setInterval(() => { if (!this.dialogue.active) { clearInterval(w); go(); } }, 300); } else go();
   }
   bringIvo(where) {
@@ -340,6 +349,7 @@ class Game {
     const Q = this.quests, id = npc.id;
     // a teacher (or anyone) the journey sends you to
     for (const qid of Q.active) { const st = Q.stageOf(qid); if (st?.type === 'talk' && st.npc === id && st.dlg) return this.talkTo(id, st.dlg, () => Q.advance(qid)); }
+    if (this.saga?.on && this.saga.talk(npc)) return;
     if (id === 'ivo') {
       if (Q.is('main1', 0)) return this.talkTo('ivo', 'ivo_intro', () => Q.advance('main1'));
       if (Q.is('main1', 7)) return this.talkTo('ivo', 'ivo_return', () => Q.advance('main1'));
@@ -418,9 +428,10 @@ class Game {
     const fw = this.cam.dir(new THREE.Vector3()).setY(0).normalize();
     for (const n of this.npcs) { if (n.hidden || n.downed || n.seat) continue; const d = n.pos.distanceTo(p); if (d >= bd) continue;
       // the companion walks beside you: only offer to talk when you look at her
-      if (n === this.companion && n.inParty && (d > 2.2 || fw.dot(n.pos.clone().sub(p).setY(0).normalize()) < 0.7)) continue;
+      if ((n === this.companion || n === this.companion2) && n.inParty && (d > 2.2 || fw.dot(n.pos.clone().sub(p).setY(0).normalize()) < 0.7)) continue;
       bd = d; best = { label: `דבר/י עם ${n.name}`, act: () => this._talk(n) }; }
     for (const f of this.petals) if (!f.taken && f.pos.distanceTo(p) < 2.2) { best = { label: 'קטוף/קטפי עלה ירח', act: () => { f.taken = true; this.scene.remove(f.g); this.inv.add('moonpetal'); this.state.flags['petal' + f.i] = 1; } }; }
+    if (!best && this.saga?.on) best = this.saga.interact(p);
     if (B?.canMount(p) && !best) best = { label: 'עלה/י על הביזון', act: () => B.mount(this.player) };
     if (this.quests.is('main1', 6) && this.village.heart.position.distanceTo(p) < 4.2) best = { label: 'גע/י באבן־הלב', act: () => this.quests.event('interact', { id: 'heartstone' }) };
     return best;
@@ -430,6 +441,7 @@ class Game {
       if (this.state.phase !== 'playing') return;
       // Tab: tap = next element, hold = ability wheel (slow motion)
 
+      if (this.cinema?.active) return;
       if (e.code === 'Escape' && this.hud.wheelOpen) { this.hud.closeWheel(false); return; }
       if (e.code === 'Escape') { if ($('#menu').classList.contains('show')) this.closeMenu(); else if (!this.dialogue.active && !this.uiBlocking) this.openMenu('map'); }
       if (this.dialogue.active || this.uiBlocking) return;
@@ -445,7 +457,7 @@ class Game {
       if (this.hud.wheelOpen) this.hud.closeWheel(true);
       else if (!this.dialogue.active && !this.uiBlocking && this.progress.cycle(1)) { this.hud.elementChanged(); this.player.stanceT = 1.5; this.audio.play('ui'); }
     });
-    document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && this.state.phase === 'playing' && !this.dialogue.active && !this.uiBlocking && !$('#menu').classList.contains('show') && !this.input.isTouch) this.openMenu('map'); });
+    document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && this.state.phase === 'playing' && !this.dialogue.active && !this.cinema?.active && !this.uiBlocking && !$('#menu').classList.contains('show') && !this.input.isTouch) this.openMenu('map'); });
   }
   openMenu(t) { $('#menu').classList.add('show'); this.hud.tab(t); this.uiBlocking = this.state.phase === 'playing'; this.input.releaseLock(); this.audio.play('uiOpen'); if (this.state.phase === 'playing') this.paused = true; }
   closeMenu() { $('#menu').classList.remove('show'); this.uiBlocking = false; this.paused = false; if (this.state.phase === 'playing') this.input.requestLock(); }
@@ -513,34 +525,37 @@ class Game {
     this.renderer.toneMappingExposure = damp(this.renderer.toneMappingExposure, this.sky.exposure || 0.55, 2, Math.max(dt, 0.016));
     this.water.update(dt);
     if (playing && dt > 0) {
-      if (!this.dialogue.active && !this.uiBlocking) {
+      if (!this.dialogue.active && !this.uiBlocking && !this.cinema.active) {
         this.interactable = this._interactables();
         if (I.hit('KeyE') && this.interactable) { this.interactable.act(); this.audio.play('ui'); }
       } else this.interactable = null;
       this.player.update(dt, I);
       this.avatar?.update(dt);
-      this.guard?.update(dt, I, this.uiBlocking || this.dialogue?.active || this.hud?.wheelOpen);
+      this.guard?.update(dt, I, this.uiBlocking || this.dialogue?.active || this.hud?.wheelOpen || this.cinema?.active);
       this.bison?.update(dt);
       for (const n of this.npcs) n.update(dt, this.player);
       for (let i = this.enemies.length - 1; i >= 0; i--) if (!this.enemies[i].update(dt)) this.enemies.splice(i, 1);
       for (let i = this.enemyProj.length - 1; i >= 0; i--) if (!this.enemyProj[i].update(dt)) this.enemyProj.splice(i, 1);
       this.quests.update(dt);
+      this.saga?.update(dt);
       this.save.update(dt);
       this._companionContext(dt); this._scrapRespawn(dt);
       // NPCs react to spells near them
       for (const z of this.magic.zones) if (z.owner === this.player) for (const n of this.npcs) if (n !== this.companion) n.react?.(z.pos, z.el);
       // quest marker in the world
       const m = this.quests.marker(); const mm = this.markerMesh;
-      if (m && m.distanceTo(this.player.pos) > 7 && !this.dialogue.active) { mm.visible = true; mm.position.set(m.x, m.y + 3.2 + Math.sin(now() * 0.003) * 0.25, m.z); mm.rotation.y += dt * 1.5; const d = m.distanceTo(this.camera.position); mm.scale.set(0.8, 1.4, 0.8).multiplyScalar(Math.max(1, d / 25)); } else mm.visible = false;
+      if (m && m.distanceTo(this.player.pos) > 7 && !this.dialogue.active && !this.cinema.active) { mm.visible = true; mm.position.set(m.x, m.y + 3.2 + Math.sin(now() * 0.003) * 0.25, m.z); mm.rotation.y += dt * 1.5; const d = m.distanceTo(this.camera.position); mm.scale.set(0.8, 1.4, 0.8).multiplyScalar(Math.max(1, d / 25)); } else mm.visible = false;
     }
     if (this.preview && this.state.phase === 'creator') { this.preview.speed = 0; this.preview.grounded = true; this.preview.lookTarget = this.camera.position; this.preview.update(dt, this.camera); }
     this.magic.update(dt);
     this.particles.update(dt);
     this.vegetation.update(dt, playing ? this.player.pos : this.camera.position, playing ? this.player.pos : null);
     this.village.update(dt, now() / 1000, focus);
+    this.sanctum?.update(dt, now() / 1000);
     this._ambient(dt);
     if (this.hud?.wheelOpen) { this.hud.wheelMove(I.mouse.dx + I.touch.lookDX, I.mouse.dy + I.touch.lookDY); I.mouse.dx = I.mouse.dy = 0; I.touch.lookDX = I.touch.lookDY = 0; }
-    this.cam.update(dt || 0.016, playing ? this.player : null, (playing && !this.uiBlocking && !this.dialogue.active) || this.state.phase === 'creator' ? I : null);
+    this.cinema?.update(dt || 0.016);
+    this.cam.update(dt || 0.016, playing ? this.player : null, (playing && !this.uiBlocking && !this.dialogue.active && !this.cinema?.active) || this.state.phase === 'creator' ? I : null);
     if (playing && this.hud) this.hud.update(dt);
     // audio environment
     const p = playing ? this.player.pos : this.camera.position;
@@ -554,12 +569,13 @@ class Game {
     I.endFrame();
   }
   _companionContext(dt) {
-    const c = this.companion; if (!c?.inParty) return; const p = this.player.pos;
+    const c = this.companion || {}, p = this.player.pos; if (!c.inParty && !this.companion2?.inParty) return; c.bark ||= () => {};
     this._ctxT = (this._ctxT || 0) - dt; if (this._ctxT > 0) return; this._ctxT = 3;
     if (Math.hypot(p.x - PL.lake.x, p.z - PL.lake.z) < PL.lake.r + 8) c.bark('lake');
     if (this.water.fallBase.distanceTo(p) < 40) c.bark('falls');
     if (this.sky.isNight) c.bark('night');
     if (this.sky.cur.rain > 0.5) c.bark('rain');
+    const t = this.companion2; if (t?.inParty) { if (Math.hypot(p.x - PL.lake.x, p.z - PL.lake.z) < PL.lake.r + 8) t.bark('lake'); if (this.water.fallBase.distanceTo(p) < 40) t.bark('falls'); if (this.sky.isNight) t.bark('night'); if (this.sky.cur.rain > 0.5) t.bark('rain'); }
   }
 }
 const now = () => performance.now();

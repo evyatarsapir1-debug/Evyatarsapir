@@ -389,3 +389,25 @@ body.touch #bisonCmds button.dm { grid-column: 1 / -1; }
 .act.gl .sw i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, 0.28); }
 .act.gl .sw i.on { background: var(--gold, #ffd27a); box-shadow: 0 0 6px #ffd27a; }
 .act.gl.drag { box-shadow: 0 0 22px 0 #ffd27a; }
+
+/* cinema: fade to black, chapter cards, skip button */
+#cineFade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 30; }
+#titleCard { position: fixed; inset: 0; z-index: 31; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; pointer-events: none; opacity: 0; transition: opacity 1.1s ease; }
+#titleCard.show { opacity: 1; }
+#titleCard .t1 { font-size: clamp(12px, 2.2vw, 16px); letter-spacing: 0.35em; color: var(--gold, #e8c77a); text-transform: uppercase; margin-bottom: 14px; direction: ltr; }
+#titleCard .t2 { font-size: clamp(26px, 6vw, 54px); font-weight: 700; color: #f4ecd8; text-shadow: 0 0 24px rgba(255, 210, 140, 0.35); }
+#titleCard .t3 { font-size: clamp(13px, 2.6vw, 20px); color: #b9b2a2; margin-top: 10px; letter-spacing: 0.12em; direction: ltr; font-style: italic; }
+#titleCard .t2:empty, #titleCard .t1:empty { display: none; }
+#skipCine { position: fixed; top: calc(9vh + 10px); left: 14px; z-index: 32; display: none; background: rgba(0, 0, 0, 0.45); color: #ddd; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 18px; padding: 6px 14px; font-size: 13px; cursor: pointer; font-family: inherit; }
+#skipCine.show { display: block; }
+body.cine #dialogue { display: none; }
+#cineSub { position: fixed; left: 50%; bottom: calc(9vh + 14px); transform: translateX(-50%); width: min(820px, 92vw); text-align: center; z-index: 33; pointer-events: none; opacity: 0; transition: opacity 0.25s; text-shadow: 0 1px 4px #000, 0 0 12px #000; }
+#cineSub.show { opacity: 1; }
+#cineSub .se { direction: ltr; font-size: clamp(14px, 2.4vw, 19px); color: #f4ecd8; } #cineSub .sn { color: var(--gold); font-weight: 600; }
+#cineSub .sh { font-size: clamp(13px, 2.2vw, 17px); color: #e2d9c4; margin-top: 3px; }
+/* chapters in the journal */
+.chapters { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-bottom: 18px; }
+.chap { border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 8px; padding: 8px 10px; background: rgba(255, 255, 255, 0.03); font-size: 12px; cursor: pointer; }
+.chap .cl { color: var(--gold, #e8c77a); font-size: 11px; } .chap .ct { font-weight: 700; font-size: 14px; margin: 2px 0; } .chap .ce { color: #9a9488; font-size: 11px; direction: ltr; }
+.chap.cur { border-color: var(--gold, #e8c77a); background: rgba(232, 199, 122, 0.08); } .chap.done .cl::after { content: ' ✓'; } .chap.lock { opacity: 0.5; } .chap.lock .cl::after { content: ' · בקרוב'; }
+.chapInfo { font-size: 13px; line-height: 1.6; margin: -6px 0 16px; color: #d8d0c0; } .chapInfo ul { margin: 6px 0 0; padding-inline-start: 18px; color: #b0a898; }

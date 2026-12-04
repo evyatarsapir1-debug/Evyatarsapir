@@ -35,13 +35,13 @@ export function mergeStatic(g) {
   for (const o of drop) { g.remove(o); o.geometry.dispose(); }
   for (const m of merged) g.add(m);
 }
-function boxGeo(w, h, d, tile = 2) {
+export function boxGeo(w, h, d, tile = 2) {
   const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv;
   const dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
   for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) { const i = f * 4 + k; uv.setXY(i, uv.getX(i) * dims[f][0] / tile, uv.getY(i) * dims[f][1] / tile); }
   return g;
 }
-function cylGeo(rt, rb, h, seg, tile = 2, open = false) {
+export function cylGeo(rt, rb, h, seg, tile = 2, open = false) {
   const g = new THREE.CylinderGeometry(rt, rb, h, seg, 1, open), uv = g.attributes.uv;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * Math.PI * 2 * rb / tile, uv.getY(i) * h / tile);
   return g;

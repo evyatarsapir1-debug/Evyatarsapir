@@ -35,8 +35,10 @@ export class CameraRig {
       this.cam.position.copy(this.pos); this.cam.lookAt(this.look); this._fov(dt, 40); return;
     }
     if (this.mode === 'cine' && this.cine) {
-      this.pos.lerp(this.cine.pos, 1 - Math.exp(-dt * 3)); this.look.lerp(this.cine.look, 1 - Math.exp(-dt * 4));
-      this.cam.position.copy(this.pos); this.cam.lookAt(this.look); this._fov(dt, 42); this._shake(dt); return;
+      // a scripted shot (the cinema director) is exact: cuts and dolly moves, its own lens
+      if (this.cine.hard) { this.pos.copy(this.cine.pos); this.look.copy(this.cine.look); if (this.cine.cut) { this.cine.cut = false; this.fov = this.cine.fov || 42; } }
+      else { this.pos.lerp(this.cine.pos, 1 - Math.exp(-dt * 3)); this.look.lerp(this.cine.look, 1 - Math.exp(-dt * 4)); }
+      this.cam.position.copy(this.pos); this.cam.lookAt(this.look); this._fov(dt, this.cine.fov || 42); this._shake(dt); return;
     }
     if (!player) return;
     const ch = player.char;
