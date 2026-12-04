@@ -629,6 +629,21 @@ export class Character {
     m.rotation.z = this.turnLean || 0;
     if (sw || gl || this.leanK || this.flyPitch || this.hangPitch || this.bentK) this.root.updateMatrixWorld(true);
   }
+  // feet pointed in line with the shins (toes trailing behind) instead of standing at a right angle - flat feet
+  // hanging off straight legs made the whole body look folded in the air
+  _pointFeet(w, belly) {
+    if (w <= 0.01) return;
+    for (const L of [this.leg.R, this.leg.L]) {
+      const foot = L.c, toe = this._toe?.get(foot) ?? (this._toe ||= new Map()).set(foot, foot.children.find((c) => /Toe/i.test(c.name)) || null).get(foot);
+      if (!toe || !foot.parent) continue;
+      const fp = foot.getWorldPosition(_v1), cur = toe.getWorldPosition(_v2).sub(fp).normalize();
+      const want = fp.clone().sub(L.b.getWorldPosition(_v3)).normalize().addScaledVector(belly, 0.25).normalize();   // along the shin, toes a touch towards the belly side
+      _q1.setFromUnitVectors(cur, want); _q2.identity().slerp(_q1, w);
+      foot.getWorldQuaternion(_qIK).premultiply(_q2);
+      foot.parent.getWorldQuaternion(_saveQ[0]).invert(); foot.quaternion.copy(_saveQ[0].multiply(_qIK));
+      foot.updateMatrixWorld(true);
+    }
+  }
   _legLen() {
     if (this._LL) return this._LL;
     const L = this.leg.R, a = L.a.getWorldPosition(new THREE.Vector3()), b = L.b.getWorldPosition(new THREE.Vector3()), c = L.c.getWorldPosition(new THREE.Vector3());
@@ -682,6 +697,7 @@ export class Character {
       const leg = (s1, ph) => _PT.copy(hips).addScaledVector(bu, -legOut).addScaledVector(r, s1 * 0.08).addScaledVector(bf, lerp(0.06, 0, fsp) + Math.sin(t * (1.3 + fsp * 2) + ph) * lerp(0.05, 0.025, fsp));
       reach(this.leg.R, leg(1, 0), bf, k * 0.95);
       reach(this.leg.L, leg(-1, 2), bf, k * 0.95);
+      this._pointFeet(k * lerp(0.6, 1, fsp), bf);
       if (!P) return;
     }
     // hanging under the glider (the arms are on the bar - the glider sets them): the legs trail behind and below,
@@ -694,6 +710,7 @@ export class Character {
       const leg = (s1, ph, back) => _PT.copy(hips).addScaledVector(bu, -LL * lerp(0.93, 0.97, hs)).addScaledVector(r, s1 * 0.1 + lean * 0.05).addScaledVector(bf, -back - 0.06 * hs + Math.sin(t * (1.2 + hs) + ph) * 0.04);
       reach(this.leg.R, leg(1, 0, 0.16), bf, k * 0.95);
       reach(this.leg.L, leg(-1, 2.1, 0.06), bf, k * 0.95);
+      this._pointFeet(k * 0.75, bf);
       if (!P) return;
     }
     // held by Bloodbending: arms pulled out stiffly, legs dangling, small struggling twitches
