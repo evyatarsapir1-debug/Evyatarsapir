@@ -13,7 +13,16 @@ export const PLACES = {
   dock:      { x: 40, z: 70, name: 'המזח', en: 'Old Pier' },
   grove:     { x: -190, z: 120, r: 50, name: 'חורשת אור־הירח', en: 'Moonpetal Grove' },
   sanctum:   { x: 226, z: -132, r: 27, name: 'מקדש וינדמיר', en: 'Windmere Sanctum' },
+  // the four peoples (regions with their own architecture, people, clothes and music)
+  north:     { x: -128, z: -252, r: 40, name: 'אִילְוָרִיס — שבט הגאות הצפוני', short: 'אילווריס', en: 'Ilvaris, the Northern Tide-Clan', region: 'north' },
+  glacier:   { x: -60, z: -290, r: 14, name: 'קרחון הדממה', en: 'The Hushed Glacier' },
+  south:     { x: 100, z: 196, r: 30, h: 2.3, name: 'מפרץ קוֹרָן — שבט הגאות הדרומי', short: 'מפרץ קורן', en: 'Corran Bay, the Southern Tide-Clan', region: 'south' },
+  earth:     { x: -258, z: -18, r: 46, name: 'וָארוֹ־דוּן — עיר האבן', short: 'וארו־דון', en: 'Varo-Dun, the Stone City', region: 'earth' },
+  fire:      { x: 270, z: 92, r: 38, name: 'מצודת הגחלת', short: 'מצודת הגחלת', en: 'Cinderhold', region: 'fire' },
+  volcano:   { x: 380, z: 168, name: 'הר האפר', en: 'Mount Ashfall' },
 };
+// the snowfield of the north (snow on the ground, no grass, a lower snow line on the mountains behind)
+export const SNOW = { x: -95, z: -268, r: 72, blend: 46 };
 
 // dirt paths between places (polylines), they flatten the ground slightly and are drawn as trodden earth
 export const PATHS = [

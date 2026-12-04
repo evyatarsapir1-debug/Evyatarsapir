@@ -78,7 +78,7 @@ export class Village {
   ground(x, z) { return this.T.heightAt(x, z); }
   // ---------- a timber-framed house ----------
   house(x, z, yaw, w, d, opts = {}) {
-    const g = new THREE.Group(), M = this.M, rnd = mulberry32(Math.round(x * 13 + z * 7));
+    const g = new THREE.Group(), M = { ...this.M, ...(opts.mats || {}) }, rnd = mulberry32(Math.round(x * 13 + z * 7));
     const base = Math.min(this.ground(x - w / 2, z - d / 2), this.ground(x + w / 2, z + d / 2), this.ground(x - w / 2, z + d / 2), this.ground(x + w / 2, z - d / 2), this.ground(x, z)) - 0.3;
     const top = Math.max(this.ground(x - w / 2, z - d / 2), this.ground(x + w / 2, z + d / 2), this.ground(x - w / 2, z + d / 2), this.ground(x + w / 2, z - d / 2), this.ground(x, z));
     const floors = opts.floors || 1, fh = 3, plinth = top - base + 0.5;
@@ -125,7 +125,7 @@ export class Village {
     for (let s = 0; s < steps; s++) { const sh = plinth - s * 0.25; if (sh <= 0) break; m(boxGeo(1.6, 0.25, 0.4, 1), M.stone, 0, sh - 0.125 - (top - base) * 0, d / 2 + 0.35 + s * 0.4); }
     // roof: two slopes with overhang, gables, ridge, upturned eaves
     const rh = opts.roofH || Math.max(2.2, d * 0.55), oh = 0.7, slopeL = Math.hypot(d / 2 + oh, rh), ang = Math.atan2(rh, d / 2 + oh), roofY = y0 + wallH + (floors > 1 ? 0 : 0);
-    const roofMat = opts.blueRoof ? M.roofBlue : M.roof;
+    const roofMat = opts.roofMat || (opts.blueRoof ? M.roofBlue : M.roof);
     for (const s of [-1, 1]) {
       const r = m(boxGeo(w + oh * 2 + (floors > 1 ? 0.4 : 0), 0.18, slopeL, 1.6), roofMat, 0, roofY + rh / 2 - 0.05, s * (d / 4 + oh / 2 - 0.1));
       r.rotation.x = s * ang;

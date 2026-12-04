@@ -173,6 +173,9 @@ export class Audio {
       case 'swimStroke': this._burst(W, { type: 'bandpass', f: 900, f2: 400, q: 1, dur: 0.4, vol: 0.13, pos }); break;
       case 'avatarOn': [0, 7, 12, 19, 24].forEach((st, i) => this._tone({ type: 'sawtooth', f: 55 * 2 ** (st / 12), dur: 3, vol: 0.08, attack: 0.6, delay: i * 0.08 })); this._burst(this.brown, { f: 80, f2: 900, dur: 1.6, vol: 0.9, attack: 0.5 }); this._burst(this.pink, { type: 'bandpass', f: 300, f2: 4000, q: 0.8, dur: 1.8, vol: 0.5, attack: 0.6 }); [0, 4, 7, 12].forEach((st, i) => this._tone({ type: 'triangle', f: 440 * 2 ** (st / 12), dur: 2.2, vol: 0.06, delay: 0.7 + i * 0.1 })); break;
       case 'avatarOff': this._burst(this.pink, { type: 'bandpass', f: 2000, f2: 200, q: 0.8, dur: 1.4, vol: 0.35, attack: 0.05 }); this._tone({ type: 'sine', f: 330, f2: 110, dur: 1.4, vol: 0.1 }); break;
+      case 'gong': [1, 2.76, 5.4].forEach((m, i) => this._tone({ type: 'sine', f: 88 * m, f2: 86 * m, dur: 4.5 - i, vol: 0.32 / (i + 1), attack: 0.01, pos })); this._burst(B, { f: 400, f2: 80, dur: 0.5, vol: 0.4, pos }); break;
+      case 'crack': this._burst(W, { type: 'bandpass', f: 3500, f2: 1200, q: 2, dur: 0.18, vol: 0.5, pos }); this._tone({ type: 'triangle', f: rand(2400, 3800), f2: 900, dur: 0.3, vol: 0.12, pos }); break;
+      case 'shatter': for (let i = 0; i < 10; i++) this._tone({ type: 'triangle', f: rand(1600, 5200), f2: rand(600, 1400), dur: rand(0.3, 1.1), vol: 0.1, delay: i * 0.03, pos }); this._burst(W, { f: 5000, f2: 800, dur: 1.2, vol: 0.6, pos }); this._burst(B, { f: 300, f2: 60, dur: 0.8, vol: 0.6, pos }); break;
       case 'thunder': this._burst(B, { f: 300, f2: 30, dur: 4, vol: 0.9, attack: 0.1 }); break;
     }
   }
@@ -217,7 +220,7 @@ export class Audio {
   }
   // the story sets a mood for its scenes and chapters (its own chords, pace and drums); null = the world's own music
   setMood(name) {
-    const M = MOODS[name] || null; if (M === this.mood) return;
+    const M = MOODS[name] || null; this.moodName = M ? name : null; if (M === this.mood) return;
     this.mood = M; this.nextChord = 0; this.nextNote = 0.5; this.chordI = 0;
     if (this.ctx && M?.swell) this._tone({ type: 'sine', f: this._mtof(M.chords[0][0] - 12), dur: 4, vol: 0.12, attack: 1.2 });
   }
@@ -243,6 +246,11 @@ const MOODS = {
   battle: { chords: [[45, 52, 57, 60], [41, 48, 53, 57], [43, 50, 55, 58], [40, 47, 52, 56]], spd: 0.45, notes: [0.16, 0.32], drums: 1, beat: 0.28, swell: true },
   sad: { chords: [[45, 52, 57, 60], [41, 48, 53, 57], [48, 55, 60, 64], [43, 50, 55, 59]], spd: 1.6, notes: [1.4, 3.2], pluck: 0.9 },
   hope: { chords: [[50, 57, 62, 66], [47, 54, 59, 62], [43, 50, 55, 59], [45, 52, 57, 61]], spd: 1.1, notes: [0.45, 1.4], pluck: 1.1, swell: true },
+  // the regions: each people its own colour of sound
+  north: { chords: [[52, 59, 64, 66], [48, 55, 62, 64], [50, 57, 62, 69], [47, 54, 59, 66]], spd: 1.5, notes: [0.9, 2.6], pluck: 1.0, swell: true },          // cold, open fifths, sparse bells
+  south: { chords: [[55, 62, 67, 71], [52, 59, 64, 67], [48, 55, 60, 64], [50, 57, 62, 66]], spd: 1.2, notes: [0.4, 1.2], pluck: 1.1 },                       // gentle, rolling like waves
+  earth: { chords: [[43, 50, 55, 62], [45, 52, 57, 64], [41, 48, 53, 60], [43, 50, 57, 62]], spd: 1.0, notes: [0.5, 1.1], pluck: 0.9, drums: 0.12, beat: 0.9 }, // low, steady, pentatonic
+  fire: { chords: [[45, 46, 52, 57], [43, 46, 50, 55], [41, 45, 48, 53], [44, 45, 51, 56]], spd: 0.8, notes: [0.25, 0.6], pluck: 1.0, drums: 0.35, beat: 0.5 },  // phrygian, war drums
   epic: { chords: [[50, 57, 62, 65], [46, 53, 58, 62], [48, 55, 60, 64], [45, 52, 57, 61]], spd: 0.6, notes: [0.2, 0.4], drums: 0.7, beat: 0.36, swell: true },
 };
 

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mulberry32, smoothstep, clamp } from '../core/util.js';
 import { Simplex } from '../core/noise.js';
-import { PLACES, WORLD_HALF, PLAY_RADIUS } from './layout.js';
+import { PLACES, WORLD_HALF, PLAY_RADIUS, SNOW } from './layout.js';
 import { pathWeight } from './terrain.js';
 import { QUALITY } from '../render/renderer.js';
 
@@ -245,6 +245,9 @@ export class Vegetation {
     if (Math.hypot(x - D.x, z - D.z) < 14) return true;
     if (Math.hypot(x - PLACES.falls.x, z - PLACES.falls.z) < 14) return true;
     if (PLACES.sanctum && Math.hypot(x - PLACES.sanctum.x, z - PLACES.sanctum.z) < PLACES.sanctum.r + 6) return true;
+    for (const k of ['north', 'south', 'earth', 'fire', 'glacier']) { const R = PLACES[k]; if (Math.hypot(x - R.x, z - R.z) < R.r + 8) return true; }
+    if (Math.hypot(x - SNOW.x, z - SNOW.z) < SNOW.r + SNOW.blend * 0.5) return true;
+    if (Math.hypot(x - PLACES.fire.x, z - PLACES.fire.z) < 70 && (((Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1) + 1) % 1 < 0.85) return true;
     for (const b of this.game.noGrow || []) if (Math.hypot(x - b[0], z - b[1]) < b[2]) return true;
     return false;
   }

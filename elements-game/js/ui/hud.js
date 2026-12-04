@@ -297,7 +297,7 @@ export class HUD {
     const c = $('#bigmap'), g = c.getContext('2d'), S = 720, R = this.mapR, P = (x, z) => [(x + R) / (2 * R) * S, (z + R) / (2 * R) * S], pl = this.game.player;
     g.drawImage(this.mapCanvas, 0, 0, S, S);
     g.font = '15px sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.7)'; g.fillStyle = '#f2ead8';
-    for (const p of Object.values(PLACES)) if (p.name) { const [x, y] = P(p.x, p.z); g.strokeText(p.name, x, y); g.fillText(p.name, x, y); }
+    for (const p of Object.values(PLACES)) if (p.name) { const [x, y] = P(p.x, p.z); g.strokeText(p.short || p.name, x, y); g.fillText(p.short || p.name, x, y); }
     const m = this.game.quests.marker(); if (m) { const [x, y] = P(m.x, m.z); g.fillStyle = '#e8c77a'; g.save(); g.translate(x, y); g.rotate(Math.PI / 4); g.fillRect(-7, -7, 14, 14); g.restore(); }
     for (const e of this.game.enemies) if (e.alive) { const [x, y] = P(e.pos.x, e.pos.z); g.fillStyle = '#b070ff'; g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill(); }
     const r = this.game.companion; if (r) { const [x, y] = P(r.pos.x, r.pos.z); g.fillStyle = '#ff9a5a'; g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill(); }
@@ -355,6 +355,7 @@ export class HUD {
     const sw = $('#invCape'); for (const c of CAPE_COLORS) { const b = document.createElement('button'); b.style.background = '#' + c.toString(16).padStart(6, '0'); b.className = st.hero.cape === c ? 'on' : ''; b.onclick = () => { st.hero.cape = c; this.game.player.char.cape?.setColor(c); this.tab('inv'); }; sw.appendChild(b); }
   }
   _tab_party(B) {
+    if (this.game.saga?.on) return this._tab_party_saga(B);
     const r = this.game.companion, st = this.game.state, hearts = Math.max(0, Math.min(5, Math.round(st.affinity / 2)));
     B.innerHTML = `<div class="party"><div class="pcard"><h3>ריאה סולוויין</h3><div class="hint">Rhea Solvane · מושבעת האש מחוף הגחלים</div>
       <p>${r?.inParty ? '✔ מצטרפת אלייך למסע' : st.flags.rheaMet ? 'ממתינה ליד מעגל הארבעה' : 'עוד לא פגשת אותה'}</p>
@@ -363,6 +364,18 @@ export class HUD {
       ${st.flags.rheaMet ? `<button class="mbtn" id="rheaToggle">${r?.inParty ? 'בקש ממנה לחכות' : 'צרף אותה למסע'}</button>` : ''}</div>
       <div class="pcard" style="opacity:0.45"><h3>חברים נוספים</h3><p class="hint">עוד חברים יצטרפו במסע — לוחם/ת אדמה מהמכרות, נווד/ת אוויר מרמת הרוחות ומרפא/ה מאזור המים.</p></div></div>`;
     const b = $('#rheaToggle'); if (b) b.onclick = () => { r.inParty ? r.leave() : (r.join(), r.teleportNear()); this.tab('party'); };
+  }
+  _tab_party_saga(B) {
+    const g = this.game, met = g.saga.met() && !g.saga.isPast();
+    const cards = [
+      [g.companion, 'מִירָה', 'Mira · מכשפת מים צעירה משבט הגאות הצפוני', 'חכמה ואמיצה. מחפשת את אמא שלה, שנלקחה ממפרץ קוראן. יסוד: מים — זרמים, מגן קרח וריפוי.', 'f'],
+      [g.companion2, 'נָאוֹר', 'Naor Reedwick · שרטט מפות וחוקר', 'אמיץ, סקרן ומדבר הרבה. רוצה לשרטט את כל העולם. נלחם בחנית ובקלע.', 'm'],
+    ];
+    B.innerHTML = `<div class="party">${cards.map(([n, he, en, d, gd], i) => `<div class="pcard"><h3>${he}</h3><div class="hint">${en}</div>
+      <p>${!met ? 'עוד לא פגשת' : n?.inParty ? (gd === 'f' ? '✔ מצטרפת אלייך למסע' : '✔ מצטרף אלייך למסע') : 'ממתין/ה כאן'}</p>
+      <p class="hint">${d}</p>${met && n ? `<button class="mbtn" data-pi="${i}">${n.inParty ? 'בקש/י לחכות' : 'צרף/י למסע'}</button>` : ''}</div>`).join('')}
+      <div class="pcard"><h3>🦬 קלו</h3><div class="hint">Kelo · ביזון השמיים</div><p class="hint">החבר הכי ותיק של ארין. B לקריאה.</p></div></div>`;
+    B.querySelectorAll('[data-pi]').forEach((b) => { b.onclick = () => { const n = cards[+b.dataset.pi][0]; n.inParty ? n.leave() : (n.join(), n.teleportNear()); this.tab('party'); }; });
   }
   _tab_settings(B) {
     const S = this.game.settings, A = this.game.audio;

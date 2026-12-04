@@ -1,12 +1,15 @@
 // The saga: the main story told in chapters. This file holds the people who appear in it (the monks of the Windmere
-// Sanctum a hundred years ago, the Marshal of the Ashen Host, Tam the cartographer), every conversation (English voice,
-// Hebrew subtitles), the quests of the Prologue and Chapter One, the cinematic scenes between them, and the director
-// that sets the world up for each chapter (which era, who stands where, the time of day, the music).
+// Sanctum a hundred years ago, the Marshal of the Ashen Host, and the two young travellers of today, Naor and Mira),
+// every conversation (English voice, Hebrew subtitles), the quests of Chapter One "The Awakening" (life at the Sanctum,
+// the attack and the escape, the ice, a hundred years, the discovery in the north) and Chapter Two, the cinematic
+// scenes between them, and the director that sets the world up for each part (which era, who stands where, the time of
+// day, the music).
 import * as THREE from 'three';
 import { PLACES } from '../world/layout.js';
 import { NPC, Companion } from '../actors/npc.js';
 import { Soldier, fireBolt } from '../actors/soldier.js';
 import { CHAPTERS } from './chapters.js';
+import { dress } from '../actors/attire.js';
 import { ITEMS } from './quests.js';
 import { rand, pick, clamp } from '../core/util.js';
 
@@ -33,7 +36,12 @@ export const SAGA_CAST = [
     voice: { g: 'f', pitch: 0.95, rate: 1.0, idx: 3 } },
   { id: 'varn', era: 'past', name: 'המרשלית איזולדה וארן', nameEn: 'Marshal Ysolde Varn', head: 'Female_Adult_11', body: 'Female_Adult_11', height: 1.76, cape: 0x1a0c0a, capeLen: 1.45, outfit: { shirt: 0x5a0e0a, pants: 0x141010, boots: 0x0c0a09 },
     voice: { g: 'f', pitch: 0.7, rate: 0.9, idx: 4 }, offstart: true },
-  { id: 'tam', era: 'present', name: 'טאם רידוויק', nameEn: 'Tam Reedwick', head: 'Male_Adult_12', body: 'Male_Adult_12', height: 1.68, young: 1.08, outfit: { shirt: 0x5f6b3a, pants: 0x5a4632, boots: 0x3a2a1c },
+  // novices training in the courtyard (the Sanctum's mornings)
+  ...[['Male_Adult_04', 'הטירון בן', 'Novice Ben', 1.42], ['Female_Adult_02', 'הטירונה איה', 'Novice Aya', 1.5], ['Male_Adult_14', 'הטירון סול', 'Novice Sol', 1.55], ['Female_Adult_09', 'הטירונה נוי', 'Novice Noy', 1.48]].map(([av, name, nameEn, height], i) => ({
+    id: 'nov' + i, era: 'past', name, nameEn, head: av, body: av, height, bald: i % 2 === 0, young: 1.14, attire: ['air', 'novice'], trainee: true,
+    voice: { g: i % 2 ? 'f' : 'm', pitch: 1.35, rate: 1.1, idx: i + 2 } })),
+  // Naor (the save keeps his old id): a brave, curious young cartographer from the river towns
+  { id: 'tam', era: 'present', name: 'נָאוֹר', nameEn: 'Naor Reedwick', head: 'Male_Adult_12', body: 'Male_Adult_12', height: 1.68, young: 1.08, outfit: { shirt: 0x5f6b3a, pants: 0x5a4632, boots: 0x3a2a1c }, acc: { acc: ['furCollar', 'belt'], fur: 0x8a6a4a, belt: 0x3a2a1a },
     companion: true, el: 'sling', side: 1.6, voice: { g: 'm', pitch: 1.2, rate: 1.12, idx: 2 },
     barks: {
       combat: [["Sling ready! Point me at something!", 'קלע מוכן! תכוונו אותי למשהו!'], ["I'm not a mage, but I have excellent aim! …Usually.", 'אני לא מאג, אבל יש לי כיוון מעולה! …בדרך כלל.']],
@@ -44,6 +52,21 @@ export const SAGA_CAST = [
       lake: [['I mapped this whole lake once. Took me a week.', 'מיפיתי פעם את כל האגם הזה. לקח לי שבוע.']],
       falls: [['Silverfall. Height: very. Drop: also very.', 'מפל הכסף. גובה: מאוד. נפילה: גם מאוד.']],
       combo: [['Two elements at once?! My notebook is not ready for this.', 'שני יסודות בבת אחת?! המחברת שלי לא מוכנה לזה.']],
+      snow: [['Snow in my boots. Snow in my maps. Snow in places I did not know I had.', 'שלג במגפיים. שלג במפות. שלג במקומות שלא ידעתי שיש לי.']],
+    } },
+  // Mira: a young water mage of Ilvaris, apprentice of Master Nala — brave, wise, stubborn
+  { id: 'miraw', era: 'present', name: 'מִירָה', nameEn: 'Mira of Ilvaris', head: 'Female_Adult_07', body: 'Female_Adult_07', height: 1.64, attire: ['north', 'mage'],
+    companion: true, el: 'water', side: -1.6, voice: { g: 'f', pitch: 1.1, rate: 1.02, idx: 2 },
+    barks: {
+      combat: [["Stay behind me. The water knows what to do.", 'תישארו מאחוריי. המים יודעים מה לעשות.'], ['Here they come. Breathe, then strike.', 'הנה הם באים. קודם לנשום, אחר כך להכות.']],
+      lowhp: [["I'm hurt… I can still fight.", 'נפגעתי… אני עדיין יכולה להילחם.']],
+      levelup: [['You felt that too, right? The element answered you.', 'גם אתה הרגשת את זה, נכון? היסוד ענה לך.']],
+      rain: [['Rain! Finally, something on my side.', 'גשם! סוף סוף משהו בצד שלי.']],
+      night: [['In Ilvaris, we say the stars are frozen lanterns. Nala says that is nonsense. I like it anyway.', 'באילווריס אומרים שהכוכבים הם פנסים קפואים. נאלה אומרת שזה שטויות. אני אוהבת את זה בכל זאת.']],
+      lake: [['So much water, and none of it frozen. Strange.', 'כל כך הרבה מים, ואף טיפה לא קפואה. מוזר.']],
+      falls: [['Listen to it. Water that has never been still for a moment.', 'תקשיב לזה. מים שלא עמדו במקום אף רגע.']],
+      combo: [['Two elements! The legends were true…', 'שני יסודות! האגדות היו נכונות…']],
+      snow: [['Home. It smells like home.', 'בית. זה מריח כמו בית.']],
     } },
 ];
 
@@ -125,75 +148,146 @@ export const SAGA_DIALOGUES = {
     b2: line('pim', 'Your secret is safe with me! …For one sky-melon.', 'הסוד שלך שמור אצלי! …תמורת מלון־שמיים אחד.', 'end', { face: 'smile' }),
   } },
 
-  // ===== Chapter One =====
-  c1_meet: { start: 'a', focus: 'rhea', nodes: {
-    a: line('rhea', "Easy, easy. You were half drowned. I'm Rhea. The loud one is Tam.", 'לאט, לאט. כמעט טבעת. אני ריאה. הרעשן הוא טאם.', 'b', { face: 'concern' }),
-    b: line('tam', "Hi! Tam Reedwick. Cartographer, inventor, and as of today, professional rescuer of mysterious kids. What's your name?", 'היי! טאם רידוויק. קרטוגרף, ממציא, ומהיום גם מציל מקצועי של ילדים מסתוריים. איך קוראים לך?', 'c', { face: 'smile' }),
+  // the mentor: a quiet moment with Elder Sefa (once, during the morning)
+  sefa_bond: { start: 'a', focus: 'sefa', nodes: {
+    a: line('sefa', 'Come, sit a moment. The chimes can wait for the wind, and the wind can wait for you.', 'בוא, שב רגע. הפעמונים יכולים לחכות לרוח, והרוח יכולה לחכות לך.', 'b', { face: 'smile' }),
+    b: line('sefa', 'Do you remember the day you came to us? You were four. You climbed onto Kelo before anyone could stop you.', 'אתה זוכר את היום שבו הגעת אלינו? היית בן ארבע. טיפסת על קלו לפני שמישהו הספיק לעצור אותך.', 'c'),
     c: { choices: [
-      { en: 'Arin. Of the Windmere Sanctum.', he: 'ארין. ממקדש וינדמיר.', next: 'd' },
-      { en: 'Where is Kelo? Is he alright?', he: 'איפה קלו? הוא בסדר?', next: 'c2' },
+      { en: 'And he flew straight into the laundry.', he: 'והוא עף ישר לתוך הכביסה.', next: 'c1' },
+      { en: 'You caught me when I fell.', he: 'את תפסת אותי כשנפלתי.', next: 'c2' },
     ] },
-    c2: line('rhea', "Your bison's fine. Snoring like a rockslide. He wouldn't let Tam anywhere near you.", 'הביזון שלך בסדר. נוחר כמו מפולת סלעים. הוא לא נתן לטאם להתקרב אליך.', 'c3', { face: 'smile' }),
-    c3: line('tam', 'He sneezed on me. Twice. On purpose.', 'הוא התעטש עליי. פעמיים. בכוונה.', 'c4'),
-    c4: line('hero', "I'm Arin. Of the Windmere Sanctum.", 'אני ארין. ממקדש וינדמיר.', 'd'),
-    d: line('tam', 'The Windmere Sanctum? The ruins up on the heights? Nobody lives there. Nobody has for, like… a hundred years.', 'מקדש וינדמיר? ההריסות למעלה על הרמה? אף אחד לא גר שם. אף אחד לא גר שם כבר, נגיד… מאה שנה.', 'e', { face: 'surprised' }),
-    e: line('hero', 'That is impossible. I was there last night. The Elder… the soldiers… the fire.', 'זה בלתי אפשרי. הייתי שם אתמול בלילה. הזקנה… החיילים… האש.', 'f'),
-    f: line('rhea', 'Soldiers in crimson and black? With ash-grey masks?', 'חיילים באדום ושחור? עם מסכות בצבע אפר?', 'g', { face: 'concern' }),
-    g: line('rhea', 'The Ashen Host. They burned the Sky Orders a hundred years ago. Every child in Elyndra learns that story.', 'צבא האפר. הם שרפו את מסדרי השמיים לפני מאה שנה. כל ילד באלינדרה לומד את הסיפור הזה.', 'h'),
-    h: line('tam', "Wait. Wait wait wait. Air mage. Sky bison. Hundred-year-old clothes. Rhea… he's not lying. He's from back then.", 'רגע. רגע רגע רגע. מאג אוויר. ביזון שמיים. בגדים בני מאה. ריאה… הוא לא משקר. הוא משם. מאז.', 'i', { face: 'surprised' }),
+    c1: line('sefa', 'Three monks wore pink robes for a month. The whole Order still blames you.', 'שלושה נזירים לבשו גלימות ורודות במשך חודש. כל המסדר עדיין מאשים אותך.', 'd', { face: 'smile' }),
+    c2: line('sefa', 'With a cushion of air, yes. My first student in forty years who fell upwards before he fell down.', 'עם כרית של אוויר, כן. התלמיד הראשון שלי בארבעים שנה שנפל למעלה לפני שנפל למטה.', 'd', { face: 'smile' }),
+    d: line('sefa', 'Whatever the world asks of you one day, Arin, remember this courtyard. Remember that you were loved here.', 'מה שהעולם יבקש ממך יום אחד, ארין, תזכור את החצר הזאת. תזכור שאהבו אותך כאן.', 'e', { face: 'concern' }),
+    e: { choices: [
+      { en: 'I will, Elder. Always.', he: 'אזכור, זקנה. תמיד.', next: 'f' },
+      { en: 'Why does that sound like goodbye?', he: 'למה זה נשמע כמו פרידה?', next: 'e2' },
+    ] },
+    e2: line('sefa', 'Old women say strange things in the morning. Go on. Lio is waiting, and so is your bison.', 'נשים זקנות אומרות דברים מוזרים בבוקר. לך. ליאו מחכה, וגם הביזון שלך.', 'end', { face: 'smile', do: (g) => g.affinity?.(1) }),
+    f: line('sefa', 'Good. Now go and make an old woman proud.', 'טוב. עכשיו לך ותעשה זקנה אחת גאה.', 'end', { face: 'smile' }),
+  } },
+
+  // ===== Chapter One, part two: the north, a hundred years later =====
+  n_meet: { start: 'a', focus: 'miraw', nodes: {
+    a: line('hero', '…Where… where am I? Kelo? Elder Sefa?', '…איפה… איפה אני? קלו? הזקנה ספה?', 'b'),
+    b: line('miraw', "Easy. You're safe. You were frozen inside the ice. I'm Mira, of Ilvaris. The one hiding behind the rock is Naor.", 'לאט. אתה בטוח. היית קפוא בתוך הקרח. אני מירה, מאילווריס. זה שמתחבא מאחורי הסלע הוא נאור.', 'c', { face: 'concern' }),
+    c: line('tam', "I'm not hiding. I'm… observing. Hi! Naor Reedwick. Cartographer, explorer, and as of today, professional opener of mysterious ice balls. Well, she opened it. I supervised.", 'אני לא מתחבא. אני… צופה. היי! נאור רידוויק. קרטוגרף, חוקר, ומהיום גם פותח מקצועי של כדורי קרח מסתוריים. טוב, היא פתחה. אני פיקחתי.', 'd', { face: 'smile' }),
+    d: { choices: [
+      { en: "I'm Arin. Of the Windmere Sanctum.", he: 'אני ארין. ממקדש וינדמיר.', next: 'e' },
+      { en: 'Where is my bison? Is Kelo alright?', he: 'איפה הביזון שלי? קלו בסדר?', next: 'd2' },
+    ] },
+    d2: line('miraw', "The big furry one? He's right there, still asleep. Breathing slow and deep, like a bear in winter.", 'הפרוותי הגדול? הוא ממש שם, עדיין ישן. נושם לאט ועמוק, כמו דוב בחורף.', 'd3', { face: 'smile' }),
+    d3: line('hero', "Thank the winds… I'm Arin. Of the Windmere Sanctum.", 'תודה לרוחות… אני ארין. ממקדש וינדמיר.', 'e'),
+    e: line('tam', "Windmere? The Sky Monks? Wait. When you fell out, you blew the snow off my hat. With your hands. You're… an air mage?!", 'וינדמיר? נזירי השמיים? רגע. כשנפלת החוצה, העפת לי את השלג מהכובע. עם הידיים. אתה… מאג אוויר?!', 'f', { face: 'surprised' }),
+    f: line('miraw', "That's impossible. There haven't been any air mages for a hundred years. Not since the Ashen Host burned the Sky Orders.", 'זה בלתי אפשרי. כבר מאה שנה אין מאגי אוויר. מאז שצבא האפר שרף את מסדרי השמיים.', 'g', { face: 'surprised' }),
+    g: line('hero', 'A hundred… no. No, that was last night. The soldiers came to the Sanctum. The Elder told me to fly. There was a storm, and then…', 'מאה… לא. לא, זה היה אתמול בלילה. החיילים הגיעו למקדש. הזקנה אמרה לי לעוף. הייתה סערה, ואז…', 'h'),
+    h: line('miraw', 'Arin… the Sanctum fell a hundred years ago. Every child in the north learns that story.', 'ארין… המקדש נפל לפני מאה שנה. כל ילד בצפון לומד את הסיפור הזה.', 'i', { face: 'concern' }),
     i: { choices: [
       { en: 'A hundred years… Everyone I knew…', he: 'מאה שנה… כל מי שהכרתי…', next: 'i1' },
-      { en: 'Then I have to go back. Now.', he: 'אז אני חייב לחזור. עכשיו.', next: 'i2' },
+      { en: 'Then I have to go back. They need me.', he: 'אז אני חייב לחזור. הם צריכים אותי.', next: 'i2' },
     ] },
-    i1: line('rhea', "Hey. Look at me. You're not alone. Whatever happened, we found you for a reason.", 'היי. תסתכל עליי. אתה לא לבד. מה שזה לא יהיה, מצאנו אותך מסיבה.', 'j', { face: 'concern', do: (g) => g.affinity(2) }),
-    i2: line('rhea', "Go back where? Arin… there's nothing left up there. I'm sorry.", 'לחזור לאן? ארין… לא נשאר שם כלום. אני מצטערת.', 'j', { face: 'concern' }),
-    j: line('tam', 'Lumenreach is close. The Keeper there, Ivo, knows every old story there is. If anyone can explain this, he can.', 'לומנריץ׳ קרובה. השומר שם, איבו, מכיר כל סיפור עתיק שיש. אם מישהו יכול להסביר את זה, זה הוא.', 'k'),
-    k: line('rhea', "We'll take you. Both of us. …And your bison.", 'ניקח אותך. שנינו. …וגם את הביזון שלך.', 'end', { face: 'smile' }),
+    i1: line('miraw', "Hey. Look at me. Whatever happened, the ice kept you safe. And now you're not alone.", 'היי. תסתכל עליי. מה שזה לא היה, הקרח שמר עליך. ועכשיו אתה לא לבד.', 'j', { face: 'concern', do: (g) => g.affinity?.(2) }),
+    i2: line('tam', "Go back where? There's nothing up there now but stones and moss. I've drawn the map. I'm… really sorry.", 'לחזור לאן? אין שם עכשיו כלום חוץ מאבנים ואזוב. ציירתי את המפה. אני… ממש מצטער.', 'j', { face: 'concern' }),
+    j: line('tam', 'So. A boy from a hundred years ago, with an extinct flying bison, found inside a singing glacier. Nobody is ever going to believe my notebook.', 'אז. ילד מלפני מאה שנה, עם ביזון מעופף שנכחד, שנמצא בתוך קרחון שר. אף אחד לא יאמין אף פעם למחברת שלי.', 'k'),
+    k: line('miraw', "Then we'd better show them. Ilvaris is close. Chief Tovan will want to see you, and you need a fire and something hot to drink.", 'אז כדאי שנראה להם. אילווריס קרובה. הצ׳יף טובן ירצה לראות אותך, ואתה צריך אש ומשהו חם לשתות.', 'end', { face: 'smile' }),
   } },
+  n_chief: { start: 'a', focus: 'tovan', nodes: {
+    a: line('tovan', "Mira. Naor. You went to the glacier without telling anyone. Again. …And you brought back a stranger. And a — by the tides. Is that a sky bison?", 'מירה. נאור. הלכתם לקרחון בלי לספר לאף אחד. שוב. …והבאתם זר. ו— בשם הגאות. זה ביזון שמיים?', 'b', { face: 'surprised' }),
+    b: line('miraw', 'He was inside the ice, Chief. For a hundred years. His name is Arin, and he is an air mage.', 'הוא היה בתוך הקרח, צ׳יף. מאה שנה. קוראים לו ארין, והוא מאג אוויר.', 'c'),
+    c: line('tovan', 'An air mage… Then you have woken into a hard world, boy. Let me tell you what the hundred years have done.', 'מאג אוויר… אז התעוררת לעולם קשה, ילד. תן לי לספר לך מה עשו מאה השנים.', 'd'),
+    d: line('tovan', 'The Cinder Throne rules from the Ember Coast. Its fortress Cinderhold stands by the great lake, under the smoke of Mount Ashfall.', 'כס הגחלת שולט מחוף הגחלים. המצודה שלו, מצודת הגחלת, עומדת ליד האגם הגדול, מתחת לעשן של הר האפר.', 'e'),
+    e: line('tovan', 'The stone city of Varo-Dun still stands, but it flies the Throne\'s banners. Our cousins in Corran Bay pay a tax on every net they cast.', 'עיר האבן וארו־דון עדיין עומדת, אבל היא מניפה את דגלי הכס. בני הדודים שלנו במפרץ קורן משלמים מס על כל רשת שהם זורקים.', 'f', { face: 'concern' }),
+    f: line('tovan', 'And the elements grow quiet. Our healers feel it. The water answers a little less every winter. We call it the Quieting.', 'והיסודות משתתקים. המרפאים שלנו מרגישים את זה. המים עונים קצת פחות בכל חורף. אנחנו קוראים לזה "ההשתקה".', 'g'),
+    g: { choices: [
+      { en: 'Elder Sefa told me I am the Fourfold. That I can hear all four elements.', he: 'הזקנה ספה אמרה לי שאני הארבע־פעמי. שאני יכול לשמוע את כל ארבעת היסודות.', next: 'g1', do: (g) => g.flag('fourfoldKnown', 1) },
+      { en: 'Why would the Throne silence the elements?', he: 'למה שהכס ישתיק את היסודות?', next: 'g2' },
+    ] },
+    g1: line('tovan', '…The Fourfold. My grandmother sang of the Fourfold. I thought it was a lullaby.', '…הארבע־פעמי. סבתא שלי שרה על הארבע־פעמי. חשבתי שזה שיר ערש.', 'h', { face: 'surprised' }),
+    g2: line('tovan', 'A world where only the Throne\'s fire still burns is a world that kneels. That is my guess. I pray I am wrong.', 'עולם שבו רק האש של הכס עדיין בוערת הוא עולם שכורע ברך. זה הניחוש שלי. אני מתפלל שאני טועה.', 'h', { face: 'concern' }),
+    h: line('tovan', 'Speak with Master Nala before you decide anything. She has been listening to that glacier for three nights.', 'דבר עם המורה נאלה לפני שתחליט משהו. היא מקשיבה לקרחון הזה כבר שלושה לילות.', 'end'),
+  } },
+  n_nala: { start: 'a', focus: 'nala', nodes: {
+    a: line('nala', 'So you are the song in the ice. Three nights it sang, and I could not sleep for it.', 'אז אתה השיר שבקרח. שלושה לילות הוא שר, ולא יכולתי לישון בגללו.', 'b'),
+    b: line('nala', 'Mira, my stubborn apprentice, went to find it without asking me. As I knew she would.', 'מירה, החניכה העקשנית שלי, הלכה למצוא אותו בלי לשאול אותי. כמו שידעתי שתעשה.', 'c', { face: 'smile' }),
+    c: line('nala', 'Listen, young one. The world has been out of balance for a hundred years. You cannot fix it in a day, and you cannot fix it alone.', 'תקשיב, צעיר. העולם יצא מאיזון כבר מאה שנה. אי אפשר לתקן את זה ביום אחד, ואי אפשר לתקן את זה לבד.', 'd'),
+    d: line('nala', 'One day I will teach you water. Not today. First, go south to Lumenreach. The Keeper Ivo holds the oldest books of the Sanctums.', 'יום אחד אלמד אותך מים. לא היום. קודם, לכו דרומה ללומנריץ׳. השומר איבו מחזיק את הספרים העתיקים ביותר של המקדשים.', 'e'),
+    e: line('miraw', 'Master… "go"? You mean… I can go with him?', 'מורה… "לכו"? את מתכוונת… שאני יכולה ללכת איתו?', 'f', { face: 'surprised' }),
+    f: line('nala', 'The world is bigger than our walls, child. Water that never leaves the well goes stale. Go.', 'העולם גדול יותר מהחומות שלנו, ילדה. מים שאף פעם לא יוצאים מהבאר נהיים עומדים. לכי.', 'end', { face: 'smile', do: (g) => g.flag('fourfoldKnown', 1) }),
+  } },
+  n_decide: { start: 'a', focus: 'miraw', nodes: {
+    a: line('miraw', 'So. Are we really doing this?', 'אז. אנחנו באמת עושים את זה?', 'b'),
+    b: line('tam', "A cartographer can't say no to a world that needs new maps. Also, I want to ride the bison. Mostly the bison.", 'קרטוגרף לא יכול לסרב לעולם שצריך מפות חדשות. וגם, אני רוצה לרכוב על הביזון. בעיקר הביזון.', 'c', { face: 'smile' }),
+    c: { choices: [
+      { en: 'Together, then. We restore the balance.', he: 'אז ביחד. נחזיר את האיזון.', next: 'd' },
+      { en: "I can't ask you to come with me. It's dangerous.", he: 'אני לא יכול לבקש מכם לבוא איתי. זה מסוכן.', next: 'c2' },
+    ] },
+    c2: line('miraw', "You're not asking, Arin. We're choosing.", 'אתה לא מבקש, ארין. אנחנו בוחרים.', 'c3', { face: 'smile', do: (g) => g.affinity?.(2) }),
+    c3: line('hero', 'Then… together. We restore the balance.', 'אז… ביחד. נחזיר את האיזון.', 'd'),
+    d: line('miraw', 'For the north.', 'בשביל הצפון.', 'e', { face: 'smile' }),
+    e: line('tam', 'For the maps!', 'בשביל המפות!', 'f', { face: 'smile' }),
+    f: line('hero', 'For Elder Sefa. …Kelo! Time to fly!', 'בשביל הזקנה ספה. …קלו! הגיע הזמן לעוף!', 'end'),
+  } },
+  mira_chat: { start: 'a', focus: 'miraw', nodes: {
+    a: line('miraw', 'Something on your mind, Arin?', 'משהו מטריד אותך, ארין?', 'b'),
+    b: { choices: [
+      { en: 'Tell me about Ilvaris.', he: 'ספרי לי על אילווריס.', next: 'c' },
+      { en: 'How did you learn water?', he: 'איך למדת מים?', next: 'd' },
+      { en: 'Wait for me here.', he: 'חכי לי כאן.', next: 'w', if: (g) => g.companion?.inParty },
+      { en: 'Come with me.', he: 'בואי איתי.', next: 'j', if: (g) => !g.companion?.inParty },
+      { en: 'Nothing. Let us go.', he: 'כלום. בואי נלך.', next: 'end' },
+    ] },
+    c: line('miraw', 'Ice palaces, fishing holes, and a hundred aunties who all think they are your mother. I love it. I also needed to leave it.', 'ארמונות קרח, חורי דיג, ומאה דודות שכולן חושבות שהן אמא שלך. אני אוהבת את זה. וגם הייתי צריכה לעזוב.', 'end', { face: 'smile' }),
+    d: line('miraw', 'Master Nala found me freezing a puddle so I would not have to cross it. She said anyone that lazy must be talented.', 'המורה נאלה מצאה אותי מקפיאה שלולית כדי שלא אצטרך לעבור בה. היא אמרה שמי שעצלן עד כדי כך בטח מוכשר.', 'end', { face: 'smile' }),
+    w: line('miraw', "I'll be here. Don't do anything heroic without me.", 'אני אהיה כאן. אל תעשה שום דבר גיבורי בלעדיי.', 'end', { do: (g) => g.companion.leave() }),
+    j: line('miraw', 'Lead the way, Fourfold.', 'תוביל, ארבע־פעמי.', 'end', { face: 'smile', do: (g) => g.companion.join() }),
+  } },
+
+  // ===== Chapter Two =====
+  c1_meet: { start: 'a', focus: 'miraw', nodes: { a: line('miraw', "Lumenreach is close. Let's go.", 'לומנריץ׳ קרובה. בוא נלך.', 'end') } },   // (old saves)
   c1_ivo: { start: 'a', focus: 'ivo', nodes: {
-    a: line('ivo', 'Rhea, Tam… and who is — by the Four. That tattoo. Those colours. Child, where did you find the robes of a Sky Monk?', 'ריאה, טאם… ומי זה — בשם הארבעה. הקעקוע הזה. הצבעים האלה. ילד, איפה מצאת גלימות של נזיר שמיים?', 'b', { face: 'surprised' }),
+    a: line('ivo', 'Mira of Ilvaris, Naor the map-maker… and who is — by the Four. That tattoo. Those colours. Child, where did you find the robes of a Sky Monk?', 'מירה מאילווריס, נאור הקרטוגרף… ומי זה — בשם הארבעה. הקעקוע הזה. הצבעים האלה. ילד, איפה מצאת גלימות של נזיר שמיים?', 'b', { face: 'surprised' }),
     b: line('hero', 'I am a Sky Monk. Arin, of Windmere. Elder Sefa raised me.', 'אני נזיר שמיים. ארין, מווינדמיר. הזקנה ספה גידלה אותי.', 'c'),
     c: line('ivo', 'Sefa Windholm… That name is in the oldest book I own. She fell defending the Sanctum, a hundred years ago this autumn.', 'ספה וינדהולם… השם הזה מופיע בספר הכי עתיק שיש לי. היא נפלה בהגנה על המקדש, לפני מאה שנה, בסתיו הזה.', 'd', { face: 'concern' }),
-    d: line('ivo', 'Since that night there have been no air mages. The Cinder Throne conquered the Stonehold kingdoms. The Tide-Clans hide in the northern ice.', 'מאז אותו לילה אין יותר מאגי אוויר. כס הגחלת כבש את ממלכות האבן. שבטי הגאות מסתתרים בקרח הצפוני.', 'e'),
-    e: line('ivo', 'And the Wellsprings grow quiet. The elements fade. We call it the Quieting. Some whisper that the Throne itself is behind it.', 'והמעיינות משתתקים. היסודות דועכים. אנחנו קוראים לזה "ההשתקה". יש שלוחשים שהכס עצמו עומד מאחורי זה.', 'f', { face: 'concern' }),
+    d: line('ivo', 'The Tide-Clans told you of the Throne, I am sure. But they could not tell you this: the Sanctums left a path. Four Wellsprings, four teachers.', 'שבטי הגאות סיפרו לך על הכס, אני בטוח. אבל את זה הם לא יכלו לספר לך: המקדשים השאירו דרך. ארבעה מעיינות, ארבעה מורים.', 'e'),
+    e: line('ivo', 'And the Wellsprings grow quiet. The Quieting. Some whisper that the Throne itself is behind it.', 'והמעיינות משתתקים. ההשתקה. יש שלוחשים שהכס עצמו עומד מאחורי זה.', 'f', { face: 'concern' }),
     f: { choices: [
       { en: 'Then the Fourfold has to restore the balance.', he: 'אז הארבע־פעמי חייב להחזיר את האיזון.', next: 'f1' },
       { en: "What can I do? I'm only one boy.", he: 'מה אני יכול לעשות? אני רק ילד אחד.', next: 'f2' },
     ] },
     f1: line('ivo', 'The Fourfold… The legends said the Fourfold would return when the world needed it most. Perhaps the legends were simply patient.', 'הארבע־פעמי… האגדות אמרו שהארבע־פעמי יחזור כשהעולם יצטרך אותו יותר מכול. אולי האגדות פשוט היו סבלניות.', 'g'),
-    f2: line('ivo', 'One boy who slept a hundred years and woke on our shore. I stopped believing in coincidences long ago.', 'ילד אחד שישן מאה שנה והתעורר על החוף שלנו. הפסקתי להאמין בצירופי מקרים מזמן.', 'g', { face: 'smile' }),
+    f2: line('ivo', 'One boy who slept a hundred years and woke in a singing glacier. I stopped believing in coincidences long ago.', 'ילד אחד שישן מאה שנה והתעורר בקרחון שר. הפסקתי להאמין בצירופי מקרים מזמן.', 'g', { face: 'smile' }),
     g: line('ivo', 'Rest here, Arin. Lumenreach is a quiet place. The Host rarely comes this deep into the valley.', 'תנוח כאן, ארין. לומנריץ׳ היא מקום שקט. הצבא כמעט אף פעם לא מגיע כל כך עמוק לתוך העמק.', 'end'),
   } },
   c1_after: { start: 'a', focus: 'tam', nodes: {
     a: line('tam', 'Did you see that?! Stone, sling, BONK! Right on the helmet!', 'ראיתם את זה?! אבן, קלע, בום! בדיוק על הקסדה!', 'b', { face: 'smile' }),
-    b: line('rhea', 'You missed four times.', 'פספסת ארבע פעמים.', 'c'),
+    b: line('miraw', 'You missed four times.', 'פספסת ארבע פעמים.', 'c'),
     c: line('tam', 'Strategic misses. To lull them into a false sense of security.', 'פספוסים אסטרטגיים. כדי להרדים אותם לתחושת ביטחון מזויפת.', 'd'),
-    d: line('hero', 'Rhea… during the fight. You threw fire. You are a fire mage.', 'ריאה… בזמן הקרב. זרקת אש. את מאגית אש.', 'e'),
-    e: line('rhea', "…Keep your voice down. On the Ember Coast, fire mages who won't serve the Throne disappear. My brother Kaen did. One night he was there. In the morning, he wasn't.", '…תדבר בשקט. בחוף הגחלים, מאגי אש שלא משרתים את הכס נעלמים. אחי קאן נעלם. לילה אחד הוא היה שם. בבוקר הוא כבר לא היה.', 'f', { face: 'concern' }),
+    d: line('hero', 'Mira… during the fight. You held back. Your water could have swept them all away.', 'מירה… בזמן הקרב. התאפקת. המים שלך יכלו לסחוף את כולם.', 'e'),
+    e: line('miraw', "…My mother was a healer in Corran Bay. Twelve winters ago, the Host came for the water mages of the south. She went with them so they would leave the village alone. She never came back.", '…אמא שלי הייתה מרפאה במפרץ קורן. לפני שתים־עשרה שנה, הצבא בא לקחת את מאגי המים של הדרום. היא הלכה איתם כדי שישאירו את הכפר בשקט. היא לא חזרה.', 'f', { face: 'concern' }),
     f: { choices: [
-      { en: "I'm sorry, Rhea. We'll find him.", he: 'אני מצטער, ריאה. נמצא אותו.', next: 'f1' },
-      { en: 'Your secret is safe with me.', he: 'הסוד שלך שמור אצלי.', next: 'f2' },
+      { en: "I'm sorry, Mira. We'll find out what happened to her.", he: 'אני מצטער, מירה. נגלה מה קרה לה.', next: 'f1' },
+      { en: "You don't have to hold back. Not with us.", he: 'את לא צריכה להתאפק. לא איתנו.', next: 'f2' },
     ] },
-    f1: line('rhea', '…You barely know me.', '…אתה בקושי מכיר אותי.', 'f1b'),
-    f1b: line('hero', 'I know you pulled me out of a lake.', 'אני יודע שמשכת אותי מתוך אגם.', 'f1c'),
-    f1c: line('rhea', "…Fine. We'll find him. Together.", '…בסדר. נמצא אותו. ביחד.', 'g', { face: 'smile', do: (g) => g.affinity(3) }),
-    f2: line('rhea', 'Thank you, Arin. Really.', 'תודה, ארין. באמת.', 'g', { face: 'smile', do: (g) => g.affinity(2) }),
+    f1: line('miraw', '…You barely know me.', '…אתה בקושי מכיר אותי.', 'f1b'),
+    f1b: line('hero', 'I know you pulled me out of the ice.', 'אני יודע שהוצאת אותי מהקרח.', 'f1c'),
+    f1c: line('miraw', "…Fine. We'll find out. Together.", '…בסדר. נגלה. ביחד.', 'g', { face: 'smile', do: (g) => g.affinity?.(3) }),
+    f2: line('miraw', 'Thank you, Arin. Really.', 'תודה, ארין. באמת.', 'g', { face: 'smile', do: (g) => g.affinity?.(2) }),
     g: line('tam', "So, new plan. Arin needs to see the Sanctum. I know it's hard. But you should see it with your own eyes.", 'אז, תוכנית חדשה. ארין צריך לראות את המקדש. אני יודע שזה קשה. אבל אתה צריך לראות את זה במו עיניך.', 'h'),
     h: line('hero', 'Kelo can fly us there.', 'קלו יכול להטיס אותנו לשם.', 'i'),
-    i: line('tam', "We're going to FLY? On the BISON? …I'm going to need a minute.", 'אנחנו הולכים לעוף?! על הביזון?! …אני אצטרך רגע.', 'end', { face: 'surprised' }),
+    i: line('tam', "We're flying AGAIN? …I'm still not used to this.", 'אנחנו עפים שוב?! …אני עדיין לא רגיל לזה.', 'end', { face: 'surprised' }),
   } },
-  c1_resolve: { start: 'a', focus: 'rhea', nodes: {
-    a: line('rhea', 'So. What now, Fourfold?', 'אז. מה עכשיו, ארבע־פעמי?', 'b', { face: 'smile' }),
+  c1_resolve: { start: 'a', focus: 'miraw', nodes: {
+    a: line('miraw', 'So. What now, Fourfold?', 'אז. מה עכשיו, ארבע־פעמי?', 'b', { face: 'smile' }),
     b: line('hero', 'The Elder said the Fourfold must learn all four. Air, water, earth, fire. I only know air.', 'הזקנה אמרה שהארבע־פעמי חייב ללמוד את כל הארבעה. אוויר, מים, אדמה, אש. אני יודע רק אוויר.', 'c'),
-    c: line('tam', "Water's the easiest to find. North, with the Tide-Clans. My maps say three weeks on foot—", 'הכי קל למצוא מים. בצפון, אצל שבטי הגאות. לפי המפות שלי זה שלושה שבועות ברגל—', 'd'),
-    d: line('rhea', '—or two days on a bison.', '—או יומיים על ביזון.', 'e', { face: 'smile' }),
-    e: line('tam', '…I really need to get used to this.', '…אני באמת צריך להתרגל לזה.', 'f'),
+    c: line('tam', "Water's the easiest. Master Nala is back in Ilvaris. My maps say three weeks on foot—", 'הכי קל זה מים. המורה נאלה באילווריס. לפי המפות שלי זה שלושה שבועות ברגל—', 'd'),
+    d: line('miraw', '—or two days on a bison. And she already promised to teach him.', '—או יומיים על ביזון. והיא כבר הבטיחה ללמד אותו.', 'e', { face: 'smile' }),
+    e: line('tam', '…I really need to stop making plans that involve walking.', '…אני באמת צריך להפסיק לתכנן תוכניות שכוללות הליכה.', 'f'),
     f: line('hero', "Then we go north. Elder Sefa… I won't let you down.", 'אז נוסעים צפונה. הזקנה ספה… אני לא אאכזב אותך.', 'end'),
   } },
   tam_chat: { start: 'a', focus: 'tam', nodes: {
     a: line('tam', "What's up, Arin? Need directions? I have seven maps of this valley. Three of them are even correct.", 'מה קורה, ארין? צריך הכוונה? יש לי שבע מפות של העמק הזה. שלוש מהן אפילו נכונות.', 'b', { face: 'smile' }),
     b: { choices: [
-      { en: 'Where are you from, Tam?', he: 'מאיפה אתה, טאם?', next: 'c' },
+      { en: 'Where are you from, Naor?', he: 'מאיפה אתה, נאור?', next: 'c' },
       { en: 'Why do you draw maps?', he: 'למה אתה מצייר מפות?', next: 'd' },
       { en: 'Wait for me here.', he: 'חכה לי כאן.', next: 'w', if: (g) => g.companion2?.inParty },
       { en: 'Come with me.', he: 'בוא איתי.', next: 'j', if: (g) => !g.companion2?.inParty },
@@ -201,11 +295,11 @@ export const SAGA_DIALOGUES = {
     ] },
     c: line('tam', "Reedwick, a river town. My mum's a ferry captain, my dad builds water wheels. I got the brains of both and the patience of neither.", 'רידוויק, עיירת נהר. אמא שלי קברניטית מעבורת, אבא שלי בונה גלגלי מים. קיבלתי את השכל של שניהם ואת הסבלנות של אף אחד מהם.', 'end', { face: 'smile' }),
     d: line('tam', "Every map in the Host's libraries has holes. Places they burned and never drew again. Someone should remember them.", 'לכל מפה בספריות של הצבא יש חורים. מקומות שהם שרפו ולא ציירו שוב אף פעם. מישהו צריך לזכור אותם.', 'end', { face: 'concern' }),
-    w: line('tam', "Sure. I'll guard this very important patch of grass.", 'בטח. אשמור על חלקת הדשא החשובה מאוד הזאת.', 'end', { do: (g) => g.companion2.leave() }),
+    w: line('tam', "Sure. I'll guard this very important patch of ground.", 'בטח. אשמור על חלקת האדמה החשובה מאוד הזאת.', 'end', { do: (g) => g.companion2.leave() }),
     j: line('tam', 'Adventure! Lead the way.', 'הרפתקה! תוביל.', 'end', { face: 'smile', do: (g) => g.companion2.join() }),
   } },
   tam_maps_offer: { start: 'a', focus: 'tam', nodes: {
-    a: line('tam', 'Arin, small problem. When your bison landed, the wind blew three of my map pages across the valley.', 'ארין, בעיה קטנה. כשהביזון שלך נחת, הרוח העיפה שלושה דפים מהמפות שלי לכל העמק.', 'b', { face: 'concern' }),
+    a: line('tam', 'Arin, small problem. When we landed, the wind from your bison blew three of my map pages across the valley.', 'ארין, בעיה קטנה. כשנחתנו, הרוח של הביזון שלך העיפה שלושה דפים מהמפות שלי לכל העמק.', 'b', { face: 'concern' }),
     b: line('tam', 'One near the old pier, one west of the village, one up the road to the heights. Help me find them?', 'אחד ליד המזח הישן, אחד מערבית לכפר, ואחד בדרך העולה לרמה. תעזור לי למצוא אותם?', 'c'),
     c: { choices: [
       { en: "Of course. I'll find them.", he: 'ברור. אמצא אותם.', next: 'd', do: (g) => g.quests.start('c1_maps') },
@@ -223,14 +317,14 @@ export const SAGA_DIALOGUES = {
 const sp = (g, k) => g.sanctum?.spots[k];
 const npcAt = (id) => (g) => g.npcById[id]?.pos;
 export const SAGA_QUESTS = {
-  // ===== Prologue =====
+  // ===== Chapter One, part one: the Sanctum, a hundred years ago =====
   p_morning: { main: true, chapter: 0, title: 'בוקר במקדש', titleEn: 'Morning at the Sanctum', reward: { xp: 20 }, stages: [
-    { type: 'talk', npc: 'oren', dlg: 'oren_morning', text: 'אכול/י ארוחת בוקר אצל האח אורן במטבח', marker: npcAt('oren'), journal: 'בוקר רגיל במקדש וינדמיר. האח אורן מחכה במטבח.' },
+    { type: 'talk', npc: 'oren', dlg: 'oren_morning', text: 'אכול/י ארוחת בוקר אצל האח אורן במטבח', marker: npcAt('oren'), journal: 'בוקר רגיל במקדש וינדמיר. הטירונים מתאמנים, האח אורן מחכה במטבח.' },
     { type: 'talk', npc: 'lio', dlg: 'lio_drills', text: 'מצא/י את האחות ליאו במרפסת האמצעית', marker: npcAt('lio') },
   ], onComplete: (g) => g.quests.start('p_chimes') },
   p_chimes: { main: true, chapter: 0, title: 'שירת הפעמונים', titleEn: 'Song of the Chimes', reward: { xp: 40 }, stages: [
     { type: 'interact', id: 'chime', count: 8, text: 'הַשְׁמַע/י את שמונת פעמוני הרוח בכוח האוויר', marker: (g) => g.sanctum.chimes.find((c) => !c.lit)?.tgt.center, onStart: (g) => g.sanctum.resetChimes(), onLoad: (g) => g.sanctum.resetChimes(),
-      journal: 'אימון הבוקר של האחות ליאו: לגרום לכל פעמוני הרוח לשיר.' },
+      journal: 'אימון הבוקר של האחות ליאו: לגרום לכל פעמוני הרוח לשיר. (הזקנה ספה רוצה לדבר איתי כשיהיה לי רגע.)' },
     { type: 'talk', npc: 'lio', dlg: 'lio_done', text: 'חזור/י אל האחות ליאו', marker: npcAt('lio') },
   ], onComplete: (g) => g.quests.start('p_flight') },
   p_flight: { main: true, chapter: 0, title: 'מעוף עם קלו', titleEn: 'Flight with Kelo', reward: { xp: 40 }, stages: [
@@ -242,43 +336,65 @@ export const SAGA_QUESTS = {
     { type: 'talk', npc: 'sefa', dlg: 'sefa_seal', text: 'נחת/י וחזור/י אל הזקנה ספה, ליד דלת המגדל', marker: npcAt('sefa'), journal: 'השמש שוקעת. הזקנה ספה רוצה לדבר איתי.' },
   ], onComplete: (g) => g.saga.scene('attack') },
   p_attack: { main: true, chapter: 0, title: 'הלילה שבו נפל המקדש', titleEn: 'The Night the Sanctum Fell', reward: { xp: 80 }, stages: [
-    { type: 'kill', tag: 'ash', count: 5, text: 'הגן/י על הטירונים — הבס/י את חיילי האפר', marker: (g) => g.saga.nearestFoe('ash'), onLoad: (g) => g.saga.attackSetup(true), journal: 'צבא האפר תוקף את המקדש. הזקנה ספה אמרה לי לברוח עם קלו.' },
-    { type: 'reach', r: 7, text: 'רוץ/רוצי אל קלו באורווה המערבית', marker: (g) => sp(g, 'stable'), onStart: (g) => g.saga.bisonHome(), onLoad: (g) => { g.saga.attackSetup(false); g.saga.bisonHome(); } },
-    { type: 'custom', check: (g) => !!g.player.mount, text: 'עלה/י על קלו (E)', marker: (g) => g.bison.pos, onLoad: (g) => { g.saga.attackSetup(false); g.saga.bisonHome(); } },
-    { type: 'custom', check: (g) => g.saga.inStorm(), text: 'ברח/י אל ענני הסערה מעל האגם!', marker: (g) => g.saga.stormPoint(), onStart: (g) => g.saga.storm(), onLoad: (g) => { g.saga.attackSetup(false); g.saga.storm(); } },
+    { type: 'kill', tag: 'ash', count: 5, text: 'הגן/י על המקדש עם הנזירים — הבס/י את חיילי האפר', marker: (g) => g.saga.nearestFoe('ash'), onLoad: (g) => g.saga.attackSetup(true), journal: 'צבא האפר תוקף את המקדש. הנזירים נלחמים. הזקנה ספה אמרה לי לברוח עם קלו.' },
+    { type: 'reach', r: 9, text: 'האורווה בוערת! רוץ/רוצי אל קלו', marker: (g) => sp(g, 'stable'), onStart: (g) => { g.saga.stableSetup(); g.saga.scene('stableCall'); }, onLoad: (g) => { g.saga.attackSetup(false); g.saga.stableSetup(); } },
+    { type: 'kill', tag: 'stableguard', count: 2, text: 'הבס/י את החיילים שלוכדים את קלו', marker: (g) => g.saga.nearestFoe('stableguard'), onLoad: (g) => { g.saga.attackSetup(false); g.saga.stableSetup(); } },
+    { type: 'interact', id: 'debris', text: 'העף/העיפי באוויר את הקורות הבוערות שנפלו על קלו', marker: (g) => g.saga.debris?.center, onLoad: (g) => { g.saga.attackSetup(false); g.saga.stableSetup(true); } },
+    { type: 'custom', check: (g) => !!g.player.mount, text: 'עלה/י על קלו (E)', marker: (g) => g.bison.pos, onLoad: (g) => { g.saga.attackSetup(false); g.saga.freeKelo(true); } },
+    { type: 'custom', check: (g) => g.saga.inStorm(), text: 'ברח/י אל ענני הסערה מעל האגם! (העף/העיפי כדורי אש באוויר)', marker: (g) => g.saga.stormPoint(), onStart: (g) => g.saga.storm(), onLoad: (g) => { g.saga.attackSetup(false); g.saga.freeKelo(true); g.saga.storm(); } },
   ], onComplete: (g) => g.saga.scene('stillwind') },
   p_melons: { chapter: 0, title: 'פאי המלונים של אורן', titleEn: "Oren's Sky-Melon Pie", reward: { xp: 25, items: { draught: 2 } }, stages: [
     { type: 'interact', id: 'melon', count: 4, text: 'קטוף/קטפי ארבעה מלוני־שמיים בגינה המזרחית', marker: (g) => g.sanctum.melons.find((m) => !m.taken)?.pos },
     { type: 'talk', npc: 'oren', dlg: 'oren_pie', text: 'הבא/י את המלונים לאח אורן', marker: npcAt('oren') },
   ] },
-  // ===== Chapter One =====
-  c1_shore: { main: true, chapter: 1, title: 'זרים על החוף', titleEn: 'Strangers on the Shore', reward: { xp: 20 }, stages: [
-    { type: 'talk', npc: 'rhea', dlg: 'c1_meet', text: 'דבר/י עם הזרים שמצאו אותך', marker: npcAt('rhea'), journal: 'התעוררתי על חוף אגם מירומיר. שני זרים מצאו אותי ואת קלו.' },
+  // ===== Chapter One, part two: the north, a hundred years later =====
+  n_awake: { main: true, chapter: 0, title: 'השיר שבקרח', titleEn: 'The Song in the Ice', reward: { xp: 30 }, stages: [
+    { type: 'talk', npc: 'miraw', dlg: 'n_meet', text: 'דבר/י עם שני המטיילים שמצאו אותך', marker: npcAt('miraw'), journal: 'התעוררתי בתוך כדור קרח, בקרחון בצפון. שני מטיילים צעירים, מירה ונאור, פתחו אותו.' },
+  ], onComplete: (g) => g.saga.scene('keloWakes') },
+  n_village: { main: true, chapter: 0, title: 'אילווריס', titleEn: 'Ilvaris', reward: { xp: 50 }, stages: [
+    { type: 'reach', r: 14, text: 'לך/י עם מירה ונאור לאילווריס, העיר של שבט הגאות הצפוני', marker: (g) => g.regions.northSpots.plaza, journal: 'מאה שנה עברו. מירה ונאור לוקחים אותי ואת קלו לאילווריס.' },
+    { type: 'talk', npc: 'tovan', dlg: 'n_chief', text: 'דבר/י עם הצ׳יף טובן, ליד ארמון הקרח', marker: npcAt('tovan') },
+    { type: 'talk', npc: 'nala', dlg: 'n_nala', text: 'דבר/י עם המורה נאלה, המורה של מירה', marker: npcAt('nala') },
+  ], onComplete: (g) => g.quests.start('n_journey') },
+  n_journey: { main: true, chapter: 0, title: 'המסע מתחיל', titleEn: 'The Journey Begins', reward: { xp: 60, items: { draught: 2, coin: 10 } }, stages: [
+    { type: 'talk', npc: 'miraw', dlg: 'n_decide', text: 'דבר/י עם מירה ונאור — הגיע הזמן להחליט', marker: npcAt('miraw'), journal: 'המורה נאלה שולחת אותנו דרומה, אל השומר איבו בלומנריץ׳.' },
+    { type: 'custom', check: (g) => !!g.player.mount, text: 'קרא/י לקלו (B) ועלה/י עליו עם החברים', marker: (g) => (g.bison.present ? g.bison.pos : null) },
+  ], onComplete: (g) => g.saga.scene('journeyBegins') },
+  // ===== Chapter Two =====
+  c1_shore: { main: true, chapter: 1, title: 'זרים על החוף', titleEn: 'Strangers on the Shore', reward: { xp: 20 }, stages: [   // (saves from before the north)
+    { type: 'talk', npc: 'miraw', dlg: 'c1_meet', text: 'דבר/י עם מירה', marker: npcAt('miraw') },
   ], onComplete: (g) => { g.saga.joinParty(); g.quests.start('c1_world'); } },
   c1_world: { main: true, chapter: 1, title: 'עולם שהשתנה', titleEn: 'A World Changed', reward: { xp: 40 }, stages: [
-    { type: 'reach', r: 26, text: 'לך/י עם ריאה וטאם לכפר לומנריץ׳ (מערבה)', marker: () => V(P.village.x, P.village.h, P.village.z), journal: 'מאה שנה עברו. ריאה וטאם לוקחים אותי לשומר של לומנריץ׳.' },
+    { type: 'reach', r: 26, text: 'טוס/טוסי עם קלו, מירה ונאור דרומה — לכפר לומנריץ׳', marker: () => V(P.village.x, P.village.h, P.village.z), journal: 'המורה נאלה שלחה אותנו אל השומר איבו. הוא מחזיק את הספרים העתיקים של המקדשים.' },
     { type: 'talk', npc: 'ivo', dlg: 'c1_ivo', text: 'דבר/י עם השומר איבו', marker: npcAt('ivo') },
   ], onComplete: (g) => g.saga.scene('patrol') },
-  c1_patrol: { main: true, chapter: 1, title: 'סיור האפר', titleEn: 'The Ash Patrol', reward: { xp: 70, items: { draught: 1 } }, stages: [
+  c1_patrol: { main: true, chapter: 1, title: 'סיור האפר', titleEn: 'The Ash Patrol', reward: { xp: 70, items: { draught: 1, coin: 8 } }, stages: [
     { type: 'kill', tag: 'patrol', count: 5, text: 'הגן/י על לומנריץ׳ — הבס/י את סיור האפר', marker: (g) => g.saga.nearestFoe('patrol'), onLoad: (g) => g.saga.patrolSetup(), journal: 'סיור של צבא האפר הגיע לכפר. הפעם אני לא בורח.' },
-    { type: 'talk', npc: 'tam', dlg: 'c1_after', text: 'דבר/י עם טאם וריאה אחרי הקרב', marker: npcAt('tam') },
+    { type: 'talk', npc: 'tam', dlg: 'c1_after', text: 'דבר/י עם נאור ומירה אחרי הקרב', marker: npcAt('tam') },
   ], onComplete: (g) => g.quests.start('c1_ruins') },
   c1_ruins: { main: true, chapter: 1, title: 'הריסות המקדש', titleEn: 'The Sanctum Ruins', reward: { xp: 90 }, stages: [
     { type: 'reach', r: 24, text: 'עוף/עופי עם קלו (B) למקדש וינדמיר — מזרחה, על רמת הרוחות', marker: () => V(S0.x, P.highland.h + 2, S0.z), journal: 'אני חוזר למקדש. לראות במו עיניי.' },
     { type: 'interact', id: 'memorial', text: 'מצא/י מה נשאר מהזקנה ספה, למרגלות המגדל השבור', marker: (g) => g.sanctum.memorialPos, onDone: (g) => g.saga.scene('memory') },
-    { type: 'talk', npc: 'rhea', dlg: 'c1_resolve', text: 'דבר/י עם ריאה', marker: npcAt('rhea') },
-  ], onComplete: (g) => g.saga.scene('ch1End') },
-  c1_maps: { chapter: 1, title: 'המפות האבודות של טאם', titleEn: "Tam's Lost Maps", reward: { xp: 35, items: { draught: 2 } }, stages: [
-    { type: 'interact', id: 'mappage', count: 3, text: 'מצא/י את שלושת דפי המפה של טאם (הם זוהרים)', marker: (g) => g.saga.nextPage(), onStart: (g) => g.saga.pages(true), onLoad: (g) => g.saga.pages(true) },
-    { type: 'talk', npc: 'tam', dlg: 'tam_maps_done', text: 'החזר/י לטאם את המפות', marker: npcAt('tam'), onStart: (g) => g.saga.pages(false), onLoad: (g) => g.saga.pages(false) },
+    { type: 'talk', npc: 'miraw', dlg: 'c1_resolve', text: 'דבר/י עם מירה', marker: npcAt('miraw') },
+  ], onComplete: (g) => g.saga.scene('ch2End') },
+  c1_maps: { chapter: 1, title: 'המפות האבודות של נאור', titleEn: "Naor's Lost Maps", reward: { xp: 35, items: { draught: 2, coin: 6 } }, stages: [
+    { type: 'interact', id: 'mappage', count: 3, text: 'מצא/י את שלושת דפי המפה של נאור (הם זוהרים)', marker: (g) => g.saga.nextPage(), onStart: (g) => g.saga.pages(true), onLoad: (g) => g.saga.pages(true) },
+    { type: 'talk', npc: 'tam', dlg: 'tam_maps_done', text: 'החזר/י לנאור את המפות', marker: npcAt('tam'), onStart: (g) => g.saga.pages(false), onLoad: (g) => g.saga.pages(false) },
   ] },
 };
 
+// shouts of the monks defending the Sanctum
+const SHOUTS = [['Protect the novices!', 'הגנו על הטירונים!'], ['Hold the terrace!', 'תחזיקו את המרפסת!'], ['Arin, behind you!', 'ארין, מאחוריך!'], ['For the Sanctum!', 'למען המקדש!'], ['Push them back down the mountain!', 'תדחפו אותם בחזרה במורד ההר!'], ['Breathe! Then strike!', 'לנשום! ואז להכות!']];
+const KATA = [['Again! From the breath, not from the arms!', 'שוב! מהנשימה, לא מהזרועות!'], ['Feel it turn… and release.', 'תרגישו אותה מסתובבת… ושחררו.'], ['Ha! Did you see that gust?', 'הא! ראית את המשב הזה?']];
+
 // ---------------- the director ----------------
 export class Saga {
-  constructor(game) { this.game = game; this.soldiers = []; this.past = []; }
+  constructor(game) { this.game = game; this.soldiers = []; this.past = []; this.trainees = []; this.debris = null; }
   get on() { return this.game.chapters.on; }
   get ch() { return this.game.chapters.index; }
+  // the part of Chapter One that happens a hundred years ago
+  isPast() { return this.on && this.ch === 0 && !this.game.quests.done('p_attack'); }
+  met() { const g = this.game; return g.quests.done('n_awake') || g.quests.started('c1_world') || g.flag('partyMet') || g.flag('rheaMet'); }
   // ---- people ----
   async spawn() {
     const g = this.game, ch = this.ch;
@@ -289,23 +405,28 @@ export class Saga {
       try {
         const c = await g.humans.make(o.head, o.body, { cape: o.cape, capeLen: o.capeLen, height: o.height });
         if (o.outfit) c.recolorOutfit(o.outfit); if (o.bald) c.makeBald(); if (o.young) c.youthful(o.young); if (o.broaden) c.broaden(o.broaden);
+        if (o.attire) dress(c, ...o.attire); else if (o.acc) dress(c, null, null, o.acc);
         c.addTo(g.scene);
         const oo = { ...o, x: S0.x, z: S0.z + 8, stay: true, calm: 'story' };
         const npc = o.companion ? new Companion(g, c, oo) : new NPC(g, c, oo);
-        g.npcs.push(npc); g.npcById[o.id] = npc; if (o.companion) g.companion2 = npc;
-        if (o.era === 'past') this.past.push(npc);
+        g.npcs.push(npc); g.npcById[o.id] = npc;
+        if (o.id === 'tam') g.companion2 = npc;
+        if (o.id === 'miraw') { this.rhea = g.companion; g.companion = npc; }   // Mira walks with you; Rhea stays in Lumenreach
+        if (o.era === 'past') this.past.push(npc); if (o.trainee) this.trainees.push(npc);
       } catch (e) { console.warn('saga cast', o.id, e); }
     }
+    if (this.rhea) { this.rhea.leave?.(); this.rhea.o.calm = 'story'; }
   }
-  // the present-day people are off stage during the prologue (and the past ones after it)
+  // the present-day people are off stage in the past (and the past ones in the present)
   _era(past) {
     const g = this.game;
     for (const n of g.npcs) { const isPast = this.past.includes(n); n.setOffstage?.(past ? !isPast : isPast); }
     if (past) { for (const n of this.past) if (n.o.offstart) n.setOffstage(true); }
-    if (!past) { g.companion2?.setOffstage(true); }
+    if (!past && !this.met()) { g.companion?.setOffstage(true); g.companion2?.setOffstage(true); }
+    g.regions?.setEra(past);
   }
-  _dropPast() { const g = this.game; for (const n of this.past) { n.char.removeFrom(g.scene); const i = g.npcs.indexOf(n); if (i >= 0) g.npcs.splice(i, 1); delete g.npcById[n.id]; } this.past = []; }
-  // ---- the world for each chapter ----
+  _dropPast() { const g = this.game; for (const n of this.past) { n.char.removeFrom(g.scene); const i = g.npcs.indexOf(n); if (i >= 0) g.npcs.splice(i, 1); delete g.npcById[n.id]; } this.past = []; this.trainees = []; }
+  // ---- the world for each part ----
   setupPast() {
     const g = this.game, s = g.sanctum.spots; g.sanctum.setState('intact'); g.sanctum.burn(0);
     this._era(true);
@@ -313,11 +434,13 @@ export class Saga {
     const at = (x, z) => V(S0.x + x, 0, S0.z + z);
     put('sefa', s.door, 0); put('oren', s.kitchen, Math.atan2(-(s.kitchen.x - S0.x), -(s.kitchen.z - S0.z)));
     put('lio', s.ring, Math.PI); put('pim', at(3, 19), 2.6); put('monk1', s.library, Math.atan2(-(s.library.x - S0.x), -(s.library.z - S0.z)), 'look'); put('monk2', at(-6, 11), 0.8);
+    // the novices train in a row on the middle terrace, facing Sister Lio
+    this.trainees.forEach((n, i) => put(n.id, at(-4.5 + i * 3, 17.5 + (i % 2) * 1.2), Math.PI));
     g.sky.weatherTimer = 99999;
   }
   // a new game: the opening, then the first quest
   async startPrologue() {
-    const g = this.game, s = g.sanctum.spots;
+    const g = this.game;
     this.setupPast();
     g.player.place(S0.x + 0.6, S0.z + 11, Math.PI); g.cam.yaw = 0; g.cam.pitch = 0.12;
     g.sky.time = 6.6; g.sky.setWeather('clear'); g.sky.cur = { ...g.sky.cur, cover: 0.25, rain: 0, fog: 0.0005 };
@@ -325,10 +448,12 @@ export class Saga {
   }
   // loading a save made with chapters
   onLoad(S) {
-    const g = this.game;
-    if (this.ch === 0) { this.setupPast(); if (S.time != null) g.sky.time = S.time; }
-    else this.setupPresent(false);
-    g.audio.setMood(this.ch === 0 && !g.quests.started('p_attack') ? 'sanctum' : null);
+    const g = this.game, Q = g.quests;
+    if (this.isPast()) { this.setupPast(); if (S.time != null) g.sky.time = S.time; g.audio.setMood(!Q.started('p_attack') ? 'sanctum' : null); }
+    else {
+      this.setupPresent(false); g.audio.setMood(null);
+      if (this.met()) for (const [n, s] of [[g.companion, S.companion], [g.companion2, S.companion2]]) if (n) { n.setOffstage(false); if (s?.inParty !== false) { n.join(); n.teleportNear(); } }
+    }
     setTimeout(() => this._resume(), 600);
   }
   // a save can land between the end of one quest and the scene that starts the next: pick the story up again
@@ -338,25 +463,27 @@ export class Saga {
       if (!Q.started('p_morning')) Q.start('p_morning');
       else if (Q.done('p_flight') && !Q.started('p_seal')) this.toDusk();
       else if (Q.done('p_seal') && !Q.started('p_attack')) { Q.start('p_attack'); this.attackSetup(true); }
-      else if (Q.done('p_attack')) this.toChapter1();
+      else if (Q.done('p_attack') && !Q.done('n_awake')) this.toNorth();
+      else if (Q.done('n_awake') && !Q.started('n_village')) { this.joinParty(); Q.start('n_village'); }
+      else if (Q.done('n_village') && !Q.started('n_journey')) Q.start('n_journey');
+      else if (Q.done('n_journey') && !g.chapters.isDone(0)) this.finishCh1();
     } else if (this.ch === 1) {
-      if (!Q.started('c1_shore')) Q.start('c1_shore');
+      if (Q.started('c1_shore') && !Q.done('c1_shore')) Q.state.c1_shore.done = true;
+      if (!Q.started('c1_world')) { this.joinParty(); Q.start('c1_world'); }
       else if (Q.done('c1_world') && !Q.started('c1_patrol')) this.scene('patrol');
       else if (Q.done('c1_ruins') && !g.chapters.isDone(1)) g.chapters.complete(1);
     }
   }
   setupPresent(fresh) {
     const g = this.game; this._dropPast(); for (const s of this.soldiers) s.remove(); this.soldiers = [];
-    g.enemies = g.enemies.filter((e) => !(e instanceof Soldier));
-    g.sanctum.setState('ruined'); g.sanctum.burn(0); g.sanctum.showRings(false);
+    g.enemies = g.enemies.filter((e) => !(e instanceof Soldier) || e.tag === 'garrison');
+    g.sanctum.setState('ruined'); g.sanctum.burn(0); g.sanctum.showRings(false); this._clearDebris();
     for (const n of g.npcs) n.setOffstage?.(false);
-    const R = g.companion, T = g.companion2;
-    if (fresh) { R?.leave(); T?.leave(); }
-    else {
-      const met = g.quests.done('c1_shore');
-      if (met && T) T.placeAt(V(P.village.x + 3, 0, P.village.z - 16), 0);   // waits in Lumenreach unless he was with you
-      if (g.quests.started('c1_maps') && !g.quests.done('c1_maps')) this.pages(g.quests.is('c1_maps', 0));
-    }
+    g.regions?.setEra(false); g.bison.noMount = false;
+    if (this.rhea) { this.rhea.leave?.(); this.rhea.placeAt(V(P.village.x - 9, 0, P.village.z + 8), 0.6); }
+    const M = g.companion, N = g.companion2;
+    if (fresh || !this.met()) { for (const n of [M, N]) if (n) { n.leave(); n.setOffstage(true); } }
+    else if (g.quests.started('c1_maps') && !g.quests.done('c1_maps')) this.pages(g.quests.is('c1_maps', 0));
     g.sky.weatherTimer = rand(200, 400);
   }
   // ---- helpers the quests use ----
@@ -378,6 +505,7 @@ export class Saga {
       const sefa = g.npcById.sefa; sefa.placeAt(g.sanctum.spots.door, 0);
       if (g.player.mount) g.bison.dismount();
       g.player.place(S0.x + 0.4, S0.z + 9.6, Math.PI); this.placeBison(g.sanctum.stableSpot.clone().setX(g.sanctum.stableSpot.x + 1), Math.PI / 2);
+      for (const n of this.trainees) n.char.pose = null;
       c.shot(V(S0.x + 30, g.sanctum.base + 14, S0.z + 40), V(S0.x, g.sanctum.base + 8, S0.z), { to: V(S0.x + 18, g.sanctum.base + 9, S0.z + 30), dur: 6 });
       c.mood('hope'); await c.fade(0, 1.4);
       await c.card('', 'השמש שוקעת על רמת הרוחות', 'Sunset over Windmere Heights', 2.6);
@@ -390,24 +518,95 @@ export class Saga {
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + rand(-0.3, 0.3), r = o.spread ?? 4, p = V(at.x + Math.cos(a) * r, 0, at.z + Math.sin(a) * r);
       const s = await Soldier.create(g, p, { tag, passive: o.passive, yaw: o.yaw, hp: i === 0 && o.officer ? 140 : 70, dmg: o.dmg, cape: i === 0 && o.officer ? 0x1a0c0a : undefined, capeLen: 1.1 });
+      try { dress(s.char, 'fire', i === 0 && o.officer ? 'officer' : 'soldier'); } catch (e) { /* plain uniform */ }
       g.enemies.push(s); this.soldiers.push(s); out.push(s);
     }
     return out;
   }
-  // the attack: night, fire on the roofs, soldiers in the courtyard (also rebuilt when a save is loaded mid-fight)
+  // the attack: night, fire on the roofs, soldiers in the courtyard, the monks fighting beside you (also rebuilt when a save is loaded mid-fight)
   async attackSetup(withFoes) {
-    const g = this.game; g.sky.time = Math.max(g.sky.time, 21) % 24 < 5 ? g.sky.time : 21.6; g.sanctum.burn(1); g.audio.setMood('battle');
-    for (const id of ['oren', 'lio', 'pim', 'monk1', 'monk2']) g.npcById[id]?.setOffstage(true);
-    const sefa = g.npcById.sefa; if (sefa) { sefa.placeAt(g.sanctum.spots.door, 0); sefa.char.play('nervous'); }
-    const varn = g.npcById.varn; if (varn) { varn.setOffstage(false); varn.placeAt(g.sanctum.spots.gate, Math.PI); }
-    if (withFoes) { const left = 5 - (g.quests.state.p_attack?.n || 0); if (left > 0 && !g.enemies.some((e) => e.alive && e.tag === 'ash')) await this._soldiers(left, 'ash', g.sanctum.spots.ring, { spread: 6 }); }
+    const g = this.game, s = g.sanctum.spots; g.sky.time = Math.max(g.sky.time, 21) % 24 < 5 ? g.sky.time : 21.6; g.sanctum.burn(1); g.audio.setMood('battle');
+    for (const id of ['pim', ...this.trainees.map((n) => n.id)]) g.npcById[id]?.setOffstage(true);
+    const def = { lio: s.ring.clone().setX(s.ring.x - 5), oren: s.court.clone().setX(s.court.x + 4), monk1: s.ring.clone().setX(s.ring.x + 6), monk2: s.gate.clone().setZ(s.gate.z - 5).setX(s.gate.x - 4) };
+    for (const [id, p] of Object.entries(def)) { const n = g.npcById[id]; if (n) { n.setOffstage(false); n.placeAt(p, 0); n.o.idleClip = 'nervous'; } }
+    const sefa = g.npcById.sefa; if (sefa) { sefa.placeAt(s.door, 0); sefa.char.play('nervous'); }
+    const varn = g.npcById.varn; if (varn) { varn.setOffstage(false); varn.placeAt(s.gate, Math.PI); }
+    if (withFoes) { const left = 5 - (g.quests.state.p_attack?.n || 0); if (left > 0 && !g.enemies.some((e) => e.alive && e.tag === 'ash')) await this._soldiers(left, 'ash', s.ring, { spread: 6 }); }
   }
+  // the stable: the roof has fallen in on Kelo, burning; two soldiers guard it
+  async stableSetup(noFoes) {
+    const g = this.game, st = g.sanctum.stableSpot, b = g.bison;
+    this.placeBison(st.clone().setX(st.x + 1), Math.PI / 2); b.noMount = true;
+    if (!this.debris) {
+      const grp = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ color: 0x2a1a10, roughness: 1, emissive: 0xff5a10, emissiveIntensity: 0.35 });
+      const parts = [];
+      for (let k = 0; k < 7; k++) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.2, 4.2 + (k % 3), 7), mat); m.rotation.set(Math.PI / 2 + rand(-0.4, 0.4), rand(0, 3.14), rand(-0.3, 0.3)); m.position.set(rand(-1.6, 1.6), 1.8 + rand(0, 1.4), rand(-1.6, 1.6)); m.castShadow = true; grp.add(m); parts.push(m); }
+      grp.position.copy(b.pos); g.scene.add(grp);
+      const t = { grp, parts, pos: b.pos.clone(), center: b.pos.clone().setY(b.pos.y + 2.4), radius: 2.4, hit: (d, el, dir, k, src) => { if (!g.quests.is('p_attack', 3) || !src?.isPlayer) return; if (el === 'air' || el === 'water' || k >= 6) this._blowDebris(dir); } };
+      this.debris = t;
+    }
+    this.debris.grp.visible = true;
+    if (!noFoes && !g.quests.done('p_attack') && g.quests.stageOf('p_attack') && g.quests.state.p_attack.stage <= 2) {
+      const left = 2 - (g.quests.is('p_attack', 2) ? (g.quests.state.p_attack?.n || 0) : 0);
+      if (left > 0 && !g.enemies.some((e) => e.alive && e.tag === 'stableguard')) await this._soldiers(left, 'stableguard', st.clone().setX(st.x + 8), { spread: 2.5, officer: true, dmg: 8 });
+    }
+  }
+  _blowDebris(dir) {
+    const g = this.game, t = this.debris; if (!t?.grp.visible) return;
+    g.audio.play('airBlast', t.pos); g.audio.play('bisonCall', t.pos);
+    const d = (dir?.clone() || V(1, 0, 0)).setY(0).normalize();
+    for (const m of t.parts) { const v = d.clone().multiplyScalar(rand(8, 14)).add(V(rand(-3, 3), rand(5, 9), rand(-3, 3))); const w = V(rand(-6, 6), rand(-6, 6), rand(-6, 6)); const p0 = m.position.clone().add(t.grp.position); const mm = m.clone(); mm.position.copy(p0); g.scene.add(mm); let life = 2.2;
+      g.magic.add({ update: (dt) => { life -= dt; v.y -= 18 * dt; mm.position.addScaledVector(v, dt); mm.rotation.x += w.x * dt; mm.rotation.y += w.y * dt; const gy = g.terrain.heightAt(mm.position.x, mm.position.z); if (mm.position.y < gy + 0.2) { mm.position.y = gy + 0.2; v.multiplyScalar(0.4); v.y = Math.abs(v.y) * 0.3; } if (life <= 0) { g.scene.remove(mm); return false; } return true; } }); }
+    g.particles.emit({ pos: t.center, count: 90, radius: 2, spread: 0.6, vel: d.clone().multiplyScalar(8).setY(3), life: [0.6, 1.4], size: [0.3, 1.4], color: 0xf2f8ff, alpha: [0.6, 0], sprite: 'streak', drag: 1.2 });
+    g.particles.emit({ pos: t.center, count: 40, radius: 2, vel: V(0, 4, 0), life: [0.5, 1.2], size: [0.15, 0.03], color: 0xffa040, intensity: 3, alpha: [1, 0], sprite: 'spark', add: true });
+    t.grp.visible = false;
+    g.quests.event('interact', { id: 'debris' });
+    this.freeKelo(); this.scene('keloFreed');
+  }
+  freeKelo(place) { const g = this.game; g.bison.noMount = false; if (this.debris) this.debris.grp.visible = false; if (place) this.bisonHome(); }
+  _clearDebris() { if (this.debris) { this.debris.grp.removeFromParent(); this.debris = null; } }
+  targets() { return this.debris?.grp.visible ? [this.debris] : []; }
   storm() { const g = this.game; g.sky.setWeather('storm'); g.sky.weatherTimer = 99999; this.stormT = 0; }
   stormPoint() { return V(P.lake.x + 30, 70, P.lake.z - 40); }
   inStorm() { const p = this.game.player.pos, s = this.stormPoint(); return Math.hypot(p.x - s.x, p.z - s.z) < 45 && p.y > 35; }
-  joinParty() { const g = this.game; g.flag('rheaMet', 1); g.companion?.join(); g.companion2?.join(); g.state.flags.tamParty = 1; }
+  joinParty() { const g = this.game; g.flag('partyMet', 1); for (const n of [g.companion, g.companion2]) if (n) { n.setOffstage(false); n.join(); } g.state.flags.tamParty = 1; }
   patrolSetup() { const g = this.game; const left = 5 - (g.quests.state.c1_patrol?.n || 0); if (left > 0 && !g.enemies.some((e) => e.alive && e.tag === 'patrol')) return this._soldiers(left, 'patrol', V(P.village.x + 38, 0, P.village.z - 8), { spread: 5, officer: true, dmg: 9 }); }
-  // Tam's map pages (glowing, on the ground)
+  // ---- the ice sphere ----
+  makeSphere(center, r = 7) {
+    const g = this.game; this.clearSphere();
+    const grp = new THREE.Group(); grp.position.copy(center); g.scene.add(grp);
+    const og = new THREE.IcosahedronGeometry(r, 4), p = og.attributes.position, v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = 1 + Math.sin(v.x * 1.7 + v.y * 2.3) * Math.cos(v.z * 1.9 - v.x) * 0.035; p.setXYZ(i, v.x * n, v.y * n, v.z * n); }
+    og.computeVertexNormals();
+    const outer = new THREE.Mesh(og, new THREE.MeshStandardMaterial({ color: 0xa8dcf4, roughness: 0.04, metalness: 0.15, transparent: true, opacity: 0.42, emissive: 0x2a7ab0, emissiveIntensity: 0.5, depthWrite: false, side: THREE.DoubleSide }));
+    outer.renderOrder = 3; grp.add(outer);
+    const inner = new THREE.Mesh(new THREE.IcosahedronGeometry(r * 0.96, 1), new THREE.MeshStandardMaterial({ color: 0xd8f2ff, roughness: 0.02, metalness: 0.3, transparent: true, opacity: 0.16, flatShading: true, depthWrite: false, emissive: 0x4fa8e0, emissiveIntensity: 0.3 }));
+    inner.renderOrder = 4; grp.add(inner);
+    // cracks: random walks over the surface, drawn bit by bit as the ice breaks
+    const pts = [], rr = (a, b) => a + Math.random() * (b - a);
+    for (let k = 0; k < 46; k++) { let a = rr(0, 6.28), e = rr(-0.9, 1.2); for (let s = 0; s < 7; s++) { const a2 = a + rr(-0.25, 0.25), e2 = e + rr(-0.22, 0.22); const P1 = V(Math.cos(e) * Math.cos(a), Math.sin(e), Math.cos(e) * Math.sin(a)).multiplyScalar(r * 1.005), P2 = V(Math.cos(e2) * Math.cos(a2), Math.sin(e2), Math.cos(e2) * Math.sin(a2)).multiplyScalar(r * 1.005); pts.push(P1, P2); a = a2; e = e2; } }
+    const cg = new THREE.BufferGeometry().setFromPoints(pts); cg.setDrawRange(0, 0);
+    const cracks = new THREE.LineSegments(cg, new THREE.LineBasicMaterial({ color: 0xe8fbff, transparent: true, opacity: 0.9, toneMapped: false })); cracks.renderOrder = 5; grp.add(cracks);
+    const light = new THREE.PointLight(0x8fd8ff, 8, 34, 2); grp.add(light);
+    this.sphere = { grp, outer, inner, cracks, light, r, center: center.clone(), n: pts.length, k: 0 };
+    return this.sphere;
+  }
+  crackSphere(k) { const S = this.sphere; if (!S) return; S.k = k; S.cracks.geometry.setDrawRange(0, Math.floor(S.n * Math.min(1, k)) & ~1); S.light.intensity = 8 + k * 40; S.outer.material.emissiveIntensity = 0.5 + k * 2.2; }
+  shatter() {
+    const S = this.sphere, g = this.game; if (!S) return;
+    const mat = new THREE.MeshStandardMaterial({ color: 0xcfefff, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.8, emissive: 0x3a8ac0, emissiveIntensity: 0.6, flatShading: true });
+    const geo = new THREE.TetrahedronGeometry(0.6, 0);
+    for (let i = 0; i < 46; i++) {
+      const n = V(rand(-1, 1), rand(-0.2, 1), rand(-1, 1)).normalize(), m = new THREE.Mesh(geo, mat); m.scale.setScalar(rand(0.5, 1.8)); m.position.copy(S.center).addScaledVector(n, S.r * 0.95); g.scene.add(m);
+      const v = n.clone().multiplyScalar(rand(6, 15)).add(V(0, rand(2, 6), 0)), w = V(rand(-8, 8), rand(-8, 8), rand(-8, 8)); let life = rand(2.5, 4);
+      g.magic.add({ update: (dt) => { life -= dt; v.y -= 16 * dt; m.position.addScaledVector(v, dt); m.rotation.x += w.x * dt; m.rotation.z += w.z * dt; const gy = g.terrain.heightAt(m.position.x, m.position.z); if (m.position.y < gy + 0.15) { m.position.y = gy + 0.15; v.set(v.x * 0.3, 0, v.z * 0.3); w.multiplyScalar(0.5); } if (life < 1) m.scale.multiplyScalar(1 - dt * 1.5); if (life <= 0) { g.scene.remove(m); return false; } return true; } });
+    }
+    g.particles.emit({ pos: S.center, count: 140, radius: S.r, spread: 0.5, radial: 6, life: [0.8, 2], size: [0.2, 0.9], color: 0xffffff, alpha: [0.9, 0], sprite: 'smoke', drag: 1.2 });
+    g.particles.emit({ pos: S.center, count: 80, radius: S.r * 0.8, radial: 9, life: [0.5, 1.4], size: [0.3, 0.05], color: 0xbfe8ff, intensity: 3, alpha: [1, 0], sprite: 'crystal', add: true, drag: 1 });
+    this.clearSphere();
+  }
+  clearSphere() { if (this.sphere) { this.sphere.grp.removeFromParent(); this.sphere = null; } }
+  // Naor's map pages (glowing, on the ground)
   pages(on) {
     const g = this.game;
     if (!this._pages) {
@@ -431,17 +630,22 @@ export class Saga {
     const say = (en, he) => g.dialogue.run({ start: 'a', focus: id, nodes: { a: { who: id, en, he, next: 'end' } } }, { [id]: npc });
     if (id === 'oren') { if (Q.done('p_morning') && !Q.started('p_melons') && !Q.started('p_attack')) { g.talkTo('oren', 'oren_melons'); return true; } say(...pick([['Taste everything. Regret nothing. That is my whole philosophy.', 'לטעום הכול. לא להתחרט על כלום. זו כל הפילוסופיה שלי.'], ['If you see Kelo near my melons, shout!', 'אם תראה את קלו ליד המלונים שלי, תצעק!']])); return true; }
     if (id === 'pim') { g.talkTo('pim', 'pim_chat'); return true; }
-    if (id === 'sefa') { say(...pick([['Listen to the wind, Arin. It always knows the way home.', 'תקשיב לרוח, ארין. היא תמיד יודעת את הדרך הביתה.'], ['Breathe first. Then move. Then fly.', 'קודם לנשום. אחר כך לזוז. אחר כך לעוף.']])); return true; }
+    if (id === 'sefa') {
+      if (!g.flag('sefaBond') && Q.done('p_morning') && !Q.started('p_seal')) { g.talkTo('sefa', 'sefa_bond', () => g.flag('sefaBond', 1)); return true; }
+      say(...pick([['Listen to the wind, Arin. It always knows the way home.', 'תקשיב לרוח, ארין. היא תמיד יודעת את הדרך הביתה.'], ['Breathe first. Then move. Then fly.', 'קודם לנשום. אחר כך לזוז. אחר כך לעוף.']])); return true;
+    }
     if (id === 'lio') { say(...pick([['Feet light, shoulders soft. The wind does the rest.', 'רגליים קלות, כתפיים רכות. הרוח עושה את השאר.'], ['Kelo flew straight through the laundry again this morning.', 'קלו עף שוב ישר דרך הכביסה הבוקר.']])); return true; }
     if (id === 'monk1') { say('The library has eleven thousand scrolls. Nine thousand of them are about wind. The rest are about soup.', 'בספרייה יש אחד־עשר אלף מגילות. תשעת אלפים מהן על רוח. השאר על מרק.'); return true; }
     if (id === 'monk2') { say('Good morning, little brother. The air is clear today. A good day to fly.', 'בוקר טוב, אח קטן. האוויר צלול היום. יום טוב לעוף.'); return true; }
+    if (npc.o.trainee) { say(...pick([['Sister Lio says my gusts are "enthusiastic". I think that is good?', 'האחות ליאו אומרת שהמשבים שלי "נלהבים". אני חושב שזה טוב?'], ['Will you show us the double spin later, Arin?', 'תראה לנו אחר כך את הסיבוב הכפול, ארין?'], ['My arms are tired. My wind is not. That is the secret.', 'הידיים שלי עייפות. הרוח שלי לא. זה הסוד.']])); return true; }
     if (id === 'varn') { say('Run while you can, child. The Throne is patient.', 'רוץ כל עוד אתה יכול, ילד. הכס סבלני.'); return true; }
-    if (id === 'tam') { if (Q.done('c1_shore') && !Q.started('c1_maps')) g.talkTo('tam', 'tam_maps_offer'); else g.talkTo('tam', 'tam_chat'); return true; }
-    if (id === 'rhea' && this.ch >= 1 && !Q.done('c1_shore')) { say("Easy. Talk to me when you're ready.", 'לאט. תדבר איתי כשתהיה מוכן.'); return true; }
+    if (id === 'tam') { if (this.ch >= 1 && !Q.started('c1_maps')) g.talkTo('tam', 'tam_maps_offer'); else g.talkTo('tam', 'tam_chat'); return true; }
+    if (id === 'miraw') { g.talkTo('miraw', 'mira_chat'); return true; }
+    if (id === 'rhea' && this.rhea) { say(...pick([['Travellers with a sky bison? Now I have seen everything.', 'מטיילים עם ביזון שמיים? עכשיו ראיתי הכול.'], ['If you ever cross the Ember Coast, keep your head down. Trust me.', 'אם תחצו פעם את חוף הגחלים, תורידו את הראש. תסמכו עליי.']])); return true; }
     if (id === 'ivo' && this.ch >= 1) { say(...pick([['The old books speak of you, Arin. I never thought I would read them aloud again.', 'הספרים העתיקים מדברים עלייך, ארין. לא חשבתי שאקרא אותם שוב בקול.'], ['The Quieting grows. Be careful out there.', 'ההשתקה מתפשטת. תיזהר שם בחוץ.']])); return true; }
     return false;
   }
-  respawnPoint() { return this.ch === 0 ? this.game.sanctum.spots.court : null; }
+  respawnPoint() { if (this.isPast()) return this.game.sanctum.spots.court; if (this.on && this.ch === 0) return this.game.regions?.northSpots?.plaza || null; return null; }
   // ---- every frame ----
   update(dt) {
     const g = this.game, Q = g.quests, pl = g.player; if (!this.on || !pl) return;
@@ -453,8 +657,41 @@ export class Saga {
       g.particles.emit({ pos: r.pos, count: 50, radius: 4.5, spread: 0.2, radial: 3, life: [0.6, 1.2], size: [0.4, 0.05], color: 0xcfeaff, intensity: 3, alpha: [1, 0], sprite: 'glow', add: true, drag: 2 });
       Q.event('interact', { id: 'ring' });
     }
+    // the novices' morning forms: a breath, a turn, a gust
+    if (this.isPast() && !Q.started('p_attack') && this.trainees.length) {
+      this.kataT = (this.kataT ?? 1) - dt;
+      if (this.kataT < 0) {
+        this.kataT = rand(0.7, 1.4); const n = pick(this.trainees);
+        if (!n.offstage && !n.talking && n.pos.distanceTo(pl.pos) < 60) {
+          const dir = V(Math.sin(n.yaw), 0.1, Math.cos(n.yaw)); n.char.pose = { kind: 'push', k: 0, dur: 0.7, aim: dir };
+          g.particles.emit({ pos: n.pos.clone().setY(n.pos.y + 1.25).addScaledVector(dir, 0.6), count: 14, radius: 0.3, spread: 0.4, vel: dir.clone().multiplyScalar(7), life: [0.4, 0.8], size: [0.08, 0.7], color: 0xf2f8ff, alpha: [0.45, 0], sprite: 'streak', drag: 1.5 });
+          if (Math.random() < 0.3) g.audio.play('airJump', n.pos, 0.4);
+          const lio = g.npcById.lio; if (lio && Math.random() < 0.08 && lio.barkCD <= 0) { lio.barkCD = 12; lio.say(pick(KATA)); }
+        }
+      }
+    }
+    // the attack: the alarm gong, and the monks fighting beside you
+    if (Q.started('p_attack') && !Q.done('p_attack') && (Q.state.p_attack.stage ?? 0) <= 3) {
+      this.gongT = (this.gongT ?? 0) - dt; if (this.gongT < 0) { this.gongT = 5.5; g.audio.play('gong', V(S0.x, g.sanctum.top[2] + 6, S0.z)); }
+      this.defT = (this.defT ?? 2) - dt;
+      if (this.defT < 0) {
+        this.defT = rand(1.6, 2.8);
+        const ids = ['lio', 'oren', 'monk1', 'monk2'].map((id) => g.npcById[id]).filter((n) => n && !n.offstage);
+        const n = pick(ids), foes = g.enemies.filter((e) => e.alive && e instanceof Soldier && e.tag !== 'garrison');
+        if (n && foes.length) {
+          const f = foes.sort((a, c) => a.pos.distanceTo(n.pos) - c.pos.distanceTo(n.pos))[0];
+          if (f.pos.distanceTo(n.pos) < 20) {
+            const dir = f.pos.clone().sub(n.pos).setY(0).normalize(); n.yaw = n.faceYaw = Math.atan2(dir.x, dir.z); n.placeAt(n.pos, n.yaw);
+            n.char.pose = { kind: 'push', k: 0, dur: 0.7, aim: dir }; g.audio.play('airBlast', n.pos, 0.6);
+            g.particles.emit({ pos: n.pos.clone().setY(n.pos.y + 1.2).addScaledVector(dir, 0.6), count: 40, radius: 0.4, spread: 0.35, vel: dir.clone().multiplyScalar(13), life: [0.4, 0.9], size: [0.1, 1.1], color: 0xf2f8ff, alpha: [0.55, 0], sprite: 'streak', drag: 1 });
+            setTimeout(() => { if (f.alive) f.hit(4, 'air', dir, 7, null, { quiet: true }); }, 220);
+            if (n.barkCD <= 0 && Math.random() < 0.45) { n.barkCD = 7; n.say(pick(SHOUTS)); }
+          }
+        }
+      }
+    }
     // the escape: fire from the ground follows the bison into the storm
-    if (Q.is('p_attack', 3) && pl.mount) {
+    if (Q.is('p_attack', 5) && pl.mount) {
       this.stormT = (this.stormT || 0) - dt;
       const d = Math.hypot(pl.pos.x - S0.x, pl.pos.z - S0.z);
       if (this.stormT < 0 && d < 140) {
@@ -465,18 +702,48 @@ export class Saga {
       }
       if (Math.random() < dt * 0.25) { g.sky.flash = 1; g.audio.play('thunder'); }
     }
-    // the prologue happens at the Sanctum: a gentle word if you wander far
-    if (this.ch === 0 && !Q.is('p_attack', 3) && !g.cinema.active) {
+    // the first part happens at the Sanctum: a gentle word if you wander far
+    if (this.isPast() && !Q.is('p_attack', 5) && !g.cinema.active) {
       const d = Math.hypot(pl.pos.x - S0.x, pl.pos.z - S0.z); this.farT = (this.farT || 0) - dt;
       if (d > 170 && this.farT < 0) { this.farT = 10; g.hud.toast('🌬️ הרוח קוראת לך לחזור למקדש וינדמיר'); }
     }
+    // a word from the friends in the snow
+    if (!this.isPast() && g.regions?.cur === 'north' && this.met()) { this.snowT = (this.snowT ?? 20) - dt; if (this.snowT < 0) { this.snowT = 90; pick([g.companion, g.companion2])?.bark?.('snow'); } }
     if (this._pages) for (const q of this._pages) if (q.m.visible) q.m.position.y = g.terrain.heightAt(q.pos.x, q.pos.z) + 0.06 + Math.sin(performance.now() * 0.003 + q.i) * 0.03;
+    if (this.debris?.grp.visible && Math.random() < 0.6) g.particles.emit({ pos: this.debris.center, count: 2, radius: 1.8, spread: 0.3, vel: V(0, 2.5, 0), life: [0.4, 0.9], size: [0.7, 0.15], color: 0xff7a26, intensity: 2.5, alpha: [1, 0], sprite: 'flame', add: true });
+    if (this.sphere) { const t = performance.now() / 1000; this.sphere.inner.rotation.y = t * 0.05; if (!this.sphere.k) this.sphere.light.intensity = 7 + Math.sin(t * 1.3) * 2; }
   }
   // ---- scenes ----
   scene(name) { const f = SCENES[name]; if (!f) return Promise.resolve(); return this.game.cinema.play((c) => f(c, this.game, this)); }
+  // from the storm to the north, a hundred years later (after the "100 YEARS LATER" card)
+  async toNorth() {
+    const g = this.game, Q = g.quests;
+    if (g.player.mount) g.bison.dismount(true);
+    g.cinema.black();
+    this.setupPresent(true);
+    g.sky.time = 9; g.sky.setWeather('clear'); g.sky.cur = { ...g.sky.cur, cover: 0.35, rain: 0, fog: 0.0007 }; g.sky.envTimer = 0; g.audio.setMood(null);
+    if (Q.started('n_awake') && !Q.done('n_awake')) delete Q.state.n_awake;
+    const G = g.regions.glacierSpot, r = 7;
+    // inside the ice: the boy curled up, the bison asleep beside him
+    g.player.place(G.x - 2, G.z + 0.8, -2.2); g.player.hp = g.player.maxHp; g.cam.yaw = -2.2 + Math.PI;
+    this.placeBison(V(G.x + 1.8, 0, G.z - 0.6), 0.5);
+    this.makeSphere(V(G.x, g.terrain.heightAt(G.x, G.z) + r * 0.55, G.z), r);
+    g.save.write();
+    await this.scene('century');
+    await this.scene('discovery');
+  }
+  // the end of Chapter One: autosave, Chapter Two opens
+  finishCh1() {
+    const g = this.game, b = g.bison; b.autoCtl = null;
+    g.chapters.complete(0); g.chapters.set(1);
+    if (!g.quests.started('c1_world')) g.quests.start('c1_world');
+    g.save.write();
+    g.hud.banner('פרק 2 נפתח: מאה שנות שתיקה', 'Chapter 2 — A Hundred Years of Silence', 6);
+  }
 }
 
 // ---------------- the cinematic scenes ----------------
+const hp = (g, x, z, dy) => V(x, g.terrain.heightAt(x, z) + dy, z);
 const SCENES = {
   // the world before: the valley, the Sky Orders, the boy and his bison
   async opening(c, g, saga) {
@@ -496,10 +763,14 @@ const SCENES = {
     c.orbit(V(S0.x, T3 + 7, S0.z), 58, 16, 2.4, 0.9, { dur: 14, fov: 46 });
     await c.wait(1.2);
     await c.narrate('Once in every generation, a child is born who can hear all four elements. The Sanctums called that child the Fourfold.', 'פעם בכל דור נולד ילד שיכול לשמוע את כל ארבעת היסודות. המקדשים קראו לו "הארבע־פעמי".');
-    // down into the courtyard: the monks' morning, the boy
+    // the novices at their morning forms
+    c.shot(V(S0.x + 9, T3 + 2.4, S0.z + 23), V(S0.x - 1, T3 + 0.8, S0.z + 17.5), { to: V(S0.x + 5, T3 + 1.8, S0.z + 22), dur: 7, fov: 42 });
+    saga.kataT = 0;
+    await c.narrate('Every morning, the monks of Windmere trained with the wind.', 'בכל בוקר, נזירי וינדמיר התאמנו עם הרוח.');
     const lio = g.npcById.lio, pim = g.npcById.pim;
+    if (lio) { c.closeUp(lio); await c.say(lio, 'From the breath, not from the arms. Again!', 'מהנשימה, לא מהזרועות. שוב!'); }
     c.shot(V(S0.x - 14, T3 + 5, S0.z + 26), V(S0.x, T3 + 1.5, S0.z + 11), { to: V(S0.x - 5, T3 + 2.2, S0.z + 17), dur: 9 });
-    await c.wait(1.5);
+    await c.wait(1.2);
     await c.narrate('This is the story of the last one.', 'זה הסיפור של האחרון שבהם.');
     c.shot(c.rel(hero, 0.5, 1.45, 1.5), c.head(hero, -0.05), { to: c.rel(hero, 0.3, 1.4, 1.1), dur: 5, fov: 38 });
     await c.wait(1.6);
@@ -512,7 +783,6 @@ const SCENES = {
     await c.wait(3.2);
     await c.fade(1, 0.8);
     await saga.game.chapters.titleCard(c, 0);
-    // after the scene: place Kelo, start the day
     saga.placeBison(g.sanctum.stableSpot.clone().setX(g.sanctum.stableSpot.x + 1), Math.PI / 2);
     c.after(() => {
       g.talkTo('sefa', 'p_wake', () => { g.quests.start('p_morning'); g.save.auto(); });
@@ -521,14 +791,14 @@ const SCENES = {
   },
   // the Ashen Host comes for the Sanctum
   async attack(c, g, saga) {
-    const B = g.sanctum.base, T1 = g.sanctum.top[0], s = g.sanctum.spots, hero = g.player, sefa = g.npcById.sefa, varn = g.npcById.varn, oren = g.npcById.oren, pim = g.npcById.pim;
+    const B = g.sanctum.base, s = g.sanctum.spots, hero = g.player, sefa = g.npcById.sefa, varn = g.npcById.varn, oren = g.npcById.oren, pim = g.npcById.pim, lio = g.npcById.lio;
     await c.fade(1, 1); c.mood('tension');
     g.sky.time = 21.6; g.sky.setWeather('cloudy'); g.sky.weatherTimer = 99999;
     if (hero.mount) g.bison.dismount();
     hero.place(S0.x + 0.5, S0.z + 9, Math.PI);
     sefa.placeAt(s.door, 0); pim.placeAt(s.gate.clone().setZ(s.gate.z - 2), 0); oren?.placeAt(s.court.clone().setX(s.court.x - 4), 0.4);
     for (const id of ['lio', 'monk1', 'monk2']) g.npcById[id]?.placeAt(s.court.clone().setX(s.court.x + (id === 'lio' ? 4 : id === 'monk1' ? 6 : -6)).setZ(s.court.z + 2), 0);
-    // the Host on the mountain path
+    saga.trainees.forEach((n, i) => n.placeAt(s.court.clone().setX(s.court.x - 3 + i * 2).setZ(s.court.z - 2), 0));
     const foes = await saga._soldiers(5, 'ash', s.slope.clone().setZ(s.slope.z + 6), { passive: true, spread: 4, yaw: Math.PI });
     varn.setOffstage(false); varn.placeAt(s.slope, Math.PI);
     c.shot(V(S0.x + 34, B + 12, S0.z - 18), V(S0.x, B + 6, S0.z + 4), { to: V(S0.x + 26, B + 9, S0.z - 6), dur: 8 });
@@ -536,7 +806,7 @@ const SCENES = {
     await c.wait(1);
     c.shot(c.rel(pim, 0.4, 1.3, 1.3), c.head(pim), { fov: 40 });
     pim.faceYaw = pim.yaw = 0; await c.say(pim, 'Elder! Elder Sefa! Lights on the mountain path! Hundreds of them!', 'זקנה! הזקנה ספה! אורות בשביל ההר! מאות!', { face: 'surprised', anim: 'nervous' });
-    // they march up to the gate
+    g.audio.play('gong', V(S0.x, g.sanctum.top[2] + 6, S0.z)); c.shake(0.15);
     varn.goTo(s.gate.clone().setZ(s.gate.z + 3)); foes.forEach((f, i) => { f.goTo(V(s.gate.x - 6 + i * 3, 0, s.gate.z + 6 + (i % 2) * 2)); f.goalYaw = Math.PI; });
     c.shot(V(S0.x - 10, B + 3, S0.z + 44), varn.pos.clone(), { follow: varn, dur: 7 }); c.shotK.look = V(0, 0.2, 0);
     await c.wait(2.5);
@@ -548,7 +818,6 @@ const SCENES = {
     await c.say(sefa, 'The winds whisper about many things, Marshal. They never whisper to tyrants.', 'הרוחות לוחשות על הרבה דברים, מרשלית. הן אף פעם לא לוחשות לעריצים.');
     c.closeUp(varn, null, 1);
     await c.say(varn, 'Then burn it.', 'אז תשרפו אותו.', { anim: null });
-    // fire on the roofs
     c.mood('battle');
     c.shot(V(S0.x + 22, B + 7, S0.z + 30), V(S0.x, B + 9, S0.z), { to: V(S0.x + 16, B + 10, S0.z + 22), dur: 6, fov: 50 });
     for (let k = 0; k < 6; k++) {
@@ -558,31 +827,50 @@ const SCENES = {
       if (k === 2) { g.sanctum.burn(0.6); c.shake(0.4); }
     }
     g.sanctum.burn(1); c.flash(0.4); c.shake(0.6);
-    await c.wait(1.4);
+    await c.wait(1.0);
+    // alarm, voices: the monks take their places, the novices run
+    g.audio.play('gong', V(S0.x, g.sanctum.top[2] + 6, S0.z));
     oren && (await c.say(oren, 'Pim! Novices! To the caves, now! Go, go, go!', 'פים! טירונים! למערות, עכשיו! קדימה, קדימה!', { anim: 'nervous' }));
-    for (const id of ['oren', 'pim', 'lio', 'monk1', 'monk2']) g.npcById[id]?.goTo(s.stable.clone().setZ(s.stable.z - 20), true);
-    // the Elder and the boy
+    for (const n of [pim, ...saga.trainees]) n?.goTo(s.stable.clone().setZ(s.stable.z - 20), true);
+    if (lio) { c.closeUp(lio); await c.say(lio, 'Brothers, sisters! To the terraces! Not one step further!', 'אחים, אחיות! אל המרפסות! אף צעד נוסף!', { anim: null }); }
     sefa.placeAt(sefa.pos, Math.atan2(hero.pos.x - sefa.pos.x, hero.pos.z - sefa.pos.z));
     c.closeUp(sefa, hero);
-    await c.say(sefa, 'Arin! Take Kelo and fly. Whatever happens, do not look back.', 'ארין! קח את קלו ועוף. לא משנה מה יקרה, אל תסתכל אחורה.', { face: 'concern' });
+    await c.say(sefa, 'Arin! When the way is clear, take Kelo and fly. Whatever happens, do not look back.', 'ארין! כשהדרך תתפנה, קח את קלו ועוף. לא משנה מה יקרה, אל תסתכל אחורה.', { face: 'concern' });
     c.closeUp(hero, sefa, -1);
     await c.say(hero, "I won't leave you!", 'אני לא אעזוב אותך!');
     c.closeUp(sefa, hero);
     await c.say(sefa, 'The world will need you more than it needs me. Go!', 'העולם יצטרך אותך יותר משהוא צריך אותי. לך!', { face: 'concern' });
-    // she turns to face the Host and throws them back with a great wind
-    sefa.placeAt(sefa.pos, Math.PI * 0); c.shot(c.rel(sefa, -2.5, 1.6, -3.5), sefa.pos.clone().setZ(sefa.pos.z + 12).setY(sefa.pos.y + 1.4), { dur: 3, fov: 48 });
+    sefa.placeAt(sefa.pos, 0); c.shot(c.rel(sefa, -2.5, 1.6, -3.5), sefa.pos.clone().setZ(sefa.pos.z + 12).setY(sefa.pos.y + 1.4), { dur: 3, fov: 48 });
     sefa.char.pose = { kind: 'push', k: 0, dur: 0.8, aim: V(0, 0, 1) }; g.audio.play('airBlast', sefa.pos);
     g.particles.emit({ pos: sefa.pos.clone().setY(sefa.pos.y + 1.2), count: 120, radius: 1, spread: 0.5, vel: V(0, 0.5, 14), life: [0.5, 1.2], size: [0.1, 1.4], color: 0xf2f8ff, alpha: [0.6, 0], sprite: 'streak', drag: 1 });
     for (const f of foes) f.hit(0, 'air', V(0, 0, 1), 9, null, { quiet: true });
     c.shake(0.4); await c.wait(2);
-    // after the scene: the fight begins
-    for (const id of ['oren', 'pim', 'lio', 'monk1', 'monk2']) g.npcById[id]?.setOffstage(true);
+    for (const n of [pim, ...saga.trainees]) n?.setOffstage(true);
     for (const f of foes) { f.passive = false; f.aggro = true; f.goal = null; }
-    if (varn) { varn.placeAt(s.gate, Math.PI); }
+    if (varn) varn.placeAt(s.gate, Math.PI);
     sefa.placeAt(s.door, 0);
-    c.after(() => { g.quests.start('p_attack'); g.audio.setMood('battle'); });
+    c.after(() => { g.quests.start('p_attack'); saga.attackSetup(false); g.audio.setMood('battle'); });
   },
-  // into the storm: the Seal awakens and folds them out of time
+  // the stable is burning: the Elder sends Arin to save Kelo
+  async stableCall(c, g, saga) {
+    const sefa = g.npcById.sefa, st = g.sanctum.stableSpot, hero = g.player;
+    c.shot(st.clone().add(V(14, 6, 10)), st.clone().add(V(0, 2, 0)), { to: st.clone().add(V(10, 4, 7)), dur: 5, fov: 46 });
+    g.audio.play('bisonCall', st); g.sanctum.burn(1); c.shake(0.25);
+    await c.wait(1.2);
+    if (sefa) { c.closeUp(sefa, hero); await c.say(sefa, 'Arin! The stable roof has fallen! Kelo is trapped under the fire! Save him, and fly!', 'ארין! גג האורווה קרס! קלו לכוד מתחת לאש! תציל אותו, ותעוף!', { face: 'concern' }); }
+    c.closeUp(hero, sefa, -1);
+    await c.say(hero, "Kelo! Hold on, I'm coming!", 'קלו! תחזיק מעמד, אני בא!');
+  },
+  // the beams fly away: Kelo is free
+  async keloFreed(c, g, saga) {
+    const b = g.bison, hero = g.player;
+    c.shot(c.rel(b, 5, 2, 6), b.pos.clone().setY(b.pos.y + 2), { to: c.rel(b, 4, 2.4, 4.5), dur: 4, fov: 44 });
+    g.audio.play('bisonCall', b.pos); c.shake(0.2);
+    await c.wait(1);
+    c.closeUp(hero);
+    await c.say(hero, "Kelo! I'm here, buddy. We're leaving. Now!", 'קלו! אני כאן, חבר. אנחנו עוזבים. עכשיו!');
+  },
+  // into the storm: the Seal awakens, and the ice takes them
   async stillwind(c, g, saga) {
     const b = g.bison, hero = g.player;
     c.mood('epic');
@@ -597,38 +885,161 @@ const SCENES = {
     c.shotK.off = dir.clone().multiplyScalar(5).add(V(-dir.z * 3, 1.2, dir.x * 3)); c.shotK.look = V(0, 2.0, 0);
     await c.say(hero, 'Kelo!', 'קלו!');
     b.autoCtl.down = true;
-    // the Seal: four colours wind around the boy, then white
+    // the Seal: four colours wind around the boy…
     c.onUpdate = () => { for (const col of [0x4fc3ff, 0xff7a2a, 0x8bc34a, 0xe8f4ff]) g.particles.emit({ pos: hero.pos.clone().setY(hero.pos.y + 1.2), count: 3, radius: 1.6, spread: 0.2, life: [0.4, 0.9], size: [0.35, 0.05], color: col, intensity: 3.5, alpha: [1, 0], sprite: 'glow', add: true, swirl: 9, swirlC: hero.pos.clone().setY(hero.pos.y + 1.2) }); };
     g.audio.play('avatarOn'); g.audio.avatarDrone?.(1);
     await c.wait(1.2);
-    await c.narrate('In the heart of the storm, the Fourfold Seal awoke, and folded the boy and his bison into the Still Between, where time does not pass.', 'בלב הסערה התעורר קמע החותם הרביעי, וקיפל את הילד ואת הביזון שלו אל "הדממה שבין" — מקום שבו הזמן לא עובר.');
-    c.flash(2.5); g.audio.play('lightning'); await c.wait(0.5);
-    await c.fade(1, 0.6);
-    g.audio.avatarDrone?.(0); c.onUpdate = null; b.autoCtl = null;
-    c.keepBlack = true;
-    await c.wait(1.5);
-    await c.card('', 'מאה שנים מאוחר יותר', 'A HUNDRED YEARS LATER', 4.5);
-    c.after(() => saga.toChapter1());
+    await c.narrate('In the heart of the storm, the Fourfold Seal awoke.', 'בלב הסערה, קמע החותם הרביעי התעורר.');
+    // …and the ice closes around them
+    b.autoCtl = { mag: 0, wish: dir, sprint: false, jumpHeld: false, down: false, camPitch: 0.1 };
+    const S = saga.makeSphere(b.pos.clone().setY(b.pos.y + 1.5), 7); S.outer.material.opacity = 0; S.inner.material.opacity = 0;
+    c.orbit(b.pos.clone().setY(b.pos.y + 1.5), 22, 4, 0, 1.3, { dur: 9, fov: 50 });
+    g.audio.play('ice'); let k = 0;
+    c.onUpdate = (dt) => { k = Math.min(1, k + dt * 0.35); if (saga.sphere) { saga.sphere.grp.position.copy(b.pos).setY(b.pos.y + 1.5); S.outer.material.opacity = 0.42 * k; S.inner.material.opacity = 0.16 * k; } g.particles.emit({ pos: b.pos.clone().setY(b.pos.y + 1.5), count: 4, radius: 7.5, spread: 0.1, life: [0.6, 1.4], size: [0.25, 0.04], color: 0xcfefff, intensity: 2.5, alpha: [1, 0], sprite: 'crystal', add: true, swirl: -4, swirlC: b.pos.clone().setY(b.pos.y + 1.5) }); };
+    await c.wait(1.5); g.audio.play('ice');
+    await c.narrate('Ice from the heart of the storm closed around the boy and his bison, and carried them far to the north, into a long sleep without dreams.', 'קרח מלב הסערה נסגר סביב הילד והביזון שלו, ונשא אותם הרחק צפונה, אל שינה ארוכה בלי חלומות.');
+    c.flash(1.2); g.audio.play('lightning');
+    await c.fade(1, 2.5);
+    g.audio.avatarDrone?.(0); c.onUpdate = null; b.autoCtl = null; saga.clearSphere();
+    c.keepBlack = true; c.mood('mystery');
+    await c.wait(2);
+    await c.card('', '100 YEARS LATER', 'מאה שנים מאוחר יותר', 5);
+    c.after(() => saga.toNorth());
   },
-  // the present: two travellers find the boy on the shore
-  async awaken(c, g, saga) {
-    const hero = g.player, R = g.companion, T = g.companion2, b = g.bison;
-    c.black(); c.mood('mystery');
-    await saga.game.chapters.titleCard(c, 1);
+  // a hundred years: the world that came after
+  async century(c, g, saga) {
+    c.black(); c.mood('mystery'); g.sky.time = 8.6; g.sky.envTimer = 0;
+    const F = P.fire, E = P.earth, So = P.south, Vi = P.village, Vo = P.volcano, G = g.regions.glacierSpot, Lk = P.lake;
+    // Cinderhold, under the smoke of Mount Ashfall
+    c.shot(V(F.x - 95, 26, F.z - 40), hp(g, F.x, F.z, 12), { to: V(F.x - 70, 30, F.z - 22), lookTo: V(Vo.x - 40, 95, Vo.z - 20), dur: 13, fov: 50 });
+    await c.fade(0, 2.2);
+    await c.narrate('A hundred years passed. The Cinder Throne raised its fortresses on the shores of the great lake, under the smoke of Mount Ashfall.', 'מאה שנים חלפו. כס הגחלת הקים את מצודותיו על חופי האגם הגדול, מתחת לעשן של הר האפר.');
+    // Varo-Dun, red banners on the gate
+    c.shot(hp(g, E.x + 78, E.z + 22, 7), hp(g, E.x + 37, E.z, 7), { to: hp(g, E.x + 60, E.z + 10, 6), dur: 11, fov: 44 });
+    await c.narrate("The stone city of Varo-Dun closed its gates, and hung the Throne's banners on its walls to survive.", 'עיר האבן וארו־דון סגרה את שעריה, ותלתה את דגלי הכס על חומותיה כדי לשרוד.');
+    // Corran Bay: burnt houses by the water
+    { const dir = V(Lk.x - So.x, 0, Lk.z - So.z).normalize(); const cam = V(So.x + dir.x * 34 + dir.z * 14, 7, So.z + dir.z * 34 - dir.x * 14);
+      c.shot(cam, hp(g, So.x, So.z, 2), { to: cam.clone().addScaledVector(dir, -8).setY(5), dur: 10, fov: 46 }); }
+    await c.narrate('Villages burned, were rebuilt, and burned again.', 'כפרים נשרפו, נבנו מחדש, ונשרפו שוב.');
+    // Lumenreach: people living quietly
+    c.shot(hp(g, Vi.x + 30, Vi.z + 40, 12), hp(g, Vi.x, Vi.z, 3), { to: hp(g, Vi.x + 18, Vi.z + 28, 8), dur: 10, fov: 46 });
+    await c.narrate('People forgot the Sky Orders. Air mages became a story told to children at bedtime.', 'אנשים שכחו את מסדרי השמיים. מאגי אוויר הפכו לסיפור שמספרים לילדים לפני השינה.');
+    // the Sanctum, in ruins
+    c.mood('sad');
+    c.orbit(V(S0.x, g.sanctum.base + 6, S0.z), 46, 14, 1.2, 0.5, { dur: 10, fov: 46 });
+    await c.narrate('The Windmere Sanctum fell silent.', 'מקדש וינדמיר השתתק.');
+    await c.wait(1.2);
+    // the north: the glacier, and the glow inside the ice
+    c.mood('mystery');
+    c.shot(G.clone().add(V(36, 18, 40)), G.clone().add(V(0, 4, 0)), { to: G.clone().add(V(11, 6, 15)), dur: 12, fov: 46 });
+    await c.narrate('And far away in the frozen north, the ice kept its secret.', 'והרחק בצפון הקפוא, הקרח שמר על הסוד שלו.');
+    await c.wait(2);
+    await c.fade(1, 1.6); c.keepBlack = true;
+  },
+  // the discovery: Mira and Naor find the sphere, and Mira opens it
+  async discovery(c, g, saga) {
+    const G = g.regions.glacierSpot, M = g.companion, N = g.companion2, hero = g.player, b = g.bison, S = saga.sphere;
+    c.black(); c.mood('mystery'); g.sky.time = 15.2; g.sky.envTimer = 0;
     hero.char.play('crouch', 0.1);
-    c.shot(c.rel(hero, -6, 1.2, 9), c.head(hero, -0.5), { to: c.rel(hero, -2, 0.8, 3.2), dur: 9, fov: 44 });
-    await c.fade(0, 3);
-    await c.say(T, "Rhea! Rhea, over here! There's a kid on the shore! And a… a giant fluffy cow?!", 'ריאה! ריאה, לכאן! יש ילד על החוף! ו… פרה ענקית ופרוותית?!', { anim: null });
-    R.goTo(c.rel(hero, 1.6, 0, 1.8)); T.goTo(c.rel(hero, -1.6, 0, 2.2), true);
-    c.shot(c.rel(b, 6, 2, 8), b.pos.clone().setY(b.pos.y + 2), { to: c.rel(b, 4, 1.6, 6), dur: 6, fov: 44 });
-    await c.say(R, "That's not a cow, Tam. That's a sky bison. They've been gone for a hundred years…", 'זו לא פרה, טאם. זה ביזון שמיים. הם נעלמו לפני מאה שנה…', { anim: null, face: 'surprised' });
+    for (const n of [M, N]) { n.setOffstage(false); n.leave(); }
+    const from = G.clone().add(V(-30, 0, 15)), dirIn = G.clone().sub(from).setY(0).normalize(), yawIn = Math.atan2(dirIn.x, dirIn.z), side = V(dirIn.z, 0, -dirIn.x);
+    M.placeAt(from, yawIn); N.placeAt(from.clone().addScaledVector(dirIn, -3).addScaledVector(side, 1.6), yawIn);
+    await c.card('', 'קרחון הדממה · הצפון הקפוא', 'The Hushed Glacier · the frozen north', 3);
+    const stopM = G.clone().addScaledVector(dirIn, -(S?.r || 7) - 5), stopN = stopM.clone().addScaledVector(dirIn, -2.5).addScaledVector(side, 2.2);
+    M.goTo(stopM); N.goTo(stopN);
+    c.shot(from.clone().addScaledVector(side, 6).add(V(0, 2.2, 0)).addScaledVector(dirIn, 4), M.pos.clone(), { follow: M, dur: 9 }); c.shotK.look = V(0, 1.3, 0);
+    await c.fade(0, 2);
+    await c.say(N, "Mira, wait up! Your 'quick walk' has lasted four hours!", 'מירה, חכי! "ההליכה הקצרה" שלך נמשכת כבר ארבע שעות!', { anim: null });
+    await c.say(M, 'The ice has been singing for three nights, Naor. Master Nala says this glacier has not sung in a hundred years. Something is here.', 'הקרח שר כבר שלושה לילות, נאור. המורה נאלה אומרת שהקרחון הזה לא שר כבר מאה שנה. יש כאן משהו.', { anim: null });
     await c.wait(1.5);
+    M.placeAt(stopM, yawIn); N.placeAt(stopN, yawIn);
+    // the reveal: the sphere, glowing, half buried in the snow
+    c.shot(stopM.clone().addScaledVector(dirIn, -3.2).addScaledVector(side, -1.2).add(V(0, 1.9, 0)), S ? S.center.clone() : G.clone(), { to: stopM.clone().addScaledVector(dirIn, -2.4).addScaledVector(side, -0.9).add(V(0, 1.7, 0)), dur: 6, fov: 50 });
+    g.audio._tone?.({ type: 'sine', f: 880, dur: 3, vol: 0.06, attack: 0.8 }); g.audio._tone?.({ type: 'sine', f: 1320, dur: 3, vol: 0.04, attack: 1.2, delay: 0.4 });
+    await c.wait(1.6);
+    await c.say(N, '…Okay. That. That is something.', '…אוקיי. זה. זה משהו.', { face: 'surprised', anim: null });
+    const touch = G.clone().addScaledVector(dirIn, -(S?.r || 7) - 0.7); M.goTo(touch); await c.wait(2.2); M.placeAt(touch, yawIn);
+    c.closeUp(M, null, 1);
+    await c.say(M, "It isn't normal ice. It's warm. And there's… someone inside. A boy! And — is that a bison?!", 'זה לא קרח רגיל. הוא חם. ויש… מישהו בפנים. ילד! ו… זה ביזון?!', { face: 'surprised' });
+    // through the ice: the boy and his bison
+    c.shot(hp(g, G.x, G.z, 0).addScaledVector(dirIn, -5.5).addScaledVector(side, 1.5).setY(hero.pos.y + 1.4), c.head(hero, -0.4), { to: hp(g, G.x, G.z, 0).addScaledVector(dirIn, -4.6).addScaledVector(side, 1.0).setY(hero.pos.y + 1.2), dur: 6, fov: 40 });
+    await c.say(N, "A sky bison? They're extinct! Like, storybook extinct!", 'ביזון שמיים? הם נכחדו! נכחדו כמו בספרי סיפורים!', { anim: null });
+    c.closeUp(M, null, 1);
+    await c.say(M, "He's breathing. Naor, he's alive. Stand back. I'm going to open it.", 'הוא נושם. נאור, הוא חי. תתרחק. אני הולכת לפתוח את זה.', { face: 'concern' });
+    c.closeUp(N, null, -1);
+    await c.say(N, 'Open it?! What if he is a monster? What if he is a very polite monster?', 'לפתוח את זה?! מה אם הוא מפלצת? מה אם הוא מפלצת מאוד מנומסת?', { face: 'surprised' });
+    // the water mage opens the ice
+    c.mood('epic');
+    c.shot(touch.clone().addScaledVector(side, 7).addScaledVector(dirIn, -4).add(V(0, 2.4, 0)), touch.clone().addScaledVector(dirIn, 2.5).add(V(0, 2, 0)), { to: touch.clone().addScaledVector(side, 6).addScaledVector(dirIn, -3).add(V(0, 2.8, 0)), dur: 8, fov: 50 });
+    M.char.pose = { kind: 'push', k: 0, dur: 1.4, aim: dirIn.clone() }; g.audio.play('waterCast', M.pos);
+    const hand = () => M.pos.clone().setY(M.pos.y + 1.3).addScaledVector(dirIn, 0.5);
+    c.onUpdate = () => { g.particles.emit({ pos: hand(), count: 4, radius: 0.15, spread: 0.25, vel: dirIn.clone().multiplyScalar(5).setY(0.4), life: [0.3, 0.6], size: [0.18, 0.05], color: 0x6fc8ff, intensity: 2, alpha: [0.9, 0], sprite: 'drop', add: true }); };
+    for (let k = 1; k <= 5; k++) { saga.crackSphere(k / 5); g.audio.play('crack', S?.center); c.shake(0.08 * k); if (k === 3) M.char.pose = { kind: 'push', k: 0, dur: 1.4, aim: dirIn.clone() }; await c.wait(0.7); }
+    c.flash(0.6); g.audio.play('ice');
+    await c.wait(0.6);
+    saga.shatter(); c.onUpdate = null; c.flash(1.8); c.shake(1.0); g.audio.play('shatter', G);
+    // the boy's first breath is a gust: snow flies off everything
+    g.audio.play('airBlast', hero.pos); g.particles.emit({ pos: hero.pos.clone().setY(hero.pos.y + 1), count: 120, radius: 1, spread: 0.2, radial: 14, life: [0.6, 1.4], size: [0.2, 1.2], color: 0xffffff, alpha: [0.8, 0], sprite: 'smoke', drag: 1.5 });
+    await c.wait(1.2);
+    c.mood('mystery');
+    c.shot(c.rel(hero, -1.6, 0.8, 2.8), c.head(hero, -0.4), { to: c.rel(hero, -1.0, 0.9, 2.0), dur: 5, fov: 40 });
+    await c.wait(2);
+    c.after(() => { hero.char.play(null, 0.8); g.quests.start('n_awake'); g.talkTo('miraw', 'n_meet', () => g.quests.advance('n_awake')); });
+  },
+  // Kelo wakes up
+  async keloWakes(c, g, saga) {
+    const b = g.bison, hero = g.player, M = g.companion, N = g.companion2;
+    c.shot(c.rel(b, 6, 2.2, 7), b.pos.clone().setY(b.pos.y + 2), { dur: 4, fov: 44 });
+    g.audio.play('bisonSnort', b.pos); await c.wait(1.2);
+    c.closeUp(N);
+    await c.say(N, "It's moving. It's MOVING. Mira, it's looking at me!", 'הוא זז. הוא זז! מירה, הוא מסתכל עליי!', { face: 'surprised', anim: 'nervous' });
+    const to = hero.pos.clone().sub(b.pos).setY(0); const goal = b.pos.clone().addScaledVector(to.normalize(), Math.max(0, hero.pos.distanceTo(b.pos) - 3.6));
+    b.mode = 'script'; b.script = { goal, speed: 2.6 };
+    g.audio.play('bisonCall', b.pos);
+    c.shot(c.rel(hero, 3, 1.6, 3.4), b.pos.clone(), { follow: b, dur: 4 }); c.shotK.look = V(0, 2.2, 0);
+    await c.wait(3.2);
     c.closeUp(hero);
-    await c.say(hero, 'Kelo…? Elder Sefa…?', 'קלו…? הזקנה ספה…?');
-    hero.char.play(null, 0.6);
-    c.shot(c.rel(hero, 2.2, 1.5, 2.6), c.head(T), { fov: 42 });
-    await c.say(T, "He's awake! Hi! You're alive! That's great. We were really hoping for alive.", 'הוא ער! היי! אתה חי! זה מעולה. ממש קיווינו ל"חי".', { face: 'smile' });
-    c.after(() => { R.talking = false; g.talkTo('rhea', 'c1_meet', () => g.quests.advance('c1_shore')); });
+    await c.say(hero, "Kelo! You're alright! I've got you, buddy. I've got you.", 'קלו! אתה בסדר! אני כאן, חבר. אני כאן.', { face: 'smile' });
+    g.audio.play('bisonCall', b.pos); c.shake(0.15);
+    b.script = { goal: b.pos.clone().addScaledVector(N.pos.clone().sub(b.pos).setY(0).normalize(), 1.2), speed: 1.5 };
+    c.shot(c.rel(N, 2.2, 1.6, 2.6), c.head(N), { fov: 42 });
+    await c.wait(1.2); g.audio.play('bisonSnort', N.pos);
+    g.particles.emit({ pos: N.pos.clone().setY(N.pos.y + 1.5), count: 60, radius: 0.5, spread: 0.6, vel: N.pos.clone().sub(b.pos).setY(0).normalize().multiplyScalar(3), life: [0.5, 1.2], size: [0.2, 0.8], color: 0xffffff, alpha: [0.7, 0], sprite: 'smoke', drag: 2 });
+    await c.wait(0.5);
+    await c.say(N, '…It sneezed on me. Twice. On purpose.', '…הוא התעטש עליי. פעמיים. בכוונה.', { face: 'concern' });
+    c.closeUp(M);
+    await c.say(M, 'I think that means he likes you.', 'אני חושבת שזה אומר שהוא אוהב אותך.', { face: 'smile' });
+    c.closeUp(hero);
+    await c.say(hero, "He does. That's his happy sneeze.", 'הוא אוהב. זה העיטוש השמח שלו.', { face: 'smile' });
+    c.after(() => { b.mode = 'wait'; b.script = {}; saga.joinParty(); g.quests.start('n_village'); g.save.auto(); });
+  },
+  // the three of them on Kelo: north to south, and the journey begins
+  async journeyBegins(c, g, saga) {
+    const b = g.bison, hero = g.player, M = g.companion, N = g.companion2;
+    if (!hero.mount && b.present) { b.mount(hero); }
+    [M, N].forEach((n, i) => { if (n && n.inParty && !n.seat) { n.teleportNear(); n.board?.(b, i + 1); } });
+    c.mood('epic');
+    c.shot(c.rel(b, 7, 2.2, 9), b.pos.clone().setY(b.pos.y + 2), { follow: b, dur: 6 }); c.shotK.look = V(0, 2, 0);
+    await c.wait(1.2);
+    await c.say(hero, 'Kelo! Fly!', 'קלו! עוף!');
+    b.autoCtl = { mag: 0.2, wish: V(0, 0, 1), sprint: false, jumpHeld: true, down: false, camPitch: 0.15 };
+    await c.wait(2.4);
+    const dir = V(P.village.x - b.pos.x, 0, P.village.z - b.pos.z).normalize();
+    b.autoCtl = { mag: 1, wish: dir, sprint: true, jumpHeld: true, down: false, camPitch: 0.05 };
+    const off = dir.clone().multiplyScalar(-10).add(V(dir.z * 7, 3, -dir.x * 7));
+    c.shot(b.pos.clone().add(off), b.pos.clone(), { follow: b, off, dur: 12 }); c.shotK.look = V(0, 2, 0);
+    if (N) await c.say(N, 'I am holding on! I am holding on SO tight!', 'אני מחזיק! אני מחזיק כל כך חזק!', { face: 'surprised', anim: null });
+    b.autoCtl.jumpHeld = false;
+    if (M) await c.say(M, 'Look, Naor. The whole north, from above.', 'תסתכל, נאור. כל הצפון, מלמעלה.', { face: 'smile', anim: null });
+    c.orbit(b.pos.clone().setY(b.pos.y + 4), 40, 12, 0, 0.6, { dur: 14, fov: 50, follow: b });
+    await c.narrate('And so three travellers who had not known each other that morning set out together: to learn the four elements, to find what the hundred years had stolen, and to restore the balance of the world.', 'וכך שלושה מטיילים, שבבוקר עוד לא הכירו זה את זה, יצאו לדרך יחד: ללמוד את ארבעת היסודות, למצוא את מה שמאה השנים גנבו, ולהחזיר לעולם את האיזון.');
+    await c.wait(1);
+    await c.fade(1, 1.4);
+    await c.card('THE JOURNEY BEGINS', 'המסע מתחיל', 'סוף פרק 1 · ההתעוררות', 5);
+    saga.finishCh1();
+    await g.chapters.titleCard(c, 1);
+    b.autoCtl = { mag: 0.6, wish: dir, sprint: false, jumpHeld: false, down: false, camPitch: 0.05 };
+    c.after(() => { b.autoCtl = null; });
   },
   // the Ash Patrol arrives just after the Keeper said it never does
   async patrol(c, g, saga) {
@@ -661,7 +1072,7 @@ const SCENES = {
     await c.say(hero, 'Elder Sefa… You told me to go. And I left you.', 'הזקנה ספה… אמרת לי ללכת. ועזבתי אותך.');
     c.shot(c.rel(hero, -1.2, 2.2, -1.5), M.clone().setY(M.y + 1), { to: c.rel(hero, -0.8, 2.6, -1.0), dur: 8, fov: 50 });
     c.flash(0.25); g.audio.play('level');
-    await c.say({ name: 'ספה (זיכרון)', voice: { g: 'f', pitch: 0.8, rate: 0.8, idx: 1 } }, 'The world will need you more than it needs me.', 'העולם יצטרך אותך יותר משהוא צריך אותי.');
+    await c.say({ name: 'ספה (זיכרון)', voice: { g: 'f', pitch: 0.8, rate: 0.8, idx: 1 } }, 'Remember this courtyard. Remember that you were loved here.', 'תזכור את החצר הזאת. תזכור שאהבו אותך כאן.');
     c.closeUp(R);
     await c.say(R, "She wanted you to live, Arin. She'd want you to keep going.", 'היא רצתה שתחיה, ארין. היא הייתה רוצה שתמשיך.', { face: 'concern' });
     c.closeUp(T);
@@ -673,39 +1084,17 @@ const SCENES = {
     hero.char.play(null, 0.5);
     c.after(() => { R?.join(); T?.join(); });
   },
-  // the end of the chapter: north, to water
-  async ch1End(c, g, saga) {
-    const hero = g.player, M = g.sanctum.memorialPos;
+  // the end of Chapter Two: north, to water
+  async ch2End(c, g, saga) {
     c.mood('hope');
     c.shot(V(S0.x - 40, g.sanctum.base + 10, S0.z + 30), V(S0.x, g.sanctum.base + 6, S0.z - 40), { to: V(S0.x - 20, g.sanctum.base + 22, S0.z + 10), lookTo: V(S0.x - 40, g.sanctum.base + 30, S0.z - 200), dur: 12, fov: 50 });
-    await c.narrate("And so the Fourfold's journey began. Not as the last of the Sky Monks, but as the first of something new.", 'וכך החל המסע של הארבע־פעמי. לא כאחרון נזירי השמיים, אלא כראשון של משהו חדש.');
+    await c.narrate('The Fourfold had seen what was lost. Now it was time to learn what could still be saved.', 'הארבע־פעמי ראה את מה שאבד. עכשיו הגיע הזמן ללמוד מה עוד אפשר להציל.');
     await c.wait(1);
     await c.fade(1, 1.2);
     g.chapters.complete(1);
-    await c.card('סוף פרק 1', 'המשך יבוא: פרק 2 · שבטי הגאות', 'To be continued — Chapter 2: The Tide-Clans', 5);
-    c.after(() => { g.hud.banner('פרק 2 — בקרוב', 'בינתיים: חקור/י את העמק, השלם/י משימות צד והתאמן/י', 6); g.save.auto(); });
+    await c.card('סוף פרק 2', 'המשך יבוא: פרק 3 · שבטי הגאות', 'To be continued — Chapter 3: The Tide-Clans', 5);
+    c.after(() => { g.hud.banner('פרק 3 — בקרוב', 'בינתיים: חקור/י את ארבע הארצות, השלם/י משימות צד והתאמן/י', 6); g.save.auto(); });
   },
 };
-// the move from the prologue to the present (called after the hundred-years card)
-Saga.prototype.toChapter1 = async function () {
-  const g = this.game; g.chapters.complete(0); g.chapters.set(1);
-  if (g.player.mount) g.bison.dismount(true);
-  g.cinema.black();
-  this.setupPresent(true);
-  g.sky.time = 7.4; g.sky.setWeather('clear'); g.sky.cur = { ...g.sky.cur, cover: 0.3, rain: 0, fog: 0.0006 }; g.sky.envTimer = 0; g.audio.setMood(null);
-  // the shore where they fall: the first dry ground south-west of the lake's middle
-  const L = P.lake, d0 = V(-0.55, 0, 0.83).normalize(); let shore = null;
-  for (let r = 50; r < 140; r += 1) { const x = L.x + d0.x * r, z = L.z + d0.z * r; if (g.terrain.waterAt(x, z) === null) { shore = V(L.x + d0.x * (r + 3), 0, L.z + d0.z * (r + 3)); break; } }
-  shore ||= V(P.dock.x - 6, 0, P.dock.z + 8);
-  const yaw = Math.atan2(-d0.x, -d0.z);   // facing the water
-  g.player.place(shore.x, shore.z, yaw); g.player.hp = g.player.maxHp; g.cam.yaw = yaw + Math.PI;
-  const side = V(Math.cos(yaw), 0, -Math.sin(yaw));
-  this.placeBison(shore.clone().addScaledVector(side, -7).addScaledVector(d0, 1), yaw + 0.8);
-  const R = g.companion, T = g.companion2;
-  R.setOffstage(false); T.setOffstage(false); R.leave(); T.leave();
-  R.placeAt(shore.clone().addScaledVector(side, 16).addScaledVector(d0, 6), yaw + Math.PI); T.placeAt(shore.clone().addScaledVector(side, 14).addScaledVector(d0, 8), yaw + Math.PI);
-  g.bringIvo('village');
-  g.quests.start('c1_shore'); g.save.write();
-  await this.scene('awaken');
-};
+SCENES.ch1End = SCENES.ch2End;   // (old saves)
 export const CHAPTER_LIST = CHAPTERS;

@@ -409,6 +409,7 @@ export class Bison {
     g.hud?.toast('🦬 הביזון שמע את הקריאה שלך ובא בדרך'); g.save?.auto();
   }
   command(c) {
+    if (this.noMount && c !== 'dismount') { this.game.hud?.toast('🦬 קלו לכוד מתחת לקורות הבוערות — שחרר/י אותו!'); return; }
     const g = this.game, H = g.hud;
     if (!this.present) { if (c !== 'leave') this.summon(); return; }
     if (c === 'dismount') { this.dismount(); return; }
@@ -450,7 +451,7 @@ export class Bison {
   }
   _dust(k) { const P = this.game.particles, p = this.pos.clone(); p.y = this.game.terrain.heightAt(p.x, p.z) + 0.2; P.emit({ pos: p, count: 30 * k | 0, spread: 2, radial: 6 * k, vel: new THREE.Vector3(0, 0.8, 0), life: [0.8, 1.6], size: [1, 3.5], color: 0xb8a888, alpha: [0.35, 0], sprite: 'dust', drag: 2 }); this.game.vegetation.push(p.x, p.z, 8, 1); }
   // ---------- riding ----------
-  canMount(p) { return this.present && !['arrive', 'leave'].includes(this.mode) && !this.rider && Math.hypot(p.x - this.pos.x, p.z - this.pos.z) < 6 && Math.abs(p.y - this.pos.y) < 4.5; }
+  canMount(p) { return this.present && !this.noMount && !['arrive', 'leave'].includes(this.mode) && !this.rider && Math.hypot(p.x - this.pos.x, p.z - this.pos.z) < 6 && Math.abs(p.y - this.pos.y) < 4.5; }
   mount(pl) {
     const g = this.game;
     if (pl.glider && pl.glider.state !== 'back') { if (pl.gliding) pl._endGlide(); pl.glider.forceStow(); }

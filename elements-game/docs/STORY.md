@@ -29,11 +29,11 @@ Four peoples once lived in balance, each tied to one element:
   He learns the other three elements one at a time.
 - **Kelo**, Arin's sky bison: his closest friend, his ride, and part of every chapter.
 - **Elder Sefa Windholm**: Arin's mentor. She falls defending the Sanctum.
-- **Rhea Solvane**: a fire-born runaway from the Ember Coast who hides her fire. The Throne took her brother Kaen.
-  Fierce, warm and stubborn. She teaches fire in Chapter 4.
-- **Tam Reedwick**: a cartographer and tinkerer from a river town. He cannot bend any element and fights with a
-  sling. He is the comic relief and shows courage without powers. He draws the places the Host burned so they are
-  not forgotten.
+- **Mira** (מִירָה): a young water mage of the northern Tide-Clan, student of Master Nala. Wise, brave, calm.
+  The Throne took her mother from Corran Bay. She opens the ice and becomes Arin's first companion (seat 1 on Kelo).
+- **Naor Reedwick** (נָאוֹר): a brave, curious, talkative cartographer. Cannot bend; fights with spear and sling.
+  He draws the places the Host burned so they are not forgotten (code id `tam`, seat 2 on Kelo).
+- **Rhea Solvane**: a fire-born runaway from the Ember Coast, now living quietly in Lumenreach. Planned to teach fire.
 - **Keeper Ivo Marren**: keeper of the old books in Lumenreach.
 - **The monks**:
   - Brother Oren, the cook ("purple is the colour of courage").
@@ -44,51 +44,42 @@ Four peoples once lived in balance, each tied to one element:
 ## Chapters
 | # | Title | Status | Element / theme |
 |---|---|---|---|
-| 0 | Prologue — The Last Morning of the Sanctum | **Playable** | Air, the world before |
-| 1 | A Hundred Years of Silence | **Playable** | Waking up, new friends |
-| 2 | The Tide-Clans | Planned | Water (teacher: Naela Galecorn) |
-| 3 | The Stone Crown | Planned | Earth (teacher: Borga of Varrow) |
-| 4 | The Ember Heart | Planned | Fire (teacher: Rhea), the Throne's secret |
-| 5 | The Shattering | Planned | The Avatar State is lost |
-| 6 | The Light Within | Planned | Growing stronger without it, gathering allies |
-| 7 | The Burning Sky | Planned | The war, the duel, the reawakening |
+| 1 | The Awakening | **Playable** | The Sanctum, the attack, the ice, the north |
+| 2 | A Hundred Years of Silence | **Playable** | A world changed, the ruins |
+| 3 | The Tide-Clans | Planned | Water (teacher: Nala) |
+| 4 | The Stone Crown | Planned | Earth (teacher: Borga) |
+| 5 | The Ember Heart | Planned | Fire, the Throne's secret |
+| 6 | The Shattering | Planned | The Avatar State is lost |
+| 7 | The Light Within | Planned | Allies |
+| 8 | The Burning Sky | Planned | The war, the reawakening |
 
-### Prologue (playable)
-1. **Opening cinematic.** The valley a hundred years ago and the four peoples, told by a narrator. The Sanctum is
-   shown with Kelo circling the tower, then "This is the story of the last one."
-2. **Morning at the Sanctum.** Sefa wakes Arin (he can mention the four-lights dream). Breakfast with Oren (comedy).
-   Sister Lio sets the drills.
-3. **Song of the Chimes.** Ring eight wind chimes with air.
-4. **Flight with Kelo.** Call the bison and fly through five wind rings around the heights.
-5. **The Elder's Secret.** At sunset Sefa reveals that Arin is the Fourfold and gives him the Seal. There are
-   rumours of a new Sovereign.
-6. **The Night the Sanctum Fell (cinematic).** The Host marches up and Varn demands the child. Sefa refuses:
-   "The winds never whisper to tyrants." Fire falls on the roofs. Sefa tells Arin to fly and holds back the Host
-   with a great wind.
-7. **Escape.** Defeat 5 soldiers, run to the stable, mount Kelo, and fly into the storm under fire from the ground.
-8. **The Stillwind (cinematic).** Lightning strikes and Kelo falls. The Seal flares in four colours and folds them
-   into the Still Between. Title card: "A HUNDRED YEARS LATER".
+### Chapter 1 — The Awakening (playable)
+1. **Opening.** The four peoples; the novices training on the terraces; Kelo lands.
+2. **Morning, chimes, flight.** Breakfast with Oren, Lio's drills, eight chimes, five rings with Kelo.
+   Talking to Sefa between quests gives the mentor scene (`sefa_bond`).
+3. **The Elder's Secret** at sunset, then **the attack**: the gong, Varn's demand, fire on the roofs, the novices
+   flee, the monks (Lio, Oren, Tal, Mei) stay and fight beside Arin.
+4. **Escape:** defeat 5 soldiers → the stable is burning → defeat 2 guards → blow the burning beams off Kelo with
+   air → mount → fly into the storm under fire.
+5. **The Stillwind:** the Seal flares, ice closes around boy and bison. Card: "100 YEARS LATER".
+6. **Montage:** Cinderhold under Mount Ashfall, Varo-Dun with the Throne's banners, burnt Corran Bay, Lumenreach,
+   the silent Sanctum, the glacier.
+7. **Discovery:** Mira and Naor find the sphere on the Hushed Glacier; Mira's water cracks it open.
+   Three-way dialogue: an air mage? a hundred years? Kelo wakes and sneezes on Naor.
+8. **Ilvaris:** Chief Tovan explains the world, Master Nala sends Mira along.
+9. **The oath** and the flight south: "THE JOURNEY BEGINS". Chapter 2 opens, autosave.
 
-Side quest: **Oren's Sky-Melon Pie** (pick 4 melons).
+### Chapter 2 — A Hundred Years of Silence (playable)
+Lumenreach and Keeper Ivo → the Ash Patrol → Mira's mother → the Sanctum ruins and Sefa's chime.
+Side quests: Naor's Lost Maps, Alona's herbs, Bram's trial, Corran Bay crates, Hesk's letter.
 
-### Chapter 1 — A Hundred Years of Silence (playable)
-1. **Strangers on the Shore (cinematic plus dialogue).** Arin wakes on the shore of Lake Mirrowmere. Tam: "a giant
-   fluffy cow?!" Rhea recognises a sky bison. They realise Arin is from a hundred years ago, and both join him.
-2. **A World Changed.** Go to Lumenreach. Keeper Ivo explains:
-   - Sefa fell a century ago.
-   - The Throne conquered Varrow.
-   - The Tide-Clans are in hiding.
-   - The Quieting is spreading.
-3. **The Ash Patrol.** Ivo says the Host "rarely" comes, and it arrives at once ("You just had to say it").
-   Defeat the patrol with Rhea (fire) and Tam (sling).
-   Afterwards: Rhea's secret, her brother Kaen, and a choice to promise to help.
-4. **The Sanctum Ruins.** Fly Kelo to the ruins and find Sefa's memorial chime. The memory scene is the emotional
-   peak, with Sefa's voice in an echo. Resolve to go north to the Tide-Clans.
-5. **Chapter card:** "To be continued — Chapter 2: The Tide-Clans".
-
-Side quests:
-- **Tam's Lost Maps** (3 glowing pages).
-- The valley's existing quests: Mira's herbs and Bram's trial.
+## The four lands
+- **Tide-Clans:** Ilvaris in the north (ice walls, ice palace, vaulted longhouses, frozen pond; blue/white/silver,
+  furs) and Corran Bay in the south (stilt houses, pier, canoes, a sailing ship).
+- **Stonehold:** Varo-Dun, a walled city of sandstone with green roofs, market, training yard, palace and quarry.
+- **Cinder Throne:** Cinderhold, an octagonal basalt fortress with keep, forges and a war dock; Mount Ashfall.
+- **Sky Orders:** the Windmere Sanctum (orange/yellow robes by rank: elder, teacher, monk, novice).
+Clothing (`js/actors/attire.js`) is chosen by culture and role, e.g. fire soldiers / officers / commanders.
 
 ### Chapters 2–7 (planned)
 - **Chapter 2 — The Tide-Clans.** Water is learned gradually: stream, whip, shield, healing, ice. Side quests in the

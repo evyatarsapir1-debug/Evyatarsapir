@@ -33,12 +33,13 @@ import { Chapters } from './game/chapters.js';
 import { Cinema } from './game/cinema.js';
 import { Saga, SAGA_DIALOGUES, SAGA_QUESTS } from './game/saga.js';
 import { Sanctum } from './world/sanctum.js';
+import { Regions, REGION_DIALOGUES, REGION_QUESTS } from './world/regions.js';
 import { HUD, CAPE_COLORS } from './ui/hud.js';
 import { setupTouch } from './ui/touch.js';
 import { clamp, rand, pick, damp } from './core/util.js';
 
 const $ = (s) => document.querySelector(s);
-Object.assign(DIALOGUES, SAGA_DIALOGUES); Object.assign(QUESTS, SAGA_QUESTS);   // the saga's conversations and quests join the world's
+Object.assign(DIALOGUES, SAGA_DIALOGUES, REGION_DIALOGUES); Object.assign(QUESTS, SAGA_QUESTS, REGION_QUESTS);   // the saga's conversations and quests join the world's
 // the hero: a boy of about 13-14 - shaved head with an arrow tattoo, orange shirt, yellow trousers, long brown boots, a saffron cape
 const HERO = { name: 'Arin', gender: 'male', head: 'Male_Adult_09', body: 'Male_Adult_09', bodyName: 'גופייה כתומה, גלימה אדומה קצרה מאחור, מכנסיים צהובים ומגפיים חומים', height: 1.42 };
 const PL = layout.PLACES;
@@ -80,6 +81,7 @@ class Game {
     await this.step(60, 'מגדל עצים, דשא ופרחים…');
     this.vegetation = new Vegetation(this);
     this.sanctum = new Sanctum(this);
+    this.regions = new Regions(this);   // the four peoples: Ilvaris, Corran Bay, Varo-Dun, Cinderhold
     await this.step(70, 'מערכת היסודות…');
     this.particles = new Particles(this);
     this.magic = new Magic(this);
@@ -185,8 +187,8 @@ class Game {
     this.sky.time = S.time ?? 9; this.sky.setWeather(S.weather || 'clear'); this.sky.envTimer = 0;
     for (const [k, lit] of Object.entries(S.monoliths || {})) if (lit) this.lightMonolith(k, true);
     if (S.heart) this._heartGlow();
-    if (this.chapters.on) { this.saga.onLoad(S); if (S.companion2?.inParty && this.companion2 && this.chapters.index >= 1) { this.companion2.setOffstage(false); this.companion2.join(); this.companion2.teleportNear(); } }
-    if (this.state.flags.rheaMet) { if (S.companion?.inParty) { this.companion.join(); this.companion.teleportNear(); } }
+    if (this.chapters.on) this.saga.onLoad(S);
+    else if (this.state.flags.rheaMet) { if (S.companion?.inParty) { this.companion.join(); this.companion.teleportNear(); } }
     this.bison?.fromJSON(S.bison);
     this.bringIvo(S.ivo || 'village');
     for (const f of this.petals) if (this.state.flags['petal' + f.i]) { f.taken = true; this.scene.remove(f.g); }
@@ -236,7 +238,7 @@ class Game {
   hittables(team) {
     if (team === 'enemy') return [this.player, this.companion?.inParty ? this.companion : null, this.companion2?.inParty ? this.companion2 : null].filter(Boolean);
     const L = this.enemies.filter((e) => e.alive);
-    if (team === 'player') { for (const t of this.village.targets) { t.hit ||= (d, el, dir, k, src) => this._targetHit(t, el, dir, src); t.radius = 0.75; L.push(t); } L.push(...this._monolithTargets()); if (this.sanctum?.state === 'intact') L.push(...this.sanctum.targets); for (const n of this.npcs) if (n !== this.companion && n !== this.companion2 && !n.hidden && n.pos.distanceTo(this.player.pos) < 40) L.push(n); }
+    if (team === 'player') { for (const t of this.village.targets) { t.hit ||= (d, el, dir, k, src) => this._targetHit(t, el, dir, src); t.radius = 0.75; L.push(t); } L.push(...this._monolithTargets()); if (this.sanctum?.state === 'intact') L.push(...this.sanctum.targets); L.push(...(this.regions?.targets() || []), ...(this.saga?.targets?.() || [])); for (const n of this.npcs) if (n !== this.companion && n !== this.companion2 && !n.hidden && n.pos.distanceTo(this.player.pos) < 40) L.push(n); }
     return L;
   }
   _monolithTargets() {
@@ -349,6 +351,7 @@ class Game {
     const Q = this.quests, id = npc.id;
     // a teacher (or anyone) the journey sends you to
     for (const qid of Q.active) { const st = Q.stageOf(qid); if (st?.type === 'talk' && st.npc === id && st.dlg) return this.talkTo(id, st.dlg, () => Q.advance(qid)); }
+    if (this.regions?.talk(npc)) return;
     if (this.saga?.on && this.saga.talk(npc)) return;
     if (id === 'ivo') {
       if (Q.is('main1', 0)) return this.talkTo('ivo', 'ivo_intro', () => Q.advance('main1'));
@@ -432,6 +435,7 @@ class Game {
       bd = d; best = { label: `דבר/י עם ${n.name}`, act: () => this._talk(n) }; }
     for (const f of this.petals) if (!f.taken && f.pos.distanceTo(p) < 2.2) { best = { label: 'קטוף/קטפי עלה ירח', act: () => { f.taken = true; this.scene.remove(f.g); this.inv.add('moonpetal'); this.state.flags['petal' + f.i] = 1; } }; }
     if (!best && this.saga?.on) best = this.saga.interact(p);
+    if (!best) best = this.regions?.interact(p) || null;
     if (B?.canMount(p) && !best) best = { label: 'עלה/י על הביזון', act: () => B.mount(this.player) };
     if (this.quests.is('main1', 6) && this.village.heart.position.distanceTo(p) < 4.2) best = { label: 'גע/י באבן־הלב', act: () => this.quests.event('interact', { id: 'heartstone' }) };
     return best;
@@ -538,6 +542,7 @@ class Game {
       for (let i = this.enemyProj.length - 1; i >= 0; i--) if (!this.enemyProj[i].update(dt)) this.enemyProj.splice(i, 1);
       this.quests.update(dt);
       this.saga?.update(dt);
+      this.regions?.update(dt, now() / 1000);
       this.save.update(dt);
       this._companionContext(dt); this._scrapRespawn(dt);
       // NPCs react to spells near them

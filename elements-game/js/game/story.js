@@ -26,7 +26,7 @@ export const CAST = [
       falls: [['Silverfall! I could stand here for hours.', 'מפל הכסף! הייתי יכולה לעמוד פה שעות.']],
       combo: [['Did you just combine two elements?! Teach me that!', 'שילבת עכשיו שני יסודות?! תלמד/י אותי!']],
     } },
-  { id: 'mira', name: 'מירה המרפאה', nameEn: 'Mira the Herbalist', head: 'Female_Adult_10', body: 'Female_Adult_10', height: 1.64,
+  { id: 'mira', name: 'אלונה המרפאה', nameEn: 'Alona the Herbalist', head: 'Female_Adult_10', body: 'Female_Adult_10', height: 1.64,
     voice: { g: 'f', pitch: 0.95, rate: 0.95, idx: 1 }, x: P.village.x + 6.5, z: P.village.z + 4, yaw: -Math.PI / 2, stay: true,
     greet: [['Fresh herbs! Remedies for every ache!', 'עשבים טריים! תרופות לכל כאב!']] },
   { id: 'bram', name: 'בראם המאמן', nameEn: 'Bram the Drillmaster', head: 'Male_Adult_07', body: 'Male_Adult_07', height: 1.86,
@@ -234,8 +234,8 @@ export const QUESTS = {
     onComplete: (g) => { for (const e of ['air', 'water', 'earth', 'fire']) g.masterGift(e, 5); g.hud.banner('המסע הושלם', 'שולט/ת בכל ארבעת היסודות · Master of the Four', 5); } },
   mira_herbs: { title: 'עלי ירח למרפאה', titleEn: 'Moonpetals for Mira', reward: { xp: 50, items: { draught: 2 } },
     stages: [
-      { type: 'collect', item: 'moonpetal', count: 5, text: 'אסוף/י עלי ירח בחורשת אור־הירח', marker: () => V(P.grove.x, 6, P.grove.z), journal: 'מירה צריכה חמישה עלי ירח מהחורשה בצפון־מערב.', onStart: (g) => { const have = g.inv.count('moonpetal'); if (have) g.quests.state.mira_herbs.n = Math.min(4, have); } },
-      { type: 'talk', npc: 'mira', text: 'החזר/י את עלי הירח למירה', marker: (g) => g.npcById.mira.pos, onDone: (g) => { g.inv.take('moonpetal', 5); } },
+      { type: 'collect', item: 'moonpetal', count: 5, text: 'אסוף/י עלי ירח בחורשת אור־הירח', marker: () => V(P.grove.x, 6, P.grove.z), journal: 'אלונה צריכה חמישה עלי ירח מהחורשה בצפון־מערב.', onStart: (g) => { const have = g.inv.count('moonpetal'); if (have) g.quests.state.mira_herbs.n = Math.min(4, have); } },
+      { type: 'talk', npc: 'mira', text: 'החזר/י את עלי הירח לאלונה', marker: (g) => g.npcById.mira.pos, onDone: (g) => { g.inv.take('moonpetal', 5); } },
     ] },
   bram_trial: { title: 'מבחן המהירות של בראם', titleEn: "Bram's Trial", reward: { xp: 80 },
     stages: [

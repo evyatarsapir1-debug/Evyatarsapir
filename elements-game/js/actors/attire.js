@@ -1,0 +1,184 @@
+// Clothes of the four peoples. Every person is dressed by culture and by role: the colours of the robe, shirt, trousers
+// and boots (painted onto the body's own clothes, so the folds and seams stay), and pieces worn on top that follow the
+// body as it moves (fur collars and parka hoods in the north, bead necklaces and sashes by the southern sea, brimmed
+// helmets and shoulder plates for the stone city's guards, crested helmets and gold for the officers of the Cinder
+// Throne). Leaders, teachers, warriors and townsfolk of the same people look related but never the same.
+// All designs are original.
+import * as THREE from 'three';
+
+// ---- palettes: culture -> role -> colours + pieces ----
+export const ATTIRE = {
+  north: {   // Tide-Clan of Ilvaris: deep blue, ice blue, white and silver; thick furs
+    leader:  { shirt: 0x1c3a66, pants: 0xdfe8f0, boots: 0x3a2c22, cape: 0x16294a, capeLen: 1.3, acc: ['furCollar', 'circlet', 'belt'], fur: 0xe9e4da, metal: 0xc8d4e0, belt: 0x8fa8c0 },
+    teacher: { shirt: 0x2a5a8c, pants: 0x1c2f4a, boots: 0x3a2c22, cape: 0x9ec4e0, capeLen: 1.15, acc: ['furCollar', 'beads', 'belt'], fur: 0xd8d2c6, metal: 0x9ec8f0, belt: 0xc8d4e0 },
+    warrior: { shirt: 0x1a3050, pants: 0x14202e, boots: 0x2a201a, acc: ['hood', 'furCollar', 'belt', 'pauldrons'], fur: 0xcfc6b6, metal: 0xaab6c4, belt: 0x5a4632, armor: 0x8c9aa8 },
+    citizen: { shirt: 0x4a7aa8, pants: 0x2a3a52, boots: 0x3a2c22, acc: ['hood', 'furCollar'], fur: 0xb8ab98, belt: 0x5a4632 },
+    child:   { shirt: 0x6a9ac8, pants: 0x2a3a52, boots: 0x3a2c22, acc: ['hood'], fur: 0xe9e4da },
+    mage:    { shirt: 0x2c6aa0, pants: 0x1a2c44, boots: 0x3a2c22, cape: 0xbfd8ea, capeLen: 0.9, acc: ['furCollar', 'beads', 'belt'], fur: 0xf0ece4, metal: 0x7fc0ff, belt: 0xdfe8f0 },
+  },
+  south: {   // Tide-Clan of Corran Bay: sea blue, sand, white; light coats, sashes, shell beads
+    leader:  { shirt: 0x2a6e9a, pants: 0xe8dcc0, boots: 0x5a4030, cape: 0x1e4e70, capeLen: 1.2, acc: ['sash', 'beads', 'circlet'], sash: 0xdfe8f0, metal: 0xe0e6ea },
+    teacher: { shirt: 0x3c86b0, pants: 0x204a66, boots: 0x5a4030, acc: ['sash', 'beads'], sash: 0xe8dcc0, metal: 0x9fd6ff },
+    warrior: { shirt: 0x1e4e70, pants: 0x183448, boots: 0x3a2a1e, acc: ['sash', 'pauldrons'], sash: 0xc8d4e0, armor: 0x6e8496 },
+    citizen: { shirt: 0x5a9ac0, pants: 0x8a7a5e, boots: 0x5a4030, acc: ['sash', 'wideHat'], sash: 0x2a6e9a, hat: 0xc8b07a },
+    child:   { shirt: 0x7ab8d8, pants: 0x8a7a5e, boots: 0x5a4030, acc: ['beads'], metal: 0xe8f0f4 },
+  },
+  earth: {   // Varo-Dun: green, dark green, brown and gold; sturdy coats, belts, plated guards in one uniform
+    leader:  { shirt: 0x2e5a26, pants: 0x3a2e1e, boots: 0x2a1e14, cape: 0x1e3a18, capeLen: 1.35, acc: ['crownEarth', 'belt', 'sash'], metal: 0xd8b040, belt: 0xd8b040, sash: 0xc89a30 },
+    teacher: { shirt: 0x5a6a2a, pants: 0x4a3a24, boots: 0x2a1e14, acc: ['belt', 'sash'], belt: 0x3a2a1a, sash: 0x8a6a2a },
+    soldier: { shirt: 0x3a6a2a, pants: 0x2a3a1e, boots: 0x1e160e, acc: ['helmEarth', 'pauldrons', 'belt'], metal: 0x6e7a4a, armor: 0x4e6a36, belt: 0x3a2a1a },
+    citizen: { shirt: 0x6a8a3a, pants: 0x5a4632, boots: 0x3a2a1c, acc: ['belt', 'wideHat'], belt: 0x5a4030, hat: 0xb89a5a },
+    merchant:{ shirt: 0x7a6a2a, pants: 0x3a5a2a, boots: 0x3a2a1c, acc: ['sash', 'cap'], sash: 0xd8b040, hat: 0x2e4a22 },
+  },
+  fire: {    // Cinder Throne: red, dark red, black, gold; armour by rank
+    leader:  { shirt: 0x5a0c08, pants: 0x0e0a08, boots: 0x0a0806, cape: 0x120806, capeLen: 1.5, acc: ['helmFire', 'pauldrons', 'crownFire', 'belt'], metal: 0xd8a640, armor: 0x1a1210, belt: 0xd8a640 },
+    officer: { shirt: 0x7a1410, pants: 0x141010, boots: 0x0c0a09, cape: 0x1a0c0a, capeLen: 1.2, acc: ['helmFire', 'pauldrons', 'belt'], metal: 0xb08a3a, armor: 0x2a1c18, belt: 0xb08a3a },
+    soldier: { shirt: 0x6e1410, pants: 0x18120f, boots: 0x0c0a09, acc: ['helmFire', 'belt'], metal: 0x3a3230, armor: 0x2a2220, belt: 0x2a1e18 },
+    citizen: { shirt: 0x8a3a24, pants: 0x2a1e18, boots: 0x1e1610, acc: ['sash'], sash: 0x1a1210 },
+  },
+  air: {     // the Sky Orders: saffron, yellow, light brown and white
+    elder:   { shirt: 0xd8701a, pants: 0xf2e6c8, boots: 0x6e4428, acc: ['beads'], metal: 0x8a5a30 },
+    teacher: { shirt: 0xe08a1e, pants: 0xf0c040, boots: 0x6e4428, acc: ['sash'], sash: 0xf2e6c8 },
+    monk:    { shirt: 0xe8901c, pants: 0xf0c040, boots: 0x6e4428 },
+    novice:  { shirt: 0xf0b030, pants: 0xc8a070, boots: 0x6e4428 },
+  },
+};
+
+// ---- shared geometry and materials ----
+const GEO = {}, MAT = new Map();
+const geo = (k, f) => GEO[k] ||= f();
+function mat(color, kind = 'cloth') {
+  const key = kind + color; if (MAT.has(key)) return MAT.get(key);
+  const o = { color, roughness: 0.85, metalness: 0 };
+  if (kind === 'fur') Object.assign(o, { roughness: 1, flatShading: false });
+  if (kind === 'metal') Object.assign(o, { roughness: 0.35, metalness: 0.85 });
+  if (kind === 'armor') Object.assign(o, { roughness: 0.55, metalness: 0.45 });
+  if (kind === 'straw') Object.assign(o, { roughness: 0.95 });
+  const m = new THREE.MeshStandardMaterial(o); if (kind === 'fur') m.userData.fur = true; MAT.set(key, m); return m;
+}
+// a lumpy fur ring (a torus whose surface is broken up so it reads as fur, not a tube)
+function furRing(R, r) {
+  const g = new THREE.TorusGeometry(R, r, 8, 22), p = g.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = 1 + (Math.sin(v.x * 61 + v.y * 37) * Math.cos(v.z * 53 + v.x * 17)) * 0.22; const c = Math.hypot(v.x, v.y) || 1; const kx = v.x / c * R, ky = v.y / c * R; p.setXYZ(i, kx + (v.x - kx) * n, ky + (v.y - ky) * n, v.z * n); }
+  g.computeVertexNormals(); return g;
+}
+
+// ---- dressing a character ----
+// pieces are placed in the bind pose relative to the bones, then attached to them (they move with the animation)
+const _p = new THREE.Vector3(), _q = new THREE.Quaternion();
+export function dress(char, culture, role, extra = {}) {
+  const A = { ...(ATTIRE[culture]?.[role] || {}), ...extra };
+  if (A.shirt != null) char.recolorOutfit({ shirt: A.shirt, pants: A.pants, boots: A.boots, sleeveless: A.sleeveless });
+  for (const k of A.acc || []) { try { PIECES[k]?.(char, A); } catch (e) { console.warn('attire', k, e); } }
+  char.attire = { culture, role };
+  return A;
+}
+function bonePos(char, b) { char.root.updateMatrixWorld(true); b.getWorldPosition(_p); return char.root.worldToLocal(_p.clone()); }
+function attach(char, bone, mesh, pos, rot = null) {
+  if (!bone) return null;
+  char.root.updateMatrixWorld(true);
+  mesh.position.copy(pos); if (rot) mesh.rotation.copy(rot);
+  char.root.add(mesh); mesh.updateMatrixWorld(true); bone.attach(mesh);
+  mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false;
+  (char.pieces ||= []).push(mesh);
+  return mesh;
+}
+// sizes follow the body (a child's collar is smaller)
+const S = (char) => (char.height || 1.75) / 1.75;
+const PIECES = {
+  furCollar(char, A) {
+    const B = char.bones, s = S(char); if (!B.neck) return;
+    const p = bonePos(char, B.neck); p.y -= 0.03 * s; p.z -= 0.005;
+    const m = new THREE.Mesh(geo('furRing', () => furRing(0.135, 0.06)), mat(A.fur ?? 0xe0dacc, 'fur'));
+    m.scale.set(s * 1.05, s, s * 0.95); attach(char, B.spine2 || B.neck, m, p, new THREE.Euler(Math.PI / 2, 0, 0));
+  },
+  hood(char, A) {   // a parka hood down on the back, with a fur rim
+    const B = char.bones, s = S(char); if (!B.neck) return;
+    const p = bonePos(char, B.neck); p.y += 0.02 * s; p.z -= 0.1 * s;
+    const m = new THREE.Mesh(geo('hood', () => new THREE.SphereGeometry(0.13, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55)), mat(A.shirt ?? 0x335577));
+    m.scale.set(s * 1.1, s * 0.75, s * 0.9); attach(char, B.spine2 || B.neck, m, p, new THREE.Euler(-2.1, 0, 0));
+    const r = new THREE.Mesh(geo('furRingS', () => furRing(0.11, 0.035)), mat(A.fur ?? 0xd8d0c0, 'fur'));
+    r.scale.setScalar(s); attach(char, B.spine2 || B.neck, r, p.clone().add(new THREE.Vector3(0, 0.05 * s, -0.04 * s)), new THREE.Euler(0.45, 0, 0));
+  },
+  beads(char, A) {
+    const B = char.bones, s = S(char); if (!B.neck) return;
+    const p = bonePos(char, B.neck); p.y -= 0.07 * s; p.z += 0.02 * s;
+    const g = geo('beads', () => { const parts = []; for (let i = 0; i < 15; i++) { const a = -0.9 + (i / 14) * 1.8 + Math.PI / 2; const b = new THREE.SphereGeometry(0.014, 6, 5); b.translate(Math.cos(a) * 0.1, -Math.sin(a) * 0.07 + 0.07, Math.sin(a) * 0.075); parts.push(b); } return mergeAll(parts); });
+    const m = new THREE.Mesh(g, mat(A.metal ?? 0x9fd6ff, 'metal')); m.scale.setScalar(s); attach(char, B.spine2 || B.neck, m, p);
+  },
+  belt(char, A) {
+    const B = char.bones, s = S(char); if (!B.spine) return;
+    const p = bonePos(char, B.hips || B.spine); p.y += 0.1 * s;
+    const m = new THREE.Mesh(geo('belt', () => new THREE.TorusGeometry(0.155, 0.022, 4, 24)), mat(A.belt ?? 0x4a3424));
+    m.scale.set(s * 1.05, s * 0.72, s); attach(char, B.hips || B.spine, m, p, new THREE.Euler(Math.PI / 2, 0, 0));
+    const buckle = new THREE.Mesh(geo('buckle', () => new THREE.BoxGeometry(0.06, 0.05, 0.02)), mat(A.metal ?? 0xb08a3a, 'metal'));
+    attach(char, B.hips || B.spine, buckle, p.clone().add(new THREE.Vector3(0, 0, 0.115 * s)));
+  },
+  sash(char, A) {   // a wide cloth band across the chest, from one shoulder to the other hip
+    const B = char.bones, s = S(char); if (!B.spine2) return;
+    const p = bonePos(char, B.spine); p.y += 0.12 * s;
+    const m = new THREE.Mesh(geo('sash', () => new THREE.TorusGeometry(0.175, 0.03, 4, 26)), mat(A.sash ?? 0xe8dcc0));
+    m.scale.set(s * 0.95, s * 0.75, s * 1.0); attach(char, B.spine2, m, p, new THREE.Euler(Math.PI / 2, 0.55, 0));
+  },
+  pauldrons(char, A) {
+    const s = S(char);
+    for (const side of ['L', 'R']) {
+      const up = char.arm[side]?.a, cl = side === 'L' ? char.bones.clavL : char.bones.clavR; if (!up || !cl) continue;
+      const p = bonePos(char, up); p.y += 0.05 * s;
+      const m = new THREE.Mesh(geo('pauld', () => new THREE.SphereGeometry(0.085, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.45)), mat(A.armor ?? 0x55606a, 'armor'));
+      m.scale.set(s * 1.15, s * 0.7, s * 1.05); attach(char, cl, m, p, new THREE.Euler(0, 0, side === 'L' ? 0.35 : -0.35));
+      const rim = new THREE.Mesh(geo('pauldRim', () => new THREE.TorusGeometry(0.083, 0.008, 4, 18)), mat(A.metal ?? 0x8a7a50, 'metal'));
+      rim.scale.set(s * 1.15, s * 1.05, s); attach(char, cl, rim, p.clone().add(new THREE.Vector3(0, -0.003, 0)), new THREE.Euler(Math.PI / 2, side === 'L' ? -0.35 : 0.35, 0));
+    }
+  },
+  helmEarth(char, A) {   // a round cap with a broad brim and a raised ridge
+    const B = char.bones, s = S(char); if (!B.head) return;
+    const p = bonePos(char, B.head); p.y += 0.11 * s; p.z += 0.005;
+    attach(char, B.head, sc(new THREE.Mesh(geo('heCap', () => new THREE.SphereGeometry(0.115, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5)), mat(A.armor ?? 0x4e6a36, 'armor')), s, 1, 0.85), p);
+    attach(char, B.head, sc(new THREE.Mesh(geo('heBrim', () => new THREE.CylinderGeometry(0.19, 0.2, 0.012, 22)), mat(A.armor ?? 0x4e6a36, 'armor')), s), p.clone().add(new THREE.Vector3(0, 0.0, 0)));
+    attach(char, B.head, sc(new THREE.Mesh(geo('heRidge', () => new THREE.BoxGeometry(0.02, 0.03, 0.2)), mat(A.metal ?? 0x8a8a5a, 'metal')), s), p.clone().add(new THREE.Vector3(0, 0.1 * s, 0)));
+  },
+  helmFire(char, A) {    // a close helmet with a swept-back crest
+    const B = char.bones, s = S(char); if (!B.head) return;
+    const p = bonePos(char, B.head); p.y += 0.1 * s; p.z -= 0.005;
+    attach(char, B.head, sc(new THREE.Mesh(geo('hfCap', () => new THREE.SphereGeometry(0.118, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.56)), mat(A.armor ?? 0x2a2220, 'armor')), s, 1.05, 0.95), p);
+    const crest = new THREE.Mesh(geo('hfCrest', () => { const g = new THREE.ConeGeometry(0.03, 0.26, 4); g.rotateX(-Math.PI / 2 - 0.5); g.translate(0, 0.07, -0.08); return g; }), mat(A.metal ?? 0xb08a3a, 'metal'));
+    attach(char, B.head, sc(crest, s), p);
+    for (const sx of [-1, 1]) attach(char, B.head, sc(new THREE.Mesh(geo('hfCheek', () => new THREE.BoxGeometry(0.02, 0.09, 0.07)), mat(A.armor ?? 0x2a2220, 'armor')), s), p.clone().add(new THREE.Vector3(sx * 0.105 * s, -0.07 * s, 0.01)));
+  },
+  circlet(char, A) {
+    const B = char.bones, s = S(char); if (!B.head) return;
+    const p = bonePos(char, B.head); p.y += 0.115 * s; p.z += 0.005;
+    attach(char, B.head, sc(new THREE.Mesh(geo('circ', () => new THREE.TorusGeometry(0.098, 0.007, 5, 26)), mat(A.metal ?? 0xc8d4e0, 'metal')), s, 1, 1.12), p, new THREE.Euler(Math.PI / 2 + 0.12, 0, 0));
+    attach(char, B.head, sc(new THREE.Mesh(geo('gem', () => new THREE.OctahedronGeometry(0.016)), new THREE.MeshStandardMaterial({ color: 0x9fd8ff, emissive: 0x2a6aa0, emissiveIntensity: 0.6, metalness: 0.3, roughness: 0.15 })), s), p.clone().add(new THREE.Vector3(0, 0.01 * s, 0.105 * s)));
+  },
+  crownEarth(char, A) {  // a squared gold band with five short blocks
+    const B = char.bones, s = S(char); if (!B.head) return;
+    const p = bonePos(char, B.head); p.y += 0.15 * s;
+    attach(char, B.head, sc(new THREE.Mesh(geo('ceBand', () => new THREE.CylinderGeometry(0.1, 0.1, 0.03, 8, 1, true)), mat(A.metal ?? 0xd8b040, 'metal')), s), p);
+    for (let i = 0; i < 5; i++) { const a = -0.8 + i * 0.4; attach(char, B.head, sc(new THREE.Mesh(geo('ceBlk', () => new THREE.BoxGeometry(0.022, 0.035, 0.012)), mat(A.metal ?? 0xd8b040, 'metal')), s), p.clone().add(new THREE.Vector3(Math.sin(a) * 0.1 * s, 0.03 * s, Math.cos(a) * 0.1 * s)), new THREE.Euler(0, a, 0)); }
+  },
+  crownFire(char, A) {   // a single tall gold flame above the helmet's brow
+    const B = char.bones, s = S(char); if (!B.head) return;
+    const p = bonePos(char, B.head); p.y += 0.2 * s; p.z += 0.07 * s;
+    attach(char, B.head, sc(new THREE.Mesh(geo('cfFlame', () => { const g = new THREE.ConeGeometry(0.028, 0.13, 5); g.translate(0, 0.04, 0); return g; }), mat(A.metal ?? 0xd8a640, 'metal')), s), p, new THREE.Euler(-0.2, 0, 0));
+  },
+  wideHat(char, A) {     // a woven sun hat
+    const B = char.bones, s = S(char); if (!B.head) return;
+    const p = bonePos(char, B.head); p.y += 0.17 * s;
+    attach(char, B.head, sc(new THREE.Mesh(geo('wHat', () => new THREE.ConeGeometry(0.27, 0.13, 20, 1, true)), mat(A.hat ?? 0xc8b07a, 'straw')), s), p);
+    attach(char, B.head, sc(new THREE.Mesh(geo('wHatIn', () => new THREE.CylinderGeometry(0.1, 0.105, 0.05, 16)), mat(A.hat ?? 0xc8b07a, 'straw')), s), p.clone().add(new THREE.Vector3(0, -0.04 * s, 0)));
+  },
+  cap(char, A) {         // a soft merchant's cap
+    const B = char.bones, s = S(char); if (!B.head) return;
+    const p = bonePos(char, B.head); p.y += 0.12 * s;
+    attach(char, B.head, sc(new THREE.Mesh(geo('cap', () => new THREE.CylinderGeometry(0.1, 0.108, 0.07, 14)), mat(A.hat ?? 0x2e4a22)), s), p);
+  },
+};
+function sc(m, s, sx = 1, sy = 1) { m.scale.set(s * sx, s * sy, s * sx); return m; }
+function mergeAll(parts) {
+  let n = 0; for (const g of parts) n += g.index ? g.index.count : g.attributes.position.count;
+  const pos = [], nor = [];
+  for (const g0 of parts) { const g = g0.index ? g0.toNonIndexed() : g0; pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); }
+  const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); return out;
+}
