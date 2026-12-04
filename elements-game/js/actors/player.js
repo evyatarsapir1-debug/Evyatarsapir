@@ -147,14 +147,8 @@ export class Player {
       { if (this.boosting && !jumpHeld) this.boosting = false; this.vy -= GRAV * dt * (this.vy < 0 ? 1.25 : jumpHeld ? 1 : 1.4); }   // snappier fall, variable jump height
     }
     this.liftOff = Math.max(0, (this.liftOff || 0) - dt);
-    // the wings just spread on the ground: a gust under them lifts you off and you fly away on it
-    if (this.glider?.justOpened) {
-      this.glider.justOpened = false;
-      if (this.grounded && !this.flying && !this.mount && this.state !== 'swim') {
-        this.vy = 9.5 * (g.avatar?.active ? 1.25 : 1); this.liftOff = 0.25; this.grounded = false; this.coyote = 0; this.state = 'air'; this.jumpFrom = this.pos.y;
-        g.audio.play('airJump', this.pos); g.particles.emit({ pos: this.pos.clone(), count: 26, radius: 0.6, spread: 0.1, radial: 4, vel: new THREE.Vector3(0, -1, 0), life: [0.3, 0.6], size: [0.1, 0.8], color: 0xffffff, alpha: [0.55, 0], sprite: 'streak', drag: 3 }); g.vegetation.push(this.pos.x, this.pos.z, 3, 0.8);
-      }
-    }
+    // the wings spread on the ground: you stay standing with it open - a jump then lifts you off on it and you glide
+    if (this.glider?.justOpened) this.glider.justOpened = false;
     if (this.gliding && !this.glider?.isOpen) this._endGlide();   // wings folded in mid-air: you drop (and can fold right back out)
     if (this.glider?.isOpen && !this.gliding && !this.grounded && !this.flying && !this.mount && this.state !== 'swim' && this.vy < (this.liftOff > 0 ? -99 : 4)) this._startGlide();
     // ---------- integrate + collide ----------

@@ -567,6 +567,8 @@ export class Character {
   // ---------- per-frame ----------
   update(dt, cam) {
     const A = this.actions, s = this.speed;
+    // the head turns of the last frame (look-at, looking ahead under the glider) are undone first, so they never add up
+    if (this._headQ && this.bones.head) this.bones.head.quaternion.copy(this._headQ);
     // locomotion weights by speed
     const nw = this.nat.walk, nr = this.nat.run, ns = this.nat.sprint;
     let w = { idle: 0, walk: 0, run: 0, sprint: 0 };
@@ -807,6 +809,7 @@ export class Character {
   }
   _faceLayer(dt, cam) {
     const B = this.bones;
+    if (B.head) (this._headQ ||= new THREE.Quaternion()).copy(B.head.quaternion);   // the animated head, before the turns below
     // head / eyes towards the look target (limited)
     if (B.head && B.neck) {
       const want = this.lookTarget ? 1 : 0; this.lookK = damp(this.lookK, want, 4, dt);
