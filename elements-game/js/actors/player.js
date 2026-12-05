@@ -157,7 +157,8 @@ export class Player {
     // the wings spread on the ground: you stay standing with it open - a jump then lifts you off on it and you glide
     if (this.glider?.justOpened) this.glider.justOpened = false;
     if (this.gliding && !this.glider?.isOpen) this._endGlide();   // wings folded in mid-air: you drop (and can fold right back out)
-    if (this.glider?.isOpen && !this.gliding && !this.grounded && !this.flying && !this.mount && this.state !== 'swim' && this.vy < (this.liftOff > 0 ? -99 : 4)) this._startGlide();
+    if (this.spinHop && (this.grounded || this.jumpBuffer > 0 || this.mount || this.state === 'swim')) this.spinHop = false;   // the spin hop: no glide unless you ask for one
+    if (this.glider?.isOpen && !this.spinHop && !this.gliding && !this.grounded && !this.flying && !this.mount && this.state !== 'swim' && this.vy < (this.liftOff > 0 ? -99 : 4)) this._startGlide();
     // ---------- integrate + collide ----------
     const prevY = this.pos.y, wasGrounded = this.grounded, fallV = this.vy;
     this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt; this.pos.y += this.vy * dt;
@@ -440,7 +441,11 @@ export class Player {
       g.audio.play('gliderSwing', this.pos); g.magic.windRing(this, 4.6, pw * 2, 12, 4);
     } else {
       // the spin leap: a whirl that throws everyone back and carries you up into the air, already gliding
-      this.spin = { t: 0, dur: 0.6, a: Math.PI * 3 }; this.vy = 12.5 * (av ? 1.2 : 1); this.grounded = false; this.state = 'air'; this.liftOff = 0.35;
+      // on the ground: a spinning hop straight up that lands where it started (it used to throw you up into a glide
+      // and carry you off - off the Sanctum's terraces); tap jump in the air to open into a glide from it
+      const onGround = this.grounded;
+      this.spin = { t: 0, dur: 0.6, a: Math.PI * 3 }; this.vy = (onGround ? 8 : 12.5) * (av ? 1.2 : 1); this.grounded = false; this.state = 'air'; this.liftOff = 0.35;
+      if (onGround) { this.spinHop = true; this.vel.x *= 0.2; this.vel.z *= 0.2; }
       g.audio.play('airJump', this.pos); g.audio.play('gliderSwing', this.pos); g.magic.windRing(this, 4.8, pw * 2, 13, 6);
     }
     g.quests?.event('cast', { el: 'air' }); g.hud?.comboStep?.(this.combo);
