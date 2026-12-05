@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mulberry32, smoothstep, clamp } from '../core/util.js';
 import { Simplex } from '../core/noise.js';
-import { PLACES, WORLD_HALF, PLAY_RADIUS, SNOW } from './layout.js';
+import { PLACES, WORLD_HALF, PLAY_RADIUS, SNOW, snowAt } from './layout.js';
 import { pathWeight } from './terrain.js';
 import { QUALITY } from '../render/renderer.js';
 
@@ -222,7 +222,8 @@ export class Vegetation {
       if (pathWeight(x, z) > 0.1) continue;
       if (this.blocked(x, z)) continue;
       if (T.waterAt(x, z) !== null) continue;
-      const pine = h > 22 || (r > PLAY_RADIUS - 40) ? rnd() < 0.8 : rnd() < 0.3;
+      const sn = snowAt(x, z); if (sn > 0.02 && rnd() < sn * 0.88) continue;   // the forest thins out into the snow
+      const pine = sn > 0.12 || h > 22 || (r > PLAY_RADIUS - 40) ? rnd() < 0.8 + sn : rnd() < 0.3;
       const vi = pine ? 3 + ((rnd() * 2) | 0) : (rnd() * 3) | 0;
       pts.push({ x, z, y: h, vi, s: 0.75 + rnd() * 0.6, rot: rnd() * Math.PI * 2 });
     }
@@ -246,7 +247,6 @@ export class Vegetation {
     if (Math.hypot(x - PLACES.falls.x, z - PLACES.falls.z) < 14) return true;
     if (PLACES.sanctum && Math.hypot(x - PLACES.sanctum.x, z - PLACES.sanctum.z) < PLACES.sanctum.r + 6) return true;
     for (const k of ['north', 'south', 'earth', 'fire', 'glacier']) { const R = PLACES[k]; if (Math.hypot(x - R.x, z - R.z) < R.r + 8) return true; }
-    if (Math.hypot(x - SNOW.x, z - SNOW.z) < SNOW.r + SNOW.blend * 0.5) return true;
     if (Math.hypot(x - PLACES.fire.x, z - PLACES.fire.z) < 70 && (((Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1) + 1) % 1 < 0.85) return true;
     for (const b of this.game.noGrow || []) if (Math.hypot(x - b[0], z - b[1]) < b[2]) return true;
     return false;
@@ -309,6 +309,7 @@ export class Vegetation {
       const x = (rnd() * 2 - 1) * 420, z = (rnd() * 2 - 1) * 420, h = T.heightAt(x, z);
       if (h < 1.5 || T.normalAt(x, z).y < 0.85 || this.blocked(x, z) || pathWeight(x, z) > 0.1) continue;
       if (rnd() > NZ.fbm(x / 90, z / 90, 2) * 0.5 + 0.55) continue;
+      if (rnd() < snowAt(x, z) * 1.1) continue;
       list.push([x, h, z, 0.6 + rnd() * 0.8, rnd() * 6.28]);
     }
     const m = new THREE.InstancedMesh(geo, this.variants[0].leafMat, list.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion();

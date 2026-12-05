@@ -19,13 +19,26 @@ export const PLACES = {
   // the four peoples (regions with their own architecture, people, clothes and music)
   north:     { x: -128, z: -252, r: 40, name: 'אִילְוָרִיס — שבט הגאות הצפוני', short: 'אילווריס', en: 'Ilvaris, the Northern Tide-Clan', region: 'north' },
   glacier:   { x: -60, z: -290, r: 14, name: 'קרחון הדממה', en: 'The Hushed Glacier' },
-  south:     { x: 100, z: 196, r: 30, h: 2.3, name: 'מפרץ קוֹרָן — שבט הגאות הדרומי', short: 'מפרץ קורן', en: 'Corran Bay, the Southern Tide-Clan', region: 'south' },
+  south:     { x: 100, z: 238, r: 30, h: 2.3, faceSea: true, name: 'מפרץ קוֹרָן — שבט הגאות הדרומי', short: 'מפרץ קורן', en: 'Corran Bay, the Southern Tide-Clan', region: 'south' },
   earth:     { x: -258, z: -18, r: 46, name: 'וָארוֹ־דוּן — עיר האבן', short: 'וארו־דון', en: 'Varo-Dun, the Stone City', region: 'earth' },
   fire:      { x: 270, z: 92, r: 38, name: 'מצודת הגחלת', short: 'מצודת הגחלת', en: 'Cinderhold', region: 'fire' },
   volcano:   { x: 380, z: 168, name: 'הר האפר', en: 'Mount Ashfall' },
 };
 // the snowfield of the north (snow on the ground, no grass, a lower snow line on the mountains behind)
 export const SNOW = { x: -95, z: -268, r: 72, blend: 46 };
+// the snowy south coast around Corran Bay (the southern Tide-Clan lives on the ice by the great sea)
+export const SNOW_S = { x: 100, z: 300, r: 80, blend: 80 };
+// the great southern sea: the coast runs east-west south of the lake and bends away south at both ends; beyond it,
+// open water to the horizon
+export const SEA = { z0: 266, curve: 0.0007 };
+export const coastZ = (x) => SEA.z0 + SEA.curve * x * x;
+// how snowy a place is (0..1): both snowfields, with long soft edges (grass and trees thin out gradually)
+const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+export function snowAt(x, z) {
+  let k = 0;
+  for (const Z of [SNOW, SNOW_S]) k = Math.max(k, 1 - sm(Z.r, Z.r + Z.blend, Math.hypot(x - Z.x, z - Z.z)));
+  return k;
+}
 
 // dirt paths between places (polylines), they flatten the ground slightly and are drawn as trodden earth
 export const PATHS = [

@@ -110,25 +110,30 @@ export const SAGA_DIALOGUES = {
     b: line('lio', 'You have earned a reward. Kelo is restless. Take him up for a real flight, through the five wind rings around the heights.', 'הרווחת פרס. קלו חסר מנוחה. קח אותו לטיסה אמיתית, דרך חמש טבעות הרוח שסביב הרמה.', 'c'),
     c: line('lio', 'Call him with B, climb on, and jump to rise. Hold on tight. He likes to show off.', 'קרא לו עם B, עלה עליו, וקפוץ כדי להמריא. תחזיק חזק. הוא אוהב להשוויץ.', 'end'),
   } },
+  // the council of the masters, at night by the fire bowls: all of Windmere tells Arin what he is
   sefa_seal: { start: 'a', focus: 'sefa', nodes: {
-    a: line('sefa', 'You flew well. Half the Sanctum came out to watch you.', 'טסת יפה. חצי מהמקדש יצא לראות אותך.', 'b', { face: 'smile' }),
-    b: line('sefa', 'Sit with me, Arin. There is something I have kept from you since the day you came to us.', 'שב איתי, ארין. יש משהו שהסתרתי ממך מהיום שבו הגעת אלינו.', 'c', { face: 'concern' }),
-    c: line('hero', 'Is it about the dream?', 'זה קשור לחלום?', 'd'),
-    d: line('sefa', 'Once in every generation, a child is born who can hear all four elements. Air, water, earth and fire. The old texts call that child the Fourfold.', 'פעם בכל דור נולד ילד שיכול לשמוע את כל ארבעת היסודות. אוויר, מים, אדמה ואש. הכתבים העתיקים קוראים לו "הארבע־פעמי".', 'e'),
-    e: line('sefa', 'When you were born, the four Wellsprings flared at once. We knew then. You are the Fourfold, Arin.', 'כשנולדת, ארבעת המעיינות התלקחו בבת אחת. ידענו כבר אז. אתה הארבע־פעמי, ארין.', 'f'),
-    f: { choices: [
-      { en: "Me? But I'm just… me.", he: 'אני? אבל אני סתם… אני.', next: 'f1' },
-      { en: "Why didn't you tell me?", he: 'למה לא סיפרת לי?', next: 'f2' },
+    a: line('sefa', 'Come, Arin. Sit with us. All the masters of Windmere are here tonight. For you.', 'בוא, ארין. שב איתנו. כל המאסטרים של וינדמיר כאן הלילה. בשבילך.', 'b', { face: 'smile' }),
+    b: line('oren', "Don't look so scared, kid. Nobody's in trouble. …Well. Not that kind of trouble.", 'אל תיראה כל כך מפוחד, ילד. אף אחד לא בצרות. …טוב. לא מהסוג הזה של צרות.', 'c', { face: 'smile' }),
+    c: line('hero', 'All of you? In the middle of the night? What happened?', 'כולכם? באמצע הלילה? מה קרה?', 'd'),
+    d: line('sefa', 'Once in every generation, a child is born who can hear all four elements. Air, water, earth and fire. The old texts call that child the Master of the Four Elements.', 'פעם בכל דור נולד ילד שיכול לשמוע את כל ארבעת היסודות. אוויר, מים, אדמה ואש. הכתבים העתיקים קוראים לו "מאסטר ארבעת היסודות".', 'e'),
+    e: line('lio', 'The night you were born, the four Wellsprings flared at once. Water, earth, fire and air. All four, in the same night.', 'בלילה שבו נולדת, ארבעת המעיינות התלקחו בבת אחת. מים, אדמה, אש ואוויר. כל הארבעה, באותו לילה.', 'f'),
+    f: line('monk1', 'We have watched you for twelve years. The wind answers you before you even ask it. That is not normal, not even here.', 'שתים־עשרה שנה אנחנו מסתכלים עליך. הרוח עונה לך עוד לפני שאתה מבקש. זה לא רגיל, אפילו לא כאן.', 'g'),
+    g: line('monk2', 'The kitchen fire leans toward you when you pass. The stones are warm under your feet. The elements know you, Arin.', 'האש במטבח נוטה אליך כשאתה עובר. האבנים חמות מתחת לרגליים שלך. היסודות מכירים אותך, ארין.', 'h'),
+    h: line('sefa', 'You are the Master of the Four Elements. The one who keeps the balance between water, earth, fire and air.', 'אתה מאסטר ארבעת היסודות. זה ששומר על האיזון בין מים, אדמה, אש ואוויר.', 'i', { face: 'concern' }),
+    i: { choices: [
+      { en: "Me? But I'm just… me.", he: 'אני? אבל אני סתם… אני.', next: 'i1' },
+      { en: "Why didn't anyone tell me?", he: 'למה אף אחד לא סיפר לי?', next: 'i2' },
     ] },
-    f1: line('sefa', 'You are just you. That is exactly why it is you.', 'אתה סתם אתה. וזו בדיוק הסיבה שזה אתה.', 'g', { face: 'smile' }),
-    f2: line('sefa', 'Because a child should get to be a child. Your mornings, your chimes, your bison. For as long as the world allowed.', 'כי ילד צריך להיות ילד. הבקרים שלך, הפעמונים שלך, הביזון שלך. כל עוד העולם הרשה.', 'g', { face: 'concern' }),
-    g: line('sefa', 'This is the Fourfold Seal. It was made for the one who carries the balance. Keep it close.', 'זה קמע החותם הרביעי. הוא נוצר בשביל מי שנושא את האיזון. שמור אותו קרוב.', 'h', { do: (g) => { if (!g.inv.count('amulet')) g.inv.add('amulet'); } }),
-    h: line('sefa', 'There are rumours from the south. The Ember Coast has a new Sovereign, and his armies march under a banner of ash.', 'יש שמועות מהדרום. לחוף הגחלים יש ריבון חדש, וצבאותיו צועדים תחת דגל של אפר.', 'i', { face: 'concern' }),
-    i: line('hero', 'Will they come here?', 'הם יבואו לכאן?', 'j'),
-    j: line('sefa', 'The Sanctum has stood for a thousand years. Rest now. Tomorrow your real training begins.', 'המקדש עומד כבר אלף שנה. לך לנוח. מחר מתחילים האימונים האמיתיים שלך.', 'k', { face: 'smile' }),
-    k: line('lio', 'The masters of the other Sanctums arrive at first light. They will take you north, to the high temple, for your training.', 'המאסטרים של המקדשים האחרים מגיעים עם אור ראשון. הם ייקחו אותך צפונה, למקדש הגבוה, לאימונים שלך.', 'l', { face: 'concern' }),
-    l: line('hero', 'North? Without… without Kelo? Without you?', 'צפונה? בלי… בלי קלו? בלעדייך?', 'm'),
-    m: line('sefa', 'Some roads a Fourfold must walk alone, Arin. Sleep. We will talk in the morning.', 'יש דרכים שארבע־פעמי צריך ללכת בהן לבד, ארין. לך לישון. נדבר בבוקר.', 'end', { face: 'concern' }),
+    i1: line('sefa', 'You are just you. That is exactly why it is you.', 'אתה סתם אתה. וזו בדיוק הסיבה שזה אתה.', 'j', { face: 'smile' }),
+    i2: line('oren', 'Because a kid should get to be a kid. Melons, chimes, bison rides. For as long as the world allowed it.', 'כי ילד צריך לזכות להיות ילד. מלונים, פעמונים, טיסות על ביזון. כל עוד העולם הרשה.', 'j', { face: 'concern' }),
+    j: line('sefa', 'This is the Fourfold Seal. It was made for the one who carries the balance. Keep it close.', 'זה קמע החותם הרביעי. הוא נוצר בשביל מי שנושא את האיזון. שמור אותו קרוב.', 'k', { do: (g) => { if (!g.inv.count('amulet')) g.inv.add('amulet'); } }),
+    k: line('monk1', 'And there are rumours from the south. The Ember Coast has a new Sovereign, and his armies march under a banner of ash.', 'ויש שמועות מהדרום. לחוף הגחלים יש ריבון חדש, וצבאותיו צועדים תחת דגל של אפר.', 'l', { face: 'concern' }),
+    l: line('hero', 'Will they come here?', 'הם יבואו לכאן?', 'm'),
+    m: line('monk2', 'That is why we cannot wait. At first light, the masters of the other Sanctums arrive. They will take you north, to the high temple.', 'בגלל זה אנחנו לא יכולים לחכות. עם אור ראשון מגיעים המאסטרים של המקדשים האחרים. הם ייקחו אותך צפונה, למקדש הגבוה.', 'n'),
+    n: line('lio', 'Tomorrow your real training begins. All four elements. Years of it.', 'מחר מתחילים האימונים האמיתיים שלך. כל ארבעת היסודות. שנים של אימונים.', 'o'),
+    o: line('hero', 'North? Without Kelo? Without… all of you?', 'צפונה? בלי קלו? בלי… כולכם?', 'p', { face: 'concern' }),
+    p: line('oren', 'We argued about that all evening, kid. The masters have decided.', 'התווכחנו על זה כל הערב, ילד. המאסטרים החליטו.', 'q', { face: 'concern' }),
+    q: line('sefa', 'Some roads a Master of the Four Elements must walk alone. Go to sleep, Arin. Tomorrow, everything changes.', 'יש דרכים שמאסטר ארבעת היסודות צריך ללכת בהן לבד. לך לישון, ארין. מחר הכל משתנה.', 'end', { face: 'concern' }),
   } },
   oren_melons: { start: 'a', focus: 'oren', nodes: {
     a: line('oren', "Arin! A small favour. The Autumn Wind festival is coming, and my sky-melon pie won't bake itself.", 'ארין! טובה קטנה. חג רוח הסתיו מתקרב, ופאי מלון־השמיים שלי לא יאפה את עצמו.', 'b', { face: 'smile' }),
@@ -203,10 +208,10 @@ export const SAGA_DIALOGUES = {
     e: line('wenna', "The stone city of Varo-Dun flies the Throne's banners. Twelve winters ago the Host came here and took every water mage of the bay. Mira and Naor's mother went with them, so they would spare the village.", 'עיר האבן וארו־דון מניפה את דגלי הכס. לפני שתים־עשרה שנה הצבא בא לכאן ולקח את כל מאגי המים של המפרץ. אמא של מירה ונאור הלכה איתם, כדי שיחוסו על הכפר.', 'f', { face: 'concern' }),
     f: line('wenna', 'Since then, Mira is the only water mage left in Corran Bay. And she taught herself. And the elements grow quiet everywhere. We call it the Quieting.', 'מאז, מירה היא מאגית המים היחידה שנשארה במפרץ קורן. והיא לימדה את עצמה. והיסודות משתתקים בכל מקום. אנחנו קוראים לזה "ההשתקה".', 'g'),
     g: { choices: [
-      { en: 'Elder Sefa told me I am the Fourfold. That I can hear all four elements.', he: 'הזקנה ספה אמרה לי שאני הארבע־פעמי. שאני יכול לשמוע את כל ארבעת היסודות.', next: 'g1', do: (g) => g.flag('fourfoldKnown', 1) },
+      { en: 'Elder Sefa told me I am the Master of the Four Elements. That I can hear all four elements.', he: 'הזקנה ספה אמרה לי שאני מאסטר ארבעת היסודות. שאני יכול לשמוע את כל ארבעת היסודות.', next: 'g1', do: (g) => g.flag('fourfoldKnown', 1) },
       { en: 'Why would the Throne silence the elements?', he: 'למה שהכס ישתיק את היסודות?', next: 'g2' },
     ] },
-    g1: line('wenna', '…The Fourfold. My grandmother sang of the Fourfold. I thought it was a lullaby.', '…הארבע־פעמי. סבתא שלי שרה על הארבע־פעמי. חשבתי שזה שיר ערש.', 'h', { face: 'surprised' }),
+    g1: line('wenna', '…The Master of the Four Elements. My grandmother sang of the Master of the Four Elements. I thought it was a lullaby.', '…מאסטר ארבעת היסודות. סבתא שלי שרה על מאסטר ארבעת היסודות. חשבתי שזה שיר ערש.', 'h', { face: 'surprised' }),
     g2: line('wenna', "A world where only the Throne's fire still burns is a world that kneels. That is my guess. I pray I am wrong.", 'עולם שבו רק האש של הכס עדיין בוערת הוא עולם שכורע ברך. זה הניחוש שלי. אני מתפללת שאני טועה.', 'h', { face: 'concern' }),
     h: line('miraw', "Then he has to learn. All four. And I need a real teacher too. In the north, in Ilvaris, lives Master Nala, the greatest water master alive. She taught our mother.", 'אז הוא צריך ללמוד. את כל הארבעה. וגם אני צריכה מורה אמיתית. בצפון, באילווריס, גרה המורה נאלה, מאסטרית המים הגדולה ביותר שחיה. היא לימדה את אמא שלנו.', 'i', { face: 'concern' }),
     i: line('wenna', '…I knew this day would come. Go, both of you. The world is bigger than our pier. But first, south of here in Lumenreach, the Keeper Ivo holds the oldest books of the Sanctums. Start there.', '…ידעתי שהיום הזה יגיע. לכו, שניכם. העולם גדול יותר מהמזח שלנו. אבל קודם, בלומנריץ׳, השומר איבו מחזיק את הספרים העתיקים ביותר של המקדשים. תתחילו שם.', 'end', { face: 'smile', do: (g) => g.flag('fourfoldKnown', 1) }),
@@ -236,7 +241,7 @@ export const SAGA_DIALOGUES = {
     c: line('miraw', 'Stilt houses, smoked eel, and a hundred aunties who all think they are your mother. Since Mother was taken, I have been Naor\'s mother too. I love it. I also needed to leave it.', 'בתים על כלונסאות, צלופח מעושן, ומאה דודות שכולן חושבות שהן אמא שלך. מאז שאמא נלקחה, אני גם האמא של נאור. אני אוהבת את זה. וגם הייתי צריכה לעזוב.', 'end', { face: 'smile' }),
     d: line('miraw', 'Alone, on the pier, at night. I copied the waves until they copied me back. Mostly I fell in.', 'לבד, על המזח, בלילה. חיקיתי את הגלים עד שהם התחילו לחקות אותי. בעיקר נפלתי למים.', 'end', { face: 'smile' }),
     w: line('miraw', "I'll be here. Don't do anything heroic without me.", 'אני אהיה כאן. אל תעשה שום דבר גיבורי בלעדיי.', 'end', { do: (g) => g.companion.leave() }),
-    j: line('miraw', 'Lead the way, Fourfold.', 'תוביל, ארבע־פעמי.', 'end', { face: 'smile', do: (g) => g.companion.join() }),
+    j: line('miraw', 'Lead the way, Master of the Four Elements.', 'תוביל, מאסטר ארבעת היסודות.', 'end', { face: 'smile', do: (g) => g.companion.join() }),
   } },
 
   // ===== Chapter Two =====
@@ -248,10 +253,10 @@ export const SAGA_DIALOGUES = {
     d: line('ivo', 'The Tide-Clans told you of the Throne, I am sure. But they could not tell you this: the Sanctums left a path. Four Wellsprings, four teachers.', 'שבטי הגאות סיפרו לך על הכס, אני בטוח. אבל את זה הם לא יכלו לספר לך: המקדשים השאירו דרך. ארבעה מעיינות, ארבעה מורים.', 'e'),
     e: line('ivo', 'And the Wellsprings grow quiet. The Quieting. Some whisper that the Throne itself is behind it.', 'והמעיינות משתתקים. ההשתקה. יש שלוחשים שהכס עצמו עומד מאחורי זה.', 'f', { face: 'concern' }),
     f: { choices: [
-      { en: 'Then the Fourfold has to restore the balance.', he: 'אז הארבע־פעמי חייב להחזיר את האיזון.', next: 'f1' },
+      { en: 'Then the Master of the Four Elements has to restore the balance.', he: 'אז מאסטר ארבעת היסודות חייב להחזיר את האיזון.', next: 'f1' },
       { en: "What can I do? I'm only one boy.", he: 'מה אני יכול לעשות? אני רק ילד אחד.', next: 'f2' },
     ] },
-    f1: line('ivo', 'The Fourfold… The legends said the Fourfold would return when the world needed it most. Perhaps the legends were simply patient.', 'הארבע־פעמי… האגדות אמרו שהארבע־פעמי יחזור כשהעולם יצטרך אותו יותר מכול. אולי האגדות פשוט היו סבלניות.', 'g'),
+    f1: line('ivo', 'The Master of the Four Elements… The legends said the Master of the Four Elements would return when the world needed it most. Perhaps the legends were simply patient.', 'מאסטר ארבעת היסודות… האגדות אמרו שמאסטר ארבעת היסודות יחזור כשהעולם יצטרך אותו יותר מכול. אולי האגדות פשוט היו סבלניות.', 'g'),
     f2: line('ivo', 'One boy who slept a hundred years at the bottom of a lake and woke on a beach. I stopped believing in coincidences long ago.', 'ילד אחד שישן מאה שנה בקרקעית אגם והתעורר על חוף. הפסקתי להאמין בצירופי מקרים מזמן.', 'g', { face: 'smile' }),
     g: line('ivo', 'Rest here, Arin. Lumenreach is a quiet place. The Host rarely comes this deep into the valley.', 'תנוח כאן, ארין. לומנריץ׳ היא מקום שקט. הצבא כמעט אף פעם לא מגיע כל כך עמוק לתוך העמק.', 'end'),
   } },
@@ -275,8 +280,8 @@ export const SAGA_DIALOGUES = {
     i: line('tam', "We're flying AGAIN? …I'm still not used to this.", 'אנחנו עפים שוב?! …אני עדיין לא רגיל לזה.', 'end', { face: 'surprised' }),
   } },
   c1_resolve: { start: 'a', focus: 'miraw', nodes: {
-    a: line('miraw', 'So. What now, Fourfold?', 'אז. מה עכשיו, ארבע־פעמי?', 'b', { face: 'smile' }),
-    b: line('hero', 'The Elder said the Fourfold must learn all four. Air, water, earth, fire. I only know air.', 'הזקנה אמרה שהארבע־פעמי חייב ללמוד את כל הארבעה. אוויר, מים, אדמה, אש. אני יודע רק אוויר.', 'c'),
+    a: line('miraw', 'So. What now, Master of the Four Elements?', 'אז. מה עכשיו, מאסטר ארבעת היסודות?', 'b', { face: 'smile' }),
+    b: line('hero', 'The Elder said the Master of the Four Elements must learn all four. Air, water, earth, fire. I only know air.', 'הזקנה אמרה שמאסטר ארבעת היסודות חייב ללמוד את כל הארבעה. אוויר, מים, אדמה, אש. אני יודע רק אוויר.', 'c'),
     c: line('tam', "Water first. Master Nala, in Ilvaris, in the frozen north. My maps say three weeks on foot—", 'קודם מים. המורה נאלה, באילווריס, בצפון הקפוא. לפי המפות שלי זה שלושה שבועות ברגל—', 'd'),
     d: line('miraw', '—or two days on a bison. She will teach us both. She has to.', '—או יומיים על ביזון. היא תלמד את שנינו. היא חייבת.', 'e', { face: 'smile' }),
     e: line('tam', '…I really need to stop making plans that involve walking.', '…אני באמת צריך להפסיק לתכנן תוכניות שכוללות הליכה.', 'f'),
@@ -331,16 +336,16 @@ export const SAGA_QUESTS = {
       journal: 'האחות ליאו נתנה לי לטוס עם קלו דרך טבעות הרוח.' },
   ], onComplete: (g) => g.saga.toDusk() },
   p_seal: { main: true, chapter: 0, title: 'הסוד של הזקנה', titleEn: "The Elder's Secret", reward: { xp: 30 }, stages: [
-    { type: 'reach', r: 4, text: 'היכנס/י לאולם המועצה במגדל — הזקנים מחכים לך', marker: (g) => g.sanctum.spots.door, journal: 'השמש שוקעת. הזקנים קראו לי לאולם המועצה במגדל.', onStart: (g) => g.saga.council(), onLoad: (g) => g.saga.council() },
-    { type: 'talk', npc: 'sefa', dlg: 'sefa_seal', text: 'דבר/י עם הזקנה ספה', marker: npcAt('sefa') },
-  ], onComplete: (g) => g.saga.scene('nightfall') },
+    { type: 'reach', r: 4.5, text: 'כל המאסטרים מחכים לך ליד המגדל — לך/לכי אליהם', marker: (g) => g.sanctum.spots.door.clone().add(V(0, 0, 3.2)), journal: 'לילה. כל המאסטרים של וינדמיר קראו לי למועצה ליד המגדל.', onStart: (g) => g.saga.council(), onLoad: (g) => g.saga.council() },
+    { type: 'talk', npc: 'sefa', dlg: 'sefa_seal', text: 'דבר/י עם הזקנה ספה ועם המאסטרים', marker: npcAt('sefa') },
+  ], onComplete: (g) => { g.saga.bowlsOn = false; g.saga.scene('nightfall'); } },
   // the night Arin runs away
   p_night: { main: true, chapter: 0, title: 'בריחה בלילה', titleEn: 'Flight in the Night', reward: { xp: 60 }, stages: [
     { type: 'interact', id: 'pack', text: 'כולם ישנים… קח/י את המפה והתיק שלך מהמעונות (הבית בצד המזרחי)', marker: (g) => g.sanctum.spots.dorm, onStart: (g) => g.saga.setupNight(), onLoad: (g) => g.saga.setupNight(),
-      journal: 'הם רוצים לקחת אותי רחוק, בלי קלו ובלי הזקנה ספה. אני לא מוכן להיות הארבע־פעמי. הלילה אני בורח.' },
+      journal: 'הם רוצים לקחת אותי רחוק, בלי קלו ובלי הזקנה ספה. אני לא מוכן להיות מאסטר ארבעת היסודות. הלילה אני בורח.' },
     { type: 'reach', r: 7, text: 'התגנב/י בשקט אל האורווה, אל קלו', marker: (g) => g.sanctum.stableSpot },
     { type: 'custom', check: (g) => !!g.player.mount, text: 'עלה/י על קלו (E)', marker: (g) => g.bison.pos },
-    { type: 'custom', check: (g) => g.saga.inStorm(), text: 'עוף/עופי הרחק מהמקדש, מעל האגם — אל העננים', marker: (g) => g.saga.stormPoint(), onStart: (g) => g.saga.storm(), onLoad: (g) => g.saga.storm() },
+    { type: 'custom', check: (g) => g.saga.inStorm(), text: 'עוף/עופי דרומה, מעל הים הגדול — הרחק מכולם', marker: (g) => g.saga.stormPoint(), onStart: (g) => g.saga.storm(), onLoad: (g) => g.saga.storm() },
   ], onComplete: (g) => g.saga.scene('sea') },
   p_attack: { main: true, chapter: 0, title: 'הלילה שבו נפל המקדש', titleEn: 'The Night the Sanctum Fell', reward: { xp: 80 }, stages: [
     { type: 'kill', tag: 'ash', count: 5, text: 'הגן/י על המקדש עם הנזירים — הבס/י את חיילי האפר', marker: (g) => g.saga.nearestFoe('ash'), onLoad: (g) => g.saga.attackSetup(true), journal: 'צבא האפר תוקף את המקדש. הנזירים נלחמים. הזקנה ספה אמרה לי לברוח עם קלו.' },
@@ -485,9 +490,18 @@ export class Saga {
   }
   // the elders gather at the tower for the evening council
   council() {
-    const g = this.game, s = g.sanctum.spots, d = s.door;
-    const put = (id, dx, dz, yaw) => { const n = g.npcById[id]; if (!n) return; n.setOffstage(false); const p = d.clone().add(V(dx, 0, dz)); n.placeAt(p, yaw); n.home = p.clone(); n.o.x = p.x; n.o.z = p.z; n.o.yaw = yaw; };
-    put('sefa', 0, 0.6, 0); put('lio', -2.4, 1.4, 0.7); put('oren', 2.4, 1.4, -0.7); put('monk1', -3.8, 2.6, 0.9);
+    const g = this.game, s = g.sanctum.spots, d = s.door, seat = d.clone().add(V(0, 0, 3.2));
+    g.sky.time = Math.max(g.sky.time, 20.6); g.sky.envTimer = 0;
+    // the masters of Windmere, in a half-circle before the tower door, all turned toward the place where Arin will stand
+    const put = (id, a, r) => { const n = g.npcById[id]; if (!n) return; n.setOffstage(false); n.trainee = false; n.char.pose = null; const p = seat.clone().add(V(Math.sin(a) * r, 0, -Math.cos(a) * r)); const yaw = Math.atan2(seat.x - p.x, seat.z - p.z); n.placeAt(p, yaw); n.home = p.clone(); n.o.x = p.x; n.o.z = p.z; n.o.yaw = yaw; };
+    put('sefa', 0, 2.6); put('lio', -0.75, 2.8); put('oren', 0.75, 2.8); put('monk1', -1.45, 2.9); put('monk2', 1.45, 2.9);
+    for (const id of ['pim', 'nov0', 'nov1', 'nov2', 'nov3', 'nov4', 'nov5']) g.npcById[id]?.setOffstage(true);
+    // two fire bowls light the circle
+    if (!this._bowls) {
+      const m = new THREE.MeshStandardMaterial({ color: 0x3a3430, roughness: 0.6, metalness: 0.4 });
+      this._bowls = [-1, 1].map((sd) => { const p = seat.clone().add(V(sd * 3.3, 0, -1.6)), o = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.25, 0.9, 12), m); o.position.set(p.x, d.y + 0.45, p.z); o.castShadow = true; g.scene.add(o); return o.position.clone().setY(d.y + 1.0); });
+    }
+    this.bowlsOn = true;
   }
   // the night: everyone asleep, lights low, the wind rising; Kelo in his stable
   setupNight() {
@@ -523,14 +537,14 @@ export class Saga {
     const g = this.game, c = g.cinema;
     g.quests.start('p_seal');
     c.play(async (c) => {
-      await c.fade(1, 0.8); g.sky.time = 18.1; g.sky.envTimer = 0;
+      await c.fade(1, 0.8); g.sky.time = 20.6; g.sky.envTimer = 0; g.sky.setWeather('clear');
       const sefa = g.npcById.sefa; sefa.placeAt(g.sanctum.spots.door, 0);
       if (g.player.mount) g.bison.dismount();
       g.player.place(S0.x + 0.4, S0.z + 9.6, Math.PI); this.placeBison(g.sanctum.stableSpot.clone().setX(g.sanctum.stableSpot.x + 1), Math.PI / 2);
       for (const n of this.trainees) n.char.pose = null;
       c.shot(V(S0.x + 30, g.sanctum.base + 14, S0.z + 40), V(S0.x, g.sanctum.base + 8, S0.z), { to: V(S0.x + 18, g.sanctum.base + 9, S0.z + 30), dur: 6 });
       c.mood('hope'); await c.fade(0, 1.4);
-      await c.card('', 'השמש שוקעת על רמת הרוחות', 'Sunset over Windmere Heights', 2.6);
+      await c.card('', 'הלילה יורד על רמת הרוחות', 'Night falls over Windmere Heights', 2.6);
       await c.wait(1.5);
     });
   }
@@ -588,9 +602,9 @@ export class Saga {
   freeKelo(place) { const g = this.game; g.bison.noMount = false; if (this.debris) this.debris.grp.visible = false; if (place) this.bisonHome(); }
   _clearDebris() { if (this.debris) { this.debris.grp.removeFromParent(); this.debris = null; } }
   targets() { return this.debris?.grp.visible ? [this.debris] : []; }
-  storm() { const g = this.game; g.sky.setWeather('storm'); g.sky.weatherTimer = 99999; this.stormT = 0; }
-  stormPoint() { return V(P.lake.x + 30, 70, P.lake.z - 40); }
-  inStorm() { const p = this.game.player.pos, s = this.stormPoint(); return Math.hypot(p.x - s.x, p.z - s.z) < 45 && p.y > 35; }
+  storm() { const g = this.game; g.sky.setWeather('storm'); g.sky.weatherTimer = 99999; this.stormT = 0; g.water?.setSea(0.7); }
+  stormPoint() { return V(70, 16, 318); }   // out over the great southern sea
+  inStorm() { const p = this.game.player.pos, s = this.stormPoint(); return Math.hypot(p.x - s.x, p.z - s.z) < 60; }
   joinParty() { const g = this.game; g.flag('partyMet', 1); for (const n of [g.companion, g.companion2]) if (n) { n.setOffstage(false); n.join(); } g.state.flags.tamParty = 1; }
   patrolSetup() { const g = this.game; const left = 5 - (g.quests.state.c1_patrol?.n || 0); if (left > 0 && !g.enemies.some((e) => e.alive && e.tag === 'patrol')) return this._soldiers(left, 'patrol', V(P.village.x + 38, 0, P.village.z - 8), { spread: 5, officer: true, dmg: 9 }); }
   // ---- the ice sphere ----
@@ -674,6 +688,11 @@ export class Saga {
     const g = this.game, Q = g.quests, pl = g.player; if (!this.on || !pl) return;
     const b = g.bison;
     if (b.mode === 'script' && !b.script?.goal && !b.air && !g.cinema.active) b.mode = 'wait';
+    // the ice floating in the sea: it rocks on the swell, and the boy and his bison inside with it
+    if (this.float && this.sphere && !this.sphere.k) { const F = this.float, S = this.sphere, t = performance.now() / 1000, y = F.y0 + Math.sin(t * 0.7) * 0.22;
+      S.grp.position.y = y; S.center.y = y; S.grp.rotation.z = Math.sin(t * 0.5) * 0.04; if (pl.scripted) pl.pos.copy(S.grp.position).add(F.ho); if (b.scripted) b.pos.copy(S.grp.position).add(F.bo); }
+    // the council's fire bowls
+    if (this.bowlsOn && this._bowls) for (const f of this._bowls) if (Math.random() < 0.9) g.particles.emit({ pos: f, count: 2, radius: 0.3, spread: 0.2, vel: V(0, 1.6, 0), life: [0.4, 0.8], size: [0.55, 0.12], color: 0xffc070, color1: 0xc0300a, intensity: 3, alpha: [1, 0], sprite: 'flame', add: true, gravity: -1.5 });
     // the flight rings
     if (Q.is('p_flight', 1)) for (const r of g.sanctum.rings) if (r.m.visible && !r.done && pl.pos.distanceTo(r.pos) < 6.5) {
       r.done = true; r.m.visible = false; g.audio.play('level', r.pos); g.audio._tone?.({ type: 'sine', f: 660 + r.i * 110, dur: 1.2, vol: 0.12 });
@@ -751,20 +770,32 @@ export class Saga {
     p.addScaledVector(Sh.toLake, -4.5); p.y = g.terrain.heightAt(p.x, p.z); return p;
   }
   // from the bottom of the lake to the shore, a hundred years later (after the "100 YEARS LATER" card)
+  // where the sphere floats, a hundred years later: in the sea off the snowy shore of Corran Bay
+  seaSpot() {
+    const g = this.game, Sh = g.regions.southShore; if (!Sh) return V(100, 0, 300);
+    const p = Sh.shore.clone().addScaledVector(Sh.side, 12).addScaledVector(Sh.toLake, 24);
+    for (let i = 0; i < 30 && g.terrain.heightAt(p.x, p.z) > -3.5; i++) p.addScaledVector(Sh.toLake, 1);
+    return p.setY(0);
+  }
   async toSouth() {
     const g = this.game, Q = g.quests;
     if (g.player.mount) g.bison.dismount(true);
-    g.player.scripted = false; g.bison.scripted = false; this.underwater(false); g.avatar?.active && this.avatarQuiet();
+    this.underwater(false); g.avatar?.active && this.avatarQuiet();
     g.cinema.black();
     this.setupPresent(true);
-    g.sky.time = 6.2; g.sky.setWeather('clear'); g.sky.cur = { ...g.sky.cur, cover: 0.35, rain: 0, fog: 0.0007 }; g.sky.envTimer = 0; g.sky.weatherTimer = rand(300, 500); g.audio.setMood(null);
+    g.water?.setSea(0); if (g.water) g.water.storm = 0;
+    g.sky.time = 7.2; g.sky.setWeather('clear'); g.sky.cur = { ...g.sky.cur, cover: 0.35, rain: 0, fog: 0.0007 }; g.sky.envTimer = 0; g.sky.weatherTimer = rand(300, 500); g.audio.setMood(null);
     if (Q.started('n_awake') && !Q.done('n_awake')) delete Q.state.n_awake;
-    const G = this.beach = this.beachSpot(), r = 6.5, Sh = g.regions.southShore, f = Sh ? Sh.toLake : V(0, 0, 1), sd = V(f.z, 0, -f.x);
-    // inside the ice: the boy curled up, the bison asleep beside him
-    const hp0 = G.clone().addScaledVector(sd, -1.8).addScaledVector(f, -0.6), yaw = Math.atan2(-f.x, -f.z);
-    g.player.place(hp0.x, hp0.z, yaw); g.player.hp = g.player.maxHp; g.cam.yaw = yaw + Math.PI;
-    this.placeBison(G.clone().addScaledVector(sd, 1.8).addScaledVector(f, 0.4), yaw + 1.2);
-    this.makeSphere(V(G.x, g.terrain.heightAt(G.x, G.z) + r * 0.5, G.z), r);
+    this.beach = this.beachSpot();
+    const G = this.berg = this.seaSpot(), r = 6.5, Sh = g.regions.southShore, f = Sh ? Sh.toLake : V(0, 0, 1), sd = V(f.z, 0, -f.x);
+    // inside the floating ice: the boy curled up, the bison asleep beside him
+    const c0 = V(G.x, r * 0.38, G.z), yaw = Math.atan2(-f.x, -f.z);
+    g.player.scripted = true; g.bison.scripted = true;
+    g.player.pos.copy(c0).addScaledVector(sd, -1.8).add(V(0, -1.1, 0)); g.player.yaw = yaw; g.player.hp = g.player.maxHp; g.cam.yaw = yaw + Math.PI;
+    g.player.char.play('crouch', 0.1); g.player.char.eyesClosed = 1;
+    g.bison.root.visible = true; g.bison.pos.copy(c0).addScaledVector(sd, 1.8).add(V(0, -2.2, 0)); g.bison.yaw = yaw + 1.2;
+    this.makeSphere(c0, r);
+    this.float = { y0: c0.y, ho: g.player.pos.clone().sub(c0), bo: g.bison.pos.clone().sub(c0) };
     g.save.write();
     await this.scene('century');
     await this.scene('discovery');
@@ -845,7 +876,7 @@ const SCENES = {
     c.mood('sanctum');
     c.orbit(V(S0.x, T3 + 7, S0.z), 58, 16, 2.4, 0.9, { dur: 14, fov: 46 });
     await c.wait(1.2);
-    await c.narrate('Once in every generation, a child is born who can hear all four elements. The Sanctums called that child the Fourfold.', 'פעם בכל דור נולד ילד שיכול לשמוע את כל ארבעת היסודות. המקדשים קראו לו "הארבע־פעמי".');
+    await c.narrate('Once in every generation, a child is born who can hear all four elements. The Sanctums called that child the Master of the Four Elements.', 'פעם בכל דור נולד ילד שיכול לשמוע את כל ארבעת היסודות. המקדשים קראו לו "מאסטר ארבעת היסודות".');
     // the novices at their morning forms
     c.shot(V(S0.x + 9, T3 + 2.4, S0.z + 23), V(S0.x - 1, T3 + 0.8, S0.z + 17.5), { to: V(S0.x + 5, T3 + 1.8, S0.z + 22), dur: 7, fov: 42 });
     saga.kataT = 0;
@@ -991,119 +1022,155 @@ const SCENES = {
   },
   // that night: Arin overhears the elders, and decides to run
   async nightfall(c, g, saga) {
-    const s = g.sanctum.spots, hero = g.player, b = g.bison, sefa = g.npcById.sefa, lio = g.npcById.lio, oren = g.npcById.oren;
+    const s = g.sanctum.spots, hero = g.player, b = g.bison;
     await c.fade(1, 1); c.mood('sad');
-    g.sky.time = 22.6; g.sky.envTimer = 0; g.sky.setWeather('cloudy'); g.sky.weatherTimer = 99999;
+    g.sky.time = 23.2; g.sky.envTimer = 0; g.sky.setWeather('cloudy'); g.sky.weatherTimer = 99999;
     if (hero.mount) b.dismount(true);
-    for (const n of saga.past) n.setOffstage(true);
-    const c0 = s.court.clone();
-    for (const [n, dx, dz, yaw] of [[lio, -1.3, 0.8, 2.2], [oren, 1.3, 0.8, -2.2], [sefa, 0, -0.9, 0]]) if (n) { n.setOffstage(false); n.placeAt(c0.clone().add(V(dx, 0, dz)), yaw); }
+    for (const n of saga.past) n.setOffstage(true);   // everyone has gone to bed
     const toC = V(S0.x - s.dorm.x, 0, S0.z - s.dorm.z).normalize(), hp0 = s.dorm.clone().addScaledVector(toC, 1.6);
-    hero.place(hp0.x, hp0.z, Math.atan2(c0.x - hp0.x, c0.z - hp0.z));
+    hero.place(hp0.x, hp0.z, Math.atan2(toC.x, toC.z));
     saga.bisonHome();
-    c.shot(c0.clone().add(V(7, 3.2, 6)), c0.clone().setY(c0.y + 1.4), { to: c0.clone().add(V(5, 2.6, 4.5)), dur: 10, fov: 44 });
+    // the Sanctum asleep under the clouds
+    c.orbit(V(S0.x, g.sanctum.base + 6, S0.z), 40, 12, 0.6, 0.35, { dur: 9, fov: 46 });
     await c.fade(0, 1.6);
-    await c.card('', 'באותו לילה', 'That night', 2.2);
-    if (oren) await c.say(oren, 'Twelve, Sefa. He is twelve years old. And tomorrow they take him away from everything he knows?', 'שתים־עשרה, ספה. הוא בן שתים־עשרה. ומחר לוקחים אותו מכל מה שהוא מכיר?', { face: 'concern', anim: null });
-    if (lio) await c.say(lio, 'The masters want him in the high temple of the north before the new moon. Alone. No bison. No friends. Only training.', 'המאסטרים רוצים אותו במקדש הגבוה של הצפון לפני הירח החדש. לבד. בלי ביזון. בלי חברים. רק אימונים.', { face: 'concern', anim: null });
-    if (sefa) { c.closeUp(sefa); await c.say(sefa, 'I know. I argued until my voice was gone. It is decided.', 'אני יודעת. התווכחתי עד שנגמר לי הקול. זה הוחלט.', { face: 'concern' }); }
-    // in the dark doorway, Arin has heard every word
-    c.shot(c.rel(hero, 0.6, 1.5, 1.4), c.head(hero, -0.05), { to: c.rel(hero, 0.4, 1.45, 1.05), dur: 7, fov: 36 });
-    await c.say(hero, '(Away from Kelo… away from Elder Sefa… away from everyone…)', '(רחוק מקלו… רחוק מהזקנה ספה… רחוק מכולם…)', { face: 'concern' });
-    await c.say(hero, "(I'm not ready to be the Fourfold. I don't want to be.)", '(אני לא מוכן להיות הארבע־פעמי. אני לא רוצה להיות.)', { face: 'concern' });
+    await c.card('', 'מאוחר יותר באותו לילה', 'Later that night', 2.2);
+    // in the dark doorway of the dormitory, Arin cannot sleep
+    c.shot(c.rel(hero, 0.6, 1.5, 1.4), c.head(hero, -0.05), { to: c.rel(hero, 0.4, 1.45, 1.05), dur: 9, fov: 36 });
+    await c.say(hero, '(The Master of the Four Elements… Me.)', '(מאסטר ארבעת היסודות… אני.)', { face: 'concern' });
+    await c.say(hero, '(Away from Kelo… away from Elder Sefa… away from everyone. Years of training, alone.)', '(רחוק מקלו… רחוק מהזקנה ספה… רחוק מכולם. שנים של אימונים, לבד.)', { face: 'concern' });
+    await c.say(hero, "(I'm not ready. I don't want to be.)", '(אני לא מוכן. אני לא רוצה להיות.)', { face: 'concern' });
     // Kelo, in his stable, lifts his head
     c.shot(c.rel(b, 5, 2, 6), b.pos.clone().setY(b.pos.y + 2), { to: c.rel(b, 4, 2.2, 4.5), dur: 6, fov: 44 });
     g.audio.play('bisonSnort', b.pos);
     await c.narrate('That night, while the whole Sanctum slept, Arin made a decision.', 'באותו לילה, כשכל המקדש ישן, ארין קיבל החלטה.');
     await c.fade(1, 1.2);
-    for (const n of [lio, oren, sefa]) n?.setOffstage(true);
     g.sky.time = 23.4; g.sky.envTimer = 0;
     hero.place(hp0.x, hp0.z, Math.atan2(-toC.x, -toC.z) + Math.PI);
     c.after(() => { g.quests.start('p_night'); g.save.auto(); g.hud.toast('🌙 כולם ישנים. קח/י את המפה מהמעונות והתגנב/י אל קלו…', 6); });
   },
-  // the storm, the fall into the lake, the Fourfold awakening in the deep, the flashback, and the ice
+  // the storm over the great sea: Kelo flies low, the wind will not let them turn back, the waves catch them and they
+  // go under; in the deep, Arin makes the salute, sits in meditation, the Master of the Four Elements wakes and the
+  // water turns to ice around the boy and his bison; the flashback; the ice sinks; a hundred years
   async sea(c, g, saga) {
-    const b = g.bison, hero = g.player, L = P.lake;
-    c.mood('tension'); g.sky.setWeather('storm'); g.sky.weatherTimer = 99999;
-    const fw = V(Math.sin(b.yaw), 0, Math.cos(b.yaw)), sd = V(fw.z, 0, -fw.x);
-    b.autoCtl = { mag: 1, wish: fw.clone(), sprint: true, jumpHeld: false, down: false, camPitch: 0.2 };
-    const off = fw.clone().multiplyScalar(-11).addScaledVector(sd, 6).add(V(0, 3, 0));
-    c.shot(b.pos.clone().add(off), b.pos.clone(), { follow: b, off, dur: 12 }); c.shotK.look = V(0, 1.6, 0);
-    await c.wait(1); g.sky.flash = 1; g.audio.play('thunder');
+    const b = g.bison, hero = g.player, W = g.water;
+    c.mood('tension'); g.sky.setWeather('storm'); g.sky.weatherTimer = 99999; g.sky.time = 23.6;
+    W?.setSea(1); if (W) W.storm = Math.max(W.storm, 0.85);
+    if (!hero.mount) { b.pos.copy(saga.stormPoint()); b.mount(hero); }
+    const A = b.pos.clone(), E = V(185, 0, 445), dir = E.clone().sub(A).setY(0).normalize(), sd = V(dir.z, 0, -dir.x), yaw0 = Math.atan2(dir.x, dir.z);
+    b.autoCtl = null; b.scripted = true; b.air = true; b.airK = 1; b.mode = 'ride';
+    let t = 0, along = 0, y = Math.max(A.y, 10), yT = 10, yawOff = 0, wantYawOff = 0, speed = 9, spray = 0;
+    const wave = (x, z) => W ? W.waveH(x, z) : 0;
+    c.onUpdate = (dt) => {
+      t += dt; along += speed * dt; yawOff += (wantYawOff - yawOff) * Math.min(1, dt * 1.2);
+      const x = A.x + dir.x * along + sd.x * Math.sin(t * 0.6) * 4, z = A.z + dir.z * along + sd.z * Math.sin(t * 0.6) * 4, wv = wave(x, z);
+      y += (yT + wv * 0.45 + Math.sin(t * 2.1) * 0.5 - y) * Math.min(1, dt * 1.4);
+      b.pos.set(x, y, z); b.yaw = yaw0 + yawOff + Math.sin(t * 1.3) * 0.18; b.roll = Math.sin(t * 1.7) * 0.25;
+      // touching the waves: spray and the slap of the water
+      spray -= dt;
+      if (y - 0.6 < wv && spray <= 0) { spray = 0.35; const at = V(x, wv + 0.3, z); g.audio.play('splash', at, 1.2);
+        g.particles.emit({ pos: at, count: 50, radius: 2.5, spread: 0.4, vel: V(0, 5, 0), velSpread: 4, life: [0.6, 1.2], size: [0.15, 0.4], color: 0xdff4ff, alpha: [0.85, 0], sprite: 'drop', gravity: 12 });
+        g.particles.emit({ pos: at, count: 14, radius: 3, radial: 4, life: [0.8, 1.5], size: [1, 3], color: 0xffffff, alpha: [0.6, 0], sprite: 'smoke', drag: 1.5 }); }
+      if (Math.random() < 0.6) g.particles.emit({ pos: V(x + rand(-12, 12), y + rand(2, 8), z + rand(-12, 12)), count: 1, vel: V(rand(-3, 3), -2, rand(-3, 3)), life: [0.6, 1], size: [0.6, 1.6], color: 0xc8d4e0, alpha: [0.25, 0], sprite: 'smoke', drag: 0.5 });
+    };
+    // ---- the flight ----
+    c.shot(b.pos.clone(), b.pos.clone(), { follow: b, off: dir.clone().multiplyScalar(-12).addScaledVector(sd, 6).add(V(0, 3, 0)), dur: 30, fov: 50 }); c.shotK.look = V(0, 1.4, 0);
+    await c.wait(0.8); g.sky.flash = 1; g.audio.play('thunder');
+    await c.narrate('The storm found them over the great southern sea.', 'הסערה מצאה אותם מעל הים הגדול של הדרום.');
+    c.shot(hero.pos.clone(), hero.pos.clone(), { follow: hero, off: sd.clone().multiplyScalar(-1.9).addScaledVector(dir, 1.7).add(V(0, 1.7, 0)), dur: 30, fov: 40 }); c.shotK.look = V(0, 1.45, 0);
     await c.say(hero, 'The wind is so strong… Hold on, Kelo!', 'הרוח כל כך חזקה… תחזיק מעמד, קלו!', { anim: null });
     await c.say(hero, 'What am I doing? Elder Sefa will wake up and find my bed empty…', 'מה אני עושה? הזקנה ספה תתעורר ותמצא את המיטה שלי ריקה…', { face: 'concern', anim: null });
     await c.say(hero, 'We have to go back. Turn around, buddy! Back to the Sanctum!', 'אנחנו חייבים לחזור. תסתובב, חבר! בחזרה למקדש!', { anim: null });
-    b.autoCtl.wish = V(S0.x - b.pos.x, 0, S0.z - b.pos.z).normalize(); b.autoCtl.mag = 0.7;
-    await c.wait(1.4);
-    // the lightning
-    g.sky.flash = 2; g.audio.play('lightning'); c.flash(1.4); c.shake(1);
-    await c.say(hero, 'Kelo!!', 'קלו!!', { anim: null });
-    // the fall, over the deep middle of the lake
-    const top = V(L.x, 48, L.z);
-    if (hero.mount) b.dismount(true);
-    b.autoCtl = null; hero.scripted = true; b.scripted = true;
-    hero.pos.copy(top).add(V(-1.6, 2.5, 0)); b.pos.copy(top).add(V(2, 0, 0.6)); hero.char.play('crouch', 0.2);
-    let t = 0, splashed = false;
-    c.onUpdate = (dt) => {
-      t += dt; hero.pos.y = Math.max(-1.5, top.y + 2.5 - 7.5 * t * t); b.pos.y = Math.max(-2.2, top.y - 7 * t * t); hero.yaw += dt * 2.6; b.yaw += dt * 0.9;
-      if (!splashed && hero.pos.y < 0.3) { splashed = true; const at = V(L.x, 0.2, L.z); g.audio.play('splash', at, 2); g.audio.play('splash', at, 2); c.shake(0.7);
-        g.particles.emit({ pos: at, count: 160, radius: 3, spread: 0.3, vel: V(0, 9, 0), velSpread: 5, life: [0.8, 1.6], size: [0.15, 0.4], color: 0xdff4ff, alpha: [0.9, 0], sprite: 'drop', gravity: 14 });
-        g.particles.emit({ pos: at, count: 60, radius: 4, radial: 6, life: [1, 2], size: [1, 4], color: 0xffffff, alpha: [0.7, 0], sprite: 'smoke', drag: 1.5 }); }
-    };
-    c.shot(V(L.x + 24, 14, L.z + 26), top.clone(), { follow: hero, dur: 3, fov: 50 }); c.shotK.look = V(0, 0, 0);
-    await c.wait(2.9);
+    // Kelo tries to turn… the wind throws him back, lower and lower
+    wantYawOff = Math.PI * 0.75; speed = 4; yT = 6;
+    c.shot(b.pos.clone(), b.pos.clone(), { follow: b, off: sd.clone().multiplyScalar(14).add(V(0, 2, 0)), dur: 30, fov: 50 }); c.shotK.look = V(0, 1.5, 0);
+    await c.wait(1.6);
+    g.sky.flash = 2; g.audio.play('lightning'); c.flash(1.2); c.shake(0.8); wantYawOff = 0.15; speed = 10; yT = 3.2;
+    await c.say(hero, "Kelo, up! Fly up! …The wind won't let us!", 'קלו, למעלה! תעוף למעלה! …הרוח לא נותנת לנו!', { anim: null });
+    // skimming the waves: the camera low over the water
+    c.shot(b.pos.clone(), b.pos.clone(), { follow: b, off: dir.clone().multiplyScalar(16).addScaledVector(sd, -5).add(V(0, -1.2, 0)), dur: 30, fov: 54 }); c.shotK.look = V(0, 1.2, 0);
+    yT = 1.6;
+    await c.say(hero, "We're too low… Higher, Kelo! Come on, you can do it!", 'אנחנו נמוכים מדי… יותר גבוה, קלו! קדימה, אתה יכול!', { face: 'concern', anim: null });
+    await c.wait(1.2);
+    c.shot(hero.pos.clone(), hero.pos.clone(), { follow: hero, off: sd.clone().multiplyScalar(-1.6).addScaledVector(dir, 1.9).add(V(0, 1.5, 0)), dur: 30, fov: 42 }); c.shotK.look = V(0, 1.4, 0);
+    await c.say(hero, 'Kelo… I… I can’t hold on…', 'קלו… אני… אני לא מצליח להחזיק…', { face: 'concern', anim: null });
+    // the great wave
+    c.shot(b.pos.clone(), b.pos.clone(), { follow: b, off: dir.clone().multiplyScalar(-15).addScaledVector(sd, 7).add(V(0, 0.8, 0)), dur: 30, fov: 54 }); c.shotK.look = V(0, 1, 0);
+    yT = -1; speed = 6; await c.wait(1.2); g.sky.flash = 1.5; g.audio.play('thunder'); yT = -4.5;
+    await c.say(hero, 'No— NO!', 'לא— לא!', { anim: null });
+    await c.wait(1.3);
+    { const at = b.pos.clone().setY(0.3); g.audio.play('splash', at, 2); g.audio.play('splash', at, 2); c.shake(0.8);
+      g.particles.emit({ pos: at, count: 160, radius: 3, spread: 0.3, vel: V(0, 9, 0), velSpread: 5, life: [0.8, 1.6], size: [0.15, 0.4], color: 0xdff4ff, alpha: [0.9, 0], sprite: 'drop', gravity: 14 }); }
+    await c.wait(0.6);
     await c.fade(1, 0.35);
-    // ---- under the lake ----
+    // ---- under the sea ----
     c.onUpdate = null; g.sky.flash = 0;
+    const U = b.pos.clone().setY(0), floor = g.terrain.heightAt(U.x, U.z), deep = Math.max(floor + 4, -16);
+    if (hero.mount) b.dismount(true);
+    hero.scripted = true; b.scripted = true;
     saga.underwater(true);
-    hero.pos.set(L.x - 1.2, -2.2, L.z); b.pos.set(L.x + 2.6, -3.0, L.z + 0.8);
-    const floor = g.terrain.heightAt(L.x, L.z);
-    const sinkTo = Math.max(floor + 3.2, -6.5);
+    // (the ice is made now, invisible, so nothing has to be built in the middle of the moment)
+    const mid0 = U.clone().setY(deep + 3.5), S = saga.makeSphere(mid0, 6.5); S.outer.material.opacity = 0; S.inner.material.opacity = 0; S.light.intensity = 0; S.grp.scale.setScalar(0.05);
+    hero.pos.set(U.x - 1.2, -2.5, U.z); b.pos.set(U.x + 2.8, -3.6, U.z + 0.9); hero.yaw = yaw0; b.yaw = yaw0 + 0.6;
+    hero.char.play('crouch', 0.3); hero.char.eyesClosed = 1;
+    let sinkK = 0.5;
     c.onUpdate = (dt) => {
-      hero.pos.y = Math.max(sinkTo, hero.pos.y - dt * 0.42); b.pos.y = Math.max(sinkTo - 1, b.pos.y - dt * 0.36); hero.yaw += dt * 0.25; b.yaw -= dt * 0.1;
+      hero.pos.y = Math.max(deep + 1.2, hero.pos.y - dt * sinkK); b.pos.y = Math.max(deep - 0.4, b.pos.y - dt * sinkK * 0.85); hero.yaw += dt * 0.12; b.yaw -= dt * 0.06;
       if (Math.random() < 0.5) g.particles.emit({ pos: hero.pos.clone().add(V(rand(-0.2, 0.2), 1.5, rand(-0.2, 0.2))), count: 1, vel: V(rand(-0.2, 0.2), rand(1.2, 2.2), rand(-0.2, 0.2)), life: [1.5, 2.6], size: [0.05, 0.12], color: 0xe8fbff, alpha: [0.8, 0], sprite: 'glow', add: true, exact: true });
       if (Math.random() < 0.4) g.particles.emit({ pos: b.pos.clone().add(V(rand(-1.5, 1.5), 2.2, rand(-1, 1))), count: 1, vel: V(rand(-0.2, 0.2), rand(1, 2), rand(-0.2, 0.2)), life: [1.5, 2.6], size: [0.08, 0.2], color: 0xe8fbff, alpha: [0.8, 0], sprite: 'glow', add: true, exact: true });
     };
     c.mood('mystery');
-    c.shot(V(L.x - 7, -5.5, L.z + 6.5), hero.pos.clone(), { follow: hero, dur: 9, fov: 50 }); c.shotK.look = V(0, 0.8, 0);
+    c.shot(V(U.x - 7, -4, U.z + 6.5), hero.pos.clone(), { follow: hero, off: V(-6.5, 1.2, 6), dur: 30, fov: 50 }); c.shotK.look = V(0, 0.6, 0);
     await c.fade(0, 1.4);
     g.audio._tone?.({ type: 'sine', f: 70, dur: 6, vol: 0.12, attack: 1.5 });
-    await c.narrate('Down… down into the cold, dark water.', 'למטה… למטה אל המים הקרים והחשוכים.');
-    c.shot(V(L.x + 1, Math.max(floor + 1, -9.5), L.z + 3), V(L.x, 0, L.z - 1), { dur: 5, fov: 62 });
-    await c.wait(3.2);
-    // the Fourfold awakens
-    c.shot(c.rel(hero, 0.4, 1.35, 1.5), c.head(hero), { to: c.rel(hero, 0.25, 1.3, 1.1), dur: 5, fov: 36 });
-    await c.wait(1);
-    g.avatar?.begin(); g.audio.play('avatarOn', hero.pos); c.flash(0.5);
-    await c.wait(1.6);
-    await c.narrate('And there, in the dark of the deep, the Fourfold awoke for the first time.', 'ושם, בחושך של המעמקים, הארבע־פעמי התעורר בפעם הראשונה.');
-    // the water obeys him: it turns to ice around the boy and his bison
-    const mid = hero.pos.clone().lerp(b.pos, 0.5).add(V(0, 1.2, 0)), S = saga.makeSphere(mid, 6.5); S.outer.material.opacity = 0; S.inner.material.opacity = 0;
-    c.orbit(mid, 17, 1.5, 0, 0.9, { dur: 11, fov: 50 });
+    await c.narrate('Down… down into the cold, dark water. Further and further from the light.', 'למטה… למטה אל המים הקרים והחשוכים. רחוק יותר ויותר מהאור.');
+    c.shot(V(U.x + 1, deep + 0.5, U.z + 3), V(U.x, 0, U.z - 1), { dur: 5, fov: 62 });
+    await c.wait(3.4);
+    // his eyes open
+    sinkK = 0.12;
+    c.shot(c.rel(hero, 0.35, 1.4, 1.25), c.head(hero), { follow: hero, off: V(Math.cos(hero.yaw) * 0.35 + Math.sin(hero.yaw) * 1.25, 1.4, -Math.sin(hero.yaw) * 0.35 + Math.cos(hero.yaw) * 1.25), dur: 30, fov: 34 }); c.shotK.look = V(0, -0.02, 0);
+    await c.wait(1.2); hero.char.eyesClosed = 0; hero.char.play(null, 0.6); await c.wait(1.2);
+    // the salute: right fist into the left palm
+    hero.char.pose = { kind: 'fists', k: 0, dur: 0.9, hold: true };
+    c.shot(hero.pos.clone(), hero.pos.clone(), { follow: hero, off: V(Math.sin(hero.yaw) * 1.6, 1.25, Math.cos(hero.yaw) * 1.6), dur: 30, fov: 40 }); c.shotK.look = V(0, -0.25, 0);
+    g.audio._tone?.({ type: 'sine', f: 196, dur: 2.5, vol: 0.08, attack: 0.2 });
+    await c.wait(2.2);
+    // he sits in the air, legs crossed, like the masters taught him
+    hero.char.pose = { kind: 'lotus', k: 0, dur: 1.2, hold: true };
+    c.orbit(hero.pos.clone().setY(hero.pos.y + 1), 4.2, 0.6, hero.yaw + 0.6, 0.9, { dur: 9, fov: 42 });
+    await c.wait(1.8);
+    // the Master of the Four Elements wakes
+    c.shot(c.rel(hero, 0.3, 1.45, 1.15), c.head(hero), { to: c.rel(hero, 0.2, 1.42, 0.95), dur: 4, fov: 34 });
+    await c.wait(0.6);
+    g.avatar?.begin(); g.audio.play('avatarOn', hero.pos); c.flash(0.5); hero.char.pose = { kind: 'lotus', k: 1, dur: 1.2, hold: true };
+    await c.wait(1.8);
+    await c.narrate('And there, in the dark of the deep, the Master of the Four Elements awoke for the first time.', 'ושם, בחושך של המעמקים, מאסטר ארבעת היסודות התעורר בפעם הראשונה.');
+    // the water obeys him: it turns to ice, closing around the boy and his bison
+    const mid = hero.pos.clone().lerp(b.pos, 0.5).add(V(0, 1.2, 0)); S.grp.position.copy(mid); S.center.copy(mid);
+    c.orbit(mid, 18, 1.5, 0, 0.9, { dur: 12, fov: 50 });
     let k = 0; g.audio.play('ice');
     c.onUpdate = (dt) => {
-      k = Math.min(1, k + dt * 0.28); S.outer.material.opacity = 0.42 * k; S.inner.material.opacity = 0.16 * k;
-      g.particles.emit({ pos: mid, count: 4, radius: 7, spread: 0.1, life: [0.6, 1.4], size: [0.25, 0.04], color: 0xcfefff, intensity: 2.5, alpha: [1, 0], sprite: 'crystal', add: true, swirl: -4, swirlC: mid });
+      k = Math.min(1, k + dt * 0.24); const e = 1 - Math.pow(1 - k, 3);
+      S.grp.scale.setScalar(0.05 + 0.95 * e); S.outer.material.opacity = 0.42 * Math.min(1, k * 1.6); S.inner.material.opacity = 0.16 * Math.min(1, k * 1.6); S.light.intensity = 9 * k;
+      g.particles.emit({ pos: mid, count: 4, radius: 7 * e + 0.5, spread: 0.1, life: [0.6, 1.4], size: [0.25, 0.04], color: 0xcfefff, intensity: 2.5, alpha: [1, 0], sprite: 'crystal', add: true, swirl: -4, swirlC: mid });
       for (const col of [0x4fc3ff, 0xff7a2a, 0x8bc34a, 0xe8f4ff]) if (Math.random() < 0.5) g.particles.emit({ pos: hero.pos.clone().setY(hero.pos.y + 1.2), count: 1, radius: 1.4, life: [0.4, 0.9], size: [0.3, 0.05], color: col, intensity: 3.5, alpha: [1, 0], sprite: 'glow', add: true, swirl: 9, swirlC: hero.pos.clone().setY(hero.pos.y + 1.2) });
-      if (Math.random() < 0.3) g.particles.emit({ pos: mid.clone().add(V(rand(-7, 7), rand(-3, 4), rand(-7, 7))), count: 1, vel: V(0, 1.5, 0), life: [1.5, 2.5], size: [0.06, 0.12], color: 0xe8fbff, alpha: [0.7, 0], sprite: 'glow', add: true, exact: true });
     };
-    await c.wait(2.2); g.audio.play('crack', mid); await c.wait(1.2); g.audio.play('ice'); await c.wait(1.6);
+    await c.wait(2.4); g.audio.play('crack', mid); await c.wait(1.4); g.audio.play('ice'); await c.wait(1.8);
     c.flash(1.6); g.audio.play('shatter', mid);
     await c.fade(1, 0.8);
     // ---- the flashback: that same night, at the Sanctum ----
-    c.onUpdate = null; saga.underwater(false);
+    c.onUpdate = null; saga.underwater(false); W?.setSea(0);
     await SCENES.flashback(c, g, saga);
-    // ---- back under the lake: the ice sinks into the dark ----
-    saga.underwater(true); saga.avatarQuiet();
-    S.outer.material.opacity = 0.42; S.inner.material.opacity = 0.16;
+    // ---- back under the sea: the ice sinks into the dark ----
+    saga.underwater(true); saga.avatarQuiet(); hero.char.pose = { kind: 'lotus', k: 1, dur: 1, hold: true }; hero.char.eyesClosed = 1;
+    S.grp.scale.setScalar(1); S.outer.material.opacity = 0.42; S.inner.material.opacity = 0.16;
     const rest = Math.max(floor + 6.5 * 0.55, mid.y - 4), ho = hero.pos.clone().sub(mid), bo = b.pos.clone().sub(mid);
     c.onUpdate = (dt) => { const y = Math.max(rest, S.grp.position.y - dt * 0.6); S.grp.position.y = y; hero.pos.copy(S.grp.position).add(ho); b.pos.copy(S.grp.position).add(bo); S.light.intensity = Math.max(2, S.light.intensity - dt * 1.2); };
-    c.shot(S.grp.position.clone().add(V(10, 3, 12)), S.grp.position.clone(), { follow: { pos: S.grp.position }, dur: 10, fov: 48 }); c.shotK.look = V(0, 0, 0);
+    c.shot(S.grp.position.clone().add(V(10, 3, 12)), S.grp.position.clone(), { follow: { pos: S.grp.position }, off: V(10, 3, 12), dur: 10, fov: 48 }); c.shotK.look = V(0, 0, 0);
     await c.fade(0, 1.4);
-    await c.narrate('The ice sank to the bottom of the lake. And there it kept the boy and his bison, asleep, for a hundred years.', 'הקרח שקע אל קרקעית האגם. ושם הוא שמר על הילד והביזון שלו, ישנים, במשך מאה שנה.');
+    await c.narrate('The ice sank into the deep. And there it kept the boy and his bison, asleep, for a hundred years.', 'הקרח שקע אל המעמקים. ושם הוא שמר על הילד והביזון שלו, ישנים, במשך מאה שנה.');
     await c.wait(2);
     await c.fade(1, 2.5);
-    c.onUpdate = null; saga.underwater(false); saga.clearSphere(); hero.scripted = false; b.scripted = false; hero.char.play(null);
+    c.onUpdate = null; saga.underwater(false); saga.clearSphere(); hero.char.pose = null; hero.char.play(null);
     c.keepBlack = true; c.mood('mystery');
     await c.wait(1.5);
     await c.card('', '100 YEARS LATER', 'מאה שנים מאוחר יותר', 5);
@@ -1163,7 +1230,7 @@ const SCENES = {
     c.shot(hp(g, E.x + 78, E.z + 22, 7), hp(g, E.x + 37, E.z, 7), { to: hp(g, E.x + 60, E.z + 10, 6), dur: 11, fov: 44 });
     await c.narrate("The stone city of Varo-Dun closed its gates, and hung the Throne's banners on its walls to survive.", 'עיר האבן וארו־דון סגרה את שעריה, ותלתה את דגלי הכס על חומותיה כדי לשרוד.');
     // Corran Bay: burnt houses by the water
-    { const dir = V(Lk.x - So.x, 0, Lk.z - So.z).normalize(); const cam = V(So.x + dir.x * 34 + dir.z * 14, 7, So.z + dir.z * 34 - dir.x * 14);
+    { const dir = V(0, 0, 1); const cam = V(So.x + dir.x * 44 + dir.z * 14, 8, So.z + dir.z * 44 - dir.x * 14);
       c.shot(cam, hp(g, So.x, So.z, 2), { to: cam.clone().addScaledVector(dir, -8).setY(5), dur: 10, fov: 46 }); }
     await c.narrate('Villages burned, were rebuilt, and burned again.', 'כפרים נשרפו, נבנו מחדש, ונשרפו שוב.');
     // Lumenreach: people living quietly
@@ -1174,62 +1241,134 @@ const SCENES = {
     c.orbit(V(S0.x, g.sanctum.base + 6, S0.z), 46, 14, 1.2, 0.5, { dur: 10, fov: 46 });
     await c.narrate('The Windmere Sanctum fell silent.', 'מקדש וינדמיר השתתק.');
     await c.wait(1.2);
-    // the lake keeps its secret… until a storm gives it back, onto the sand of Corran Bay
+    // the sea keeps its secret… until the currents bring it to the cold shore of Corran Bay
     c.mood('mystery');
-    { const f = g.regions.southShore?.toLake || V(0, 0, 1), sd = V(f.z, 0, -f.x);
-      c.shot(G.clone().addScaledVector(f, 34).addScaledVector(sd, 14).setY(5), G.clone().setY(G.y + 3), { to: G.clone().addScaledVector(f, 14).addScaledVector(sd, 6).setY(3.2), dur: 13, fov: 46 }); }
-    await c.narrate('And deep beneath the lake, the ice kept its secret. A hundred years… until one stormy night, the water gave it back, onto the shore of Corran Bay.', 'ועמוק מתחת לאגם, הקרח שמר על הסוד שלו. מאה שנה… עד שבלילה סוער אחד, המים החזירו אותו, אל החוף של מפרץ קורן.');
+    { const B0 = saga.berg || G, f = g.regions.southShore?.toLake || V(0, 0, 1), sd = V(f.z, 0, -f.x);
+      c.shot(B0.clone().addScaledVector(f, 30).addScaledVector(sd, 16).setY(6), B0.clone().setY(2.5), { to: B0.clone().addScaledVector(f, 16).addScaledVector(sd, 9).setY(3.5), dur: 13, fov: 46 }); }
+    await c.narrate('And deep in the great sea, the ice kept its secret. A hundred years it drifted in the cold currents of the south… until it came to the snowy shore of Corran Bay.', 'ועמוק בים הגדול, הקרח שמר על הסוד שלו. מאה שנה הוא נסחף בזרמים הקרים של הדרום… עד שהגיע אל החוף המושלג של מפרץ קורן.');
     await c.wait(2);
     await c.fade(1, 1.6); c.keepBlack = true;
   },
-  // the discovery: Mira and Naor find the sphere, and Mira opens it
+  // a little canoe (the bay's own kind) for the siblings
+  makeBoat() {
+    const g = this.game, b = new THREE.Group(), wood = new THREE.MeshStandardMaterial({ color: 0x7a5434, roughness: 0.85 }), trim = new THREE.MeshStandardMaterial({ color: 0x2f6f9f, roughness: 0.7 });
+    const h = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), wood); h.scale.set(0.95, 0.6, 3.1); h.castShadow = true; b.add(h);
+    const r = new THREE.Mesh(new THREE.TorusGeometry(1, 0.06, 5, 28), trim); r.rotation.x = Math.PI / 2; r.scale.set(0.95, 3.1, 1); b.add(r);
+    const d = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.06, 4.4), wood); d.position.y = -0.12; b.add(d);
+    for (const z of [-1.2, 1.2]) { const s2 = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.08, 0.3), wood); s2.position.set(0, 0.02, z); b.add(s2); }
+    const oar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.4, 6), wood); oar.position.set(0.9, 0.1, -1.1); oar.rotation.z = 1.1; b.add(oar);
+    g.scene.add(b); return b;
+  }
+  // the beam of light between the sky and the sea when the ice opens
+  _beam(at) {
+    const g = this.game, grp = new THREE.Group(); grp.position.copy(at); g.scene.add(grp);
+    const mk = (r, c, o) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.15, 700, 24, 1, true), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); m.position.y = 345; grp.add(m); return m; };
+    const outer = mk(4.2, new THREE.Color(0.25, 0.7, 1.6), 0), core = mk(1.3, new THREE.Color(1.6, 2.4, 3.6), 0);
+    return { grp, outer, core, set(k) { outer.material.opacity = 0.32 * k; core.material.opacity = 0.9 * k; outer.scale.set(0.6 + k * 0.5, 1, 0.6 + k * 0.5); }, remove() { grp.removeFromParent(); } };
+  }
+  // the discovery: Mira and Naor, in their canoe off the snowy shore, quarrel; Mira's angry water strikes the ice by
+  // mistake and cracks it; inside, a boy and a bison; she opens it, and a beam of blue light joins the sky and the sea
   async discovery(c, g, saga) {
-    const G = saga.beach || g.regions.glacierSpot, M = g.companion, N = g.companion2, hero = g.player, b = g.bison, S = saga.sphere;
-    c.black(); c.mood('mystery'); g.sky.time = 7.4; g.sky.envTimer = 0;
-    hero.char.play('crouch', 0.1);
-    for (const n of [M, N]) { n.setOffstage(false); n.leave(); }
-    const inland = (g.regions.southShore?.toLake || V(1, 0, 0)).clone().negate(), from = G.clone().addScaledVector(inland, 26).addScaledVector(V(inland.z, 0, -inland.x), 5), dirIn = G.clone().sub(from).setY(0).normalize(), yawIn = Math.atan2(dirIn.x, dirIn.z), side = V(dirIn.z, 0, -dirIn.x);
-    M.placeAt(from, yawIn); N.placeAt(from.clone().addScaledVector(dirIn, -3).addScaledVector(side, 1.6), yawIn);
-    await c.card('', 'מפרץ קורן · שבט הגאות הדרומי', 'Corran Bay · the southern Tide-Clan', 3);
-    const stopM = G.clone().addScaledVector(dirIn, -(S?.r || 7) - 5), stopN = stopM.clone().addScaledVector(dirIn, -2.5).addScaledVector(side, 2.2);
-    M.goTo(stopM); N.goTo(stopN);
-    c.shot(from.clone().addScaledVector(side, 6).add(V(0, 2.2, 0)).addScaledVector(dirIn, 4), M.pos.clone(), { follow: M, dur: 9 }); c.shotK.look = V(0, 1.3, 0);
+    const B0 = saga.berg || saga.seaSpot(), M = g.companion, N = g.companion2, hero = g.player, b = g.bison, S = saga.sphere;
+    const f = g.regions.southShore?.toLake || V(0, 0, 1), sd = V(f.z, 0, -f.x);
+    c.black(); c.mood('hope'); g.sky.time = 7.4; g.sky.envTimer = 0;
+    // the canoe comes along the shore toward the ice
+    const boat = SCENES.makeBoat.call(saga), from = B0.clone().addScaledVector(sd, -36).addScaledVector(f, -6), stop = B0.clone().addScaledVector(sd, -11.5).addScaledVector(f, -2.5);
+    const bdir = stop.clone().sub(from).setY(0).normalize(), byaw = Math.atan2(bdir.x, bdir.z), bside = V(bdir.z, 0, -bdir.x);
+    for (const n of [M, N]) { n.setOffstage(false); n.leave?.(); n.held = true; n.char.pose = null; }
+    let bk = 0, sail = 0.12, rock = 0;
+    const put = () => { const t = performance.now() / 1000, p = from.clone().lerp(stop, 1 - Math.pow(1 - bk, 2)); p.y = 0.05 + Math.sin(t * 1.3) * 0.08;
+      boat.position.copy(p); boat.rotation.set(Math.sin(t * 1.1) * 0.03 + rock, byaw, Math.sin(t * 0.9) * 0.04);
+      M.pos.copy(p).addScaledVector(bdir, 1.1).setY(p.y - 0.08); M.yaw = M.faceYaw ?? byaw; N.pos.copy(p).addScaledVector(bdir, -1.2).setY(p.y - 0.08); N.yaw = N.faceYaw ?? byaw; };
+    M.faceYaw = byaw; N.faceYaw = byaw;
+    c.onUpdate = (dt) => { bk = Math.min(1, bk + dt * sail); rock *= 0.95; put(); };
+    put();
+    c.shot(B0.clone().addScaledVector(f, -16).addScaledVector(sd, -26).setY(4), stop.clone().setY(1), { to: B0.clone().addScaledVector(f, -12).addScaledVector(sd, -22).setY(3.2), dur: 12, fov: 46 });
     await c.fade(0, 2);
-    await c.say(N, "Mira, wait up! You said 'just a quick look at the beach'. It's dawn! I haven't even had breakfast!", 'מירה, חכי! אמרת "רק הצצה קטנה בחוף". כבר עלה השחר! אפילו לא אכלתי ארוחת בוקר!', { anim: null });
-    await c.say(M, 'Something glowed in the waves all night, Naor. I watched it from the pier. The storm brought something up from the deep. Something old.', 'משהו זהר בגלים כל הלילה, נאור. ראיתי את זה מהמזח. הסערה העלתה משהו מהמעמקים. משהו עתיק.', { anim: null });
-    await c.wait(1.5);
-    M.placeAt(stopM, yawIn); N.placeAt(stopN, yawIn);
-    // the reveal: the sphere, glowing, half buried in the snow
-    c.shot(stopM.clone().addScaledVector(dirIn, -3.2).addScaledVector(side, -1.2).add(V(0, 1.9, 0)), S ? S.center.clone() : G.clone(), { to: stopM.clone().addScaledVector(dirIn, -2.4).addScaledVector(side, -0.9).add(V(0, 1.7, 0)), dur: 6, fov: 50 });
+    await c.card('', 'מפרץ קורן · שבט הגאות הדרומי', 'Corran Bay · the southern Tide-Clan', 3);
+    c.shot(N.pos.clone(), N.pos.clone(), { follow: N, off: bside.clone().multiplyScalar(3.4).addScaledVector(bdir, 1.5).add(V(0, 1.6, 0)), dur: 30, fov: 42 }); c.shotK.look = V(0, -0.1, 0);
+    await c.say(N, 'Watch and learn, sister. Today, Naor the Great catches the biggest fish in the southern sea.', 'תסתכלי ותלמדי, אחותי. היום, נאור הגדול תופס את הדג הכי גדול בים הדרומי.', { anim: null });
+    c.closeUp(M, N, 1);
+    await c.say(M, "With what? You've been staring at the water since sunrise.", 'עם מה? אתה בוהה במים מאז הזריחה.', { anim: null, face: 'smile' });
+    c.closeUp(N, M, -1);
+    await c.say(N, "Patience is a hunter's greatest weapon.", 'סבלנות היא הנשק הכי גדול של צייד.', { anim: null });
+    // Mira's way: a ball of water with a fish in it… that bursts over Naor
+    c.shot(M.pos.clone().addScaledVector(bside, 4.5).add(V(0, 1.8, 0)), M.pos.clone().setY(M.pos.y + 1.4), { dur: 6, fov: 46 });
+    await c.say(M, 'Fine. My way, then.', 'בסדר. אז בדרך שלי.', { anim: null, face: 'smile' });
+    M.char.pose = { kind: 'sweep', k: 0, dur: 1.6, turns: 1 }; g.audio.play('waterCast', M.pos);
+    const ball = M.pos.clone().addScaledVector(bside, 1.4).setY(1.6);
+    for (let i = 0; i < 14; i++) { g.particles.emit({ pos: ball, count: 6, radius: 0.35, spread: 0.1, life: [0.25, 0.45], size: [0.22, 0.08], color: 0x7fd0ff, intensity: 1.6, alpha: [0.9, 0], sprite: 'drop', add: true, swirl: 6, swirlC: ball }); await c.wait(0.08); }
+    g.audio.play('splash', N.pos, 1.4);
+    g.particles.emit({ pos: N.pos.clone().setY(N.pos.y + 1.6), count: 120, radius: 0.6, spread: 0.5, vel: V(0, 2, 0), velSpread: 4, life: [0.6, 1.2], size: [0.12, 0.3], color: 0xdff4ff, alpha: [0.9, 0], sprite: 'drop', gravity: 12 });
+    c.closeUp(N, null, -1);
+    await c.say(N, "Hey! Mira! Every single time! I'm soaked! And the fish got away! Why do you always have to do your weird magic-water thing?!", 'היי! מירה! כל פעם מחדש! אני רטוב לגמרי! והדג ברח! למה את תמיד חייבת לעשות את קסם־המים המוזר שלך?!', { anim: 'nervous', face: 'concern' });
+    c.closeUp(M, null, 1);
+    await c.say(M, "Weird?! It's not weird, it's water magic! You know what, Naor? You are the most immature… annoying… stubborn brother in the whole world!", 'מוזר?! זה לא מוזר, זה קסם מים! אתה יודע מה, נאור? אתה האח הכי ילדותי… מעצבן… עקשן… בכל העולם!', { anim: null, face: 'concern' });
+    // the angry water flies wide, behind her, and slams into the ice
+    M.char.pose = { kind: 'push', k: 0, dur: 1.0, aim: bside.clone().negate().addScaledVector(bdir, 0.6).normalize() }; g.audio.play('waterCast', M.pos);
+    const to = B0.clone().setY((S?.center.y || 2.4) + 0.5), fromW = M.pos.clone().setY(M.pos.y + 1.3);
+    c.shot(M.pos.clone().addScaledVector(bside, 7).addScaledVector(bdir, -3).add(V(0, 3.2, 0)), fromW.clone().lerp(to, 0.5), { to: M.pos.clone().addScaledVector(bside, 6).addScaledVector(bdir, 2).add(V(0, 3.6, 0)), dur: 4, fov: 54 });
+    c.shake(0.3);
+    for (let i = 0; i <= 12; i++) { const pp = fromW.clone().lerp(to, i / 12); pp.y += Math.sin(Math.PI * i / 12) * 2.2; g.particles.emit({ pos: pp, count: 14, radius: 0.5, spread: 0.3, life: [0.35, 0.7], size: [0.4, 0.1], color: 0x8fd8ff, intensity: 1.8, alpha: [0.9, 0], sprite: 'drop', add: true }); await c.wait(0.05); }
+    saga.crackSphere(0.35); g.audio.play('crack', to); g.audio.play('splash', to, 1.6); c.shake(0.5); c.flash(0.4);
+    g.particles.emit({ pos: to, count: 60, radius: 1.5, radial: 6, life: [0.5, 1.1], size: [0.25, 0.06], color: 0xe8fbff, intensity: 2.2, alpha: [1, 0], sprite: 'crystal', add: true });
+    await c.wait(1);
+    c.closeUp(N, M, -1);
+    await c.say(N, '…Uh. Mira? You just… broke an iceberg.', '…אה. מירה? הרגע… שברת קרחון.', { anim: null, face: 'surprised' });
+    M.faceYaw = Math.atan2(B0.x - M.pos.x, B0.z - M.pos.z); N.faceYaw = M.faceYaw;
+    // the reveal: light inside the ice, a boy, a bison
+    c.shot(stop.clone().addScaledVector(bdir, -2).add(V(0, 2.4, 0)), S ? S.center.clone() : B0.clone(), { to: stop.clone().addScaledVector(bdir, 0.5).add(V(0, 2.2, 0)), dur: 6, fov: 48 });
     g.audio._tone?.({ type: 'sine', f: 880, dur: 3, vol: 0.06, attack: 0.8 }); g.audio._tone?.({ type: 'sine', f: 1320, dur: 3, vol: 0.04, attack: 1.2, delay: 0.4 });
     await c.wait(1.6);
-    await c.say(N, '…Okay. That. That is something.', '…אוקיי. זה. זה משהו.', { face: 'surprised', anim: null });
-    const touch = G.clone().addScaledVector(dirIn, -(S?.r || 7) - 0.7); M.goTo(touch); await c.wait(2.2); M.placeAt(touch, yawIn);
-    c.closeUp(M, null, 1);
-    await c.say(M, "It isn't normal ice. It's warm. And there's… someone inside. A boy! And — is that a bison?!", 'זה לא קרח רגיל. הוא חם. ויש… מישהו בפנים. ילד! ו… זה ביזון?!', { face: 'surprised' });
-    // through the ice: the boy and his bison
-    c.shot(hp(g, G.x, G.z, 0).addScaledVector(dirIn, -5.5).addScaledVector(side, 1.5).setY(hero.pos.y + 1.4), c.head(hero, -0.4), { to: hp(g, G.x, G.z, 0).addScaledVector(dirIn, -4.6).addScaledVector(side, 1.0).setY(hero.pos.y + 1.2), dur: 6, fov: 40 });
+    await c.say(M, "Naor… there's someone inside. A boy! And — is that a bison?!", 'נאור… יש מישהו בפנים. ילד! ו… זה ביזון?!', { face: 'surprised', anim: null });
+    c.shot(B0.clone().addScaledVector(sd, -5.5).addScaledVector(f, -2).setY(hero.pos.y + 1.6), c.head(hero, -0.3), { to: B0.clone().addScaledVector(sd, -4.6).addScaledVector(f, -1.6).setY(hero.pos.y + 1.4), dur: 6, fov: 40 });
     await c.say(N, "A sky bison? They're extinct! Like, storybook extinct!", 'ביזון שמיים? הם נכחדו! נכחדו כמו בספרי סיפורים!', { anim: null });
     c.closeUp(M, null, 1);
-    await c.say(M, "He's breathing. Naor, he's alive. Stand back. I'm going to open it.", 'הוא נושם. נאור, הוא חי. תתרחק. אני הולכת לפתוח את זה.', { face: 'concern' });
+    await c.say(M, "He's alive. I can feel his heartbeat in the water. I'm going to open it.", 'הוא חי. אני מרגישה את הדופק שלו במים. אני הולכת לפתוח את זה.', { face: 'concern', anim: null });
     c.closeUp(N, null, -1);
-    await c.say(N, 'Open it?! What if he is a monster? What if he is a very polite monster?', 'לפתוח את זה?! מה אם הוא מפלצת? מה אם הוא מפלצת מאוד מנומסת?', { face: 'surprised' });
+    await c.say(N, 'Open it?! What if he is a monster? What if he is a very polite monster?', 'לפתוח את זה?! מה אם הוא מפלצת? מה אם הוא מפלצת מאוד מנומסת?', { face: 'surprised', anim: null });
     // the water mage opens the ice
     c.mood('epic');
-    c.shot(touch.clone().addScaledVector(side, 7).addScaledVector(dirIn, -4).add(V(0, 2.4, 0)), touch.clone().addScaledVector(dirIn, 2.5).add(V(0, 2, 0)), { to: touch.clone().addScaledVector(side, 6).addScaledVector(dirIn, -3).add(V(0, 2.8, 0)), dur: 8, fov: 50 });
-    M.char.pose = { kind: 'push', k: 0, dur: 1.4, aim: dirIn.clone() }; g.audio.play('waterCast', M.pos);
-    const hand = () => M.pos.clone().setY(M.pos.y + 1.3).addScaledVector(dirIn, 0.5);
-    c.onUpdate = () => { g.particles.emit({ pos: hand(), count: 4, radius: 0.15, spread: 0.25, vel: dirIn.clone().multiplyScalar(5).setY(0.4), life: [0.3, 0.6], size: [0.18, 0.05], color: 0x6fc8ff, intensity: 2, alpha: [0.9, 0], sprite: 'drop', add: true }); };
-    for (let k = 1; k <= 5; k++) { saga.crackSphere(k / 5); g.audio.play('crack', S?.center); c.shake(0.08 * k); if (k === 3) M.char.pose = { kind: 'push', k: 0, dur: 1.4, aim: dirIn.clone() }; await c.wait(0.7); }
+    const aim = B0.clone().sub(M.pos).setY(0).normalize();
+    c.shot(M.pos.clone().addScaledVector(bside, -6).addScaledVector(bdir, -5).add(V(0, 2.6, 0)), B0.clone().setY(3), { to: M.pos.clone().addScaledVector(bside, -5).addScaledVector(bdir, -3.5).add(V(0, 3, 0)), dur: 8, fov: 52 });
+    M.char.pose = { kind: 'push', k: 0, dur: 1.4, aim }; g.audio.play('waterCast', M.pos);
+    const hand = () => M.pos.clone().setY(M.pos.y + 1.3).addScaledVector(aim, 0.5);
+    c.onUpdate = (dt) => { bk = Math.min(1, bk + dt * sail); put(); g.particles.emit({ pos: hand(), count: 4, radius: 0.15, spread: 0.25, vel: aim.clone().multiplyScalar(7).setY(0.4), life: [0.4, 0.8], size: [0.2, 0.05], color: 0x6fc8ff, intensity: 2, alpha: [0.9, 0], sprite: 'drop', add: true }); };
+    for (let k = 2; k <= 6; k++) { saga.crackSphere(0.35 + (k - 1) * 0.13); g.audio.play('crack', S?.center); c.shake(0.08 * k); if (k === 4) M.char.pose = { kind: 'push', k: 0, dur: 1.4, aim }; await c.wait(0.7); }
     c.flash(0.6); g.audio.play('ice');
-    await c.wait(0.6);
-    saga.shatter(); c.onUpdate = null; c.flash(1.8); c.shake(1.0); g.audio.play('shatter', G);
-    // the boy's first breath is a gust: snow flies off everything
-    g.audio.play('airBlast', hero.pos); g.particles.emit({ pos: hero.pos.clone().setY(hero.pos.y + 1), count: 120, radius: 1, spread: 0.2, radial: 14, life: [0.6, 1.4], size: [0.2, 1.2], color: 0xffffff, alpha: [0.8, 0], sprite: 'smoke', drag: 1.5 });
-    await c.wait(1.2);
-    c.mood('mystery');
+    await c.wait(0.5);
+    // the burst of power: the ice flies apart and a pillar of blue light joins the sky and the sea
+    const beam = SCENES._beam.call(saga, B0.clone().setY(-2)); saga.float = null;
+    saga.shatter(); c.flash(2.2); c.shake(1.2); g.audio.play('shatter', B0); g.audio.play('avatarOn', B0); g.audio.play('airBlast', B0);
+    g.avatar?.begin(); hero.char.eyesClosed = 0; hero.char.pose = { kind: 'lotus', k: 1, dur: 1, hold: true };
+    rock = 0.12;
+    let bt = 0;
+    c.onUpdate = (dt) => {
+      bt += dt; put(); beam.set(Math.min(1, bt * 2) * (bt > 5.2 ? Math.max(0, 1 - (bt - 5.2) / 1.4) : 1));
+      hero.pos.y += (2.6 - hero.pos.y) * Math.min(1, dt * 0.8);   // the boy rises, glowing, out of the broken ice
+      if (Math.random() < 0.9) g.particles.emit({ pos: B0.clone().setY(rand(0, 30)), count: 2, radius: 3, vel: V(0, rand(8, 18), 0), life: [0.8, 1.5], size: [0.3, 0.06], color: 0x9fdcff, intensity: 3, alpha: [1, 0], sprite: 'glow', add: true });
+      if (bt < 0.6) g.particles.emit({ pos: B0.clone().setY(0.4), count: 30, radius: 2, radial: 22, life: [0.6, 1.2], size: [1, 3.5], color: 0xffffff, alpha: [0.7, 0], sprite: 'smoke', drag: 1.2 });
+    };
+    c.shot(B0.clone().addScaledVector(f, -40).addScaledVector(sd, -30).setY(6), B0.clone().setY(30), { to: B0.clone().addScaledVector(f, -46).addScaledVector(sd, -36).setY(5), dur: 4, fov: 58 });
+    await c.wait(2.6);
+    // seen from the village on the shore: a blue light from the sky to the sea
+    { const So = P.south; c.shot(V(So.x - 6, (g.terrain.heightAt(So.x - 6, So.z - 12) || 2) + 2.2, So.z - 12), B0.clone().setY(40), { dur: 4, fov: 52 }); }
+    await c.wait(2.4);
+    c.shot(c.rel(hero, 0.3, 1.45, 1.4), c.head(hero), { follow: hero, off: V(Math.sin(hero.yaw) * 1.5, 1.45, Math.cos(hero.yaw) * 1.5), dur: 30, fov: 36 }); c.shotK.look = V(0, -0.02, 0);
+    await c.wait(1.8);
+    saga.avatarQuiet(); hero.char.eyesClosed = 1;
+    await c.fade(1, 1.4);
+    // on the beach: the siblings pulled him ashore
+    c.onUpdate = null; beam.remove(); boat.removeFromParent();
+    for (const n of [M, N]) { n.held = false; n.faceYaw = undefined; }
+    hero.char.pose = null; hero.scripted = false; b.scripted = false;
+    const G = saga.beach || saga.beachSpot(), inland = f.clone().negate(), yawIn = Math.atan2(f.x, f.z);
+    hero.place(G.x, G.z, yawIn); hero.char.play('crouch', 0.1); hero.char.eyesClosed = 0;
+    saga.placeBison(G.clone().addScaledVector(sd, 6).addScaledVector(inland, 1.5), yawIn + 1.2);
+    M.placeAt(G.clone().addScaledVector(f, 2.2).addScaledVector(sd, -0.8), yawIn + Math.PI); N.placeAt(G.clone().addScaledVector(f, 2.4).addScaledVector(sd, 1.6), yawIn + Math.PI - 0.4);
     c.shot(c.rel(hero, -1.6, 0.8, 2.8), c.head(hero, -0.4), { to: c.rel(hero, -1.0, 0.9, 2.0), dur: 5, fov: 40 });
-    await c.wait(2);
+    await c.fade(0, 1.4);
+    await c.wait(1.2);
     c.after(() => { hero.char.play(null, 0.8); g.quests.start('n_awake'); g.talkTo('miraw', 'n_meet', () => g.quests.advance('n_awake')); });
   },
   // Kelo wakes up
@@ -1334,7 +1473,7 @@ const SCENES = {
   async ch2End(c, g, saga) {
     c.mood('hope');
     c.shot(V(S0.x - 40, g.sanctum.base + 10, S0.z + 30), V(S0.x, g.sanctum.base + 6, S0.z - 40), { to: V(S0.x - 20, g.sanctum.base + 22, S0.z + 10), lookTo: V(S0.x - 40, g.sanctum.base + 30, S0.z - 200), dur: 12, fov: 50 });
-    await c.narrate('The Fourfold had seen what was lost. Now it was time to learn what could still be saved.', 'הארבע־פעמי ראה את מה שאבד. עכשיו הגיע הזמן ללמוד מה עוד אפשר להציל.');
+    await c.narrate('The Master of the Four Elements had seen what was lost. Now it was time to learn what could still be saved.', 'מאסטר ארבעת היסודות ראה את מה שאבד. עכשיו הגיע הזמן ללמוד מה עוד אפשר להציל.');
     await c.wait(1);
     await c.fade(1, 1.2);
     g.chapters.complete(1);

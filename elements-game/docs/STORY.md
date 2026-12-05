@@ -58,19 +58,28 @@ Four peoples once lived in balance, each tied to one element:
 
 ### Chapter 1 — The Awakening (playable)
 1. **Opening.** The four peoples; the novices training on the terraces; Kelo lands. The Windmere Sanctum stands on
-   a stone spire above the clouds (two more Sky Sanctums, North and West, stand on their own spires).
+   a stone spire above the clouds (two more Sky Sanctums, North and West, stand on their own spires; West rises from
+   the sea).
 2. **Morning, chimes, flight.** Breakfast with Oren, Lio's drills, eight chimes, five rings with Kelo.
-3. **The Elder's Secret.** At sunset Arin is called into the council hall of the tower: he is the Fourfold.
-   Training begins tomorrow; the masters will take him north at first light.
-4. **Nightfall.** Arin overhears the masters. Afraid, he packs an old map while everyone sleeps, sneaks to the
-   stable, and flies off on Kelo.
-5. **The storm.** Lightning; "we have to go back". Kelo is struck by the wind and both fall into the sea.
-6. **Beneath the sea.** Sinking in dark water, the Seal awakens (Avatar state): ice closes around boy and bison.
-   Flashback: Varn's soldiers burn the Sanctum — "Where is the child?" The sphere sinks. "100 YEARS LATER".
-7. **Montage**, then **discovery:** on the beach of Corran Bay, Mira and her brother Naor find the sphere and
-   crack it open. Kelo wakes and sneezes on Naor.
+3. **The council (night).** By two fire bowls before the tower, all the masters of Windmere (Sefa, Lio, Oren, Tal,
+   Mei) tell Arin together that he is the **Master of the Four Elements**. Tomorrow the masters of the other
+   Sanctums take him north; his real training begins.
+4. **Nightfall.** Alone in the dormitory doorway, Arin decides. He packs an old map while everyone sleeps, sneaks to
+   the stable, and flies south on Kelo.
+5. **The storm over the great southern sea.** Kelo tries to turn back but the wind will not let him; they fly lower
+   and lower, skim the waves, and a great wave takes them under (no fall from the sky).
+6. **Beneath the sea.** Sinking in the dark; Arin opens his eyes, presses his right fist into his left palm, sits in
+   meditation, and the Avatar state wakes: the water turns to ice around boy and bison. Flashback: Varn's soldiers
+   burn the Sanctum ("Where is the child?"). The ice sinks. "100 YEARS LATER".
+7. **Montage**, then **discovery:** the iceberg floats off the snowy shore of Corran Bay. Mira and her brother Naor
+   are fishing in their canoe; they quarrel, and Mira's angry water flies wide and cracks the ice by mistake. Inside: a
+   boy and a bison. She opens it; a beam of blue light joins the sky and the sea. They bring him ashore.
 8. **Corran Bay:** Aunt Wenna explains the world, the Quieting, and the siblings' mother.
 9. **The oath** and the journey: "THE JOURNEY BEGINS". Chapter 2 opens, autosave.
+
+## World notes
+- The great southern sea opens south of Corran Bay to the horizon; the coast is snowy (the southern Tide-Clan).
+- Snowfields fade gradually into grass and forest (grass and trees thin out; snow breaks into patches).
 
 ### Chapter 2 — A Hundred Years of Silence (playable)
 Lumenreach and Keeper Ivo → the Ash Patrol → Mira's mother → the Sanctum ruins and Sefa's chime.

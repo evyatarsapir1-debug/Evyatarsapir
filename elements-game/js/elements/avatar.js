@@ -14,7 +14,7 @@ import { clamp, damp, rand } from '../core/util.js';
 
 const BLUE = new THREE.Color(0.55, 1.9, 4.2);   // HDR: blooms
 const DUR = 28, COOL = 20;                       // seconds of state on a full charge / until it can be entered again after it ends
-const INK = new THREE.Color(0x6a88b4);           // the tattoo ink: the same blue as the arrow on the head
+const INK = new THREE.Color(0x35517c);           // the tattoo ink: the same deep blue as the arrow on the head
 const INK_GLOW = new THREE.Color(0.035, 0.05, 0.08);   // a touch of its own light, so in shade it stays blue (not black)
 const _col = new THREE.Color();
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3();
@@ -193,7 +193,7 @@ export class AvatarState {
     this.glows.armR.visible = this.glows.armL.visible = show && k > 0.02;
     if (!show) return;
     ch.root.updateMatrixWorld(true);
-    this.inkMat.color.copy(INK).lerp(_col.setRGB(0.35, 0.8, 1), Math.min(1, k * 1.2)); this.inkMat.emissive.copy(BLUE).multiplyScalar(0.55 * inten).add(INK_GLOW);
+    this.inkMat.color.copy(INK).lerp(_col.setRGB(0.58, 0.82, 1), Math.min(1, k * 1.2)); this.inkMat.emissive.copy(BLUE).multiplyScalar(0.8 * inten).add(INK_GLOW);   // blazing like the head arrow
     const wide = ch.root.scale.x;   // the broadened body has thicker arms
     // the tattoo is measured once on the resting arm (down the outer side, from the top of the shoulder to the back of
     // the hand) and stored in each bone's own space: from then on it moves with the arm like ink on the skin

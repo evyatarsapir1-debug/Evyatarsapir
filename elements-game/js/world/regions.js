@@ -69,7 +69,7 @@ export const REGION_DIALOGUES = {
   } },
   nala_hello: { start: 'a', focus: 'nala', nodes: {
     a: L('nala', 'Water is patient. It waits a hundred years if it must, and then it moves mountains.', 'המים סבלניים. הם מחכים מאה שנה אם צריך, ואז הם מזיזים הרים.', 'b'),
-    b: L('nala', 'When your path brings you back to the north, I will teach you, Fourfold. Not before.', 'כשהדרך שלך תחזיר אותך לצפון, אלמד אותך, ארבע־פעמי. לא לפני כן.', 'end', { if: (g) => g.flag('fourfoldKnown') }),
+    b: L('nala', 'When your path brings you back to the north, I will teach you, Master of the Four Elements. Not before.', 'כשהדרך שלך תחזיר אותך לצפון, אלמד אותך, מאסטר ארבעת היסודות. לא לפני כן.', 'end', { if: (g) => g.flag('fourfoldKnown') }),
   } },
   kesh_hello: { start: 'a', focus: 'kesh', nodes: {
     a: L('kesh', 'Ash-ships were seen off the ice shelf last moon. If you see crimson sails, you run and you warn us.', 'ספינות אפר נראו מול מדף הקרח בירח הקודם. אם תראו מפרשים אדומים, תרוצו ותזהירו אותנו.', 'end'),
@@ -298,7 +298,7 @@ export class Regions {
   // ================= Corran Bay, the southern Tide-Clan =================
   _south() {
     const C = PLACES.south, M = this.M, g = this.group(), cx = C.x, cz = C.z, rr = mulberry32(23);
-    const Lk = PLACES.lake, toLake = V(Lk.x - cx, 0, Lk.z - cz).normalize(), faceLake = Math.atan2(toLake.x, toLake.z);
+    const Lk = PLACES.lake, toLake = C.faceSea ? V(0, 0, 1) : V(Lk.x - cx, 0, Lk.z - cz).normalize(), faceLake = Math.atan2(toLake.x, toLake.z);   // (the houses face the sea)
     this.list.south = { c: V(cx, this.gy(cx, cz), cz), r: C.r };
     // stilt houses with sailcloth roofs in an arc facing the water
     const spots = [[-22, 4], [-14, 10], [-5, 12], [5, 12], [14, 10], [22, 4], [-18, -10], [18, -10]];
@@ -547,7 +547,7 @@ export class Regions {
         c.addTo(g.scene);
         let x, z, yaw = o.yaw || 0;
         if (o.dock && this.fireDock) { x = this.fireDock.x + 2; z = this.fireDock.z + 2; yaw = 1.2; }
-        else { const R = PLACES[key]; x = R.x + o.lx; z = R.z + o.lz; if (key === 'south') { const Lk = PLACES.lake, f = Math.atan2(Lk.x - R.x, Lk.z - R.z) + Math.PI; [x, z] = loc(R.x, R.z, f, o.lx, o.lz); } }
+        else { const R = PLACES[key]; x = R.x + o.lx; z = R.z + o.lz; if (key === 'south') { const Lk = PLACES.lake, f = (R.faceSea ? 0 : Math.atan2(Lk.x - R.x, Lk.z - R.z)) + Math.PI; [x, z] = loc(R.x, R.z, f, o.lx, o.lz); } }
         const npc = new NPC(g, c, { ...o, x, z, yaw, stay: !o.wander, calm: o.guard ? 'story' : true, greet: o.greet });
         g.npcs.push(npc); g.npcById[o.id] = npc; this.people[o.id] = npc;
         if (this.past) npc.setOffstage(true);

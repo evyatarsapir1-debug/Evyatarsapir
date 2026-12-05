@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { Simplex } from '../core/noise.js';
 import { clamp, smoothstep, lerp, segDist } from '../core/util.js';
-import { WORLD_HALF, PLACES, PATHS, STREAM, PLAY_RADIUS, SNOW } from './layout.js';
+import { WORLD_HALF, PLACES, PATHS, STREAM, PLAY_RADIUS, SNOW, SNOW_S, coastZ, snowAt } from './layout.js';
 
 const N = new Simplex(1337), N2 = new Simplex(4242);
 const GRID = 2;                              // physics height grid spacing (m)
@@ -70,6 +70,14 @@ export function heightRaw(x, z) {
   // the four peoples' towns, the glacier, and Mount Ashfall (a volcano with a crater, beyond the eastern ridge)
   for (const k of ['north', 'earth', 'fire', 'glacier']) { const R = PLACES[k]; h = flatten(h, regionH(R) + N.fbm(x / 35, z / 35, 2) * 0.35, x, z, R.x, R.z, R.r, 40); }
   { const R = PLACES.south; h = flatten(h, R.h + N.fbm(x / 30, z / 30, 2) * 0.3, x, z, R.x, R.z, R.r, 22); }
+  // the great southern sea: a sandy beach, then the sea floor falling away to the deep (the mountains end at the coast,
+  // so the south lies open to the horizon); the western Sky Sanctum stands on a stack out in the water
+  { const cz = coastZ(x) + N.noise(x / 90, 3.3) * 12 * smoothstep(25, 80, Math.abs(x - PLACES.south.x)), dz = z - cz;
+    if (dz > -90) {
+      const floor = dz < 0 ? 0.7 - dz * 0.07 : Math.max(0.7 - dz * 0.16, -24 + N.fbm(x / 70, z / 70, 2) * 3);
+      h = lerp(h, Math.min(h, floor), smoothstep(-90, -10, dz));
+    }
+    const A = PLACES.airW; h = spire(h, x, z, A.x, A.z, A.top, A.r, 22); }
   { const Vo = PLACES.volcano, vd = Math.hypot(x - Vo.x, z - Vo.z);
     if (vd < 190) { const top = 205, k = 1 - vd / 190; let cone = top * Math.pow(k, 1.6) + N.ridged(x / 40, z / 40, 3) * 10 * k; if (vd < 22) cone = top * Math.pow(1 - 22 / 190, 1.6) - (22 - vd) * 1.6; h = Math.max(h, cone); } }
   // paths: smoothed and slightly sunk
@@ -113,13 +121,14 @@ export class Terrain {
   // water surface height here, or null (the lake, and the stream on the heights)
   waterAt(x, z) {
     const L = PLACES.lake; if (Math.hypot(x - L.x, z - L.z) < L.r * 1.35 && this.heightAt(x, z) < 0) return 0;
+    if (z > 200 && this.heightAt(x, z) < 0) return 0;   // the sea
     const [d, t] = polyDist(x, z, this.streamPts);
     if (d < 4.5) { const i = Math.min(this.streamPts.length - 2, Math.floor(t)), k = t - i; const y = lerp(this.streamPts[i][2], this.streamPts[i + 1][2], k); if (this.heightAt(x, z) < y) return y; }
     return null;
   }
   surfaceAt(x, z) {
     const h = this.heightAt(x, z), n = this.normalAt(x, z);
-    if (h < 1.6 && Math.hypot(x - PLACES.lake.x, z - PLACES.lake.z) < PLACES.lake.r * 1.4) return 3;   // sand
+    if (h < 1.6 && (z > 200 || Math.hypot(x - PLACES.lake.x, z - PLACES.lake.z) < PLACES.lake.r * 1.4)) return 3;   // sand
     if (n.y < 0.8) return 2;                                                                            // rock
     if (pathWeight(x, z) > 0.5) return 2.2;                                                             // trodden earth
     return 1;                                                                                            // grass
@@ -127,7 +136,7 @@ export class Terrain {
   _material() {
     const T = this.tx, g = T.get('grass'), d = T.get('dirt'), r = T.get('rock'), s = T.get('sand');
     const m = new THREE.MeshStandardMaterial({ map: g.map, roughness: 0.95, metalness: 0 });
-    const U = { tGrassN: { value: g.normal }, tDirt: { value: d.map }, tDirtN: { value: d.normal }, tRock: { value: r.map }, tRockN: { value: r.normal }, tSand: { value: s.map }, tSandN: { value: s.normal }, uScorch: { value: new THREE.Vector4(0, 0, 0, 0) }, uSnowZone: { value: new THREE.Vector4(SNOW.x, SNOW.z, SNOW.r, SNOW.blend) }, uAsh: { value: new THREE.Vector4(PLACES.fire.x, PLACES.fire.z, PLACES.volcano.x, PLACES.volcano.z) }, uSanct: { value: new THREE.Vector2(PLACES.sanctum.x, PLACES.sanctum.z) } };
+    const U = { tGrassN: { value: g.normal }, tDirt: { value: d.map }, tDirtN: { value: d.normal }, tRock: { value: r.map }, tRockN: { value: r.normal }, tSand: { value: s.map }, tSandN: { value: s.normal }, uScorch: { value: new THREE.Vector4(0, 0, 0, 0) }, uSnowZone: { value: new THREE.Vector4(SNOW.x, SNOW.z, SNOW.r, SNOW.blend) }, uSnowZone2: { value: new THREE.Vector4(SNOW_S.x, SNOW_S.z, SNOW_S.r, SNOW_S.blend) }, uAsh: { value: new THREE.Vector4(PLACES.fire.x, PLACES.fire.z, PLACES.volcano.x, PLACES.volcano.z) }, uSanct: { value: new THREE.Vector2(PLACES.sanctum.x, PLACES.sanctum.z) } };
     m.userData.U = U;
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, U);
@@ -137,7 +146,7 @@ export class Terrain {
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', `#include <common>
 uniform sampler2D tGrassN, tDirt, tDirtN, tRock, tRockN, tSand, tSandN;
-uniform vec4 uSnowZone, uAsh; uniform vec2 uSanct;
+uniform vec4 uSnowZone, uSnowZone2, uAsh; uniform vec2 uSanct;
 varying vec3 vWPos; varying vec3 vWN; varying float vPath;
 vec3 gW; float gRock, gSand, gPath, gSnow, gWet;
 float hash12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
@@ -155,7 +164,10 @@ vec3 triRockN(vec3 p, vec3 n, float sc){ vec3 w = pow(abs(n), vec3(4.0)); w /= (
   gSand = (1.0 - smoothstep(0.9, 2.4, vWPos.y + (macro-0.5)*1.5)) * (1.0 - gRock);
   gPath = vPath * (1.0 - gRock) * (1.0 - gSand);
   // the snowfield of the north: snow on everything that is not a cliff, and a much lower snow line behind it
-  float nz = 1.0 - smoothstep(uSnowZone.z, uSnowZone.z + uSnowZone.w, length(vWPos.xz - uSnowZone.xy) + (macro - 0.5) * 40.0);
+  // (the edge breaks up into drifts and bare patches: no hard line between the snow and the forest)
+  float snPatch = texture2D(tDirt, uv * 0.021).r * 0.6 + texture2D(tSand, uv * 0.067).r * 0.4;
+  float nz = 1.0 - smoothstep(uSnowZone.z, uSnowZone.z + uSnowZone.w, length(vWPos.xz - uSnowZone.xy) + (macro - 0.5) * 40.0 + (snPatch - 0.5) * 46.0);
+  nz = max(nz, 1.0 - smoothstep(uSnowZone2.z, uSnowZone2.z + uSnowZone2.w, length(vWPos.xz - uSnowZone2.xy) + (macro - 0.5) * 40.0 + (snPatch - 0.5) * 46.0));
   float nFar = 1.0 - smoothstep(0.0, 160.0, length(vWPos.xz - uSnowZone.xy) - uSnowZone.z);
   // ash: dark volcanic soil around Cinderhold and on Mount Ashfall (no snow there)
   float ash = max(1.0 - smoothstep(40.0, 95.0, length(vWPos.xz - uAsh.xy) + (macro - 0.5) * 30.0), 1.0 - smoothstep(120.0, 200.0, length(vWPos.xz - uAsh.zw)));
@@ -228,7 +240,7 @@ vec3 triRockN(vec3 p, vec3 n, float sc){ vec3 w = pow(abs(n), vec3(4.0)); w /= (
       const h = this.heightAt(x, z), n = this.normalAt(x, z), k = (j * S + i) * 4;
       let dens = smoothstep(0.78, 0.9, n.y) * smoothstep(1.4, 2.6, h) * (1 - smoothstep(55, 70, h)) * (1 - pathWeight(x, z) * 0.95);
       const P = [PLACES.circle, PLACES.north, PLACES.earth, PLACES.fire, PLACES.glacier]; for (const p of P) if (Math.hypot(x - p.x, z - p.z) < p.r - 4) dens = 0;
-      if (Math.hypot(x - SNOW.x, z - SNOW.z) < SNOW.r + SNOW.blend * 0.6) dens = 0;
+      dens *= 1 - smoothstep(0.08, 0.6, snowAt(x, z));   // grass thins out gradually into the snow
       if (Math.hypot(x - PLACES.fire.x, z - PLACES.fire.z) < 80) dens *= 0.15;
       data[k] = h; data[k + 1] = dens; data[k + 2] = N2.fbm(x / 50, z / 50, 2) * 0.5 + 0.5; data[k + 3] = 1;
     }

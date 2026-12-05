@@ -822,6 +822,19 @@ export class Character {
         reach(this.arm.R, T(chest, 0.32 + Math.sin(a) * 0.03, -0.12 + Math.cos(a) * 0.03, 0.2), poleR, w); reach(this.arm.L, T(chest, 0.32 + Math.sin(a + 1) * 0.03, -0.12 + Math.cos(a + 1) * 0.03, -0.2), poleL, w);
         break;
       }
+      case 'fists': {    // the salute before the storm inside: right fist pressed into the left palm before the chest
+        reach(this.arm.R, T(chest, 0.3 * ease + 0.06, -0.06, 0.03), poleR, w);
+        reach(this.arm.L, T(chest, 0.32 * ease + 0.07, -0.04, -0.05), poleL, w);
+        break;
+      }
+      case 'lotus': {    // seated meditation (floating): legs crossed, knees wide, the backs of the hands resting on the knees
+        const hips = this.bones.hips.getWorldPosition(_PE), LL = this._legLen();
+        reach(this.leg.R, _PT.copy(hips).addScaledVector(u, -LL * 0.42).addScaledVector(r, -0.16).addScaledVector(f, 0.3), _PF.copy(r).addScaledVector(f, 0.8), w);
+        reach(this.leg.L, _PT.copy(hips).addScaledVector(u, -LL * 0.46).addScaledVector(r, 0.16).addScaledVector(f, 0.26), _PG.copy(r).multiplyScalar(-1).addScaledVector(f, 0.8), w);
+        reach(this.arm.R, _PT.copy(hips).addScaledVector(u, -0.1).addScaledVector(r, 0.34).addScaledVector(f, 0.36), poleR, w);
+        reach(this.arm.L, _PT.copy(hips).addScaledVector(u, -0.1).addScaledVector(r, -0.34).addScaledVector(f, 0.36), poleL, w);
+        break;
+      }
       case 'strike': {   // lightning from the sky: the right arm thrust up, then brought down to point
         const up = k < 0.5;
         reach(this.arm.R, up ? T(sR, 0.05, 0.6, 0.05) : _PT.copy(sR).addScaledVector(aim, 0.6), poleR, w);

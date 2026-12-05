@@ -3,7 +3,7 @@
 // Silverfall waterfall (animated falling sheet + foam pool; mist/spray particles come from the particle system).
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { PLACES, WORLD_HALF } from './layout.js';
+import { PLACES, WORLD_HALF, coastZ } from './layout.js';
 
 const MAX_RIPPLES = 12;
 const common = `
@@ -86,9 +86,65 @@ export class Water {
       for (const o of hidden) o.visible = true; self._skip = false;
     };
     scene.add(lake);
+    this._ocean(scene);
     this._stream(scene, tn);
     this._waterfall(scene);
   }
+  // the great southern sea: one wide sheet out to the horizon (the lake's shading, without the mirror), and near the
+  // camera a moving sheet of real waves that rises with the weather (a storm throws metres-high swells)
+  _ocean(scene) {
+    const U = this.U, shared = {}; for (const k in U) shared[k] = U[k];
+    const frag = LakeShader.fragmentShader.replace('float depth = max(0.0, vW.y - terrainH(vW.xz));',
+      'float depth = max(0.0, vW.y - terrainH(vW.xz)); depth = max(depth, smoothstep(480.0, 560.0, max(abs(vW.x), abs(vW.z))) * 30.0);');
+    const mat = new THREE.ShaderMaterial({ uniforms: { ...shared, uReflect: { value: 0 }, textureMatrix: { value: new THREE.Matrix4() }, tDiffuse: { value: null } }, vertexShader: LakeShader.vertexShader, fragmentShader: frag, transparent: true });
+    const z0 = 212, z1 = 4200, geo = new THREE.PlaneGeometry(8400, z1 - z0); geo.rotateX(-Math.PI / 2); geo.translate(0, 0, (z0 + z1) / 2);
+    this.ocean = new THREE.Mesh(geo, mat); this.ocean.renderOrder = 2; this.ocean.frustumCulled = false; scene.add(this.ocean);
+    // storm waves (a 2 m grid around the camera; the sum of a few long swells, the same in JS for floating things)
+    this.waveU = { uAmp: { value: 0 }, uWT: { value: 0 }, uFlash: { value: 0 } };
+    const wg = new THREE.PlaneGeometry(300, 300, 150, 150); wg.rotateX(-Math.PI / 2);
+    const WAVE = `float wv(vec2 p, float t, out vec2 d){ float h = 0.0; d = vec2(0.0);
+        vec2 k1 = vec2(0.075, 0.032); float a1 = sin(dot(p, k1) + t * 1.05); h += a1; d += k1 * cos(dot(p, k1) + t * 1.05);
+        vec2 k2 = vec2(-0.048, 0.088); h += sin(dot(p, k2) + t * 1.35) * 0.6; d += k2 * cos(dot(p, k2) + t * 1.35) * 0.6;
+        vec2 k3 = vec2(0.15, -0.11); h += sin(dot(p, k3) + t * 2.1) * 0.28; d += k3 * cos(dot(p, k3) + t * 2.1) * 0.28;
+        vec2 k4 = vec2(0.23, 0.19); h += sin(dot(p, k4) + t * 2.8) * 0.14; d += k4 * cos(dot(p, k4) + t * 2.8) * 0.14;
+        return h; }`;
+    this.wavesMat = new THREE.ShaderMaterial({
+      transparent: true, uniforms: { ...shared, ...this.waveU },
+      vertexShader: `uniform float uAmp, uWT; varying vec3 vW; varying vec3 vNw; varying float vH; ${WAVE}
+        void main(){ vec4 w = modelMatrix * vec4(position, 1.0); float e = 1.0 - smoothstep(95.0, 148.0, length(position.xz));
+          vec2 d; float h = wv(w.xz, uWT, d); float a = uAmp * e;
+          w.y = h * a - uAmp * 1.25 * (1.0 - e); vH = h * e; vW = w.xyz; vNw = normalize(vec3(-d.x * a, 1.0, -d.y * a));
+          gl_Position = projectionMatrix * viewMatrix * w; }`,
+      fragmentShader: `uniform float uFlash; varying vec3 vNw; varying float vH; ${common}
+        varying vec3 vW;
+        void main(){
+          vec3 N = normalize(vNw + waterNormal(vW.xz, vec2(0.0)) * vec3(0.35, 0.0, 0.35));
+          vec3 V = normalize(uCamPos - vW); float dist = length(uCamPos - vW);
+          float fres = 0.03 + 0.97 * pow(1.0 - max(dot(V, N), 0.0), 5.0);
+          vec3 deep = uDeep * 1.6 + vec3(0.0, 0.015, 0.02), crest = uShallow * 1.4;
+          vec3 col = mix(deep, crest, smoothstep(0.2, 1.6, vH));
+          col = mix(col, uSkyCol * 0.8, clamp(fres, 0.0, 1.0));
+          vec3 H = normalize(uSun + V); col += uSunCol * pow(max(dot(N, H), 0.0), 120.0) * 1.5 * smoothstep(-0.05, 0.1, uSun.y);
+          float fn = texture2D(tNormal, vW.xz * 0.08 + uTime * 0.02).r;
+          float foam = smoothstep(1.05, 1.6, vH + fn * 0.6);
+          col = mix(col, vec3(0.85, 0.9, 0.95) * (0.35 + 0.65 * max(uSun.y, 0.15)), foam * 0.8);
+          col += vec3(0.5, 0.6, 0.8) * uFlash * 0.35;
+          float fog = 1.0 - exp(-uFogDensity * uFogDensity * dist * dist); col = mix(col, uFogColor, fog);
+          gl_FragColor = vec4(col, 0.97);
+        }`,
+    });
+    this.waves = new THREE.Mesh(wg, this.wavesMat); this.waves.renderOrder = 2; this.waves.frustumCulled = false; this.waves.visible = false; scene.add(this.waves);
+    this.storm = 0; this.stormTarget = 0;
+  }
+  // the height of the storm sea at (x, z) right now (matches the shader)
+  waveH(x, z) {
+    const t = this.waveU.uWT.value, a = this.waveU.uAmp.value; if (a <= 0) return 0;
+    const f = (kx, kz, w, A) => Math.sin(x * kx + z * kz + t * w) * A;
+    return a * (f(0.075, 0.032, 1.05, 1) + f(-0.048, 0.088, 1.35, 0.6) + f(0.15, -0.11, 2.1, 0.28) + f(0.23, 0.19, 2.8, 0.14));
+  }
+  // swells: 0 calm .. 1 a full storm (eased)
+  setSea(k) { this.stormTarget = k; }
+  isSea(x, z) { return z > coastZ(x) - 10; }
   ripple(x, z, strength = 1) {
     const r = this.U.uRip.value[this.ripI]; this.ripI = (this.ripI + 1) % MAX_RIPPLES;
     r.set(x, z, this.time, strength);
@@ -171,5 +227,11 @@ export class Water {
     U.uZenith.value.setRGB(0.2, 0.38, 0.7).multiplyScalar(0.15 + 0.85 * sky.dayFactor).lerp(g.scene.fog.color, sky.cur.cover * 0.6);
     const d = sky.dayFactor; U.uDeep.value.setRGB(0.015 * d + 0.004, 0.07 * d + 0.01, 0.09 * d + 0.015); U.uShallow.value.setRGB(0.1 * d + 0.01, 0.26 * d + 0.02, 0.25 * d + 0.03);
     this.streamMat.uniforms.uTime.value = this.time;
+    // the sea: swells follow the storm (a scene can call them up), the wave sheet follows the camera
+    this.storm += (this.stormTarget - this.storm) * Math.min(1, dt * 0.8);
+    const W = this.waveU; W.uWT.value += dt; W.uAmp.value = this.storm * 1.7; W.uFlash.value = g.sky.flash || 0;
+    const cp = g.camera.position; this.waves.visible = this.storm > 0.02 && cp.z > 150;
+    if (this.waves.visible) this.waves.position.set(Math.round(cp.x / 2) * 2, 0, Math.round(cp.z / 2) * 2);
+    this.ocean.position.y = this.waves.visible ? -W.uAmp.value * 1.25 : 0;
   }
 }
