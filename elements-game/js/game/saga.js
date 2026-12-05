@@ -1258,14 +1258,14 @@ const SCENES = {
     for (const z of [-1.2, 1.2]) { const s2 = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.08, 0.3), wood); s2.position.set(0, 0.02, z); b.add(s2); }
     const oar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.4, 6), wood); oar.position.set(0.9, 0.1, -1.1); oar.rotation.z = 1.1; b.add(oar);
     g.scene.add(b); return b;
-  }
+  },
   // the beam of light between the sky and the sea when the ice opens
   _beam(at) {
     const g = this.game, grp = new THREE.Group(); grp.position.copy(at); g.scene.add(grp);
     const mk = (r, c, o) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.15, 700, 24, 1, true), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); m.position.y = 345; grp.add(m); return m; };
     const outer = mk(4.2, new THREE.Color(0.25, 0.7, 1.6), 0), core = mk(1.3, new THREE.Color(1.6, 2.4, 3.6), 0);
     return { grp, outer, core, set(k) { outer.material.opacity = 0.32 * k; core.material.opacity = 0.9 * k; outer.scale.set(0.6 + k * 0.5, 1, 0.6 + k * 0.5); }, remove() { grp.removeFromParent(); } };
-  }
+  },
   // the discovery: Mira and Naor, in their canoe off the snowy shore, quarrel; Mira's angry water strikes the ice by
   // mistake and cracks it; inside, a boy and a bison; she opens it, and a beam of blue light joins the sky and the sea
   async discovery(c, g, saga) {
