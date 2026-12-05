@@ -840,7 +840,7 @@ const SCENES = {
     await c.fade(0, 2.2);
     await c.narrate('Long ago, the four peoples of Elyndra lived in balance.', 'לפני זמן רב, ארבעת העמים של אלינדרה חיו באיזון.');
     await c.narrate('The Tide-Clans of the frozen north. The Stonehold kingdoms of the mountains. The proud people of the Ember Coast.', 'שבטי הגאות של הצפון הקפוא. ממלכות האבן שבהרים. בני חוף הגחלים הגאים.');
-    c.shot(V(F.x - 60, 20, F.z + 60), V(F.x, 12, F.z), { to: V(F.x - 25, 40, F.z + 25), lookTo: V(S0.x, B + 8, S0.z), dur: 11 });
+    c.shot(V(F.x - 60, 20, F.z + 60), V(F.x, 12, F.z), { to: V(F.x - 40, B - 6, F.z + 40), lookTo: V(S0.x, B + 10, S0.z), dur: 11 });
     await c.narrate('And high above the clouds, on the Windmere Heights, the Sky Orders kept the winds.', 'ובגובה, מעל העננים, על רמת הרוחות, מסדרי השמיים שמרו על הרוחות.');
     c.mood('sanctum');
     c.orbit(V(S0.x, T3 + 7, S0.z), 58, 16, 2.4, 0.9, { dur: 14, fov: 46 });
