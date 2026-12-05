@@ -92,7 +92,7 @@ export class Dialogue {
       }
     } finally {
       for (const a of Object.values(actors)) { if (a && a.talking !== undefined) a.talking = false; if (a?.char) { a.char.play(null); a.char.smile = 0; a.char.browUp = 0; a.char.speaking = false; } }
-      this.el.classList.remove('show'); document.body.classList.remove('cinematic');
+      this.el.classList.remove('show'); if (!this.game?.cinema?.active) document.body.classList.remove('cinematic');
       g.cam.endCine(); this.active = false; g.input.wantLock && g.input.requestLock();
       tree.onEnd?.(g);
     }

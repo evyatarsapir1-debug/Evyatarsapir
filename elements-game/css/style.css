@@ -395,8 +395,8 @@ body.touch #bisonCmds button.dm { grid-column: 1 / -1; }
 #titleCard { position: fixed; inset: 0; z-index: 31; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; pointer-events: none; opacity: 0; transition: opacity 1.1s ease; }
 #titleCard.show { opacity: 1; }
 #titleCard .t1 { font-size: clamp(12px, 2.2vw, 16px); letter-spacing: 0.35em; color: var(--gold, #e8c77a); text-transform: uppercase; margin-bottom: 14px; direction: ltr; }
-#titleCard .t2 { font-size: clamp(26px, 6vw, 54px); font-weight: 700; color: #f4ecd8; text-shadow: 0 0 24px rgba(255, 210, 140, 0.35); }
-#titleCard .t3 { font-size: clamp(13px, 2.6vw, 20px); color: #b9b2a2; margin-top: 10px; letter-spacing: 0.12em; direction: ltr; font-style: italic; }
+#titleCard .t2 { font-size: clamp(26px, 6vw, 54px); font-weight: 700; color: #f4ecd8; unicode-bidi: plaintext; text-shadow: 0 0 24px rgba(255, 210, 140, 0.35); }
+#titleCard .t3 { font-size: clamp(13px, 2.6vw, 20px); color: #b9b2a2; margin-top: 10px; letter-spacing: 0.12em; unicode-bidi: plaintext; font-style: italic; }
 #titleCard .t2:empty, #titleCard .t1:empty { display: none; }
 #skipCine { position: fixed; top: calc(9vh + 10px); left: 14px; z-index: 32; display: none; background: rgba(0, 0, 0, 0.45); color: #ddd; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 18px; padding: 6px 14px; font-size: 13px; cursor: pointer; font-family: inherit; }
 #skipCine.show { display: block; }
