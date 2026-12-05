@@ -126,8 +126,9 @@ export class Water {
           col = mix(col, uSkyCol * 0.8, clamp(fres, 0.0, 1.0));
           vec3 H = normalize(uSun + V); col += uSunCol * pow(max(dot(N, H), 0.0), 120.0) * 1.5 * smoothstep(-0.05, 0.1, uSun.y);
           float fn = texture2D(tNormal, vW.xz * 0.08 + uTime * 0.02).r;
-          float foam = smoothstep(1.05, 1.6, vH + fn * 0.6);
-          col = mix(col, vec3(0.85, 0.9, 0.95) * (0.35 + 0.65 * max(uSun.y, 0.15)), foam * 0.8);
+          float fn2 = texture2D(tNormal, vW.xz * 0.23 - uTime * 0.03).g;
+          float foam = smoothstep(1.5, 2.0, vH + fn * 0.35) * smoothstep(0.42, 0.72, fn2);   // white only on the breaking crests
+          col = mix(col, vec3(0.8, 0.86, 0.92) * (0.3 + 0.7 * max(uSun.y, 0.12)), foam * 0.6);
           col += vec3(0.5, 0.6, 0.8) * uFlash * 0.35;
           float fog = 1.0 - exp(-uFogDensity * uFogDensity * dist * dist); col = mix(col, uFogColor, fog);
           gl_FragColor = vec4(col, 0.97);

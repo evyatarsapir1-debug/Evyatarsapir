@@ -603,7 +603,7 @@ export class Saga {
   _clearDebris() { if (this.debris) { this.debris.grp.removeFromParent(); this.debris = null; } }
   targets() { return this.debris?.grp.visible ? [this.debris] : []; }
   storm() { const g = this.game; g.sky.setWeather('storm'); g.sky.weatherTimer = 99999; this.stormT = 0; g.water?.setSea(0.7); }
-  stormPoint() { return V(70, 16, 318); }   // out over the great southern sea
+  stormPoint() { return V(60, 16, 336); }   // out over the great southern sea
   inStorm() { const p = this.game.player.pos, s = this.stormPoint(); return Math.hypot(p.x - s.x, p.z - s.z) < 60; }
   joinParty() { const g = this.game; g.flag('partyMet', 1); for (const n of [g.companion, g.companion2]) if (n) { n.setOffstage(false); n.join(); } g.state.flags.tamParty = 1; }
   patrolSetup() { const g = this.game; const left = 5 - (g.quests.state.c1_patrol?.n || 0); if (left > 0 && !g.enemies.some((e) => e.alive && e.tag === 'patrol')) return this._soldiers(left, 'patrol', V(P.village.x + 38, 0, P.village.z - 8), { spread: 5, officer: true, dmg: 9 }); }
@@ -773,7 +773,7 @@ export class Saga {
   // where the sphere floats, a hundred years later: in the sea off the snowy shore of Corran Bay
   seaSpot() {
     const g = this.game, Sh = g.regions.southShore; if (!Sh) return V(100, 0, 300);
-    const p = Sh.shore.clone().addScaledVector(Sh.side, 12).addScaledVector(Sh.toLake, 24);
+    const p = Sh.shore.clone().addScaledVector(Sh.side, 44).addScaledVector(Sh.toLake, 30);   // well clear of the pier and the ship
     for (let i = 0; i < 30 && g.terrain.heightAt(p.x, p.z) > -3.5; i++) p.addScaledVector(Sh.toLake, 1);
     return p.setY(0);
   }
@@ -1056,7 +1056,7 @@ const SCENES = {
     c.mood('tension'); g.sky.setWeather('storm'); g.sky.weatherTimer = 99999; g.sky.time = 23.6;
     W?.setSea(1); if (W) W.storm = Math.max(W.storm, 0.85);
     if (!hero.mount) { b.pos.copy(saga.stormPoint()); b.mount(hero); }
-    const A = b.pos.clone(), E = V(185, 0, 445), dir = E.clone().sub(A).setY(0).normalize(), sd = V(dir.z, 0, -dir.x), yaw0 = Math.atan2(dir.x, dir.z);
+    const A = b.pos.clone(), E = V(150, 0, 490), dir = E.clone().sub(A).setY(0).normalize(), sd = V(dir.z, 0, -dir.x), yaw0 = Math.atan2(dir.x, dir.z);
     b.autoCtl = null; b.scripted = true; b.air = true; b.airK = 1; b.mode = 'ride';
     let t = 0, along = 0, y = Math.max(A.y, 10), yT = 10, yawOff = 0, wantYawOff = 0, speed = 9, spray = 0;
     const wave = (x, z) => W ? W.waveH(x, z) : 0;
@@ -1277,9 +1277,9 @@ const SCENES = {
     const bdir = stop.clone().sub(from).setY(0).normalize(), byaw = Math.atan2(bdir.x, bdir.z), bside = V(bdir.z, 0, -bdir.x);
     for (const n of [M, N]) { n.setOffstage(false); n.leave?.(); n.held = true; n.char.pose = null; }
     let bk = 0, sail = 0.12, rock = 0;
-    const put = () => { const t = performance.now() / 1000, p = from.clone().lerp(stop, 1 - Math.pow(1 - bk, 2)); p.y = 0.05 + Math.sin(t * 1.3) * 0.08;
+    const put = () => { const t = performance.now() / 1000, p = from.clone().lerp(stop, 1 - Math.pow(1 - bk, 2)); p.y = 0.42 + Math.sin(t * 1.3) * 0.08;   // the hull rides on the water
       boat.position.copy(p); boat.rotation.set(Math.sin(t * 1.1) * 0.03 + rock, byaw, Math.sin(t * 0.9) * 0.04);
-      M.pos.copy(p).addScaledVector(bdir, 1.1).setY(p.y - 0.08); M.yaw = M.faceYaw ?? byaw; N.pos.copy(p).addScaledVector(bdir, -1.2).setY(p.y - 0.08); N.yaw = N.faceYaw ?? byaw; };
+      M.pos.copy(p).addScaledVector(bdir, 1.1).setY(p.y - 0.1); M.yaw = M.faceYaw ?? byaw; N.pos.copy(p).addScaledVector(bdir, -1.2).setY(p.y - 0.1); N.yaw = N.faceYaw ?? byaw; };
     M.faceYaw = byaw; N.faceYaw = byaw;
     c.onUpdate = (dt) => { bk = Math.min(1, bk + dt * sail); rock *= 0.95; put(); };
     put();
@@ -1321,7 +1321,7 @@ const SCENES = {
     g.audio._tone?.({ type: 'sine', f: 880, dur: 3, vol: 0.06, attack: 0.8 }); g.audio._tone?.({ type: 'sine', f: 1320, dur: 3, vol: 0.04, attack: 1.2, delay: 0.4 });
     await c.wait(1.6);
     await c.say(M, "Naor… there's someone inside. A boy! And — is that a bison?!", 'נאור… יש מישהו בפנים. ילד! ו… זה ביזון?!', { face: 'surprised', anim: null });
-    c.shot(B0.clone().addScaledVector(sd, -5.5).addScaledVector(f, -2).setY(hero.pos.y + 1.6), c.head(hero, -0.3), { to: B0.clone().addScaledVector(sd, -4.6).addScaledVector(f, -1.6).setY(hero.pos.y + 1.4), dur: 6, fov: 40 });
+    { const cc = S ? S.center.clone() : B0.clone().setY(2.4), dv = hero.pos.clone().sub(cc).setY(0).normalize(); c.shot(cc.clone().addScaledVector(dv, 9.5).setY(cc.y + 1.2), hero.pos.clone().setY(hero.pos.y + 0.9), { to: cc.clone().addScaledVector(dv, 8.2).setY(cc.y + 1.0), dur: 6, fov: 38 }); }
     await c.say(N, "A sky bison? They're extinct! Like, storybook extinct!", 'ביזון שמיים? הם נכחדו! נכחדו כמו בספרי סיפורים!', { anim: null });
     c.closeUp(M, null, 1);
     await c.say(M, "He's alive. I can feel his heartbeat in the water. I'm going to open it.", 'הוא חי. אני מרגישה את הדופק שלו במים. אני הולכת לפתוח את זה.', { face: 'concern', anim: null });
@@ -1339,12 +1339,12 @@ const SCENES = {
     await c.wait(0.5);
     // the burst of power: the ice flies apart and a pillar of blue light joins the sky and the sea
     const beam = SCENES._beam.call(saga, B0.clone().setY(-2)); saga.float = null;
-    saga.shatter(); c.flash(2.2); c.shake(1.2); g.audio.play('shatter', B0); g.audio.play('avatarOn', B0); g.audio.play('airBlast', B0);
+    saga.shatter(); c.flash(0.8); c.shake(1.2); g.audio.play('shatter', B0); g.audio.play('avatarOn', B0); g.audio.play('airBlast', B0);
     g.avatar?.begin(); hero.char.eyesClosed = 0; hero.char.pose = { kind: 'lotus', k: 1, dur: 1, hold: true };
     rock = 0.12;
     let bt = 0;
     c.onUpdate = (dt) => {
-      bt += dt; put(); beam.set(Math.min(1, bt * 2) * (bt > 5.2 ? Math.max(0, 1 - (bt - 5.2) / 1.4) : 1));
+      bt += dt; put(); beam.set(Math.min(1, bt * 2) * (bt > 4.8 ? Math.max(0, 1 - (bt - 4.8) / 1.2) : 1));
       hero.pos.y += (2.6 - hero.pos.y) * Math.min(1, dt * 0.8);   // the boy rises, glowing, out of the broken ice
       if (Math.random() < 0.9) g.particles.emit({ pos: B0.clone().setY(rand(0, 30)), count: 2, radius: 3, vel: V(0, rand(8, 18), 0), life: [0.8, 1.5], size: [0.3, 0.06], color: 0x9fdcff, intensity: 3, alpha: [1, 0], sprite: 'glow', add: true });
       if (bt < 0.6) g.particles.emit({ pos: B0.clone().setY(0.4), count: 30, radius: 2, radial: 22, life: [0.6, 1.2], size: [1, 3.5], color: 0xffffff, alpha: [0.7, 0], sprite: 'smoke', drag: 1.2 });
@@ -1352,10 +1352,11 @@ const SCENES = {
     c.shot(B0.clone().addScaledVector(f, -40).addScaledVector(sd, -30).setY(6), B0.clone().setY(30), { to: B0.clone().addScaledVector(f, -46).addScaledVector(sd, -36).setY(5), dur: 4, fov: 58 });
     await c.wait(2.6);
     // seen from the village on the shore: a blue light from the sky to the sea
-    { const So = P.south; c.shot(V(So.x - 6, (g.terrain.heightAt(So.x - 6, So.z - 12) || 2) + 2.2, So.z - 12), B0.clone().setY(40), { dur: 4, fov: 52 }); }
+    { const So = P.south, cp = V(So.x - 18, 0, So.z - 4); cp.y = g.terrain.heightAt(cp.x, cp.z) + 9; c.shot(cp, B0.clone().setY(30), { to: cp.clone().add(V(2, 1, 0)), dur: 4, fov: 56 }); }
     await c.wait(2.4);
-    c.shot(c.rel(hero, 0.3, 1.45, 1.4), c.head(hero), { follow: hero, off: V(Math.sin(hero.yaw) * 1.5, 1.45, Math.cos(hero.yaw) * 1.5), dur: 30, fov: 36 }); c.shotK.look = V(0, -0.02, 0);
-    await c.wait(1.8);
+    await c.wait(0.6);
+    c.shot(c.rel(hero, 0.3, 1.45, 5), c.head(hero), { follow: hero, off: V(Math.sin(hero.yaw) * 5.5, 1.6, Math.cos(hero.yaw) * 5.5), dur: 30, fov: 30 }); c.shotK.look = V(0, -0.05, 0);
+    await c.wait(2.2);
     saga.avatarQuiet(); hero.char.eyesClosed = 1;
     await c.fade(1, 1.4);
     // on the beach: the siblings pulled him ashore
