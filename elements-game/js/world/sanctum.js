@@ -14,6 +14,7 @@ function cylGeo(rt, rb, h, seg, tile = 2, open = false) {
   return g;
 }
 import { rand, mulberry32 } from '../core/util.js';
+import { cloudBank } from './clouds.js';
 
 const _v = new THREE.Vector3();
 
@@ -24,6 +25,8 @@ export class Sanctum {
     let base = -1e9; for (let r = 0; r <= 20; r += 5) for (let a = 0; a < 6.28; a += 0.5) base = Math.max(base, T.heightAt(S.x + Math.cos(a) * r, S.z + Math.sin(a) * r));
     this.base = base; const B = base, col = game.collision;
     this.root = new THREE.Group(); this.root.position.set(S.x, 0, S.z); game.scene.add(this.root);
+    // the Sanctum stands above the clouds: banks of cloud drift around the spire below the terraces
+    cloudBank(game.scene, S.x, S.z, 40, 110, B - 40, B - 12, 30, 3);
     // materials: the village's (same shaders), and weathered copies for the ruins
     const stone = M.stone, plaster = M.plaster, roof = M.roofBlue, wood = M.beam;
     const oldStone = stone.clone(); oldStone.color.setHex(0x8f8c82);

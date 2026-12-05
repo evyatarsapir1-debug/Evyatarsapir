@@ -12,7 +12,10 @@ export const PLACES = {
   shrine:    { x: -25, z: -185, r: 26, h: 14, name: 'המקדש השבור', en: 'The Broken Shrine' },
   dock:      { x: 40, z: 70, name: 'המזח', en: 'Old Pier' },
   grove:     { x: -190, z: 120, r: 50, name: 'חורשת אור־הירח', en: 'Moonpetal Grove' },
-  sanctum:   { x: 226, z: -132, r: 27, name: 'מקדש וינדמיר', en: 'Windmere Sanctum' },
+  sanctum:   { x: 226, z: -132, r: 27, rise: 64, name: 'מקדש וינדמיר', en: 'Windmere Sanctum' },   // high on a rock spire above the heights
+  // the other Sky Sanctums: small temples on the mountain peaks, above the clouds
+  airN:      { x: 40, z: -402, r: 15, top: 168, name: 'מקדש האוויר הצפוני', short: 'מקדש האוויר הצפוני', en: 'The Northern Sky Sanctum', sky: true },
+  airW:      { x: -176, z: 362, r: 15, top: 160, name: 'מקדש האוויר המערבי', short: 'מקדש האוויר המערבי', en: 'The Western Sky Sanctum', sky: true },
   // the four peoples (regions with their own architecture, people, clothes and music)
   north:     { x: -128, z: -252, r: 40, name: 'אִילְוָרִיס — שבט הגאות הצפוני', short: 'אילווריס', en: 'Ilvaris, the Northern Tide-Clan', region: 'north' },
   glacier:   { x: -60, z: -290, r: 14, name: 'קרחון הדממה', en: 'The Hushed Glacier' },

@@ -135,16 +135,17 @@ export class SkySystem {
     if (sunUp > -0.05) {
       _c.setRGB(1, lerp(0.55, 0.96, smoothstep(0.0, 0.35, sunUp)), lerp(0.3, 0.9, smoothstep(0.0, 0.4, sunUp)));
       this.sun.color.copy(_c); this.sun.intensity = 3.2 * smoothstep(-0.05, 0.12, sunUp) * C.dim;
-    } else { this.sun.color.setRGB(0.55, 0.68, 1); this.sun.intensity = 0.7 * smoothstep(0, 0.3, moonUp) * lerp(1, 0.35, C.cover); }
-    this.hemi.intensity = lerp(0.3, 0.75, day) * lerp(1, 0.8, C.cover);
-    this.hemi.color.setRGB(lerp(0.3, 0.7, day), lerp(0.38, 0.8, day), lerp(0.65, 1, day));
-    this.hemi.groundColor.setRGB(lerp(0.05, 0.3, day), lerp(0.05, 0.26, day), lerp(0.06, 0.2, day));
+    } else { this.sun.color.setRGB(0.55, 0.68, 1); this.sun.intensity = 1.35 * smoothstep(-0.05, 0.3, moonUp) * lerp(1, 0.5, C.cover); }   // moonlight: dark, but you can still see
+    this.hemi.intensity = lerp(0.62, 0.75, day) * lerp(1, 0.85, C.cover);
+    this.hemi.color.setRGB(lerp(0.42, 0.7, day), lerp(0.52, 0.8, day), lerp(0.85, 1, day));
+    this.hemi.groundColor.setRGB(lerp(0.12, 0.3, day), lerp(0.13, 0.26, day), lerp(0.18, 0.2, day));
     // fog colour follows the horizon
     const fogDay = _c.setRGB(0.68, 0.78, 0.88).lerp(_c2.setRGB(0.95, 0.62, 0.42), dusk * 0.7);
     fogDay.lerp(_c2.setRGB(0.5, 0.53, 0.56), C.cover * 0.6 * (1 - dusk * 0.5));
-    const fogCol = fogDay.lerp(_c2.setRGB(0.045, 0.06, 0.1), night);
+    const fogCol = fogDay.lerp(_c2.setRGB(0.09, 0.12, 0.2), night);
     g.scene.fog.color.copy(fogCol); g.scene.fog.density = C.fog * lerp(1.4, 1, day);
-    this.exposure = lerp(0.6, 0.62, day) * lerp(1, 1.15, C.cover);
+    this.exposure = lerp(0.88, 0.62, day) * lerp(1, 1.15, C.cover);   // the eye adapts at night
+    if (g.underwater) { const U = g.underwater; g.scene.fog.color.setRGB(U.r, U.g, U.b); g.scene.fog.density = U.density; this.exposure = U.exposure ?? 0.9; }   // a scene under the lake
     // sky dome visibility (fade the bright Preetham sky at night, so stars show)
     this.sky.material.uniforms.mieCoefficient.value = lerp(0.002, 0.008, dusk);
     this.sky.visible = true;

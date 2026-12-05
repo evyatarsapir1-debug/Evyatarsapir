@@ -17,6 +17,7 @@ import { NPC } from '../actors/npc.js';
 import { Soldier } from '../actors/soldier.js';
 import { dress, ATTIRE } from '../actors/attire.js';
 import { ITEMS } from '../game/quests.js';
+import { cloudBank, updateClouds } from './clouds.js';
 
 function cylGeo(rt, rb, h, seg, tile = 2, open = false) {
   const g = cylRaw(rt, rb, h, seg, tile, open), uv = g.attributes.uv, n = g.attributes.normal, p = g.attributes.position;
@@ -196,6 +197,7 @@ export class Regions {
     this.list = {}; this.banners = []; this.smokes = []; this.fires = []; this.boats = []; this.eraSwap = { present: [], past: [] };
     this.people = {}; this.spawned = {}; this.spawning = {}; this.garrison = []; this.past = false; this.seen = {};
     this._north(); this._glacier(); this._south(); this._earth(); this._fire(); this._volcano();
+    this._skyTemple('airN', 0.4); this._skyTemple('airW', 2.6);
   }
   gy(x, z) { return this.T.heightAt(x, z); }
   // ---- building helpers (y = bottom) ----
@@ -496,6 +498,36 @@ export class Regions {
   }
 
   // ---------------- eras: the regions as they were a hundred years ago ----------------
+  // a small Sky Sanctum on a mountain peak: a round stone platform, a white tower with a slate-blue roof, two prayer
+  // halls, a gate arch, saffron banners and wind chimes; long empty (the Sky Orders are gone), clouds all around it
+  _skyTemple(key, face) {
+    const A = PLACES[key], M = this.M, g = this.group(), cx = A.x, cz = A.z, T = A.top;
+    const plaster = M.plaster, stone = M.stone, roof = M.roofBlue || M.roof;
+    const saffron = new THREE.MeshStandardMaterial({ color: 0xe8901c, roughness: 0.9, side: THREE.DoubleSide });
+    this.cyl(g, A.r + 0.6, A.r + 1.4, 3, stone, cx, T - 2.6, cz, 28, { tile: 3 });
+    this.cyl(g, A.r - 4, A.r - 3.6, 0.5, stone, cx, T, cz, 24, { tile: 3, solid: true });
+    // the tower
+    this.cyl(g, 2.8, 3.2, 11, plaster, cx, T + 0.5, cz, 16, { solid: true });
+    this.mesh(g, new THREE.ConeGeometry(4.2, 4.5, 16), roof, cx, T + 13.7, cz);
+    this.cyl(g, 3.4, 3.4, 0.5, stone, cx, T + 11.3, cz, 16);
+    this.mesh(g, new THREE.SphereGeometry(0.5, 10, 8), M.gold, cx, T + 16.3, cz);
+    this.box(g, 1.4, 2.4, 0.3, M.dark || M.beam, cx + Math.sin(face) * 3.05, T + 0.5, cz + Math.cos(face) * 3.05, face);
+    // two prayer halls on either side, facing out
+    for (const s of [-1, 1]) {
+      const a = face + s * 1.9, hx = cx + Math.sin(a) * 9, hz = cz + Math.cos(a) * 9;
+      this.box(g, 5, 3.4, 4, plaster, hx, T + 0.5, hz, a, { solid: true });
+      this.mesh(g, new THREE.ConeGeometry(4.1, 2.6, 4), roof, hx, T + 5.2, hz, a + Math.PI / 4);
+    }
+    // the gate arch at the edge, and the banners
+    { const gx = cx + Math.sin(face) * (A.r - 2), gz = cz + Math.cos(face) * (A.r - 2), sx = Math.cos(face), sz = -Math.sin(face);
+      for (const s of [-1, 1]) this.box(g, 0.7, 4.6, 0.7, stone, gx + sx * s * 2.2, T + 0.5, gz + sz * s * 2.2, face);
+      this.box(g, 5.8, 0.7, 1, roof, gx, T + 5.1, gz, face);
+      for (const s of [-1, 1]) this.banner(gx + sx * s * 3.6, gz + sz * s * 3.6, T + 0.5, saffron, 6, 0.9, 2.6); }
+    // a low wall of posts around the rim
+    for (let i = 0; i < 28; i++) { const a = (i / 28) * Math.PI * 2; if (Math.abs(Math.atan2(Math.sin(a - face), Math.cos(a - face))) < 0.3) continue; this.box(g, 0.3, 0.9, 0.3, stone, cx + Math.sin(a) * (A.r - 3.8), T + 0.5, cz + Math.cos(a) * (A.r - 3.8)); }
+    this.done(g);
+    cloudBank(this.scene, cx, cz, 30, 85, T - 40, T - 10, 22, key.length * 7 + face * 10);
+  }
   setEra(past) {
     this.past = past;
     for (const m of this.eraSwap.present) m.visible = !past; for (const m of this.eraSwap.past) m.visible = past;
@@ -582,6 +614,8 @@ export class Regions {
   // ---------------- every frame ----------------
   update(dt, t) {
     const g = this.game, pl = g.player; if (!pl) return;
+    updateClouds(dt, g.sky);
+    for (const k of ['airN', 'airW']) { const A = PLACES[k]; if (!g.flag('seen_' + k) && !g.cinema?.active && Math.hypot(pl.pos.x - A.x, pl.pos.z - A.z) < A.r + 20) { g.flag('seen_' + k, 1); g.hud.banner(A.short, A.en, 4); g.audio.play('gong', pl.pos, 0.4); } }
     const p = pl.pos;
     // people appear as you approach (bodies load only then)
     if (!this.past) for (const k of ['north', 'south', 'earth', 'fire']) { const R = PLACES[k]; if (!this.spawned[k] && Math.hypot(p.x - R.x, p.z - R.z) < R.r + 150) this._spawnRegion(k); }

@@ -29,10 +29,13 @@ Four peoples once lived in balance, each tied to one element:
   He learns the other three elements one at a time.
 - **Kelo**, Arin's sky bison: his closest friend, his ride, and part of every chapter.
 - **Elder Sefa Windholm**: Arin's mentor. She falls defending the Sanctum.
-- **Mira** (מִירָה): a young water mage of the northern Tide-Clan, student of Master Nala. Wise, brave, calm.
-  The Throne took her mother from Corran Bay. She opens the ice and becomes Arin's first companion (seat 1 on Kelo).
-- **Naor Reedwick** (נָאוֹר): a brave, curious, talkative cartographer. Cannot bend; fights with spear and sling.
-  He draws the places the Host burned so they are not forgotten (code id `tam`, seat 2 on Kelo).
+- **Mira of Corran Bay** (מִירָה): a young, self-taught water mage of the southern Tide-Clan. Wise, brave, calm.
+  The Throne took her mother twelve winters ago. She finds the ice sphere on the beach and becomes Arin's first
+  companion (seat 1 on Kelo). She hopes to study under Master Nala in the north.
+- **Naor of Corran Bay** (נָאוֹר): Mira's younger brother. A brave, curious, talkative hunter and map-maker. Cannot
+  bend; fights with spear and sling (code id `tam`, seat 2 on Kelo).
+- **Aunt Wenna**: the siblings' aunt and the voice of Corran Bay.
+- Later teachers (original characters): **Master Nala** (water), **Borga** (earth), **Rhea Solvane** (fire).
 - **Rhea Solvane**: a fire-born runaway from the Ember Coast, now living quietly in Lumenreach. Planned to teach fire.
 - **Keeper Ivo Marren**: keeper of the old books in Lumenreach.
 - **The monks**:
@@ -54,20 +57,20 @@ Four peoples once lived in balance, each tied to one element:
 | 8 | The Burning Sky | Planned | The war, the reawakening |
 
 ### Chapter 1 — The Awakening (playable)
-1. **Opening.** The four peoples; the novices training on the terraces; Kelo lands.
+1. **Opening.** The four peoples; the novices training on the terraces; Kelo lands. The Windmere Sanctum stands on
+   a stone spire above the clouds (two more Sky Sanctums, North and West, stand on their own spires).
 2. **Morning, chimes, flight.** Breakfast with Oren, Lio's drills, eight chimes, five rings with Kelo.
-   Talking to Sefa between quests gives the mentor scene (`sefa_bond`).
-3. **The Elder's Secret** at sunset, then **the attack**: the gong, Varn's demand, fire on the roofs, the novices
-   flee, the monks (Lio, Oren, Tal, Mei) stay and fight beside Arin.
-4. **Escape:** defeat 5 soldiers → the stable is burning → defeat 2 guards → blow the burning beams off Kelo with
-   air → mount → fly into the storm under fire.
-5. **The Stillwind:** the Seal flares, ice closes around boy and bison. Card: "100 YEARS LATER".
-6. **Montage:** Cinderhold under Mount Ashfall, Varo-Dun with the Throne's banners, burnt Corran Bay, Lumenreach,
-   the silent Sanctum, the glacier.
-7. **Discovery:** Mira and Naor find the sphere on the Hushed Glacier; Mira's water cracks it open.
-   Three-way dialogue: an air mage? a hundred years? Kelo wakes and sneezes on Naor.
-8. **Ilvaris:** Chief Tovan explains the world, Master Nala sends Mira along.
-9. **The oath** and the flight south: "THE JOURNEY BEGINS". Chapter 2 opens, autosave.
+3. **The Elder's Secret.** At sunset Arin is called into the council hall of the tower: he is the Fourfold.
+   Training begins tomorrow; the masters will take him north at first light.
+4. **Nightfall.** Arin overhears the masters. Afraid, he packs an old map while everyone sleeps, sneaks to the
+   stable, and flies off on Kelo.
+5. **The storm.** Lightning; "we have to go back". Kelo is struck by the wind and both fall into the sea.
+6. **Beneath the sea.** Sinking in dark water, the Seal awakens (Avatar state): ice closes around boy and bison.
+   Flashback: Varn's soldiers burn the Sanctum — "Where is the child?" The sphere sinks. "100 YEARS LATER".
+7. **Montage**, then **discovery:** on the beach of Corran Bay, Mira and her brother Naor find the sphere and
+   crack it open. Kelo wakes and sneezes on Naor.
+8. **Corran Bay:** Aunt Wenna explains the world, the Quieting, and the siblings' mother.
+9. **The oath** and the journey: "THE JOURNEY BEGINS". Chapter 2 opens, autosave.
 
 ### Chapter 2 — A Hundred Years of Silence (playable)
 Lumenreach and Keeper Ivo → the Ash Patrol → Mira's mother → the Sanctum ruins and Sefa's chime.

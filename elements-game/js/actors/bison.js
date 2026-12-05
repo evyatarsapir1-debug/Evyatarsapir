@@ -517,6 +517,7 @@ export class Bison {
   update(dt) {
     if (!this.present) return;
     const g = this.game, pl = g.player, T = g.terrain, C = g.collision; this.t += dt; this.U.uTime.value += dt;
+    if (this.scripted) { this.root.position.copy(this.pos); this.root.rotation.y = this.yaw; this.animate?.(dt); return; }   // a scene moves it by hand
     const pp = pl.pos, pd = Math.hypot(pp.x - this.pos.x, pp.z - this.pos.z);
     this.callT -= dt;
     switch (this.mode) {

@@ -3,9 +3,9 @@
 // Chapters marked ready are playable; the rest are written (summary, teacher, main beats) and open in later updates.
 export const CHAPTERS = [
   { id: 'ch1', label: 'פרק 1', labelEn: 'Chapter 1', title: 'ההתעוררות', en: 'The Awakening', ready: true,
-    era: 'לפני מאה שנה — והיום', place: 'מקדש וינדמיר · קרחון הדממה · אילווריס',
-    summary: 'אָרִין, מאגי אוויר צעיר, חי חיים שלווים במקדש וינדמיר עם הנזירים, עם המורה שלו הזקנה ספה ועם הביזון שלו, קֶלוֹ. בלילה אחד צבא האפר תוקף. ארין מציל את קלו ובורח לתוך סערה — שם הקרח סוגר עליהם. מאה שנים מאוחר יותר, בקרחון הקפוא שבצפון, שני מטיילים צעירים — נָאוֹר ומִירָה — מוצאים כדור קרח עצום.',
-    quests: ['p_morning', 'p_chimes', 'p_flight', 'p_seal', 'p_attack', 'n_awake', 'n_village', 'n_journey'], side: ['p_melons', 'n_drifts'] },
+    era: 'לפני מאה שנה — והיום', place: 'מקדש וינדמיר · אגם מירומיר · מפרץ קורן',
+    summary: 'אָרִין, מאג אוויר צעיר, חי חיים שלווים במקדש וינדמיר, הגבוה בשמיים, עם הנזירים, עם המורה שלו הזקנה ספה ועם הביזון שלו, קֶלוֹ. כשהוא מגלה שהוא הארבע־פעמי ושלוקחים אותו רחוק, הוא בורח בלילה. סערה מפילה אותו לאגם, מצב האווטאר מתעורר והקרח שומר עליו. מאה שנה אחר כך, שני אחים משבט הגאות הדרומי, מירה ונאור, מוצאים אותו על החוף.',
+    quests: ['p_morning', 'p_chimes', 'p_flight', 'p_seal', 'p_night', 'n_awake', 'n_village', 'n_journey'], side: ['p_melons', 's_crates'] },
   { id: 'ch2', label: 'פרק 2', labelEn: 'Chapter 2', title: 'מאה שנות שתיקה', en: 'A Hundred Years of Silence', ready: true,
     era: 'היום', place: 'לומנריץ׳ ורמת הרוחות',
     summary: 'ארין, מירה ונאור טסים על קלו דרומה, אל עמק לומנריץ׳. השומר איבו מספר להם מה קרה לעולם. סיור של צבא האפר מגיע לכפר, ואז ארין חוזר אל הריסות המקדש — לראות במו עיניו.',

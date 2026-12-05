@@ -15,6 +15,16 @@ function flatten(h, target, x, z, cx, cz, r, blend) {
   const d = Math.hypot(x - cx, z - cz); if (d > r + blend) return h;
   return lerp(h, target, 1 - smoothstep(r, r + blend, d));
 }
+// a rock column: flat top of radius r at height top, sides falling away over `blend` metres (craggy)
+function spire(h, x, z, cx, cz, top, r, blend) {
+  const d = Math.hypot(x - cx, z - cz); if (d > r + blend + 6) return h;
+  if (d <= r) return top;
+  const n = N.noise(x * 0.11, z * 0.11) * 4 + N.ridged(x / 9, z / 9, 2) * 2.5;
+  const k = 1 - smoothstep(r, r + blend, d + n);
+  // ledges: the drop comes in steps
+  const kk = Math.pow(k, 0.55), step = Math.floor(kk * 6) / 6, ks = lerp(kk, step, 0.35);
+  return Math.max(h, lerp(h, top, ks));
+}
 // distance to a polyline
 function polyDist(x, z, pts) {
   let best = 1e9, bt = 0;
@@ -41,6 +51,10 @@ export function heightRaw(x, z) {
   const blend = lerp(85, 9, steep);
   const target = H.h + N.fbm(x / 60, z / 60, 3) * 1.6;
   if (d < H.r + blend) h = Math.max(h, lerp(h, target, 1 - smoothstep(H.r, H.r + blend, d)));
+  // the Sky Sanctums stand high in the air: Windmere on a sheer rock spire rising from the heights, the others on
+  // mountain peaks (a column with steep, broken sides and a flat top for the temple)
+  { const Sx = PLACES.sanctum; h = spire(h, x, z, Sx.x, Sx.z, H.h + Sx.rise, 29, 15); }
+  for (const k of ['airN', 'airW']) { const A = PLACES[k]; h = spire(h, x, z, A.x, A.z, A.top, A.r, 22); }
   // lake basin
   const L = PLACES.lake, ld = Math.hypot(x - L.x, z - L.z), ang = Math.atan2(z - L.z, x - L.x);
   const R = L.r + N.noise(Math.cos(ang) * 1.3 + 7, Math.sin(ang) * 1.3) * 12;
@@ -113,7 +127,7 @@ export class Terrain {
   _material() {
     const T = this.tx, g = T.get('grass'), d = T.get('dirt'), r = T.get('rock'), s = T.get('sand');
     const m = new THREE.MeshStandardMaterial({ map: g.map, roughness: 0.95, metalness: 0 });
-    const U = { tGrassN: { value: g.normal }, tDirt: { value: d.map }, tDirtN: { value: d.normal }, tRock: { value: r.map }, tRockN: { value: r.normal }, tSand: { value: s.map }, tSandN: { value: s.normal }, uScorch: { value: new THREE.Vector4(0, 0, 0, 0) }, uSnowZone: { value: new THREE.Vector4(SNOW.x, SNOW.z, SNOW.r, SNOW.blend) }, uAsh: { value: new THREE.Vector4(PLACES.fire.x, PLACES.fire.z, PLACES.volcano.x, PLACES.volcano.z) } };
+    const U = { tGrassN: { value: g.normal }, tDirt: { value: d.map }, tDirtN: { value: d.normal }, tRock: { value: r.map }, tRockN: { value: r.normal }, tSand: { value: s.map }, tSandN: { value: s.normal }, uScorch: { value: new THREE.Vector4(0, 0, 0, 0) }, uSnowZone: { value: new THREE.Vector4(SNOW.x, SNOW.z, SNOW.r, SNOW.blend) }, uAsh: { value: new THREE.Vector4(PLACES.fire.x, PLACES.fire.z, PLACES.volcano.x, PLACES.volcano.z) }, uSanct: { value: new THREE.Vector2(PLACES.sanctum.x, PLACES.sanctum.z) } };
     m.userData.U = U;
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, U);
@@ -123,7 +137,7 @@ export class Terrain {
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', `#include <common>
 uniform sampler2D tGrassN, tDirt, tDirtN, tRock, tRockN, tSand, tSandN;
-uniform vec4 uSnowZone, uAsh;
+uniform vec4 uSnowZone, uAsh; uniform vec2 uSanct;
 varying vec3 vWPos; varying vec3 vWN; varying float vPath;
 vec3 gW; float gRock, gSand, gPath, gSnow, gWet;
 float hash12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
@@ -147,6 +161,7 @@ vec3 triRockN(vec3 p, vec3 n, float sc){ vec3 w = pow(abs(n), vec3(4.0)); w /= (
   float ash = max(1.0 - smoothstep(40.0, 95.0, length(vWPos.xz - uAsh.xy) + (macro - 0.5) * 30.0), 1.0 - smoothstep(120.0, 200.0, length(vWPos.xz - uAsh.zw)));
   gSnow = smoothstep(mix(62.0, 22.0, nFar), mix(90.0, 40.0, nFar), vWPos.y + macro * 20.0) * smoothstep(0.65, 0.2, slope);
   gSnow = max(gSnow, nz * smoothstep(0.75, 0.3, slope)) * (1.0 - ash);
+  gSnow *= smoothstep(38.0, 70.0, length(vWPos.xz - uSanct));   // Windmere's spire: bare rock and grass, no snow
   gWet = (1.0 - smoothstep(0.0, 0.7, vWPos.y)) ;
   vec3 grass = tex2(map, uv * 0.18).rgb;
   vec3 grass2 = tex2(map, uv * 0.05).rgb;

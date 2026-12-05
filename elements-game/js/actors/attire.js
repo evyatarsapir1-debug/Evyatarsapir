@@ -21,6 +21,8 @@ export const ATTIRE = {
     teacher: { shirt: 0x3c86b0, pants: 0x204a66, boots: 0x5a4030, acc: ['sash', 'beads'], sash: 0xe8dcc0, metal: 0x9fd6ff },
     warrior: { shirt: 0x1e4e70, pants: 0x183448, boots: 0x3a2a1e, acc: ['sash', 'pauldrons'], sash: 0xc8d4e0, armor: 0x6e8496 },
     citizen: { shirt: 0x5a9ac0, pants: 0x8a7a5e, boots: 0x5a4030, acc: ['sash', 'wideHat'], sash: 0x2a6e9a, hat: 0xc8b07a },
+    mage:    { shirt: 0x2a6a9a, pants: 0x24405a, boots: 0x4a3626, cape: 0x9fc8e0, capeLen: 0.85, acc: ['beads', 'sash', 'furCollar'], fur: 0xe8e2d6, metal: 0x7fc0ff, sash: 0xe8eef2 },
+    hunter:  { shirt: 0x1e4e70, pants: 0x3a3428, boots: 0x3a2a1e, acc: ['furCollar', 'belt', 'beads'], fur: 0x8a6a4a, belt: 0x3a2a1a, metal: 0xd8d0c0 },
     child:   { shirt: 0x7ab8d8, pants: 0x8a7a5e, boots: 0x5a4030, acc: ['beads'], metal: 0xe8f0f4 },
   },
   earth: {   // Varo-Dun: green, dark green, brown and gold; sturdy coats, belts, plated guards in one uniform

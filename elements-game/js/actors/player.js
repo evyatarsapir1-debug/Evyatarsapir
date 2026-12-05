@@ -65,6 +65,7 @@ export class Player {
   update(dt, input) {
     const g = this.game, C = g.collision, T = g.terrain, ch = this.char, P = g.progress;
     if (this.dead) { this.vel.set(0, 0, 0); ch.speed = 0; ch.update(dt, g.camera); return; }
+    if (this.scripted) { this.vel.set(0, 0, 0); this.vy = 0; ch.speed = 0; ch.root.position.copy(this.pos); ch.root.rotation.y = this.yaw; ch.update(dt, g.camera); return; }   // a scene moves the hero by hand (sinking in the lake)
     const locked = g.uiBlocking || g.dialogue?.active || g.hud?.wheelOpen || g.cinema?.active;
     // ---------- input ----------
     let [mx, my] = locked ? [0, 0] : input.move();
