@@ -506,8 +506,18 @@ class Game {
     let pr = P.pr; if (avg > 0.045 && (P.last = (P.last || 0) + 1) >= 2) { pr = Math.max(Math.min(1, P.max), pr - 0.1); /* never below 1x: lower than that the picture turns blurry */ P.last = 0; } else if (avg <= 0.045) P.last = 0;
     if (Math.abs(pr - P.pr) > 0.01) { P.pr = pr; this.renderer.setPixelRatio(pr); this.post.resize(); }
   }
+  // phones and tablets: people's textures at half size (512 → 256) — a quarter of the memory; without it a phone
+  // runs out of memory in the busy scenes (the temple battle, the sea) and the browser closes the game
+  _liteTextures() {
+    if (this._liteOff) return; if (this._liteT === undefined) { this._liteOff = !(/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform))); this._liteT = 0; if (this._liteOff) return; }
+    if ((this._liteT -= 1) > 0) return; this._liteT = 45;
+    this.scene.traverse((o) => { if (!o.isSkinnedMesh && !o.userData.liteTex) return;
+      for (const m of [o.material].flat()) { if (!m) continue; for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'alphaMap']) { const t = m[k], im = t?.image; if (!im || t.userData.lite || !(im.width > 256)) continue;
+        t.userData.lite = true; try { const c = document.createElement('canvas'), sc = 256 / Math.max(im.width, im.height); c.width = Math.max(1, Math.round(im.width * sc)); c.height = Math.max(1, Math.round(im.height * sc)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); t.image = c; t.needsUpdate = true; } catch (e) { /* keep it */ } } } });
+  }
   frame() {
     const now = performance.now(), real = (now - this.last) / 1000; let dt = Math.min(0.05, real); this.last = now;
+    try { this._liteTextures(); } catch (e) { this._liteOff = true; }
     if (!this.__fixedDt) this._adapt(Math.min(0.25, real));
     if (this.__fixedDt) dt = this.__fixedDt;
     // a slow frame never slows the game down (no "slow motion"): the world catches up in extra steps without drawing

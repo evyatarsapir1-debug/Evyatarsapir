@@ -466,7 +466,7 @@ export class Saga {
     if (!past && !this.met()) { g.companion?.setOffstage(true); g.companion2?.setOffstage(true); }
     g.regions?.setEra(past);
   }
-  _dropPast() { const g = this.game; for (const n of this.past) { n.char.removeFrom(g.scene); const i = g.npcs.indexOf(n); if (i >= 0) g.npcs.splice(i, 1); delete g.npcById[n.id]; } this.past = []; this.trainees = []; }
+  _dropPast() { const g = this.game; for (const n of this.past) { n.char.removeFrom(g.scene); try { n.char.dispose(); } catch (e) { /* */ } const i = g.npcs.indexOf(n); if (i >= 0) g.npcs.splice(i, 1); delete g.npcById[n.id]; } this.past = []; this.trainees = []; }
   // ---- the world for each part ----
   setupPast() {
     const g = this.game, s = g.sanctum.spots; g.sanctum.setState('intact'); g.sanctum.burn(0);
@@ -1264,11 +1264,15 @@ export const SCENES = {
     const gp = s.gate.clone().setZ(s.gate.z - 5);
     if (varn) { varn.setOffstage(false); varn.placeAt(gp, Math.PI); }
     let foes = [];
-    try { foes = await Promise.race([saga._soldiers(14, 'flash', gp.clone().setZ(gp.z + 4), { passive: true, spread: 7, yaw: Math.PI }), new Promise((r) => setTimeout(() => r([]), 14000))]) || []; } catch (e) { foes = []; }
+    const lite = g.input.isTouch || /iPhone|iPad|Android/i.test(navigator.userAgent);   // phones: a smaller crowd (memory)
+    try { foes = await Promise.race([saga._soldiers(lite ? 8 : 14, 'flash', gp.clone().setZ(gp.z + 4), { passive: true, spread: 7, yaw: Math.PI }), new Promise((r) => setTimeout(() => r([]), 14000))]) || []; } catch (e) { foes = []; }
     // more of the Sky Orders: monks and nuns from every hall come to stand in the courtyard
     const extra = [];
     try { await Promise.race([(async () => {
-      const looks = [['Male_Adult_01', 1.76, true], ['Female_Adult_03', 1.66, false], ['Male_Adult_07', 1.8, true], ['Female_Adult_05', 1.64, false], ['Male_Adult_13', 1.74, true], ['Female_Adult_08', 1.68, false], ['Male_Adult_08', 1.72, true], ['Female_Adult_12', 1.62, false]];
+      let looks = [['Male_Adult_01', 1.76, true], ['Female_Adult_03', 1.66, false], ['Male_Adult_07', 1.8, true], ['Female_Adult_05', 1.64, false], ['Male_Adult_13', 1.74, true], ['Female_Adult_08', 1.68, false], ['Male_Adult_08', 1.72, true], ['Female_Adult_12', 1.62, false]];
+      // people already loaded come first (no new models to keep in memory); phones get only four
+      const have = (n) => g.humans.tpl.has(n); looks = looks.filter((l) => have(l[0])).concat(looks.filter((l) => !have(l[0])));
+      if (lite) { const ld = [...g.humans.tpl.keys()].filter((n) => /^(Male|Female)_Adult_\d+$/.test(n)); looks = ld.length >= 4 ? ld.slice(0, 4).map((n, i) => [n, n.startsWith('F') ? 1.65 : 1.76, n.startsWith('M')]) : looks.slice(0, 4); }
       for (let i = 0; i < looks.length; i++) { const [av, h, bald] = looks[i]; const ch = await g.humans.make(av, av, { height: h, cape: 0xe8901c, capeLen: 0.9 }); if (bald) ch.makeBald(false); try { dress(ch, 'air', i % 3 ? 'monk' : 'teacher'); } catch (e) { /* robe */ } ch.addTo(g.scene);
         const row = i < 4 ? 0 : 1, col = (i % 4) - 1.5, pos = s.court.clone().add(V(col * 3.2, 0, 3.4 + row * 2.6)); pos.y = g.collision.groundAt(pos.x, pos.z, pos.y + 2);
         extra.push({ char: ch, pos, yaw: 0, vel: V(0, 0, 0) }); } })(), new Promise((r) => setTimeout(r, 12000))]); } catch (e) { /* fewer monks */ }
@@ -1346,7 +1350,7 @@ export const SCENES = {
     await c.fade(1, 1.2);
     g.sanctum.burn(0); for (const f of foes) { f.remove?.(); const i = g.enemies.indexOf(f); if (i >= 0) g.enemies.splice(i, 1); }
     for (const n of [lio, oren, sefa, varn, tal, mei]) { if (n) { n.faceYaw = undefined; n.setOffstage(true); } }
-    c.onUpdate = null; for (const n of extra) { n.char.root.removeFromParent(); n.char.cape?.mesh.removeFromParent(); n.char.mantle?.mesh.removeFromParent(); }
+    c.onUpdate = null; for (const n of extra) { n.char.root.removeFromParent(); n.char.cape?.mesh.removeFromParent(); n.char.mantle?.mesh.removeFromParent(); try { n.char.dispose(); } catch (e) { /* */ } }
   },
   // a hundred years: the world that came after
   async century(c, g, saga) {
@@ -1449,6 +1453,15 @@ export const SCENES = {
     c.shot(B0.clone().addScaledVector(f, -16).addScaledVector(sd, -26).setY(4), stop.clone().setY(1), { to: B0.clone().addScaledVector(f, -12).addScaledVector(sd, -22).setY(3.2), dur: 12, fov: 46 });
     await c.fade(0, 2);
     await c.card('', 'מפרץ קורן · שבט הגאות הדרומי', '', 3);
+    // on the way, the two of them talk (and tease) — the camera rides ahead of the canoe, on their faces
+    c.shot(M.pos.clone(), M.pos.clone(), { follow: M, off: bdir.clone().multiplyScalar(3.6).addScaledVector(bside, 1.1).add(V(0, 1.45, 0)), dur: 40, fov: 50 }); c.shotK.look = V(0, -0.35, 0);
+    M.faceYaw = byaw + 0.35; N.faceYaw = byaw - 0.15;
+    await c.say(M, "Naor, we've been out here all morning. Gran said to be home before the tide turns.", 'נאור, אנחנו בחוץ כל הבוקר. סבתא אמרה לחזור הביתה לפני שהגאות מתחלפת.', { anim: null });
+    await c.say(N, "Shh! Quiet! You're scaring the fish away.", 'ששש! שקט! את מבריחה את הדגים.', { anim: null });
+    await c.say(M, "The fish aren't scared of me. They're scared of your singing.", 'הדגים לא מפחדים ממני. הם מפחדים מהשירה שלך.', { anim: null, face: 'smile' });
+    await c.say(N, "That's a hunting song! A family tradition!", 'זה שיר ציד! מסורת משפחתית!', { anim: null, face: 'concern' });
+    await c.say(M, 'Dad sings it to put babies to sleep, Naor.', 'אבא שר אותו כדי להרדים תינוקות, נאור.', { anim: null, face: 'smile' });
+    M.faceYaw = byaw; N.faceYaw = byaw;
     c.shot(N.pos.clone(), N.pos.clone(), { follow: N, off: bside.clone().multiplyScalar(3.4).addScaledVector(bdir, 1.5).add(V(0, 1.6, 0)), dur: 30, fov: 42 }); c.shotK.look = V(0, -0.1, 0);
     await c.say(N, 'Watch and learn, sister. Today, Naor the Great catches the biggest fish in the southern sea.', 'תסתכלי ותלמדי, אחותי. היום, נאור הגדול תופס את הדג הכי גדול בים הדרומי.', { anim: null });
     c.closeUp(M, N, 1);

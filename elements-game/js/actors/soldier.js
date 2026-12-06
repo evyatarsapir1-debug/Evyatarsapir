@@ -51,7 +51,7 @@ export class Soldier {
     g.audio.play('hurt', this.center); this.char.play(null); this.char.footIK = false; this.char.root.rotation.order = 'YXZ';
     g.onEnemyKilled?.(this, src);
   }
-  remove() { this.alive = false; this.gone = true; this.char.removeFrom(this.game.scene); if (this.mask) this.game.scene.remove(this.mask); }
+  remove() { this.alive = false; this.gone = true; this.char.removeFrom(this.game.scene); try { this.char.dispose?.(); } catch (e) { /* */ } if (this.mask) this.game.scene.remove(this.mask); }
   _targets() { const g = this.game; return [g.player, g.companion?.inParty ? g.companion : null, g.companion2?.inParty ? g.companion2 : null].filter((t) => t && !t.dead && !t.seat); }
   update(dt) {
     const g = this.game, ch = this.char; this.t += dt;

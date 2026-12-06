@@ -575,6 +575,15 @@ export class Character {
   }
   addTo(scene) { scene.add(this.root); if (this.cape) scene.add(this.cape.mesh); if (this.mantle) scene.add(this.mantle.mesh); }
   removeFrom(scene) { scene.remove(this.root); if (this.cape) scene.remove(this.cape.mesh); if (this.mantle) scene.remove(this.mantle.mesh); }
+  // gone for good: free its GPU memory too (painted clothes, cloned heads, capes) — phones run out of memory otherwise.
+  // (A resource shared with another character is simply uploaded again when that one is next drawn.)
+  dispose() {
+    this.root.removeFromParent(); this.cape?.mesh.removeFromParent(); this.mantle?.mesh.removeFromParent();
+    const seen = new Set(), free = (o) => { if (!o || seen.has(o)) return; seen.add(o); o.dispose?.(); };
+    const each = (o) => { free(o.geometry); if (o.skeleton) free(o.skeleton);
+      for (const m of o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []) { for (const k in m) { const t = m[k]; if (t && t.isTexture) free(t); } free(m); } };
+    this.root.traverse(each); if (this.cape) this.cape.mesh.traverse(each); if (this.mantle) this.mantle.mesh.traverse(each);
+  }
   set visible(v) { this.root.visible = v; if (this.cape) this.cape.mesh.visible = v; if (this.mantle) this.mantle.mesh.visible = v; }
   resetCloth() { this.cape?.reset(); this.mantle?.reset(); }
   get visible() { return this.root.visible; }

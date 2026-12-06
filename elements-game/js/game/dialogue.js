@@ -5,7 +5,14 @@
 export class Voice {
   constructor(game) {
     this.game = game; this.ok = 'speechSynthesis' in window; this.voices = []; this.heVoices = []; this.enabled = true;
-    if (this.ok) { const load = () => { const all = speechSynthesis.getVoices(); this.voices = all.filter((v) => /^en/i.test(v.lang)); this.heVoices = all.filter((v) => /^(he|iw)/i.test(v.lang)); }; load(); speechSynthesis.onvoiceschanged = load; }
+    if (this.ok) {
+      const load = () => { const all = speechSynthesis.getVoices(); this.voices = all.filter((v) => /^en/i.test(v.lang)); this.heVoices = all.filter((v) => /^(he|iw)/i.test(v.lang)); }; this._load = load; load(); speechSynthesis.onvoiceschanged = load;
+      // iPhone / iPad: speech works only after it is first started from a touch, so the first tap anywhere unlocks it
+      const unlock = () => { if (this._unlocked) return; this._unlocked = true; try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); speechSynthesis.resume(); } catch (e) { /* no speech */ } load(); };
+      for (const ev of ['pointerdown', 'touchend', 'keydown', 'click']) addEventListener(ev, unlock, { capture: true, passive: true });
+      // coming back to the page: the speech engine can be left paused
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) try { speechSynthesis.resume(); } catch (e) { /* */ } });
+    }
   }
   // a voice that matches the speaker: women get women's voices, men men's; novelty voices are never used
   _pick(gender, idx = 0, list = this.voices, kid = false) {
@@ -31,14 +38,16 @@ export class Voice {
     const ch = actor?.char, words = line.split(/\s+/).length, est = 900 + words * 330 / (V.rate || 1);
     if (ch) ch.speaking = true;
     const done = () => { if (ch) ch.speaking = false; };
-    if (!this.ok || !this.enabled || !this.voices.length || g.audio.vol.master === 0) {
+    if (this.ok && !this.voices.length) this._load?.();
+    if (!this.ok || !this.enabled || g.audio.vol.master === 0) {
       return new Promise((res) => { this._timer = setTimeout(() => { done(); res(); }, est); this._cancelRes = () => { clearTimeout(this._timer); done(); res(); }; });
     }
-    if (interrupt) speechSynthesis.cancel();
+    const busy = speechSynthesis.speaking || speechSynthesis.pending;
+    if (interrupt && busy) speechSynthesis.cancel();
     return new Promise((res) => {
       const u = new SpeechSynthesisUtterance(line);
       const gen = V.g || 'm', voice = this._pick(gen, V.idx || 0, this.voices, V.kid);
-      u.voice = voice; u.lang = voice?.lang || 'en-US'; u.rate = V.rate ?? 1;
+      if (voice) u.voice = voice; u.lang = voice?.lang || 'en-US'; u.rate = V.rate ?? 1;
       // if no voice of the right kind exists, the pitch carries it (a man's voice raised for a woman, and back)
       const vf = voice && /samantha|victoria|karen|moira|tessa|fiona|zira|susan|serena|allison|ava|kate|libby|sonia|hazel|aria|jenny|emma|amy|nicky|martha|catherine|female/i.test(voice.name);
       let pitch = V.pitch ?? 1; if (voice && gen === 'f' && !vf) pitch *= 1.35; if (voice && gen === 'm' && vf && !V.kid) pitch *= 0.7;
@@ -46,11 +55,17 @@ export class Voice {
       if (hero && g.avatar?.k > 0.5) { u.pitch *= 0.7; u.rate *= 0.9; }   // the Avatar State deepens the hero's voice
       u.volume = Math.min(1, volume * g.audio.vol.master * 1.1);
       let finished = false; const fin = () => { if (finished) return; finished = true; clearTimeout(guard); done(); res(); };
+      let started = false;
+      u.onstart = () => { started = true; };
       u.onend = fin; u.onerror = fin;
       u.onboundary = () => { if (ch) ch.wordPulse = 0.18; };
       const guard = setTimeout(fin, est * 2.2 + 2000);
-      this._cancelRes = () => { speechSynthesis.cancel(); fin(); };
-      speechSynthesis.speak(u);
+      this._u = u;   // kept: an utterance that is garbage-collected never reports its end
+      this._cancelRes = () => { clearTimeout(retry); speechSynthesis.cancel(); fin(); };
+      // Safari drops an utterance spoken right after cancel(): a short pause first; and if it never starts, once more
+      const go = () => { if (finished) return; try { speechSynthesis.resume(); speechSynthesis.speak(u); } catch (e) { fin(); } };
+      const retry = setTimeout(() => { if (!started && !finished) { speechSynthesis.cancel(); setTimeout(go, 80); } }, 1600);
+      if (interrupt && busy) setTimeout(go, 90); else go();
     });
   }
   stop() { this._cancelRes?.(); }
