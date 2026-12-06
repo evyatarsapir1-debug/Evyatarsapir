@@ -28,7 +28,7 @@ export class SkySystem {
     const q = game.settings.quality;
     this.sun = new THREE.DirectionalLight(0xffffff, 3);
     this.sun.castShadow = q !== 'low' || true;
-    const ss = game.input?.isTouch ? 1024 : q === 'high' ? 4096 : q === 'medium' ? 2048 : 1024;
+    const ss = game.input?.isTouch ? (q === 'low' ? 1024 : 2048) : q === 'high' ? 4096 : q === 'medium' ? 2048 : 1024;   // phones too get crisp shadows (2048)
     this.sun.shadow.mapSize.set(ss, ss);
     const sc = this.sun.shadow.camera; sc.left = -70; sc.right = 70; sc.top = 70; sc.bottom = -70; sc.near = 1; sc.far = 600;
     this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.6;
@@ -68,7 +68,12 @@ export class SkySystem {
           // light through the cloud: brighter on the sun side and at the thin edges
           float sunAmt = pow(max(dot(normalize(vDir), uSun), 0.0), 8.0);
           float thick = smoothstep(0.3, 1.0, c);
-          vec3 col = mix(uLight, uShade, thick * 0.85) + uLight * sunAmt * (1.0 - thick) * 0.6;
+          // self-shadowing: more cloud between this point and the sun means a darker, rounder underside (real volume)
+          vec2 toSun = normalize(uSun.xz + vec2(1e-4)) * 0.18;
+          float cs = smoothstep(1.0 - uCover - 0.05, 1.0 - uCover + 0.35, fbm(uv + toSun) * 0.75 + d2 * 0.35);
+          float shadow = clamp((cs - c) * 2.2 + thick * 0.35, 0.0, 1.0);
+          vec3 col = mix(uLight, uShade, clamp(thick * 0.6 + shadow * 0.55, 0.0, 1.0)) + uLight * sunAmt * (1.0 - thick) * 0.6;
+          col += uLight * 0.18 * smoothstep(0.02, 0.0, cs - c) * (1.0 - thick);   // bright silver rims facing the sun
           float fade = smoothstep(0.0, 0.18, vDir.y);
           gl_FragColor = vec4(col, c * fade * 0.95);
         }`,

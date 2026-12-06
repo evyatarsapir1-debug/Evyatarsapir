@@ -2,7 +2,7 @@
 // and connects the systems (player, people, spells, quests, story events, interface, sound, saving).
 import * as THREE from 'three';
 import { createRenderer, Post } from './render/renderer.js';
-import { Textures } from './render/textures.js';
+import { Textures, TEX } from './render/textures.js';
 import { SkySystem } from './render/sky.js';
 import { Terrain } from './world/terrain.js';
 import { Water } from './world/water.js';
@@ -74,7 +74,7 @@ class Game {
     addEventListener('resize', () => { this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); });
     this.input = new Input(canvas); this.audio = new Audio(); if (this.settings.vol) Object.assign(this.audio.vol, this.settings.vol);
     await this.step(10, 'יוצר טקסטורות…');
-    this.textures = new Textures(q); for (const k of ['grass', 'dirt', 'rock', 'sand']) this.textures.get(k);
+    TEX.aniso = Math.min(16, this.renderer.capabilities.getMaxAnisotropy?.() || 8); this.textures = new Textures(q); for (const k of ['grass', 'dirt', 'rock', 'sand']) this.textures.get(k);
     await this.step(22, 'מעצב את עמק סנוויל…');
     this.terrain = new Terrain(this.scene, this.textures, q);
     this.collision = new Collision(this.terrain);
@@ -509,7 +509,7 @@ class Game {
     P.sum += realDt; P.n++; P.t += realDt; if (P.t < 2.5) return;
     const avg = P.sum / P.n; P.t = P.sum = P.n = 0;
     // only ever step down (changing the resolution reallocates buffers, which itself stalls), and rarely
-    let pr = P.pr; if (avg > 0.045 && (P.last = (P.last || 0) + 1) >= 2) { pr = Math.max(Math.min(1, P.max), pr - 0.1); /* never below 1x: lower than that the picture turns blurry */ P.last = 0; } else if (avg <= 0.045) P.last = 0;
+    let pr = P.pr; if (avg > 0.045 && (P.last = (P.last || 0) + 1) >= 2) { pr = Math.max(Math.min(this.input?.isTouch ? 1.4 : 1, P.max), pr - 0.1); /* never below 1x (1.4x on phones): lower than that the picture turns blurry */ P.last = 0; } else if (avg <= 0.045) P.last = 0;
     if (Math.abs(pr - P.pr) > 0.01) { P.pr = pr; this.renderer.setPixelRatio(pr); this.post.resize(); }
   }
   // phones and tablets: people's textures at half size (512 → 256) — a quarter of the memory; without it a phone
@@ -518,7 +518,7 @@ class Game {
     if (this._liteOff) return; if (this._liteT === undefined) { this._liteOff = !(/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform))); this._liteT = 0; if (this._liteOff) return; }
     if ((this._liteT -= 1) > 0) return; this._liteT = 45;
     this.scene.traverse((o) => { if (!o.isSkinnedMesh && !o.userData.liteTex) return;
-      for (const m of [o.material].flat()) { if (!m) continue; for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'alphaMap']) { const t = m[k], im = t?.image; if (!im || t.userData.lite || !(im.width > 256)) continue;
+      for (const m of [o.material].flat()) { if (!m) continue; for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'alphaMap']) { const t = m[k], im = t?.image, mx = k === 'map' && /_head|_opacity/.test(m.name || '') ? 512 : 256; if (!im || t.userData.lite || !(im.width > mx)) continue;
         t.userData.lite = true; try { const c = document.createElement('canvas'), sc = 256 / Math.max(im.width, im.height); c.width = Math.max(1, Math.round(im.width * sc)); c.height = Math.max(1, Math.round(im.height * sc)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); t.image = c; t.needsUpdate = true; } catch (e) { /* keep it */ } } } });
   }
   frame() {

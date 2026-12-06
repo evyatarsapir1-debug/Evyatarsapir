@@ -55,15 +55,18 @@ function normalFrom(S, H, strength) {
   return toCanvas(S, (i) => {
     const x = i % S, y = (i / S) | 0;
     const l = H[y * S + ((x - 1 + S) % S)], r = H[y * S + ((x + 1) % S)], u = H[((y - 1 + S) % S) * S + x], dn = H[((y + 1) % S) * S + x];
-    let nx = (l - r) * strength, ny = (u - dn) * strength, nz = 1; const len = Math.hypot(nx, ny, nz); nx /= len; ny /= len; nz /= len;
+    const k = strength * S / 512; let nx = (l - r) * k, ny = (u - dn) * k, nz = 1; const len = Math.hypot(nx, ny, nz); nx /= len; ny /= len; nz /= len;
     return [(nx * 0.5 + 0.5) * 255, (ny * 0.5 + 0.5) * 255, (nz * 0.5 + 0.5) * 255];
   });
 }
+// the sharpest texture filtering the GPU offers (set from the renderer at boot): keeps the ground and walls crisp at
+// grazing angles and in the distance instead of melting into a blur
+export const TEX = { aniso: 8 };
 function tex(canvas, srgb = true, repeat = true) {
   const t = new THREE.CanvasTexture(canvas);
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.anisotropy = TEX.aniso; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter;
   t.needsUpdate = true; return t;
 }
 const mix = (a, b, t) => a + (b - a) * t;
@@ -77,18 +80,21 @@ function pal(t, stops) { // stops: [[t,[r,g,b]],...]
 export class Textures {
   constructor(quality = 'medium') {
     this.S = quality === 'low' ? 256 : 512;
+    // the ground under your feet fills most of the screen: on computers it gets twice the detail (1024)
+    const phone = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+    this.SG = quality === 'low' ? 256 : phone ? 512 : 1024;
     this.cache = {};
   }
   get(name) { return this.cache[name] ||= this['_' + name](); }
   // ground set: { map, normal } each
   _grass() {
-    const S = this.S, A = field(S, 8, 5, 11), B = field(S, 32, 3, 12), C = field(S, 4, 3, 13);
+    const S = this.SG, A = field(S, 8, 5, 11), B = field(S, 32, 3, 12), C = field(S, 4, 3, 13);
     const map = toCanvas(S, (i) => { const blade = B[i], t = A[i] * 0.7 + C[i] * 0.3; const c = pal(t, [[0.3, [58, 78, 30]], [0.5, [86, 110, 44]], [0.7, [118, 128, 58]]]); const k = 0.75 + blade * 0.45; return [cl(c[0] * k), cl(c[1] * k), cl(c[2] * k)]; });
     const H = new Float32Array(S * S); for (let i = 0; i < H.length; i++) H[i] = B[i] * 0.7 + A[i] * 0.3;
     return { map: tex(map), normal: tex(normalFrom(S, H, 2.5), false) };
   }
   _dirt() {
-    const S = this.S, A = field(S, 6, 6, 21), P = cells(S, 24, 22), B = field(S, 48, 2, 23);
+    const S = this.SG, A = field(S, 6, 6, 21), P = cells(S, 24, 22), B = field(S, 48, 2, 23);
     const H = new Float32Array(S * S);
     const map = toCanvas(S, (i) => {
       const peb = Math.max(0, 1 - P.F1[i] * 2.2), t = A[i];
@@ -100,7 +106,7 @@ export class Textures {
     return { map: tex(map), normal: tex(normalFrom(S, H, 4), false) };
   }
   _rock() {
-    const S = this.S, A = field(S, 4, 6, 31), R = field(S, 8, 5, 32, true), P = cells(S, 10, 33);
+    const S = this.SG, A = field(S, 4, 6, 31), R = field(S, 8, 5, 32, true), P = cells(S, 10, 33);
     const H = new Float32Array(S * S);
     const map = toCanvas(S, (i) => {
       const crack = Math.min(1, (P.F2[i] - P.F1[i]) * 22 + R[i] * 0.4), t = A[i] * 0.55 + R[i] * 0.45;
@@ -112,7 +118,7 @@ export class Textures {
     return { map: tex(map), normal: tex(normalFrom(S, H, 6), false) };
   }
   _sand() {
-    const S = this.S, A = field(S, 8, 5, 41), B = field(S, 64, 2, 42);
+    const S = this.SG, A = field(S, 8, 5, 41), B = field(S, 64, 2, 42);
     const H = new Float32Array(S * S);
     const map = toCanvas(S, (i) => { H[i] = A[i] * 0.5 + B[i] * 0.5; const c = pal(A[i], [[0.3, [168, 150, 116]], [0.7, [204, 186, 148]]]); const k = 0.9 + B[i] * 0.2; return [cl(c[0] * k), cl(c[1] * k), cl(c[2] * k)]; });
     return { map: tex(map), normal: tex(normalFrom(S, H, 1.5), false) };

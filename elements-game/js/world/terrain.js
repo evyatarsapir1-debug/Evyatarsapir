@@ -169,7 +169,9 @@ vec3 triRockN(vec3 p, vec3 n, float sc){ vec3 w = pow(abs(n), vec3(4.0)); w /= (
   float nFar = 1.0 - smoothstep(0.0, 160.0, length(vWPos.xz - uSnowZone.xy) - uSnowZone.z);
   // ash: dark volcanic soil around Cinderhold and on Mount Ashfall (no snow there)
   float ash = max(1.0 - smoothstep(40.0, 95.0, length(vWPos.xz - uAsh.xy) + (macro - 0.5) * 30.0), 1.0 - smoothstep(120.0, 200.0, length(vWPos.xz - uAsh.zw)));
-  gSnow = smoothstep(mix(62.0, 22.0, nFar), mix(90.0, 40.0, nFar), vWPos.y + macro * 20.0) * smoothstep(0.65, 0.2, slope);
+  // snow settles on ledges and gentle slopes; steep faces stay bare rock (crisp ridges instead of white smears)
+  float bigM = texture2D(tDirt, uv * 0.0011).r;
+  gSnow = smoothstep(mix(62.0, 22.0, nFar), mix(90.0, 40.0, nFar), vWPos.y + macro * 20.0 + (bigM - 0.5) * 30.0) * smoothstep(0.5 + (snPatch - 0.5) * 0.2, 0.18, slope);
   gSnow = max(gSnow, nz * smoothstep(0.75, 0.3, slope)) * (1.0 - ash);
   gSnow *= smoothstep(38.0, 70.0, length(vWPos.xz - uSanct));   // Windmere's spire: bare rock and grass, no snow
   gWet = (1.0 - smoothstep(0.0, 0.7, vWPos.y)) ;
@@ -180,6 +182,8 @@ vec3 triRockN(vec3 p, vec3 n, float sc){ vec3 w = pow(abs(n), vec3(4.0)); w /= (
   vec3 dirt = tex2(tDirt, uv * 0.22).rgb;
   vec3 sand = tex2(tSand, uv * 0.2).rgb;
   vec3 rock = triRock(vWPos, Nw, 0.07);
+  // big strata and colour bands on the mountains (the small rock texture alone greys out with distance)
+  rock *= mix(0.72, 1.18, bigM) * mix(vec3(1.04, 0.98, 0.92), vec3(0.92, 0.96, 1.02), texture2D(tSand, uv * 0.0023 + vec2(0.0, vWPos.y * 0.004)).r);
   vec3 col = grass;
   col = mix(col, dirt, gPath);
   col = mix(col, sand, gSand);
@@ -217,7 +221,7 @@ vec3 triRockN(vec3 p, vec3 n, float sc){ vec3 w = pow(abs(n), vec3(4.0)); w /= (
   }
   // distant mountains out to the horizon (same shader, analytic heights)
   _ring() {
-    const rings = 46, segs = 160, pos = [], idx = [], path = [];
+    const rings = 72, segs = 320, /* fine enough for crisp ridgelines on the horizon (~23k vertices) */ pos = [], idx = [], path = [];
     for (let j = 0; j <= rings; j++) {
       const r = 440 * Math.pow(3600 / 440, j / rings);
       for (let i = 0; i <= segs; i++) {

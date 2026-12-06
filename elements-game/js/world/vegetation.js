@@ -2,6 +2,7 @@
 // bending in the wind and parting around the player and spells, with wildflowers), procedurally grown trees (broadleaf
 // with real branching + leaf cards, and pines) swaying in the wind with near/far detail levels, boulders and bushes.
 import * as THREE from 'three';
+import { RENDER } from '../render/renderer.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mulberry32, smoothstep, clamp } from '../core/util.js';
 import { Simplex } from '../core/noise.js';
@@ -150,20 +151,22 @@ export class Vegetation {
   _pine(seed) {
     const rnd = mulberry32(seed), H = 9 + rnd() * 4, segs = [{ a: new THREE.Vector3(0, -0.3, 0), b: new THREE.Vector3(0, H, 0), r0: 0.3, r1: 0.04 }], cards = [];
     const center = new THREE.Vector3(0, H * 0.55, 0);
-    const tiers = 9;
+    // a full, dense conifer: many whorls of drooping branches, each carrying three overlapping needle cards, so the
+    // trunk is hidden inside the crown (it used to read as a bare pole with a few sprigs)
+    const tiers = 15;
     for (let t = 0; t < tiers; t++) {
-      const y = 2.2 + (t / tiers) * (H - 2.6), rad = (1 - t / tiers) * 2.6 + 0.4, n = 7 - Math.floor(t / 3);
+      const y = 1.8 + (t / tiers) * (H - 2.2) + (rnd() - 0.5) * 0.25, rad = (1 - t / tiers) * 2.9 + 0.45, n = 9 - Math.floor(t / 4);
       for (let i = 0; i < n; i++) {
-        const a = (i / n) * Math.PI * 2 + rnd(), dir = new THREE.Vector3(Math.cos(a), -0.25, Math.sin(a));
+        const a = (i / n) * Math.PI * 2 + rnd() * 0.9, dir = new THREE.Vector3(Math.cos(a), -0.28 - rnd() * 0.12, Math.sin(a));
         const s = new THREE.Vector3(0, y, 0), e = s.clone().addScaledVector(dir, rad);
         segs.push({ a: s, b: e, r0: 0.06, r1: 0.02 });
         // needle cards along the branch, drooping
-        for (let k = 0; k < 2; k++) {
-          const g = new THREE.PlaneGeometry(rad * 1.1, 0.9); g.translate(rad * 0.55, 0, 0);
-          g.rotateX(k ? 0.5 : -0.3); g.rotateZ(-0.25); g.rotateY(-a); g.translate(0, y, 0);
+        for (let k = 0; k < 3; k++) {
+          const g = new THREE.PlaneGeometry(rad * 1.15, 1.25); g.translate(rad * 0.55, 0, 0);
+          g.rotateX([-0.35, 0.55, 1.4][k]); g.rotateZ(-0.28); g.rotateY(-a); g.translate(0, y, 0);
           const p = g.attributes.position, nn = g.attributes.normal;
           for (let v = 0; v < p.count; v++) { const d = new THREE.Vector3(p.getX(v), p.getY(v) - y + 0.5, p.getZ(v)).normalize(); nn.setXYZ(v, d.x, d.y, d.z); }
-          g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(p.count * 3).fill(0.7 + t / tiers * 0.4), 3));
+          g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(p.count * 3).fill(0.62 + t / tiers * 0.45 + (k === 2 ? -0.08 : 0)), 3));
           cards.push(g.toNonIndexed());
         }
       }
@@ -171,7 +174,7 @@ export class Vegetation {
     return { wood: this._branchGeo(segs), leaf: mergeGeometries(cards), crown: center, height: H, trunkR: 0.3, pine: true };
   }
   _foliageMaterial(map) {
-    const m = new THREE.MeshStandardMaterial({ map, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.8, vertexColors: true });
+    const m = new THREE.MeshStandardMaterial({ map, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.8, vertexColors: true, alphaToCoverage: RENDER.msaa > 0 });   // smooth leaf edges with MSAA (no jagged cut-outs)
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, windUniforms);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime, uWind; uniform vec4 uPush;')

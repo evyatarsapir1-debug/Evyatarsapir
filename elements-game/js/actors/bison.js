@@ -13,6 +13,7 @@
 // foot or in the air, takes orders (come / wait here / follow / go), and you and your companions ride it on a saddle
 // with a seat for each of you.
 import * as THREE from 'three';
+import { RENDER } from '../render/renderer.js';
 import { clamp, damp, dampAngle, angleDiff, lerp, smoothstep } from '../core/util.js';
 
 const SC = 1.28;                           // the whole animal is modelled in "model metres" and scaled up by this
@@ -101,7 +102,7 @@ function furMaterial(tex, U, shell = 0, strands = null) {
 }
 // the hair cards: locks of long hair (neck ruff, crown, cheeks, chest, belly fringe, legs, tail edges) that sway
 function hairMaterial(U) {
-  const m = new THREE.MeshStandardMaterial({ map: hairTexture(), vertexColors: true, alphaTest: 0.32, side: THREE.DoubleSide, roughness: 0.95 });
+  const m = new THREE.MeshStandardMaterial({ map: hairTexture(), vertexColors: true, alphaTest: 0.32, side: THREE.DoubleSide, roughness: 0.95, alphaToCoverage: RENDER.msaa > 0 });
   m.onBeforeCompile = (s) => {
     s.uniforms.uTime = U.uTime; s.uniforms.uWind = U.uWind;
     s.vertexShader = 'uniform float uTime; uniform vec3 uWind;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>

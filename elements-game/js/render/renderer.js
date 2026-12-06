@@ -9,21 +9,25 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 
 export const QUALITY = {
-  low:    { pixelRatio: 0.75, bloom: false, aa: 'fxaa', grass: 0.35, trees: 0.5, viewDist: 0.6 },
-  medium: { pixelRatio: 1.0, bloom: true, aa: 'fxaa', grass: 0.7, trees: 0.8, viewDist: 0.85 },
-  high:   { pixelRatio: 1.5, bloom: true, aa: 'fxaa', grass: 1.0, trees: 1.0, viewDist: 1 },
+  low:    { pixelRatio: 0.85, bloom: false, aa: 'fxaa', msaa: 0, grass: 0.35, trees: 0.5, viewDist: 0.6 },
+  medium: { pixelRatio: 1.25, bloom: true, aa: 'msaa', msaa: 4, grass: 0.7, trees: 0.8, viewDist: 0.85 },
+  high:   { pixelRatio: 2.0, bloom: true, aa: 'msaa', msaa: 4, grass: 1.0, trees: 1.0, viewDist: 1 },
 };
 // phones: less grass and fewer distant trees (the GPU there is many times slower)
 if (typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches) for (const [k, f] of [['low', 0.7], ['medium', 0.6], ['high', 0.7]]) { QUALITY[k].grass *= f; QUALITY[k].trees *= 0.8; QUALITY[k].viewDist *= 0.9; }
 // a gentle colour grade + vignette (cinematic look)
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, uTexel: { value: new THREE.Vector2(1 / 1024, 1 / 1024) }, uSharp: { value: 0.35 }, uVig: { value: 0.32 }, uSat: { value: 1.08 }, uHurt: { value: 0 }, uFlash: { value: 0 }, uAvatar: { value: 0 } },
+  uniforms: { tDiffuse: { value: null }, uTexel: { value: new THREE.Vector2(1 / 1024, 1 / 1024) }, uSharp: { value: 0.6 }, uVig: { value: 0.32 }, uSat: { value: 1.08 }, uHurt: { value: 0 }, uFlash: { value: 0 }, uAvatar: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
   fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uTexel; uniform float uSharp, uVig, uSat, uHurt, uFlash, uAvatar; varying vec2 vUv;
     void main(){ vec4 c = texture2D(tDiffuse, vUv);
-      // light sharpening: crisper detail after the upscale
-      vec3 nb = texture2D(tDiffuse, vUv + vec2(uTexel.x, 0.0)).rgb + texture2D(tDiffuse, vUv - vec2(uTexel.x, 0.0)).rgb + texture2D(tDiffuse, vUv + vec2(0.0, uTexel.y)).rgb + texture2D(tDiffuse, vUv - vec2(0.0, uTexel.y)).rgb;
-      c.rgb = max(c.rgb + (c.rgb - nb * 0.25) * uSharp, 0.0); float l = dot(c.rgb, vec3(0.299,0.587,0.114)); c.rgb = mix(vec3(l), c.rgb, uSat);
+      // contrast-adaptive sharpening: brings back fine detail (bark, stone, cloth, faces) without halos on hard edges
+      vec3 n1 = texture2D(tDiffuse, vUv + vec2(uTexel.x, 0.0)).rgb, n2 = texture2D(tDiffuse, vUv - vec2(uTexel.x, 0.0)).rgb;
+      vec3 n3 = texture2D(tDiffuse, vUv + vec2(0.0, uTexel.y)).rgb, n4 = texture2D(tDiffuse, vUv - vec2(0.0, uTexel.y)).rgb;
+      vec3 mn = min(c.rgb, min(min(n1, n2), min(n3, n4))), mx = max(c.rgb, max(max(n1, n2), max(n3, n4)));
+      vec3 amp = sqrt(clamp(min(mn, 1.0 - mx) / max(mx, vec3(1e-4)), 0.0, 1.0));
+      vec3 w = -amp * mix(0.125, 0.2, uSharp);
+      c.rgb = clamp((c.rgb + (n1 + n2 + n3 + n4) * w) / (1.0 + 4.0 * w), 0.0, 1.0); float l = dot(c.rgb, vec3(0.299,0.587,0.114)); c.rgb = mix(vec3(l), c.rgb, uSat);
       c.rgb = mix(c.rgb, c.rgb * vec3(1.03, 1.0, 0.96), 0.5);
       vec2 d = vUv - 0.5; float v = 1.0 - dot(d, d) * uVig * 2.2; c.rgb *= v;
       c.rgb = mix(c.rgb, vec3(0.6, 0.05, 0.03), uHurt * smoothstep(0.15, 0.7, length(d)));
@@ -34,11 +38,17 @@ const GradeShader = {
       gl_FragColor = c; }`,
 };
 
+// what the chosen preset draws with (read by materials: alpha-to-coverage only works on a multisampled picture)
+export const RENDER = { msaa: 0 };
 export function createRenderer(canvas, quality) {
-  const Q = QUALITY[quality] || QUALITY.medium;
+  const Q = QUALITY[quality] || QUALITY.medium; RENDER.msaa = Q.msaa || 0;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
+  // multisampling the HDR picture needs float colour buffers; a device without them falls back to FXAA
+  { const gl = renderer.getContext(); if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) RENDER.msaa = 0;
+    else RENDER.msaa = Math.min(RENDER.msaa, gl.getParameter(gl.MAX_SAMPLES) || 0); }
   // phones have dense screens: rendering at 1x CSS pixels looks blurry there, so they get more pixels
-  const coarse = matchMedia('(pointer: coarse)').matches, pr = coarse ? { low: 1.1, medium: 1.35, high: 1.75 }[quality] || 1.35 : Q.pixelRatio;
+  // (an iPhone screen is 3x: 2x keeps it sharp; the frame-rate guard in main.js steps it down if the phone struggles)
+  const coarse = matchMedia('(pointer: coarse)').matches, pr = coarse ? { low: 1.3, medium: 2.0, high: 2.5 }[quality] || 2.0 : Q.pixelRatio;
   renderer.setPixelRatio(Math.min(devicePixelRatio, pr));
   renderer.setSize(innerWidth, innerHeight);
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = coarse ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;   // phones: the soft filter costs too much
@@ -52,14 +62,16 @@ export class Post {
   constructor(renderer, scene, camera, quality) {
     this.renderer = renderer; this.Q = QUALITY[quality] || QUALITY.medium;
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
-    const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: quality === 'high' ? 4 : 0 });
+    // real multisampled anti-aliasing (MSAA): smooth edges with no blur (FXAA, used before, softened the whole picture);
+    // on phones' tile-based GPUs MSAA is nearly free
+    const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: RENDER.msaa });
     this.composer = new EffectComposer(renderer, rt);
     this.render = new RenderPass(scene, camera); this.composer.addPass(this.render);
     this.coarse = matchMedia('(pointer: coarse)').matches; this.frameN = 0;
     if (this.Q.bloom) { const d = this.coarse ? 4 : 2; this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / d, size.y / d), 0.35, 0.55, 0.92); this.composer.addPass(this.bloom); }
     this.composer.addPass(new OutputPass());
     this.grade = new ShaderPass(GradeShader); this.composer.addPass(this.grade); this.grade.uniforms.uTexel.value.set(1 / size.x, 1 / size.y);
-    if (this.Q.aa === 'fxaa' && quality !== 'high' && !this.coarse) {   // phones: dense screens need no FXAA pass
+    if (!RENDER.msaa && !this.coarse) {   // only without MSAA (the low preset, or a device without it) is FXAA used
       this.fxaa = new ShaderPass(FXAAShader); this._fx(size); this.composer.addPass(this.fxaa); }
     addEventListener('resize', () => this.resize());
   }
