@@ -54,17 +54,21 @@ export class Voice {
       u.pitch = Math.max(0.1, Math.min(2, pitch));
       if (hero && g.avatar?.k > 0.5) { u.pitch *= 0.7; u.rate *= 0.9; }   // the Avatar State deepens the hero's voice
       u.volume = Math.min(1, volume * g.audio.vol.master * 1.1);
-      let finished = false; const fin = () => { if (finished) return; finished = true; clearTimeout(guard); done(); res(); };
-      let started = false;
-      u.onstart = () => { started = true; };
-      u.onend = fin; u.onerror = fin;
+      // a line always lasts at least its reading time: on iPhone the speech engine sometimes reports an error or an
+      // end at once (or the retry below cancels the first try), and the scene then raced through the lines unheard
+      const t0 = performance.now(), minMs = 700 + words * 300 / (V.rate || 1);
+      let finished = false; const finNow = () => { if (finished) return; finished = true; clearTimeout(guard); clearTimeout(this._minT); done(); res(); };
+      const fin = () => { if (finished) return; const left = minMs - (performance.now() - t0); if (left > 50) { clearTimeout(this._minT); this._minT = setTimeout(finNow, left); } else finNow(); };
+      let started = false, retrying = false;
+      u.onstart = () => { started = true; retrying = false; };
+      u.onend = fin; u.onerror = (e) => { if (retrying && /cancel|interrupt/.test(e?.error || '')) return; fin(); };
       u.onboundary = () => { if (ch) ch.wordPulse = 0.18; };
       const guard = setTimeout(fin, est * 2.2 + 2000);
       this._u = u;   // kept: an utterance that is garbage-collected never reports its end
-      this._cancelRes = () => { clearTimeout(retry); speechSynthesis.cancel(); fin(); };
+      this._cancelRes = () => { clearTimeout(retry); speechSynthesis.cancel(); finNow(); };
       // Safari drops an utterance spoken right after cancel(): a short pause first; and if it never starts, once more
       const go = () => { if (finished) return; try { speechSynthesis.resume(); speechSynthesis.speak(u); } catch (e) { fin(); } };
-      const retry = setTimeout(() => { if (!started && !finished) { speechSynthesis.cancel(); setTimeout(go, 80); } }, 1600);
+      const retry = setTimeout(() => { if (!started && !finished) { retrying = true; speechSynthesis.cancel(); setTimeout(() => { go(); setTimeout(() => { retrying = false; }, 900); }, 80); } }, 1600);
       if (interrupt && busy) setTimeout(go, 90); else go();
     });
   }
@@ -164,19 +168,12 @@ export class Dialogue {
   _show(name, en, he) {
     const el = this.el; el.classList.add('show');
     el.querySelector('.d-name').textContent = name; el.querySelector('.d-en').textContent = he ? '' : en; el.querySelector('.d-he').textContent = he;
-    el.querySelector('.d-choices').innerHTML = ''; el.querySelector('.d-next').style.display = 'block';
+    el.querySelector('.d-choices').innerHTML = ''; el.querySelector('.d-next').style.display = 'none';
   }
   _delay(ms) { return new Promise((r) => setTimeout(r, ms)); }
-  _waitSkip() {
-    this._cleanupSkip?.();
-    return new Promise((res) => {
-      const t0 = performance.now();
-      const h = (e) => { if (performance.now() - t0 < 250) return; if (e.type === 'keydown' && !['Space', 'Enter', 'KeyE'].includes(e.code)) return; cleanup(); res(); };
-      const cleanup = () => { removeEventListener('keydown', h); this.el.removeEventListener('pointerdown', h); document.getElementById('game').removeEventListener('pointerdown', h); };
-      addEventListener('keydown', h); this.el.addEventListener('pointerdown', h); document.getElementById('game').addEventListener('pointerdown', h);
-      this._cleanupSkip = cleanup;
-    });
-  }
+  // lines are not skipped by touches or keys any more (on a phone every touch of the screen cut them off): each one
+  // is heard to its end; the conversation moves on by itself
+  _waitSkip() { this._cleanupSkip?.(); return new Promise(() => {}); }
   _choose(opts) {
     const box = this.el.querySelector('.d-choices'); box.innerHTML = ''; this.el.querySelector('.d-next').style.display = 'none';
     return new Promise((res) => {

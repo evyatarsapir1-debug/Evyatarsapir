@@ -14,14 +14,15 @@ export class Cinema {
   constructor(game) {
     this.game = game; this.active = false; this.skipping = false; this.wakers = new Set(); this.shotK = null;
     this.fadeEl = $('#cineFade'); this.cardEl = $('#titleCard'); this.skipEl = $('#skipCine'); this.subEl = $('#cineSub');
-    this.skipEl.onclick = (e) => { e.stopPropagation(); this.skipLine(); };   // the button skips only the moment on screen, never the whole scene
-    addEventListener('keydown', (e) => { if (this.active && (e.code === 'Escape' || e.code === 'Backspace')) { e.preventDefault(); e.stopImmediatePropagation(); this.skip(); } }, true);
+    // no skipping: the scenes play through in full, every line heard (the skip button stays hidden)
+    this.skipEl.onclick = (e) => { e.stopPropagation(); };
+    addEventListener('keydown', (e) => { if (this.active && (e.code === 'Escape' || e.code === 'Backspace')) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
   }
   // run a scene; resolves when it is over (or skipped)
   async play(script) {
     const g = this.game; if (this.active) { await this.idle(); }
     this.active = true; this.skipping = false; this.keepBlack = false; g.input.releaseLock();
-    document.body.classList.add('cinematic', 'cine'); this.skipEl.classList.add('show');
+    document.body.classList.add('cinematic', 'cine');
     g.cam.prevMode = 'follow'; const wasHud = g.hud;
     try { await script(this); }
     catch (e) { console.error('scene', e); }
@@ -47,14 +48,10 @@ export class Cinema {
     if (this.skipping || sec <= 0) return Promise.resolve();
     return new Promise((res) => { const t = setTimeout(() => { this.wakers.delete(w); res(); }, sec * 1000); const w = () => { clearTimeout(t); res(); }; this.wakers.add(w); });
   }
-  // a tap / Space / Enter hurries the current line
+  // scenes are never cut short: no tap, key or button hurries a line (on a phone every touch used to skip ahead, so
+  // the opening flew past unheard). Only the scene itself ends a line (stop() / the end of the voice).
   _tap() {
-    return new Promise((res) => {
-      const t0 = performance.now();
-      const h = (e) => { if (performance.now() - t0 < 300) return; if (e.type === 'keydown' && !['Space', 'Enter', 'KeyE'].includes(e.code)) return; if (e.target?.closest?.('#skipCine')) return; done(); };
-      const done = () => { removeEventListener('keydown', h); removeEventListener('pointerdown', h); this.wakers.delete(done); res(); };
-      addEventListener('keydown', h); addEventListener('pointerdown', h); this.wakers.add(done);
-    });
+    return new Promise((res) => { const done = () => { this.wakers.delete(done); res(); }; this.wakers.add(done); });
   }
   // ---- picture ----
   _fadeTo(o, sec) { const f = this.fadeEl; f.style.transition = `opacity ${Math.max(0.01, sec)}s ease`; f.style.opacity = o; }

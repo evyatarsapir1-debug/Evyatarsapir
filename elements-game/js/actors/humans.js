@@ -388,8 +388,11 @@ export class Character {
     // the measured shape still carries the volume of the hair: a real skull is lower, narrower and shorter at the back,
     // so the crown comes down, the sides come in and the back moves forward (the forehead stays where it is)
     { const c0 = eyeH + 0.004, ipd = eL.distanceTo(eR) || 0.06, sc = ipd / 0.063;
-      hmax = c0 + Math.min((hmax - c0) * 0.82, 0.1 * sc); smax = Math.min(smax * 0.92, 0.074 * sc);
-      const rfh = Math.min((fmax - fmin) / 2 * 0.9, 0.09 * sc); fmin = fmax - 2 * rfh; }
+      // a round skull: the dome as wide as the temples (no step where the cap meets the face), only a little taller than
+      // it is wide (a taller dome came to a point seen from the front) and not much longer than wide (no egg at the back)
+      smax = Math.min(smax * 0.98, 0.08 * sc);
+      hmax = c0 + Math.min((hmax - c0) * 0.82, 0.1 * sc, smax * 1.1);
+      const rfh = Math.min((fmax - fmin) / 2 * 0.9, 0.09 * sc, smax * 1.22); fmin = fmax - 2 * rfh; }
     let skin = new THREE.Color(0xc89a7c);
     try { const img = skinMap?.image; if (img && skinUV) { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0); const L = []; for (const u of [skinUV, ...sUV.filter((u, k) => u && sBest[k] < 0.02)]) { const px = x.getImageData(Math.max(0, Math.floor(u[0] * (img.width - 1)) - 3), Math.max(0, Math.floor((skinMap.flipY ? 1 - u[1] : u[1]) * (img.height - 1)) - 3), 7, 7).data; for (let k = 0; k < 49; k++) L.push([px[k * 4], px[k * 4 + 1], px[k * 4 + 2]]); }
           L.sort((a2, b2) => (a2[0] + a2[1] + a2[2]) - (b2[0] + b2[1] + b2[2])); const mid = L.slice(Math.floor(L.length * 0.25), Math.ceil(L.length * 0.75)); let r = 0, gg = 0, b = 0; for (const q2 of mid) { r += q2[0]; gg += q2[1]; b += q2[2]; } const n2 = mid.length || 1; skin = new THREE.Color(`rgb(${r / n2 | 0},${gg / n2 | 0},${b / n2 | 0})`); /* the middle half by brightness: no highlights, no shadows */ } } catch (e) { /* keep the default tone */ }
