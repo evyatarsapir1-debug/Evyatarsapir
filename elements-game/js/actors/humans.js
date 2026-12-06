@@ -313,7 +313,7 @@ export class Character {
   // the hero's look: the hair is shaved off (hair cards above the brow removed) and a scalp in his own skin
   // tone is fitted to his skull, with an arrow tattoo from the back of the head down to the forehead. The tattoo
   // is part of the scalp's texture; in the Avatar State it is lit from within (emissive), see setTattooGlow().
-  makeBald() {
+  makeBald(tattoo = true) {
     const B = this.bones; if (!B.head || !B.neck) return;
     this.root.updateMatrixWorld(true);
     const head = B.head.getWorldPosition(new THREE.Vector3()), neck = B.neck.getWorldPosition(new THREE.Vector3());
@@ -378,9 +378,9 @@ export class Character {
       ctx.lineWidth = 13; ctx.beginPath(); ctx.moveTo(W * 0.75, 2); ctx.lineTo(W * 0.75, H * 0.93); ctx.stroke();                         // back half: crown down the back of the head to the nape
       ctx.beginPath(); ctx.moveTo(W * 0.25, H * 0.8 * K); ctx.lineTo(W * 0.25 - 50, H * 0.42 * K); ctx.lineTo(W * 0.25, H * 0.5 * K); ctx.lineTo(W * 0.25 + 50, H * 0.42 * K); ctx.closePath(); ctx.fill();   // arrowhead on the forehead
     };
-    x.filter = 'blur(1.2px)'; drawArrow(x, 'rgba(44,70,108,0.78)'); x.filter = 'none';
+    if (tattoo) { x.filter = 'blur(1.2px)'; drawArrow(x, 'rgba(44,70,108,0.78)'); x.filter = 'none'; }
     for (let i = 0; i < 900; i++) { const px = (Math.random() < 0.5 ? 0.25 : 0.75) * W + (Math.random() - 0.5) * 14, py = Math.random() * H * 0.9; x.fillStyle = `rgba(${Math.random() < 0.5 ? '20,30,50' : '255,230,210'},${Math.random() * 0.12})`; x.fillRect(px, py, 2, 2); }
-    const ce = document.createElement('canvas'); ce.width = W; ce.height = H; const xe = ce.getContext('2d'); xe.fillStyle = '#000'; xe.fillRect(0, 0, W, H); drawArrow(xe, '#ffffff', true);
+    const ce = document.createElement('canvas'); ce.width = W; ce.height = H; const xe = ce.getContext('2d'); xe.fillStyle = '#000'; xe.fillRect(0, 0, W, H); if (tattoo) drawArrow(xe, '#ffffff', true);
     const tMap = new THREE.CanvasTexture(cm); tMap.colorSpace = THREE.SRGBColorSpace; const tE = new THREE.CanvasTexture(ce); tE.colorSpace = THREE.SRGBColorSpace;
     // the cap's lower edge fades into the real skin so no seam shows around the head
     const ca = document.createElement('canvas'); ca.width = 8; ca.height = 256; const xa = ca.getContext('2d'); const ga = xa.createLinearGradient(0, 0, 0, 256); ga.addColorStop(0, '#fff'); ga.addColorStop(0.86, '#fff'); ga.addColorStop(1, '#000'); xa.fillStyle = ga; xa.fillRect(0, 0, 8, 256);

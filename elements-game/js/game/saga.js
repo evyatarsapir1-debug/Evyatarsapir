@@ -445,7 +445,7 @@ export class Saga {
       if (o.era === 'past' && ch > 0) continue;
       try {
         const c = await g.humans.make(o.head, o.body, { cape: o.cape, capeLen: o.capeLen, height: o.height });
-        if (o.outfit) c.recolorOutfit(o.outfit); if (o.bald) c.makeBald(); if (o.young) c.youthful(o.young); if (o.broaden) c.broaden(o.broaden);
+        if (o.outfit) c.recolorOutfit(o.outfit); if (o.bald) c.makeBald(!o.trainee && o.id !== 'pim'); if (o.young) c.youthful(o.young); if (o.broaden) c.broaden(o.broaden);
         if (o.attire) dress(c, ...o.attire); else if (o.acc) dress(c, null, null, o.acc);
         c.addTo(g.scene);
         const oo = { ...o, x: S0.x, z: S0.z + 8, stay: true, calm: 'story' };
@@ -1173,7 +1173,7 @@ const SCENES = {
     g.audio._tone?.({ type: 'sine', f: 196, dur: 2.5, vol: 0.08, attack: 0.2 });
     await c.wait(2.0);
     // he sits in the water, legs crossed, facing us; eyes closed, the open hands resting on his knees
-    spin = 0; sinkK = 0.04; hero.char.eyesClosed = 1;
+    spin = 0; sinkK = 0.04; hero.char.eyesClosed = 1; hero.yaw = Math.atan2(hero.pos.x - b.pos.x, hero.pos.z - b.pos.z);   // turned away from Kelo, so he is seen behind the boy
     hero.char.pose = { kind: 'lotus', k: 0, dur: 1.2, hold: true, fist: 0 };
     const front = (d, h) => V(Math.sin(hero.yaw) * d, h, Math.cos(hero.yaw) * d);
     c.shot(hero.pos.clone(), hero.pos.clone(), { follow: hero, off: front(3.6, 1.0), dur: 30, fov: 40 }); c.shotK.look = V(0, -0.45, 0);
@@ -1380,7 +1380,7 @@ const SCENES = {
     const g = this.game, mk = async (head, body, o, look) => { const c = await g.humans.make(head, body, { height: o.height, cape: o.cape, capeLen: o.capeLen }); look(c); c.addTo(g.scene);
       return { char: c, pos: new THREE.Vector3(), yaw: 0, vel: new THREE.Vector3(), name: o.name, nameEn: o.nameEn, voice: o.voice }; };
     const prince = await mk('Male_Adult_02', 'Male_Adult_09', { height: 1.76, cape: 0x1a0c0a, capeLen: 1.1, name: 'הנסיך קאלן', nameEn: 'Prince Kaelan', voice: { g: 'm', pitch: 0.92, rate: 1.05, idx: 1 } },
-      (c) => { c.makeBald(); dress(c, null, null, { shirt: 0x6a1210, pants: 0x141010, boots: 0x0c0a09, acc: ['pauldrons', 'belt', 'topknot'], metal: 0xc89a3a, armor: 0x2a1c18, belt: 0xc89a3a, hair: 0x120e0c }); });
+      (c) => { c.makeBald(false); dress(c, null, null, { shirt: 0x6a1210, pants: 0x141010, boots: 0x0c0a09, acc: ['pauldrons', 'belt', 'topknot'], metal: 0xc89a3a, armor: 0x2a1c18, belt: 0xc89a3a, hair: 0x120e0c }); });
     const uncle = await mk('Male_Adult_10', 'Male_Adult_10', { height: 1.72, name: 'הדוד בראם', nameEn: 'Uncle Bram', voice: { g: 'm', pitch: 0.72, rate: 0.9, idx: 3 } },
       (c) => { c.broaden?.(1.3); dress(c, null, null, { shirt: 0x7a2a18, pants: 0x2a1e18, boots: 0x1e1610, acc: ['sash', 'belt'], sash: 0xc89a3a, belt: 0x5a3a1a }); });
     return [prince, uncle];
@@ -1506,7 +1506,7 @@ const SCENES = {
       kp.char.browUp = 1; await c.wait(1.2);
       await c.say(kp, 'Uncle! Uncle, wake up! Look — the light!', 'דוד! דוד, תתעורר! תסתכל — האור!', { face: 'surprised', anim: null });
       kp.yaw = syaw + Math.PI * 0.8;
-      c.closeUp(ub, kp, 1);
+      c.closeUp(ub, null, 1);
       await c.say(ub, 'Hmm? Kaelan, it is very early… and my tea is still too hot.', 'הממ? קאלן, מוקדם מאוד… והתה שלי עדיין חם מדי.', { anim: null });
       c.shot(kp.pos.clone().addScaledVector(toB, -6).addScaledVector(sside, -2.5).setY(kp.pos.y + 2.2), B0.clone().setY(35), { dur: 6, fov: 44 });
       kp.yaw = syaw;
@@ -1515,7 +1515,7 @@ const SCENES = {
       await c.say(ub, 'Or a very beautiful sunrise.', 'או זריחה מאוד יפה.', { anim: null, face: 'smile' });
       c.closeUp(kp, null, 1);
       await c.say(kp, 'Finally. A hundred years, and nobody found him. Three years I have searched every ice floe of the south. My father said I could never come home without him.', 'סוף סוף. מאה שנה, ואף אחד לא מצא אותו. שלוש שנים אני מחפש בכל גוש קרח בדרום. אבא שלי אמר שלעולם לא אוכל לחזור הביתה בלעדיו.', { anim: null, face: 'concern' });
-      c.closeUp(ub, kp, -1);
+      c.closeUp(ub, null, -1);
       await c.say(ub, 'Then before you capture the last hope of the world, my nephew… at least drink your tea.', 'אז לפני שאתה לוכד את התקווה האחרונה של העולם, אחייני… לפחות תשתה את התה שלך.', { anim: null, face: 'smile' });
       c.shot(kp.pos.clone().addScaledVector(toB, 3).addScaledVector(sside, -1.2).setY(kp.pos.y + 1.3), kp.pos.clone().setY(kp.pos.y + 1.6), { to: kp.pos.clone().addScaledVector(toB, 2.4).addScaledVector(sside, -0.9).setY(kp.pos.y + 1.2), dur: 4, fov: 36 });
       kp.char.pose = { kind: 'point', k: 0, dur: 0.6, aim: toB.clone() };
