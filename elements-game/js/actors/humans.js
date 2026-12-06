@@ -607,7 +607,7 @@ export class Character {
     this._bodyLayer(dt);
     this._poseLayer(dt);
     this._faceLayer(dt, cam);
-    if (this.footIK && this.grounded && !this.swimK && this.ground) this._footIK();
+    if (this.footIK && this.grounded && !this.swimK && this.ground && !(this.pose?.hold && this.pose.kind === 'lotus') && !this.noFootIK) this._footIK();
     if (this.mantle) { this.mantle.mesh.visible = this.visible; this._mantle(dt); }
     if (this.cape) { this.cape.mesh.visible = this.visible && this.swimK < 0.4; if (this.cape.mesh.visible) this._cape(dt); else this.cape.reset(); }
   }

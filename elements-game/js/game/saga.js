@@ -1173,7 +1173,7 @@ const SCENES = {
     g.audio._tone?.({ type: 'sine', f: 196, dur: 2.5, vol: 0.08, attack: 0.2 });
     await c.wait(2.0);
     // he sits in the water, legs crossed, facing us; eyes closed, the open hands resting on his knees
-    spin = 0; sinkK = 0.04; hero.char.eyesClosed = 1; hero.yaw = Math.atan2(hero.pos.x - b.pos.x, hero.pos.z - b.pos.z);   // turned away from Kelo, so he is seen behind the boy
+    spin = 0; sinkK = 0.04; hero.char.eyesClosed = 1; { const away = b.pos.clone().sub(hero.pos).setY(0).normalize(); b.pos.addScaledVector(away, 2.5); b.pos.y -= 1.2; hero.yaw = Math.atan2(-away.x, -away.z); }   // turned away from Kelo, who floats a little further back
     hero.char.pose = { kind: 'lotus', k: 0, dur: 1.2, hold: true, fist: 0 };
     const front = (d, h) => V(Math.sin(hero.yaw) * d, h, Math.cos(hero.yaw) * d);
     c.shot(hero.pos.clone(), hero.pos.clone(), { follow: hero, off: front(3.6, 1.0), dur: 30, fov: 40 }); c.shotK.look = V(0, -0.45, 0);
@@ -1186,7 +1186,7 @@ const SCENES = {
     g.particles.emit({ pos: hero.pos.clone().setY(hero.pos.y + 1.0), count: 40, radius: 0.5, radial: 3, life: [0.6, 1.2], size: [0.08, 0.02], color: 0xe8fbff, intensity: 2, alpha: [1, 0], sprite: 'glow', add: true });
     await c.wait(0.8);
     // his face: the eyes open, and they shine
-    c.shot(hero.pos.clone(), hero.pos.clone(), { follow: hero, off: front(1.15, 1.48), dur: 30, fov: 34 }); c.shotK.look = V(0, -0.02, 0);
+    { const hy = hero.char.headPos.y - hero.pos.y; c.shot(hero.pos.clone(), hero.pos.clone(), { follow: hero, off: front(1.25, hy + 0.04), dur: 30, fov: 34 }); c.shotK.look = V(0, 0, 0); }
     await c.wait(1.0);
     g.avatar?.begin(); g.audio.play('avatarOn', hero.pos); c.flash(0.5); hero.char.eyesClosed = 0;
     await c.wait(1.6);
@@ -1227,7 +1227,7 @@ const SCENES = {
         if (c.skipping) break;
         yearEl.textContent = 'שנה ' + Math.min(100, y); yearEl.classList.add('show');
         if (y === 40) { c.shot(hero.pos.clone(), hero.pos.clone(), { follow: hero, off: V(Math.sin(hero.yaw + 0.9) * 7, 2.4, Math.cos(hero.yaw + 0.9) * 7), dur: 30, fov: 44 }); c.shotK.look = V(0, -0.2, 0); }
-        if (y === 79) { c.shot(hero.pos.clone(), hero.pos.clone(), { follow: hero, off: V(Math.sin(hero.yaw) * 1.3, 1.48, Math.cos(hero.yaw) * 1.3), dur: 30, fov: 34 }); c.shotK.look = V(0, -0.02, 0); }
+        if (y === 79) { const hy = hero.char.headPos.y - hero.pos.y; c.shot(hero.pos.clone(), hero.pos.clone(), { follow: hero, off: V(Math.sin(hero.yaw) * 1.4, hy + 0.04, Math.cos(hero.yaw) * 1.4), dur: 30, fov: 34 }); c.shotK.look = V(0, 0, 0); }
         await c.wait(y < 10 ? 0.32 : 0.16);
       }
       yearEl.textContent = 'שנה 100'; await c.wait(1.6);
