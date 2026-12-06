@@ -34,8 +34,14 @@ const CLIPS = {
 const LOCO = ['idle', 'walk', 'run', 'sprint'];
 
 // hosted pages can block fetch(): glTF data is shipped as JS modules and re-packed into a GLB in memory
+let fetchOk = true;
 async function loadGltf(loader, url) {
-  const mod = await import(new URL(url, document.baseURI).href);
+  // read as text and parse (the text is freed afterwards); a module import is the fallback where a host blocks fetch —
+  // but the browser keeps a module's whole source in memory for good (tens of MB for all the people)
+  const href = new URL(url, document.baseURI).href;
+  let mod = null;
+  try { if (!fetchOk) throw 0; const r = await fetch(href); if (!r.ok) throw new Error(r.status); const t = await r.text(); const a = t.indexOf('{'), b = t.lastIndexOf('}'); mod = { default: JSON.parse(t.slice(a, b + 1)) }; }
+  catch (e) { if (e !== 0) fetchOk = false; mod = await import(href); }
   const J = { ...mod.default, buffers: (mod.default.buffers || []).map((b) => ({ ...b })) };
   let bin = null; const buf = J.buffers[0];
   if (buf?.uri?.startsWith('data:')) { const s = atob(buf.uri.slice(buf.uri.indexOf(',') + 1)); bin = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) bin[i] = s.charCodeAt(i); delete buf.uri; }
@@ -44,6 +50,9 @@ async function loadGltf(loader, url) {
   dv.setUint32(0, 0x46546c67, true); dv.setUint32(4, 2, true); dv.setUint32(8, out.length, true); dv.setUint32(12, jl, true); dv.setUint32(16, 0x4e4f534a, true);
   out.fill(0x20, 20, 20 + jl); out.set(js, 20);
   if (bin) { const o = 20 + jl; dv.setUint32(o, bl, true); dv.setUint32(o + 4, 0x004e4942, true); out.set(bin, o + 8); }
+  // a loaded module is never freed by the browser: empty its exported object, or every model's data (megabytes of
+  // base64 text) stays in memory for good, twice over — this alone filled a phone's memory as the world loaded
+  try { const D = mod.default; for (const k of Object.keys(D)) delete D[k]; } catch (e) { /* frozen: nothing to free */ }
   const base = url.slice(0, url.lastIndexOf('/') + 1);
   return new Promise((res, rej) => loader.parse(out.buffer, base, res, rej));
 }
@@ -259,7 +268,9 @@ export class Humans {
   }
   // a person: head (face + hair) from one model, clothes from another, height in metres
   async make(head, body = head, opts = {}) {
-    await Promise.all([this.load(head), this.load(body)]);
+    // a model that fails to load is replaced by one that did (the person still appears; the game never stops on it)
+    const ok = async (n) => { try { await this.load(n); return n; } catch (e) { console.warn('model failed', n, e); const alt = [...this.tpl.keys()].find((k) => this.tpl.get(k).female === /Female/.test(n)) || [...this.tpl.keys()][0]; if (!alt) throw e; return alt; } };
+    [head, body] = await Promise.all([ok(head), ok(body)]);
     return new Character(this, head, body, opts);
   }
 }

@@ -63,6 +63,12 @@ class Game {
     const canvas = $('#game'), q = this.settings.quality;
     await this.step(4, 'מכין את מנוע הגרפיקה…');
     this.renderer = createRenderer(canvas, q);
+    // the graphics context can be lost (a phone short of memory takes it back): keep the game, save it, and wait for the
+    // context to come back; if it does not, reload — the game continues from the save instead of closing
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); console.warn('graphics context lost');
+      try { this.save?.write(); } catch (er) { /* */ }
+      clearTimeout(this._ctxT); this._ctxT = setTimeout(() => { try { this.save?.write(); } catch (er) { /* */ } location.reload(); }, 4000); }, false);
+    canvas.addEventListener('webglcontextrestored', () => { clearTimeout(this._ctxT); console.warn('graphics context restored'); }, false);
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 9000);
     addEventListener('resize', () => { this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); });
@@ -516,6 +522,9 @@ class Game {
         t.userData.lite = true; try { const c = document.createElement('canvas'), sc = 256 / Math.max(im.width, im.height); c.width = Math.max(1, Math.round(im.width * sc)); c.height = Math.max(1, Math.round(im.height * sc)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); t.image = c; t.needsUpdate = true; } catch (e) { /* keep it */ } } } });
   }
   frame() {
+    try { this._frame(); } catch (e) { if ((this._errN = (this._errN || 0) + 1) < 6) console.error('frame error (the game goes on)', e); }
+  }
+  _frame() {
     const now = performance.now(), real = (now - this.last) / 1000; let dt = Math.min(0.05, real); this.last = now;
     try { this._liteTextures(); } catch (e) { this._liteOff = true; }
     if (!this.__fixedDt) this._adapt(Math.min(0.25, real));
@@ -596,4 +605,7 @@ class Game {
 const now = () => performance.now();
 function mulberry(seed) { let a = seed; return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
+// one failing piece (a model that did not load, a bad promise) is logged, never allowed to stop the game
+addEventListener('error', (e) => console.error('error (the game goes on):', e.message, e.filename, e.lineno));
+addEventListener('unhandledrejection', (e) => { console.error('unhandled (the game goes on):', e.reason); e.preventDefault(); });
 new Game();
