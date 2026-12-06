@@ -345,6 +345,11 @@ export class Character {
       }
     }
     if (hmax < 0) return;
+    // the measured shape still carries the volume of the hair: a real skull is lower, narrower and shorter at the back,
+    // so the crown comes down, the sides come in and the back moves forward (the forehead stays where it is)
+    { const c0 = eyeH + 0.004, ipd = eL.distanceTo(eR) || 0.06, sc = ipd / 0.063;
+      hmax = c0 + Math.min((hmax - c0) * 0.82, 0.1 * sc); smax = Math.min(smax * 0.92, 0.074 * sc);
+      const rfh = Math.min((fmax - fmin) / 2 * 0.9, 0.09 * sc); fmin = fmax - 2 * rfh; }
     let skin = new THREE.Color(0xc89a7c);
     try { const img = skinMap?.image; if (img && skinUV) { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0); const px = x.getImageData(Math.floor(skinUV[0] * (img.width - 1)), Math.floor((skinMap.flipY ? 1 - skinUV[1] : skinUV[1]) * (img.height - 1)), 3, 3).data; let r = 0, gg = 0, b = 0; for (let k = 0; k < 9; k++) { r += px[k * 4]; gg += px[k * 4 + 1]; b += px[k * 4 + 2]; } skin = new THREE.Color(`rgb(${r / 9 | 0},${gg / 9 | 0},${b / 9 | 0})`); } } catch (e) { /* keep the default tone */ }
     // the hair painted into the head texture (back and sides of the head) is repainted in skin tone, triangle by triangle
@@ -369,7 +374,7 @@ export class Character {
     // scalp texture: skin with fine pores; the tattoo (map) and its light (emissive map) share one drawing
     const TH = 2.25, K = 1.5 / TH;   // the cap spans 0..TH from the crown; K maps the old 0..1.5 layout onto it
     const W = 512, H = 256, cm = document.createElement('canvas'); cm.width = W; cm.height = H; const x = cm.getContext('2d');
-    x.fillStyle = `#${skin.getHexString()}`; x.fillRect(0, 0, W, H);
+    x.fillStyle = `#${skin.clone().multiplyScalar(0.92).getHexString()}`; x.fillRect(0, 0, W, H);
     for (let i = 0; i < 2600; i++) { x.fillStyle = `rgba(${Math.random() < 0.5 ? '0,0,0' : '255,255,255'},${Math.random() * 0.04})`; x.fillRect(Math.random() * W, Math.random() * H, 2, 2); }
     const g2 = x.createLinearGradient(0, 0, 0, H); g2.addColorStop(0, 'rgba(255,255,255,0.05)'); g2.addColorStop(1, 'rgba(0,0,0,0.08)'); x.fillStyle = g2; x.fillRect(0, 0, W, H);
     const drawArrow = (ctx, col, glow) => {
@@ -383,11 +388,11 @@ export class Character {
     const ce = document.createElement('canvas'); ce.width = W; ce.height = H; const xe = ce.getContext('2d'); xe.fillStyle = '#000'; xe.fillRect(0, 0, W, H); if (tattoo) drawArrow(xe, '#ffffff', true);
     const tMap = new THREE.CanvasTexture(cm); tMap.colorSpace = THREE.SRGBColorSpace; const tE = new THREE.CanvasTexture(ce); tE.colorSpace = THREE.SRGBColorSpace;
     // the cap's lower edge fades into the real skin so no seam shows around the head
-    const ca = document.createElement('canvas'); ca.width = 8; ca.height = 256; const xa = ca.getContext('2d'); const ga = xa.createLinearGradient(0, 0, 0, 256); ga.addColorStop(0, '#fff'); ga.addColorStop(0.86, '#fff'); ga.addColorStop(1, '#000'); xa.fillStyle = ga; xa.fillRect(0, 0, 8, 256);
+    const ca = document.createElement('canvas'); ca.width = 8; ca.height = 256; const xa = ca.getContext('2d'); const ga = xa.createLinearGradient(0, 0, 0, 256); ga.addColorStop(0, '#fff'); ga.addColorStop(0.93, "#fff"); ga.addColorStop(1, '#000'); xa.fillStyle = ga; xa.fillRect(0, 0, 8, 256);
     const tA = new THREE.CanvasTexture(ca);
-    const mat = new THREE.MeshStandardMaterial({ alphaMap: tA, transparent: true, map: tMap, emissiveMap: tE, emissive: new THREE.Color(0.5, 1.7, 4), emissiveIntensity: 0, roughness: 0.5, metalness: 0 });
+    const mat = new THREE.MeshStandardMaterial({ alphaMap: tA, transparent: true, map: tMap, emissiveMap: tE, emissive: new THREE.Color(0.5, 1.7, 4), emissiveIntensity: 0, roughness: Math.max(0.6, [heads[0]?.material].flat()[0]?.roughness ?? 0.7), metalness: 0 });
     // below the equator the cap only continues at the back, down over the skull to the nape
-    const capG = new THREE.SphereGeometry(1, 48, 32, 0, Math.PI * 2, 0, TH), cp = capG.attributes.position, stretch = Math.max(1, 0.14 / ry);
+    const capG = new THREE.SphereGeometry(1, 48, 32, 0, Math.PI * 2, 0, TH), cp = capG.attributes.position, stretch = Math.max(1, 0.18 / ry);
     for (let i = 0; i < cp.count; i++) { const y = cp.getY(i); if (y >= 0) continue; const r = Math.hypot(cp.getX(i), cp.getZ(i)) || 1, back = THREE.MathUtils.smoothstep(-cp.getZ(i) / r, 0.05, 0.75); cp.setY(i, y * back * stretch); }
     // at the front the cap ends higher, on the forehead, and fades out there: no rim over the brows and eyes
     const cAl = new Float32Array(cp.count * 4).fill(1), HP = Math.PI / 2;
@@ -514,6 +519,8 @@ export class Character {
         const ry = h > ch ? ryUp : ryDown, nx = sd / (rs * 0.985), ny = (h - ch) / ry, nz = (f - fmid) / (rf * 0.985), q = nx * nx + ny * ny + nz * nz;
         if (q <= 1) continue;
         const k = 1 / Math.sqrt(q), target = head.clone().addScaledVector(side, sd * k).addScaledVector(up, ch + (h - ch) * k).addScaledVector(fwd, fmid + (f - fmid) * k);
+        // fade the reshaping out towards its edges (behind the ears, down the neck) so no folds or spikes form there
+        const SS = THREE.MathUtils.smoothstep, w = top ? 1 : SS(fmid - 0.005 - f, 0, 0.045) * SS(h - (eyeH - 0.2), 0, 0.06); if (w < 0.999) target.lerp(v, 1 - w);
         // invert this vertex's skinning (world = W * Binv * sum(w * bone * boneInv) * B * p) to move it in bind space
         si.fromBufferAttribute(g.attributes.skinIndex, i); sw.fromBufferAttribute(g.attributes.skinWeight, i); e.fill(0);
         for (let j = 0; j < 4; j++) { const w = sw.getComponent(j); if (!w) continue; const b = si.getComponent(j); T.multiplyMatrices(m.skeleton.bones[b].matrixWorld, m.skeleton.boneInverses[b]); for (let q2 = 0; q2 < 16; q2++) e[q2] += T.elements[q2] * w; }

@@ -1,4 +1,4 @@
-// Conversations as scenes: English voice acting (the browser's speech synthesis, a different voice / pitch / pace for
+// Conversations as scenes: English voice acting with Hebrew subtitles and English names (the browser's speech synthesis, a different voice / pitch / pace for
 // each character), subtitles (English + Hebrew translation), lips and jaw moving with the words, expressions and
 // gestures, cinematic over-the-shoulder camera shots that cut between speakers, letterbox bars, and answer choices that
 // change what happens next (flags, relationships, story choices).
@@ -7,39 +7,44 @@ export class Voice {
     this.game = game; this.ok = 'speechSynthesis' in window; this.voices = []; this.heVoices = []; this.enabled = true;
     if (this.ok) { const load = () => { const all = speechSynthesis.getVoices(); this.voices = all.filter((v) => /^en/i.test(v.lang)); this.heVoices = all.filter((v) => /^(he|iw)/i.test(v.lang)); }; load(); speechSynthesis.onvoiceschanged = load; }
   }
-  _pick(gender, idx = 0, list = this.voices) {
-    const V = list; if (!V.length) return null;
-    const fem = /female|samantha|victoria|karen|moira|tessa|fiona|zira|susan|serena|allison|ava|kate|libby|sonia|hazel|aria|jenny|emma|amy|carmit|hila|dana|noa/i;
-    const mal = /male|daniel|alex|fred|george|oliver|ryan|guy|david|mark|james|thomas|arthur|rishi|aaron|brian|christopher|eric|avri|asaf|oren/i;
-    let L = V.filter((v) => (gender === 'f' ? fem : mal).test(v.name) && !(gender === 'f' ? /\bmale\b/i : /female/i).test(v.name));
+  // a voice that matches the speaker: women get women's voices, men men's; novelty voices are never used
+  _pick(gender, idx = 0, list = this.voices, kid = false) {
+    const V = list.filter((v) => !/bells|bubbles|zarvox|whisper|trinoids|wobble|organ|cellos|bahh|boing|albert|bad news|good news|hysterical|superstar|jester/i.test(v.name)); if (!V.length) return list[0] || null;
+    const fem = /female|samantha|victoria|karen|moira|tessa|fiona|zira|susan|serena|allison|ava|kate|libby|sonia|hazel|aria|jenny|emma|amy|nicky|martha|catherine|kathy|vicki|agnes|sandy|shelley|flo|grandma|joanna|salli|kimberly|ivy|kendra|natasha|olivia|ruth|michelle|ana\b/i;
+    const mal = /\bmale|daniel|alex\b|fred|george|oliver|ryan|guy|david|mark|james|thomas|arthur|rishi|aaron|brian|christopher|eric|gordon|junior|ralph|reed|rocko|eddy|grandpa|lee|matthew|joey|justin|kevin|william|liam|andrew|roger|steffan/i;
+    const isF = (v) => fem.test(v.name) && !/\bmale/i.test(v.name), isM = (v) => mal.test(v.name) && !/female/i.test(v.name);
+    let L = V.filter(gender === 'f' ? isF : isM);
+    if (kid) { const k = V.filter((v) => /junior|justin|ivy|kevin/i.test(v.name)); if (k.length) L = k; }
+    if (!L.length) L = V.filter((v) => !(gender === 'f' ? isM : isF)(v));
     if (!L.length) L = V;
     const pref = L.filter((v) => /natural|neural|online|google|premium|enhanced/i.test(v.name)); if (pref.length) L = pref.concat(L.filter((v) => !pref.includes(v)));
     return L[idx % L.length];
   }
-  // speak a line as a character, dubbed in Hebrew when a Hebrew line and a Hebrew voice exist (English otherwise);
-  // resolves when finished (or after a reading-time estimate without speech)
-  speak(actor, text, { volume = 1, interrupt = true, he = '' } = {}) {
-    const heb = he && (this.heVoices.length || !this.voices.length) ? he.replace(/[\u0591-\u05C7]/g, '').replace(/[\u200e\u200f\u2066-\u2069]/g, '') : '';
-    const line = heb || text;
-    if (!line || !line.trim()) return Promise.resolve();
-    const ch = actor?.char, V = actor?.voice || {}, words = line.split(/\s+/).length, est = 900 + words * 360 / (V.rate || 1);
+  // speak a line as a character, in English (the subtitles carry the Hebrew); resolves when finished (or after a
+  // reading-time estimate without speech)
+  speak(actor, text, { volume = 1, interrupt = true } = {}) {
+    const line = String(text || '');
+    if (!line.trim()) return Promise.resolve();
+    const g = this.game, hero = actor === g.player;
+    // the hero is a twelve-year-old: a young voice, high and quick (a girl's voice for a heroine)
+    const V = hero ? (g.state?.hero?.gender === 'female' ? { g: 'f', pitch: 1.35, rate: 1.06, idx: 0, kid: true } : { g: 'm', pitch: 1.6, rate: 1.08, idx: 0, kid: true }) : (actor?.voice || {});
+    const ch = actor?.char, words = line.split(/\s+/).length, est = 900 + words * 330 / (V.rate || 1);
     if (ch) ch.speaking = true;
     const done = () => { if (ch) ch.speaking = false; };
-    const canSpeak = heb ? (this.heVoices.length > 0 || 'speechSynthesis' in window) : this.voices.length > 0;
-    if (!this.ok || !this.enabled || !canSpeak || this.game.audio.vol.master === 0) {
+    if (!this.ok || !this.enabled || !this.voices.length || g.audio.vol.master === 0) {
       return new Promise((res) => { this._timer = setTimeout(() => { done(); res(); }, est); this._cancelRes = () => { clearTimeout(this._timer); done(); res(); }; });
     }
     if (interrupt) speechSynthesis.cancel();
     return new Promise((res) => {
       const u = new SpeechSynthesisUtterance(line);
-      if (heb) {
-        // Hebrew dubbing: usually one or two system voices, so the characters differ by pitch and pace
-        u.lang = 'he-IL'; u.voice = this._pick(V.g || 'm', V.idx || 0, this.heVoices);
-        const male = (V.g || 'm') === 'm'; u.pitch = Math.max(0.35, Math.min(1.8, (V.pitch ?? 1) * (male && !/avri|asaf|male/i.test(u.voice?.name || '') ? 0.78 : 1)));
-        u.rate = (V.rate ?? 1) * 1.02;
-      } else { u.voice = this._pick(V.g || 'm', V.idx || 0); u.pitch = V.pitch ?? 1; u.rate = V.rate ?? 1; }
-      if (actor === this.game.player && this.game.avatar?.k > 0.5) { u.pitch *= 0.7; u.rate *= 0.9; }   // the Avatar State deepens the hero's voice
-      u.volume = Math.min(1, volume * this.game.audio.vol.master * 1.1);
+      const gen = V.g || 'm', voice = this._pick(gen, V.idx || 0, this.voices, V.kid);
+      u.voice = voice; u.lang = voice?.lang || 'en-US'; u.rate = V.rate ?? 1;
+      // if no voice of the right kind exists, the pitch carries it (a man's voice raised for a woman, and back)
+      const vf = voice && /samantha|victoria|karen|moira|tessa|fiona|zira|susan|serena|allison|ava|kate|libby|sonia|hazel|aria|jenny|emma|amy|nicky|martha|catherine|female/i.test(voice.name);
+      let pitch = V.pitch ?? 1; if (voice && gen === 'f' && !vf) pitch *= 1.35; if (voice && gen === 'm' && vf && !V.kid) pitch *= 0.7;
+      u.pitch = Math.max(0.1, Math.min(2, pitch));
+      if (hero && g.avatar?.k > 0.5) { u.pitch *= 0.7; u.rate *= 0.9; }   // the Avatar State deepens the hero's voice
+      u.volume = Math.min(1, volume * g.audio.vol.master * 1.1);
       let finished = false; const fin = () => { if (finished) return; finished = true; clearTimeout(guard); done(); res(); };
       u.onend = fin; u.onerror = fin;
       u.onboundary = () => { if (ch) ch.wordPulse = 0.18; };

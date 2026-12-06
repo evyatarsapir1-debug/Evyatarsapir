@@ -137,7 +137,7 @@ Clothing (`js/actors/attire.js`) is chosen by culture and role, e.g. fire soldie
 - Saves from before the saga keep the old story (no `state.chapter`); new games start the Prologue.
 
 ## Presentation
-- Every line is dubbed in Hebrew (the device's Hebrew voice, each character with their own pitch and pace); the
-  subtitles are Hebrew only; the speaker's name is shown in English.
+- Every line is spoken in English, women in women's voices and men in men's; the hero (twelve years old) has a young,
+  high voice. The subtitles are Hebrew only; the speaker's name is shown in English.
 - The next objective is always shown at the top of the screen (with an arrow and distance when there is a place to
   go); Mira reminds the hero of it now and then if nothing happens for a while.

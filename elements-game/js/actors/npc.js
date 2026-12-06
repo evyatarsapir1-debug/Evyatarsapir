@@ -248,7 +248,7 @@ export class Companion extends NPC {
     if (this === g.companion && !this.target && !g.dialogue.active && !g.cinema?.active && g.quests.tracked) {
       const lab = g.quests.label(g.quests.tracked); if (lab !== this._hintLab) { this._hintLab = lab; this._hintT = 0; }
       this._hintT = (this._hintT || 0) + dt;
-      if (this._hintT > 70 && lab) { this._hintT = 0; const he = 'לא לשכוח מה עכשיו: ' + lab; g.hud?.subtitle(this.nameEn, '', he, 6); g.voice.speak(this, '', { he, interrupt: false }); }
+      if (this._hintT > 70 && lab) { this._hintT = 0; const he = 'לא לשכוח מה עכשיו: ' + lab; g.hud?.subtitle(this.nameEn, '', he, 6); g.voice.speak(this, "Don't forget what we need to do next.", { interrupt: false }); }
     }
     const toGoal = _v.copy(goal).sub(this.pos).setY(0), dist = toGoal.length(), pd = player.pos.distanceTo(this.pos);
     // catch up if left behind or stuck (out of the camera's view)
