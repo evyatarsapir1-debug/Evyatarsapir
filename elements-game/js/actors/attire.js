@@ -165,6 +165,13 @@ const PIECES = {
     const p = bonePos(char, B.head); p.y += 0.2 * s; p.z += 0.07 * s;
     attach(char, B.head, sc(new THREE.Mesh(geo('cfFlame', () => { const g = new THREE.ConeGeometry(0.028, 0.13, 5); g.translate(0, 0.04, 0); return g; }), mat(A.metal ?? 0xd8a640, 'metal')), s), p, new THREE.Euler(-0.2, 0, 0));
   },
+  topknot(char, A) {     // a shaved head with one tied knot of hair on top and a ponytail falling behind it
+    const B = char.bones, s = S(char); if (!B.head) return; const hm = mat(A.hair ?? 0x161210, 'fur');
+    const p = bonePos(char, B.head); p.y += 0.155 * s; p.z -= 0.035 * s;
+    attach(char, B.head, sc(new THREE.Mesh(geo('tkKnot', () => new THREE.SphereGeometry(0.038, 12, 8)), hm), s), p);
+    attach(char, B.head, sc(new THREE.Mesh(geo('tkBand', () => new THREE.CylinderGeometry(0.022, 0.026, 0.03, 10)), mat(A.metal ?? 0xd8a640, 'metal')), s), p.clone().add(new THREE.Vector3(0, -0.02 * s, -0.012 * s)), new THREE.Euler(0.5, 0, 0));
+    attach(char, B.head, sc(new THREE.Mesh(geo('tkTail', () => { const g = new THREE.ConeGeometry(0.03, 0.26, 8); g.translate(0, -0.13, 0); return g; }), hm), s), p.clone().add(new THREE.Vector3(0, -0.005 * s, -0.03 * s)), new THREE.Euler(-0.55, 0, 0));
+  },
   wideHat(char, A) {     // a woven sun hat
     const B = char.bones, s = S(char); if (!B.head) return;
     const p = bonePos(char, B.head); p.y += 0.17 * s;

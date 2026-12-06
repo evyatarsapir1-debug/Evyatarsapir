@@ -501,32 +501,43 @@ export class Regions {
   // a small Sky Sanctum on a mountain peak: a round stone platform, a white tower with a slate-blue roof, two prayer
   // halls, a gate arch, saffron banners and wind chimes; long empty (the Sky Orders are gone), clouds all around it
   _skyTemple(key, face) {
-    const A = PLACES[key], M = this.M, g = this.group(), cx = A.x, cz = A.z, T = A.top;
+    const A = PLACES[key], M = this.M, g = this.group(), cx = A.x, cz = A.z, T = A.top, K = A.r / 15;
     const plaster = M.plaster, stone = M.stone, roof = M.roofBlue || M.roof;
     const saffron = new THREE.MeshStandardMaterial({ color: 0xe8901c, roughness: 0.9, side: THREE.DoubleSide });
-    this.cyl(g, A.r + 0.6, A.r + 1.4, 3, stone, cx, T - 2.6, cz, 28, { tile: 3 });
-    this.cyl(g, A.r - 4, A.r - 3.6, 0.5, stone, cx, T, cz, 24, { tile: 3, solid: true });
-    // the tower
-    this.cyl(g, 2.8, 3.2, 11, plaster, cx, T + 0.5, cz, 16, { solid: true });
-    this.mesh(g, new THREE.ConeGeometry(4.2, 4.5, 16), roof, cx, T + 13.7, cz);
-    this.cyl(g, 3.4, 3.4, 0.5, stone, cx, T + 11.3, cz, 16);
-    this.mesh(g, new THREE.SphereGeometry(0.5, 10, 8), M.gold, cx, T + 16.3, cz);
-    this.box(g, 1.4, 2.4, 0.3, M.dark || M.beam, cx + Math.sin(face) * 3.05, T + 0.5, cz + Math.cos(face) * 3.05, face);
-    // two prayer halls on either side, facing out
-    for (const s of [-1, 1]) {
-      const a = face + s * 1.9, hx = cx + Math.sin(a) * 9, hz = cz + Math.cos(a) * 9;
-      this.box(g, 5, 3.4, 4, plaster, hx, T + 0.5, hz, a, { solid: true });
-      this.mesh(g, new THREE.ConeGeometry(4.1, 2.6, 4), roof, hx, T + 5.2, hz, a + Math.PI / 4);
+    this.cyl(g, A.r + 0.6, A.r + 1.4, 3, stone, cx, T - 2.6, cz, 36, { tile: 3 });
+    this.cyl(g, A.r - 4, A.r - 3.6, 0.5, stone, cx, T, cz, 32, { tile: 3, solid: true });
+    // a raised inner terrace and the great tower of the winds
+    this.cyl(g, 8.5 * K * 0.8, 9 * K * 0.8, 0.5, stone, cx, T + 0.5, cz, 28, { tile: 3, solid: true });
+    const TH = 22, TR = 3.6;
+    this.cyl(g, TR, TR + 0.5, TH, plaster, cx, T + 1, cz, 20, { solid: true });
+    for (const h of [6, 12, 17]) this.cyl(g, TR + 0.35, TR + 0.35, 0.35, stone, cx, T + 1 + h, cz, 20);
+    this.cyl(g, TR + 1.6, TR + 1.6, 0.6, stone, cx, T + 1 + TH, cz, 20);
+    this.mesh(g, new THREE.ConeGeometry(TR + 2.4, 8, 20), roof, cx, T + 1 + TH + 4.6, cz);
+    this.cyl(g, 0.1, 0.14, 3.5, M.gold, cx, T + 1 + TH + 8.4, cz, 6);
+    this.mesh(g, new THREE.SphereGeometry(0.6, 12, 8), M.gold, cx, T + 1 + TH + 10.4, cz);
+    this.box(g, 1.8, 3.2, 0.3, M.dark || M.beam, cx + Math.sin(face) * (TR + 0.45), T + 1, cz + Math.cos(face) * (TR + 0.45), face);
+    // four prayer halls around the tower, and four slender towers between them
+    for (let i = 0; i < 4; i++) {
+      const a = face + Math.PI / 4 + i * Math.PI / 2, hx = cx + Math.sin(a) * 12 * K * 0.85, hz = cz + Math.cos(a) * 12 * K * 0.85;
+      this.box(g, 7, 4.6, 5.5, plaster, hx, T + 0.5, hz, a, { solid: true });
+      this.box(g, 7.4, 0.4, 5.9, stone, hx, T + 5.1, hz, a);
+      this.mesh(g, new THREE.ConeGeometry(5.6, 3.4, 4), roof, hx, T + 7.2, hz, a + Math.PI / 4);
+      const b2 = a + Math.PI / 4, tx = cx + Math.sin(b2) * (A.r - 6), tz = cz + Math.cos(b2) * (A.r - 6);
+      if (Math.abs(Math.atan2(Math.sin(b2 - face), Math.cos(b2 - face))) < 0.4) continue;
+      this.cyl(g, 1.3, 1.5, 12, plaster, tx, T + 0.5, tz, 12, { solid: true });
+      this.mesh(g, new THREE.ConeGeometry(2.2, 4, 12), roof, tx, T + 14.5, tz);
+      this.banner(tx + 1.8 * Math.sin(b2), tz + 1.8 * Math.cos(b2), T + 0.5, saffron, 9, 1.0, 3.6);
     }
     // the gate arch at the edge, and the banners
     { const gx = cx + Math.sin(face) * (A.r - 2), gz = cz + Math.cos(face) * (A.r - 2), sx = Math.cos(face), sz = -Math.sin(face);
-      for (const s of [-1, 1]) this.box(g, 0.7, 4.6, 0.7, stone, gx + sx * s * 2.2, T + 0.5, gz + sz * s * 2.2, face);
-      this.box(g, 5.8, 0.7, 1, roof, gx, T + 5.1, gz, face);
-      for (const s of [-1, 1]) this.banner(gx + sx * s * 3.6, gz + sz * s * 3.6, T + 0.5, saffron, 6, 0.9, 2.6); }
+      for (const s of [-1, 1]) this.box(g, 1, 7, 1, stone, gx + sx * s * 3, T + 0.5, gz + sz * s * 3, face);
+      this.box(g, 8, 1, 1.4, roof, gx, T + 7.5, gz, face);
+      for (const s of [-1, 1]) this.banner(gx + sx * s * 4.8, gz + sz * s * 4.8, T + 0.5, saffron, 8, 1.1, 3.4); }
     // a low wall of posts around the rim
-    for (let i = 0; i < 28; i++) { const a = (i / 28) * Math.PI * 2; if (Math.abs(Math.atan2(Math.sin(a - face), Math.cos(a - face))) < 0.3) continue; this.box(g, 0.3, 0.9, 0.3, stone, cx + Math.sin(a) * (A.r - 3.8), T + 0.5, cz + Math.cos(a) * (A.r - 3.8)); }
+    const NP = Math.round(28 * K);
+    for (let i = 0; i < NP; i++) { const a = (i / NP) * Math.PI * 2; if (Math.abs(Math.atan2(Math.sin(a - face), Math.cos(a - face))) < 0.25) continue; this.box(g, 0.3, 0.9, 0.3, stone, cx + Math.sin(a) * (A.r - 3.8), T + 0.5, cz + Math.cos(a) * (A.r - 3.8)); }
     this.done(g);
-    cloudBank(this.scene, cx, cz, 30, 85, T - 40, T - 10, 22, key.length * 7 + face * 10);
+    cloudBank(this.scene, cx, cz, 30 * K, 85 * K, T - 40, T - 10, 26, key.length * 7 + face * 10);
   }
   setEra(past) {
     this.past = past;

@@ -831,8 +831,10 @@ export class Character {
         const hips = this.bones.hips.getWorldPosition(_PE), LL = this._legLen();
         reach(this.leg.R, _PT.copy(hips).addScaledVector(u, -LL * 0.42).addScaledVector(r, -0.16).addScaledVector(f, 0.3), _PF.copy(r).addScaledVector(f, 0.8), w);
         reach(this.leg.L, _PT.copy(hips).addScaledVector(u, -LL * 0.46).addScaledVector(r, 0.16).addScaledVector(f, 0.26), _PG.copy(r).multiplyScalar(-1).addScaledVector(f, 0.8), w);
-        reach(this.arm.R, _PT.copy(hips).addScaledVector(u, -0.1).addScaledVector(r, 0.34).addScaledVector(f, 0.36), poleR, w);
-        reach(this.arm.L, _PT.copy(hips).addScaledVector(u, -0.1).addScaledVector(r, -0.34).addScaledVector(f, 0.36), poleL, w);
+        // pose.fist (0..1): the open hands close into fists and are drawn in tight before the belly, trembling with power
+        const fk = this.pose.fist || 0, tr = fk > 0.5 ? Math.sin(performance.now() * 0.045) * 0.008 * fk : 0;
+        reach(this.arm.R, _PT.copy(hips).addScaledVector(u, -0.1 + 0.26 * fk + tr).addScaledVector(r, 0.34 - 0.12 * fk).addScaledVector(f, 0.36 - 0.1 * fk), poleR, w);
+        reach(this.arm.L, _PT.copy(hips).addScaledVector(u, -0.1 + 0.26 * fk - tr).addScaledVector(r, -0.34 + 0.12 * fk).addScaledVector(f, 0.36 - 0.1 * fk), poleL, w);
         break;
       }
       case 'strike': {   // lightning from the sky: the right arm thrust up, then brought down to point

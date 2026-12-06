@@ -33,9 +33,11 @@ export class Quests {
     if (R.items) for (const [k, n] of Object.entries(R.items)) this.game.inv.add(k, n);
     this.game.hud?.questBanner('המשימה הושלמה', D.title, D.titleEn); this.game.audio.play('quest');
     this.journal(`השלמת: ${D.title}`);
-    if (this.tracked === id) this.tracked = this.active[0] || null;
+    if (this.tracked === id) this.tracked = this._best();
     D.onComplete?.(this.game); this.game.hud?.questUpdate(); this.game.save?.auto();
   }
+  // the quest to follow: the story's main quest first, then any other
+  _best() { const A = this.active; return A.find((q) => this.defs[q]?.main) || A[0] || null; }
   journal(t) { this.log.unshift({ t, day: Math.floor(this.game.state.day || 1), time: this.game.sky?.time || 0 }); if (this.log.length > 60) this.log.pop(); }
   // world events feed the active stages
   event(type, data = {}) {
@@ -57,6 +59,7 @@ export class Quests {
   marker(id = this.tracked) { const st = id && this.stageOf(id); return st?.marker ? st.marker(this.game) : null; }
   update(dt) {
     const g = this.game, p = g.player.pos;
+    if (!this.tracked || !this.stageOf(this.tracked)) { const b = this._best(); if (b !== this.tracked) { this.tracked = b; g.hud?.questUpdate(); } }
     for (const id of this.active) {
       const st = this.stageOf(id);
       if (st?.type === 'reach') { const m = st.marker(g); if (m && Math.hypot(p.x - m.x, p.z - m.z) < (st.r || 6)) this.advance(id); }

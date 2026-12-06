@@ -4,31 +4,42 @@
 // change what happens next (flags, relationships, story choices).
 export class Voice {
   constructor(game) {
-    this.game = game; this.ok = 'speechSynthesis' in window; this.voices = []; this.enabled = true;
-    if (this.ok) { const load = () => { this.voices = speechSynthesis.getVoices().filter((v) => /^en/i.test(v.lang)); }; load(); speechSynthesis.onvoiceschanged = load; }
+    this.game = game; this.ok = 'speechSynthesis' in window; this.voices = []; this.heVoices = []; this.enabled = true;
+    if (this.ok) { const load = () => { const all = speechSynthesis.getVoices(); this.voices = all.filter((v) => /^en/i.test(v.lang)); this.heVoices = all.filter((v) => /^(he|iw)/i.test(v.lang)); }; load(); speechSynthesis.onvoiceschanged = load; }
   }
-  _pick(gender, idx = 0) {
-    const V = this.voices; if (!V.length) return null;
-    const fem = /female|samantha|victoria|karen|moira|tessa|fiona|zira|susan|serena|allison|ava|kate|libby|sonia|hazel|aria|jenny|emma|amy/i;
-    const mal = /male|daniel|alex|fred|george|oliver|ryan|guy|david|mark|james|thomas|arthur|rishi|aaron|brian|christopher|eric/i;
+  _pick(gender, idx = 0, list = this.voices) {
+    const V = list; if (!V.length) return null;
+    const fem = /female|samantha|victoria|karen|moira|tessa|fiona|zira|susan|serena|allison|ava|kate|libby|sonia|hazel|aria|jenny|emma|amy|carmit|hila|dana|noa/i;
+    const mal = /male|daniel|alex|fred|george|oliver|ryan|guy|david|mark|james|thomas|arthur|rishi|aaron|brian|christopher|eric|avri|asaf|oren/i;
     let L = V.filter((v) => (gender === 'f' ? fem : mal).test(v.name) && !(gender === 'f' ? /\bmale\b/i : /female/i).test(v.name));
     if (!L.length) L = V;
     const pref = L.filter((v) => /natural|neural|online|google|premium|enhanced/i.test(v.name)); if (pref.length) L = pref.concat(L.filter((v) => !pref.includes(v)));
     return L[idx % L.length];
   }
-  // speak a line as a character; resolves when finished (or after a reading-time estimate without speech)
-  speak(actor, text, { volume = 1, interrupt = true } = {}) {
-    const ch = actor?.char, V = actor?.voice || {}, words = text.split(/\s+/).length, est = 900 + words * 330 / (V.rate || 1);
+  // speak a line as a character, dubbed in Hebrew when a Hebrew line and a Hebrew voice exist (English otherwise);
+  // resolves when finished (or after a reading-time estimate without speech)
+  speak(actor, text, { volume = 1, interrupt = true, he = '' } = {}) {
+    const heb = he && (this.heVoices.length || !this.voices.length) ? he.replace(/[\u0591-\u05C7]/g, '').replace(/[\u200e\u200f\u2066-\u2069]/g, '') : '';
+    const line = heb || text;
+    if (!line || !line.trim()) return Promise.resolve();
+    const ch = actor?.char, V = actor?.voice || {}, words = line.split(/\s+/).length, est = 900 + words * 360 / (V.rate || 1);
     if (ch) ch.speaking = true;
     const done = () => { if (ch) ch.speaking = false; };
-    if (!this.ok || !this.enabled || !this.voices.length || this.game.audio.vol.master === 0) {
+    const canSpeak = heb ? (this.heVoices.length > 0 || 'speechSynthesis' in window) : this.voices.length > 0;
+    if (!this.ok || !this.enabled || !canSpeak || this.game.audio.vol.master === 0) {
       return new Promise((res) => { this._timer = setTimeout(() => { done(); res(); }, est); this._cancelRes = () => { clearTimeout(this._timer); done(); res(); }; });
     }
     if (interrupt) speechSynthesis.cancel();
     return new Promise((res) => {
-      const u = new SpeechSynthesisUtterance(text);
-      u.voice = this._pick(V.g || 'm', V.idx || 0); u.pitch = V.pitch ?? 1; u.rate = V.rate ?? 1;
-      if (actor === this.game.player && this.game.avatar?.k > 0.5) { u.pitch *= 0.7; u.rate *= 0.9; }   // the Avatar State deepens the hero's voice u.volume = Math.min(1, volume * this.game.audio.vol.master * 1.1);
+      const u = new SpeechSynthesisUtterance(line);
+      if (heb) {
+        // Hebrew dubbing: usually one or two system voices, so the characters differ by pitch and pace
+        u.lang = 'he-IL'; u.voice = this._pick(V.g || 'm', V.idx || 0, this.heVoices);
+        const male = (V.g || 'm') === 'm'; u.pitch = Math.max(0.35, Math.min(1.8, (V.pitch ?? 1) * (male && !/avri|asaf|male/i.test(u.voice?.name || '') ? 0.78 : 1)));
+        u.rate = (V.rate ?? 1) * 1.02;
+      } else { u.voice = this._pick(V.g || 'm', V.idx || 0); u.pitch = V.pitch ?? 1; u.rate = V.rate ?? 1; }
+      if (actor === this.game.player && this.game.avatar?.k > 0.5) { u.pitch *= 0.7; u.rate *= 0.9; }   // the Avatar State deepens the hero's voice
+      u.volume = Math.min(1, volume * this.game.audio.vol.master * 1.1);
       let finished = false; const fin = () => { if (finished) return; finished = true; clearTimeout(guard); done(); res(); };
       u.onend = fin; u.onerror = fin;
       u.onboundary = () => { if (ch) ch.wordPulse = 0.18; };
@@ -57,6 +68,15 @@ export class Dialogue {
     const hero = g.player;
     let id = tree.start, last = null;
     for (const a of Object.values(actors)) if (a && a !== hero && a.talking !== undefined) a.talking = true;
+    // a comfortable distance: if the hero walked right up to someone, they take a step back first
+    { const F = actors[tree.focus] || Object.values(actors).find((a) => a && a !== hero);
+      if (F?.pos && !hero.mount && !hero.scripted) {
+        const d = hero.pos.clone().sub(F.pos).setY(0), dist = d.length(), want = 2.4;
+        if (dist < want) { if (dist < 0.05) d.set(Math.sin(F.yaw || 0), 0, Math.cos(F.yaw || 0)); else d.divideScalar(dist);
+          const to = F.pos.clone().addScaledVector(d, want), from = hero.pos.clone(), t0 = performance.now();
+          const ok = !g.collision?.blocked?.(to.x, to.z);
+          if (ok) await new Promise((res) => { const step = () => { const k = Math.min(1, (performance.now() - t0) / 350), e = k * (2 - k); hero.pos.x = from.x + (to.x - from.x) * e; hero.pos.z = from.z + (to.z - from.z) * e; if (k < 1) requestAnimationFrame(step); else res(); }; step(); });
+        } } }
     // face each other
     try {
       while (id && id !== 'end') {
@@ -71,9 +91,9 @@ export class Dialogue {
         last = who;
         if (N.en) {
           const en = this._fmt(N.en), he = this._fmt(N.he || '');
-          const name = who === hero ? g.state.hero.name : who?.name || N.name || '';
+          const name = who === hero ? g.state.hero.name : who?.nameEn || who?.name || N.nameEn || N.name || '';
           this._show(name, en, he, null);
-          const spoken = g.voice.speak(who || { voice: N.voice || { g: 'f', pitch: 0.8, rate: 0.85 } }, en);
+          const spoken = g.voice.speak(who || { voice: N.voice || { g: 'f', pitch: 0.8, rate: 0.85 } }, en, { he });
           const skip = this._waitSkip();
           await Promise.race([spoken.then(() => this._delay(N.choices ? 0 : 450)), skip]);
           g.voice.stop();
@@ -85,7 +105,7 @@ export class Dialogue {
           if (pick.say !== false && pick.en) {   // the hero says the chosen line
             this._shot(hero, actors[tree.focus] || listener);
             this._show(g.state.hero.name, this._fmt(pick.en), this._fmt(pick.he || ''), null);
-            await Promise.race([g.voice.speak(hero, this._fmt(pick.en)).then(() => this._delay(300)), this._waitSkip()]); g.voice.stop();
+            await Promise.race([g.voice.speak(hero, this._fmt(pick.en), { he: this._fmt(pick.he || '') }).then(() => this._delay(300)), this._waitSkip()]); g.voice.stop();
           }
           id = pick.next;
         } else id = N.next;
@@ -123,7 +143,7 @@ export class Dialogue {
   }
   _show(name, en, he) {
     const el = this.el; el.classList.add('show');
-    el.querySelector('.d-name').textContent = name; el.querySelector('.d-en').textContent = en; el.querySelector('.d-he').textContent = he;
+    el.querySelector('.d-name').textContent = name; el.querySelector('.d-en').textContent = he ? '' : en; el.querySelector('.d-he').textContent = he;
     el.querySelector('.d-choices').innerHTML = ''; el.querySelector('.d-next').style.display = 'block';
   }
   _delay(ms) { return new Promise((r) => setTimeout(r, ms)); }
@@ -143,7 +163,7 @@ export class Dialogue {
       const done = (o) => { removeEventListener('keydown', key); box.innerHTML = ''; this.game.audio.play('ui'); res(o); };
       opts.forEach((o, i) => {
         const b = document.createElement('button'); b.className = 'choice';
-        b.innerHTML = `<span class="ck">${i + 1}</span><span class="cen">${this._fmt(o.en)}</span><span class="che">${this._fmt(o.he || '')}</span>`;
+        b.innerHTML = `<span class="ck">${i + 1}</span>${o.he ? '' : `<span class="cen">${this._fmt(o.en)}</span>`}<span class="che">${this._fmt(o.he || '')}</span>`;
         b.onclick = (e) => { e.stopPropagation(); done(o); }; box.appendChild(b);
       });
       const key = (e) => { const n = parseInt(e.key, 10); if (n >= 1 && n <= opts.length) done(opts[n - 1]); };

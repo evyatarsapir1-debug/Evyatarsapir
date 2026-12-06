@@ -235,7 +235,20 @@ export class Companion extends NPC {
       if (!this.fightBarked) { this.fightBarked = true; this.bark('combat'); }
     } else {
       this.fightBarked = false;
-      goal = player.pos.clone().addScaledVector(behind, 2.4).addScaledVector(side, this.o.side ?? -1.6);
+      // follow the way the hero is walking (not the way he faces): turning on the spot does not send them running in
+      // circles; standing still, they keep their place unless they drift too far, and look around or at him
+      const pv = player.vel, ps = Math.hypot(pv.x, pv.z);
+      if (ps > 1.2) { this._fdir = (this._fdir || new THREE.Vector3()).set(pv.x / ps, 0, pv.z / ps); this._hold = null; }
+      const fd = this._fdir || behind.clone().negate();
+      const ideal = player.pos.clone().addScaledVector(fd, -2.6).addScaledVector(_v2.set(fd.z, 0, -fd.x), -(this.o.side ?? -1.6));
+      if (ps > 1.2) goal = ideal;
+      else { if (!this._hold || this._hold.distanceTo(player.pos) > 5.5 || this.pos.distanceTo(player.pos) > 6) this._hold = ideal.clone(); goal = this._hold; }
+    }
+    // a gentle reminder of what comes next, now and then, when nothing is happening (only the one who leads the talk)
+    if (this === g.companion && !this.target && !g.dialogue.active && !g.cinema?.active && g.quests.tracked) {
+      const lab = g.quests.label(g.quests.tracked); if (lab !== this._hintLab) { this._hintLab = lab; this._hintT = 0; }
+      this._hintT = (this._hintT || 0) + dt;
+      if (this._hintT > 70 && lab) { this._hintT = 0; const he = 'לא לשכוח מה עכשיו: ' + lab; g.hud?.subtitle(this.nameEn, '', he, 6); g.voice.speak(this, '', { he, interrupt: false }); }
     }
     const toGoal = _v.copy(goal).sub(this.pos).setY(0), dist = toGoal.length(), pd = player.pos.distanceTo(this.pos);
     // catch up if left behind or stuck (out of the camera's view)

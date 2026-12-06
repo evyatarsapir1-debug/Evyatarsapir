@@ -53,13 +53,13 @@ export class Sanctum {
     const T1 = tiers[0][1], T3 = tiers[2][1];
 
     // ---- the tower of the winds ----
-    const TH = 13;
+    const TH = 20;
     add(intact, cylGeo(3.2, 3.6, TH, 20, 2.5), plaster, 0, T3 + TH / 2, 0);
-    for (const h of [4.5, 9]) add(intact, new THREE.TorusGeometry(3.45, 0.18, 6, 28), stone, 0, T3 + h, 0).rotation.x = Math.PI / 2;
-    add(intact, cylGeo(4.7, 4.7, 0.35, 24, 2), stone, 0, T3 + 9.2, 0);
-    add(intact, new THREE.ConeGeometry(5, 6, 20), roof, 0, T3 + TH + 2.9, 0);
-    add(intact, new THREE.CylinderGeometry(0.08, 0.12, 3, 6), gold, 0, T3 + TH + 6.8, 0);
-    add(intact, new THREE.SphereGeometry(0.32, 12, 8), gold, 0, T3 + TH + 8.4, 0);
+    for (const h of [4.5, 9, 15]) add(intact, new THREE.TorusGeometry(3.45, 0.18, 6, 28), stone, 0, T3 + h, 0).rotation.x = Math.PI / 2;
+    add(intact, cylGeo(4.7, 4.7, 0.35, 24, 2), stone, 0, T3 + 9.2, 0); add(intact, cylGeo(4.9, 4.9, 0.4, 24, 2), stone, 0, T3 + TH - 0.1, 0);
+    add(intact, new THREE.ConeGeometry(6, 8, 20), roof, 0, T3 + TH + 3.9, 0);
+    add(intact, new THREE.CylinderGeometry(0.08, 0.12, 3, 6), gold, 0, T3 + TH + 8.8, 0);
+    add(intact, new THREE.SphereGeometry(0.4, 12, 8), gold, 0, T3 + TH + 10.4, 0);
     for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + 0.5; add(intact, boxGeo(0.7, 1.4, 0.3), dark, Math.sin(a) * 3.35, T3 + 6.5, Math.cos(a) * 3.35, a, false); add(intact, boxGeo(0.6, 1.1, 0.3), dark, Math.sin(a + 0.5) * 3.15, T3 + 11, Math.cos(a + 0.5) * 3.15, a + 0.5, false); }
     add(intact, boxGeo(1.6, 2.6, 0.4), dark, 0, T3 + 1.3, 3.45, 0, false);   // door, facing south
     // the ruined tower: snapped at a third of its height, jagged edge, moss at the foot

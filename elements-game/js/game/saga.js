@@ -369,7 +369,7 @@ export const SAGA_QUESTS = {
   ], onComplete: (g) => g.quests.start('n_journey') },
   n_journey: { main: true, chapter: 0, title: 'המסע מתחיל', titleEn: 'The Journey Begins', reward: { xp: 60, items: { draught: 2, coin: 10 } }, stages: [
     { type: 'talk', npc: 'miraw', dlg: 'n_decide', text: 'דבר/י עם מירה ונאור — הגיע הזמן להחליט', marker: npcAt('miraw'), journal: 'הדודה ונה שולחת אותנו אל השומר איבו בלומנריץ׳. ואחר כך צפונה, אל המורה נאלה.' },
-    { type: 'custom', check: (g) => !!g.player.mount, text: 'קרא/י לקלו (B) ועלה/י עליו עם החברים', marker: (g) => (g.bison.present ? g.bison.pos : null) },
+    { type: 'custom', check: (g) => !!g.player.mount, text: 'קרא/י לקלו (כפתור הביזון 🦬 או B) ועלה/י עליו — מירה ונאור יעלו איתך', marker: (g) => (g.bison.present ? g.bison.pos : null) },
   ], onComplete: (g) => g.saga.scene('journeyBegins') },
   // ===== Chapter Two =====
   c1_shore: { main: true, chapter: 1, title: 'זרים על החוף', titleEn: 'Strangers on the Shore', reward: { xp: 20 }, stages: [   // (saves from before the north)
@@ -544,7 +544,7 @@ export class Saga {
       for (const n of this.trainees) n.char.pose = null;
       c.shot(V(S0.x + 30, g.sanctum.base + 14, S0.z + 40), V(S0.x, g.sanctum.base + 8, S0.z), { to: V(S0.x + 18, g.sanctum.base + 9, S0.z + 30), dur: 6 });
       c.mood('hope'); await c.fade(0, 1.4);
-      await c.card('', 'הלילה יורד על רמת הרוחות', 'Night falls over Windmere Heights', 2.6);
+      await c.card('', 'הלילה יורד על רמת הרוחות', '', 2.6);
       await c.wait(1.5);
     });
   }
@@ -866,7 +866,7 @@ const SCENES = {
     saga.placeBison(V(S0.x + 40, 0, S0.z), 0, 'script'); b.takeOff(9); b.pos.y = B + 28;
     let ang = 0; c.onUpdate = (dt) => { ang += dt * 0.28; b.script = { goal: V(S0.x + Math.sin(ang) * 34, B + 24, S0.z + Math.cos(ang) * 34), speed: 12 }; };
     await c.wait(0.8);
-    await c.card('ELYNDRA', 'לפני מאה שנה', 'A hundred years ago', 3.6);
+    await c.card('ELYNDRA', 'לפני מאה שנה', '', 3.6);
     c.shot(V(L.x - 110, 34, L.z + 70), V(L.x, 2, L.z), { to: V(L.x - 30, 24, L.z + 10), lookTo: V(L.x + 40, 6, L.z - 30), dur: 13 });
     await c.fade(0, 2.2);
     await c.narrate('Long ago, the four peoples of Elyndra lived in balance.', 'לפני זמן רב, ארבעת העמים של אלינדרה חיו באיזון.');
@@ -933,290 +933,53 @@ const SCENES = {
     c.closeUp(varn, null, 1);
     await c.say(varn, 'Then burn it.', 'אז תשרפו אותו.', { anim: null });
     c.mood('battle');
+    const monks = [lio, oren, tal, mei, sefa].filter(Boolean), shooters = foes.length ? foes : (varn ? [varn] : []);
+    const bolt = (f, tgt) => { const from = f.pos.clone().setY(f.pos.y + 1.5); f.char && (f.char.pose = { kind: 'push', k: 0, dur: 0.6, aim: tgt.clone().sub(from).normalize() }); fireBolt(g, from, tgt.clone().sub(from).normalize(), 0, null, 30, { big: true, scene: true, target: tgt }); };
+    const blast = (n, knock = true) => { const fwd = V(Math.sin(n.yaw), 0, Math.cos(n.yaw)); n.char.pose = { kind: 'push', k: 0, dur: 0.7, aim: fwd.clone().setY(0.05) };
+      g.particles.emit({ pos: n.pos.clone().setY(n.pos.y + 1.2).addScaledVector(fwd, 0.6), count: 50, radius: 0.5, spread: 0.35, vel: fwd.clone().multiplyScalar(15).setY(0.4), life: [0.4, 0.9], size: [0.1, 1.3], color: 0xf2f8ff, alpha: [0.65, 0], sprite: 'streak', drag: 1 });
+      g.audio.play('airBlast', n.pos, 0.7);
+      if (knock) for (const f of foes) if (f.pos.distanceTo(n.pos) < 16 && Math.random() < 0.6) f.hit?.(0, 'air', f.pos.clone().sub(n.pos).setY(0).normalize(), 9, null, { quiet: true }); };
+    const shield = (n) => { const c0 = n.pos.clone().setY(n.pos.y + 1.1); n.char.pose = { kind: 'orb', k: 0, dur: 0.8 };
+      g.particles.emit({ pos: c0, count: 70, radius: 1.4, life: [0.4, 0.8], size: [0.15, 0.9], color: 0xeaf4ff, alpha: [0.55, 0], sprite: 'streak', swirl: 10, swirlC: c0 }); g.audio.play('airBlast', n.pos, 0.4); };
+    for (const n of monks) n.faceYaw = 0;
+    // the soldiers set the roofs alight
     c.shot(V(S0.x + 22, B + 7, S0.z + 30), V(S0.x, B + 9, S0.z), { to: V(S0.x + 16, B + 10, S0.z + 22), dur: 6, fov: 50 });
-    for (let k = 0; k < 6; k++) {
-      const f = foes[k % foes.length], tgt = g.sanctum.fires[k % g.sanctum.fires.length];
-      const from = f.pos.clone().setY(f.pos.y + 1.5); fireBolt(g, from, tgt.clone().sub(from).normalize(), 0, null, 30, { big: true, scene: true, target: tgt });
-      await c.wait(0.45);
-      if (k === 2) { g.sanctum.burn(0.6); c.shake(0.4); }
-    }
-    g.sanctum.burn(1); c.flash(0.4); c.shake(0.6);
-    await c.wait(1.0);
-    // alarm, voices: the monks take their places, the novices run
-    g.audio.play('gong', V(S0.x, g.sanctum.top[2] + 6, S0.z));
-    oren && (await c.say(oren, 'Pim! Novices! To the caves, now! Go, go, go!', 'פים! טירונים! למערות, עכשיו! קדימה, קדימה!', { anim: 'nervous' }));
-    for (const n of [pim, ...saga.trainees]) n?.goTo(s.stable.clone().setZ(s.stable.z - 20), true);
-    if (lio) { c.closeUp(lio); await c.say(lio, 'Brothers, sisters! To the terraces! Not one step further!', 'אחים, אחיות! אל המרפסות! אף צעד נוסף!', { anim: null }); }
-    sefa.placeAt(sefa.pos, Math.atan2(hero.pos.x - sefa.pos.x, hero.pos.z - sefa.pos.z));
-    c.closeUp(sefa, hero);
-    await c.say(sefa, 'Arin! When the way is clear, take Kelo and fly. Whatever happens, do not look back.', 'ארין! כשהדרך תתפנה, קח את קלו ועוף. לא משנה מה יקרה, אל תסתכל אחורה.', { face: 'concern' });
-    c.closeUp(hero, sefa, -1);
-    await c.say(hero, "I won't leave you!", 'אני לא אעזוב אותך!');
-    c.closeUp(sefa, hero);
-    await c.say(sefa, 'The world will need you more than it needs me. Go!', 'העולם יצטרך אותך יותר משהוא צריך אותי. לך!', { face: 'concern' });
-    sefa.placeAt(sefa.pos, 0); c.shot(c.rel(sefa, -2.5, 1.6, -3.5), sefa.pos.clone().setZ(sefa.pos.z + 12).setY(sefa.pos.y + 1.4), { dur: 3, fov: 48 });
-    sefa.char.pose = { kind: 'push', k: 0, dur: 0.8, aim: V(0, 0, 1) }; g.audio.play('airBlast', sefa.pos);
-    g.particles.emit({ pos: sefa.pos.clone().setY(sefa.pos.y + 1.2), count: 120, radius: 1, spread: 0.5, vel: V(0, 0.5, 14), life: [0.5, 1.2], size: [0.1, 1.4], color: 0xf2f8ff, alpha: [0.6, 0], sprite: 'streak', drag: 1 });
-    for (const f of foes) f.hit(0, 'air', V(0, 0, 1), 9, null, { quiet: true });
-    c.shake(0.4); await c.wait(2);
-    for (const n of [pim, ...saga.trainees]) n?.setOffstage(true);
-    for (const f of foes) { f.passive = false; f.aggro = true; f.goal = null; }
-    if (varn) varn.placeAt(s.gate, Math.PI);
-    sefa.placeAt(s.door, 0);
-    c.after(() => { g.quests.start('p_attack'); saga.attackSetup(false); g.audio.setMood('battle'); });
-  },
-  // the stable is burning: the Elder sends Arin to save Kelo
-  async stableCall(c, g, saga) {
-    const sefa = g.npcById.sefa, st = g.sanctum.stableSpot, hero = g.player;
-    c.shot(st.clone().add(V(14, 6, 10)), st.clone().add(V(0, 2, 0)), { to: st.clone().add(V(10, 4, 7)), dur: 5, fov: 46 });
-    g.audio.play('bisonCall', st); g.sanctum.burn(1); c.shake(0.25);
-    await c.wait(1.2);
-    if (sefa) { c.closeUp(sefa, hero); await c.say(sefa, 'Arin! The stable roof has fallen! Kelo is trapped under the fire! Save him, and fly!', 'ארין! גג האורווה קרס! קלו לכוד מתחת לאש! תציל אותו, ותעוף!', { face: 'concern' }); }
-    c.closeUp(hero, sefa, -1);
-    await c.say(hero, "Kelo! Hold on, I'm coming!", 'קלו! תחזיק מעמד, אני בא!');
-  },
-  // the beams fly away: Kelo is free
-  async keloFreed(c, g, saga) {
-    const b = g.bison, hero = g.player;
-    c.shot(c.rel(b, 5, 2, 6), b.pos.clone().setY(b.pos.y + 2), { to: c.rel(b, 4, 2.4, 4.5), dur: 4, fov: 44 });
-    g.audio.play('bisonCall', b.pos); c.shake(0.2);
-    await c.wait(1);
-    c.closeUp(hero);
-    await c.say(hero, "Kelo! I'm here, buddy. We're leaving. Now!", 'קלו! אני כאן, חבר. אנחנו עוזבים. עכשיו!');
-  },
-  // into the storm: the Seal awakens, and the ice takes them
-  async stillwind(c, g, saga) {
-    const b = g.bison, hero = g.player;
-    c.mood('epic');
-    const dir = V(P.lake.x - b.pos.x, 0, P.lake.z - b.pos.z).normalize();
-    b.autoCtl = { mag: 1, wish: dir, sprint: true, jumpHeld: false, down: false, camPitch: 0.22 };
-    const off = dir.clone().multiplyScalar(-12).add(V(dir.z * 6, 3, -dir.x * 6));
-    c.shot(b.pos.clone().add(off), b.pos.clone(), { follow: b, off, dur: 10 }); c.shotK.look = V(0, 1.5, 0);
-    await c.wait(1.2);
-    g.sky.flash = 1; g.audio.play('thunder');
-    await c.say(hero, 'Hold on, Kelo! Higher! Get above the storm!', 'תחזיק מעמד, קלו! יותר גבוה! מעל הסערה!');
-    g.sky.flash = 1.5; g.audio.play('lightning'); c.shake(0.8); c.flash(0.6);
-    c.shotK.off = dir.clone().multiplyScalar(5).add(V(-dir.z * 3, 1.2, dir.x * 3)); c.shotK.look = V(0, 2.0, 0);
-    await c.say(hero, 'Kelo!', 'קלו!');
-    b.autoCtl.down = true;
-    // the Seal: four colours wind around the boy…
-    c.onUpdate = () => { for (const col of [0x4fc3ff, 0xff7a2a, 0x8bc34a, 0xe8f4ff]) g.particles.emit({ pos: hero.pos.clone().setY(hero.pos.y + 1.2), count: 3, radius: 1.6, spread: 0.2, life: [0.4, 0.9], size: [0.35, 0.05], color: col, intensity: 3.5, alpha: [1, 0], sprite: 'glow', add: true, swirl: 9, swirlC: hero.pos.clone().setY(hero.pos.y + 1.2) }); };
-    g.audio.play('avatarOn'); g.audio.avatarDrone?.(1);
-    await c.wait(1.2);
-    await c.narrate('In the heart of the storm, the Fourfold Seal awoke.', 'בלב הסערה, קמע החותם הרביעי התעורר.');
-    // …and the ice closes around them
-    b.autoCtl = { mag: 0, wish: dir, sprint: false, jumpHeld: false, down: false, camPitch: 0.1 };
-    const S = saga.makeSphere(b.pos.clone().setY(b.pos.y + 1.5), 7); S.outer.material.opacity = 0; S.inner.material.opacity = 0;
-    c.orbit(b.pos.clone().setY(b.pos.y + 1.5), 22, 4, 0, 1.3, { dur: 9, fov: 50 });
-    g.audio.play('ice'); let k = 0;
-    c.onUpdate = (dt) => { k = Math.min(1, k + dt * 0.35); if (saga.sphere) { saga.sphere.grp.position.copy(b.pos).setY(b.pos.y + 1.5); S.outer.material.opacity = 0.42 * k; S.inner.material.opacity = 0.16 * k; } g.particles.emit({ pos: b.pos.clone().setY(b.pos.y + 1.5), count: 4, radius: 7.5, spread: 0.1, life: [0.6, 1.4], size: [0.25, 0.04], color: 0xcfefff, intensity: 2.5, alpha: [1, 0], sprite: 'crystal', add: true, swirl: -4, swirlC: b.pos.clone().setY(b.pos.y + 1.5) }); };
-    await c.wait(1.5); g.audio.play('ice');
-    await c.narrate('Ice from the heart of the storm closed around the boy and his bison, and carried them far to the north, into a long sleep without dreams.', 'קרח מלב הסערה נסגר סביב הילד והביזון שלו, ונשא אותם הרחק צפונה, אל שינה ארוכה בלי חלומות.');
-    c.flash(1.2); g.audio.play('lightning');
-    await c.fade(1, 2.5);
-    g.audio.avatarDrone?.(0); c.onUpdate = null; b.autoCtl = null; saga.clearSphere();
-    c.keepBlack = true; c.mood('mystery');
-    await c.wait(2);
-    await c.card('', '100 YEARS LATER', 'מאה שנים מאוחר יותר', 5);
-    c.after(() => saga.toNorth());
-  },
-  // that night: Arin overhears the elders, and decides to run
-  async nightfall(c, g, saga) {
-    const s = g.sanctum.spots, hero = g.player, b = g.bison;
-    await c.fade(1, 1); c.mood('sad');
-    g.sky.time = 23.2; g.sky.envTimer = 0; g.sky.setWeather('cloudy'); g.sky.weatherTimer = 99999;
-    if (hero.mount) b.dismount(true);
-    for (const n of saga.past) n.setOffstage(true);   // everyone has gone to bed
-    const toC = V(S0.x - s.dorm.x, 0, S0.z - s.dorm.z).normalize(), hp0 = s.dorm.clone().addScaledVector(toC, 1.6);
-    hero.place(hp0.x, hp0.z, Math.atan2(toC.x, toC.z));
-    saga.bisonHome();
-    // the Sanctum asleep under the clouds
-    c.orbit(V(S0.x, g.sanctum.base + 6, S0.z), 40, 12, 0.6, 0.35, { dur: 9, fov: 46 });
-    await c.fade(0, 1.6);
-    await c.card('', 'מאוחר יותר באותו לילה', 'Later that night', 2.2);
-    // in the dark doorway of the dormitory, Arin cannot sleep
-    c.shot(c.rel(hero, 0.6, 1.5, 1.4), c.head(hero, -0.05), { to: c.rel(hero, 0.4, 1.45, 1.05), dur: 9, fov: 36 });
-    await c.say(hero, '(The Master of the Four Elements… Me.)', '(מאסטר ארבעת היסודות… אני.)', { face: 'concern' });
-    await c.say(hero, '(Away from Kelo… away from Elder Sefa… away from everyone. Years of training, alone.)', '(רחוק מקלו… רחוק מהזקנה ספה… רחוק מכולם. שנים של אימונים, לבד.)', { face: 'concern' });
-    await c.say(hero, "(I'm not ready. I don't want to be.)", '(אני לא מוכן. אני לא רוצה להיות.)', { face: 'concern' });
-    // Kelo, in his stable, lifts his head
-    c.shot(c.rel(b, 5, 2, 6), b.pos.clone().setY(b.pos.y + 2), { to: c.rel(b, 4, 2.2, 4.5), dur: 6, fov: 44 });
-    g.audio.play('bisonSnort', b.pos);
-    await c.narrate('That night, while the whole Sanctum slept, Arin made a decision.', 'באותו לילה, כשכל המקדש ישן, ארין קיבל החלטה.');
-    await c.fade(1, 1.2);
-    g.sky.time = 23.4; g.sky.envTimer = 0;
-    hero.place(hp0.x, hp0.z, Math.atan2(-toC.x, -toC.z) + Math.PI);
-    c.after(() => { g.quests.start('p_night'); g.save.auto(); g.hud.toast('🌙 כולם ישנים. קח/י את המפה מהמעונות והתגנב/י אל קלו…', 6); });
-  },
-  // the storm over the great sea: Kelo flies low, the wind will not let them turn back, the waves catch them and they
-  // go under; in the deep, Arin makes the salute, sits in meditation, the Master of the Four Elements wakes and the
-  // water turns to ice around the boy and his bison; the flashback; the ice sinks; a hundred years
-  async sea(c, g, saga) {
-    const b = g.bison, hero = g.player, W = g.water;
-    c.mood('tension'); g.sky.setWeather('storm'); g.sky.weatherTimer = 99999; g.sky.time = 23.6;
-    W?.setSea(1); if (W) W.storm = Math.max(W.storm, 0.85);
-    if (!hero.mount) { b.pos.copy(saga.stormPoint()); b.mount(hero); }
-    const A = b.pos.clone(), E = V(150, 0, 490), dir = E.clone().sub(A).setY(0).normalize(), sd = V(dir.z, 0, -dir.x), yaw0 = Math.atan2(dir.x, dir.z);
-    b.autoCtl = null; b.scripted = true; b.air = true; b.airK = 1; b.mode = 'ride';
-    let t = 0, along = 0, y = Math.max(A.y, 10), yT = 10, yawOff = 0, wantYawOff = 0, speed = 9, spray = 0;
-    const wave = (x, z) => W ? W.waveH(x, z) : 0;
-    c.onUpdate = (dt) => {
-      t += dt; along += speed * dt; yawOff += (wantYawOff - yawOff) * Math.min(1, dt * 1.2);
-      const x = A.x + dir.x * along + sd.x * Math.sin(t * 0.6) * 4, z = A.z + dir.z * along + sd.z * Math.sin(t * 0.6) * 4, wv = wave(x, z);
-      y += (yT + wv * 0.45 + Math.sin(t * 2.1) * 0.5 - y) * Math.min(1, dt * 1.4);
-      b.pos.set(x, y, z); b.yaw = yaw0 + yawOff + Math.sin(t * 1.3) * 0.18; b.roll = Math.sin(t * 1.7) * 0.25;
-      // touching the waves: spray and the slap of the water
-      spray -= dt;
-      if (y - 0.6 < wv && spray <= 0) { spray = 0.35; const at = V(x, wv + 0.3, z); g.audio.play('splash', at, 1.2);
-        g.particles.emit({ pos: at, count: 50, radius: 2.5, spread: 0.4, vel: V(0, 5, 0), velSpread: 4, life: [0.6, 1.2], size: [0.15, 0.4], color: 0xdff4ff, alpha: [0.85, 0], sprite: 'drop', gravity: 12 });
-        g.particles.emit({ pos: at, count: 14, radius: 3, radial: 4, life: [0.8, 1.5], size: [1, 3], color: 0xffffff, alpha: [0.6, 0], sprite: 'smoke', drag: 1.5 }); }
-      if (Math.random() < 0.6) g.particles.emit({ pos: V(x + rand(-12, 12), y + rand(2, 8), z + rand(-12, 12)), count: 1, vel: V(rand(-3, 3), -2, rand(-3, 3)), life: [0.6, 1], size: [0.6, 1.6], color: 0xc8d4e0, alpha: [0.25, 0], sprite: 'smoke', drag: 0.5 });
-    };
-    // ---- the flight ----
-    c.shot(b.pos.clone(), b.pos.clone(), { follow: b, off: dir.clone().multiplyScalar(-12).addScaledVector(sd, 6).add(V(0, 3, 0)), dur: 30, fov: 50 }); c.shotK.look = V(0, 1.4, 0);
-    await c.wait(0.8); g.sky.flash = 1; g.audio.play('thunder');
-    await c.narrate('The storm found them over the great southern sea.', 'הסערה מצאה אותם מעל הים הגדול של הדרום.');
-    c.shot(hero.pos.clone(), hero.pos.clone(), { follow: hero, off: sd.clone().multiplyScalar(-1.9).addScaledVector(dir, 1.7).add(V(0, 1.7, 0)), dur: 30, fov: 40 }); c.shotK.look = V(0, 1.45, 0);
-    await c.say(hero, 'The wind is so strong… Hold on, Kelo!', 'הרוח כל כך חזקה… תחזיק מעמד, קלו!', { anim: null });
-    await c.say(hero, 'What am I doing? Elder Sefa will wake up and find my bed empty…', 'מה אני עושה? הזקנה ספה תתעורר ותמצא את המיטה שלי ריקה…', { face: 'concern', anim: null });
-    await c.say(hero, 'We have to go back. Turn around, buddy! Back to the Sanctum!', 'אנחנו חייבים לחזור. תסתובב, חבר! בחזרה למקדש!', { anim: null });
-    // Kelo tries to turn… the wind throws him back, lower and lower
-    wantYawOff = Math.PI * 0.75; speed = 4; yT = 6;
-    c.shot(b.pos.clone(), b.pos.clone(), { follow: b, off: sd.clone().multiplyScalar(14).add(V(0, 2, 0)), dur: 30, fov: 50 }); c.shotK.look = V(0, 1.5, 0);
-    await c.wait(1.6);
-    g.sky.flash = 1.1; g.audio.play('lightning'); c.flash(0.7); c.shake(0.8); wantYawOff = 0.15; speed = 10; yT = 3.2;
-    await c.say(hero, "Kelo, up! Fly up! …The wind won't let us!", 'קלו, למעלה! תעוף למעלה! …הרוח לא נותנת לנו!', { anim: null });
-    // skimming the waves: the camera low over the water
-    c.shot(b.pos.clone(), b.pos.clone(), { follow: b, off: dir.clone().multiplyScalar(16).addScaledVector(sd, -5).add(V(0, 1.4, 0)), dur: 30, fov: 54 }); c.shotK.look = V(0, 0.6, 0);
-    yT = 1.6;
-    await c.say(hero, "We're too low… Higher, Kelo! Come on, you can do it!", 'אנחנו נמוכים מדי… יותר גבוה, קלו! קדימה, אתה יכול!', { face: 'concern', anim: null });
-    await c.wait(1.2);
-    c.shot(hero.pos.clone(), hero.pos.clone(), { follow: hero, off: sd.clone().multiplyScalar(-1.6).addScaledVector(dir, 1.9).add(V(0, 1.5, 0)), dur: 30, fov: 42 }); c.shotK.look = V(0, 1.4, 0);
-    await c.say(hero, 'Kelo… I… I can’t hold on…', 'קלו… אני… אני לא מצליח להחזיק…', { face: 'concern', anim: null });
-    // the great wave
-    c.shot(b.pos.clone(), b.pos.clone(), { follow: b, off: dir.clone().multiplyScalar(-15).addScaledVector(sd, 7).add(V(0, 0.8, 0)), dur: 30, fov: 54 }); c.shotK.look = V(0, 1, 0);
-    yT = -1; speed = 6; await c.wait(1.2); g.sky.flash = 1.5; g.audio.play('thunder'); yT = -4.5;
-    await c.say(hero, 'No— NO!', 'לא— לא!', { anim: null });
-    await c.wait(1.3);
-    { const at = b.pos.clone().setY(0.3); g.audio.play('splash', at, 2); g.audio.play('splash', at, 2); c.shake(0.8);
-      g.particles.emit({ pos: at, count: 160, radius: 3, spread: 0.3, vel: V(0, 9, 0), velSpread: 5, life: [0.8, 1.6], size: [0.15, 0.4], color: 0xdff4ff, alpha: [0.9, 0], sprite: 'drop', gravity: 14 }); }
-    await c.wait(0.6);
-    await c.fade(1, 0.35);
-    // ---- under the sea ----
-    c.onUpdate = null; g.sky.flash = 0;
-    const U = b.pos.clone().setY(0), floor = g.terrain.heightAt(U.x, U.z), deep = Math.max(floor + 4, -16);
-    if (hero.mount) b.dismount(true);
-    hero.scripted = true; b.scripted = true;
-    saga.underwater(true);
-    // (the ice is made now, invisible, so nothing has to be built in the middle of the moment)
-    const mid0 = U.clone().setY(deep + 3.5), S = saga.makeSphere(mid0, 6.5); S.outer.material.opacity = 0; S.inner.material.opacity = 0; S.light.intensity = 0; S.grp.scale.setScalar(0.05);
-    hero.pos.set(U.x - 1.2, -4.5, U.z); b.pos.set(U.x + 2.8, -5.6, U.z + 0.9); hero.yaw = yaw0; b.yaw = yaw0 + 0.6;
-    hero.char.play('crouch', 0.3); hero.char.eyesClosed = 1;
-    let sinkK = 0.5;
-    c.onUpdate = (dt) => {
-      hero.pos.y = Math.max(deep + 1.2, hero.pos.y - dt * sinkK); b.pos.y = Math.max(deep - 0.4, b.pos.y - dt * sinkK * 0.85); hero.yaw += dt * 0.12; b.yaw -= dt * 0.06;
-      if (Math.random() < 0.5) g.particles.emit({ pos: hero.pos.clone().add(V(rand(-0.2, 0.2), 1.5, rand(-0.2, 0.2))), count: 1, vel: V(rand(-0.2, 0.2), rand(1.2, 2.2), rand(-0.2, 0.2)), life: [1.5, 2.6], size: [0.05, 0.12], color: 0xe8fbff, alpha: [0.8, 0], sprite: 'glow', add: true, exact: true });
-      if (Math.random() < 0.4) g.particles.emit({ pos: b.pos.clone().add(V(rand(-1.5, 1.5), 2.2, rand(-1, 1))), count: 1, vel: V(rand(-0.2, 0.2), rand(1, 2), rand(-0.2, 0.2)), life: [1.5, 2.6], size: [0.08, 0.2], color: 0xe8fbff, alpha: [0.8, 0], sprite: 'glow', add: true, exact: true });
-    };
-    c.mood('mystery');
-    c.shot(V(U.x - 7, -4, U.z + 6.5), hero.pos.clone(), { follow: hero, off: V(-6.5, 1.2, 6), dur: 30, fov: 50 }); c.shotK.look = V(0, 0.6, 0);
-    await c.fade(0, 1.4);
-    g.audio._tone?.({ type: 'sine', f: 70, dur: 6, vol: 0.12, attack: 1.5 });
-    await c.narrate('Down… down into the cold, dark water. Further and further from the light.', 'למטה… למטה אל המים הקרים והחשוכים. רחוק יותר ויותר מהאור.');
-    c.shot(V(U.x + 1, deep + 0.5, U.z + 3), V(U.x, 0, U.z - 1), { dur: 5, fov: 62 });
-    await c.wait(3.4);
-    // his eyes open
-    sinkK = 0.12;
-    c.shot(c.rel(hero, 0.35, 1.4, 1.25), c.head(hero), { follow: hero, off: V(Math.cos(hero.yaw) * 0.35 + Math.sin(hero.yaw) * 1.25, 1.4, -Math.sin(hero.yaw) * 0.35 + Math.cos(hero.yaw) * 1.25), dur: 30, fov: 34 }); c.shotK.look = V(0, -0.02, 0);
-    await c.wait(1.2); hero.char.eyesClosed = 0; hero.char.play(null, 0.6); await c.wait(1.2);
-    // the salute: right fist into the left palm
-    hero.char.pose = { kind: 'fists', k: 0, dur: 0.9, hold: true };
-    c.shot(hero.pos.clone(), hero.pos.clone(), { follow: hero, off: V(Math.sin(hero.yaw) * 2.3, 1.45, Math.cos(hero.yaw) * 2.3), dur: 30, fov: 42 }); c.shotK.look = V(0, -0.3, 0);
-    g.audio._tone?.({ type: 'sine', f: 196, dur: 2.5, vol: 0.08, attack: 0.2 });
-    await c.wait(2.2);
-    // he sits in the air, legs crossed, like the masters taught him
-    hero.char.pose = { kind: 'lotus', k: 0, dur: 1.2, hold: true };
-    c.orbit(hero.pos.clone().setY(hero.pos.y + 1), 4.2, 0.6, hero.yaw + 0.6, 0.9, { dur: 9, fov: 42 });
-    await c.wait(1.8);
-    // the Master of the Four Elements wakes
-    c.shot(c.rel(hero, 0.3, 1.45, 1.15), c.head(hero), { to: c.rel(hero, 0.2, 1.42, 0.95), dur: 4, fov: 34 });
-    await c.wait(0.6);
-    g.avatar?.begin(); g.audio.play('avatarOn', hero.pos); c.flash(0.5); hero.char.pose = { kind: 'lotus', k: 1, dur: 1.2, hold: true };
-    await c.wait(1.8);
-    await c.narrate('And there, in the dark of the deep, the Master of the Four Elements awoke for the first time.', 'ושם, בחושך של המעמקים, מאסטר ארבעת היסודות התעורר בפעם הראשונה.');
-    // the water obeys him: it turns to ice, closing around the boy and his bison
-    const mid = hero.pos.clone().lerp(b.pos, 0.5).add(V(0, 1.2, 0)); S.grp.position.copy(mid); S.center.copy(mid);
-    c.orbit(mid, 18, 1.5, 0, 0.9, { dur: 12, fov: 50 });
-    let k = 0; g.audio.play('ice');
-    c.onUpdate = (dt) => {
-      k = Math.min(1, k + dt * 0.24); const e = 1 - Math.pow(1 - k, 3);
-      S.grp.scale.setScalar(0.05 + 0.95 * e); S.outer.material.opacity = 0.42 * Math.min(1, k * 1.6); S.inner.material.opacity = 0.16 * Math.min(1, k * 1.6); S.light.intensity = 9 * k;
-      g.particles.emit({ pos: mid, count: 4, radius: 7 * e + 0.5, spread: 0.1, life: [0.6, 1.4], size: [0.25, 0.04], color: 0xcfefff, intensity: 2.5, alpha: [1, 0], sprite: 'crystal', add: true, swirl: -4, swirlC: mid });
-      for (const col of [0x4fc3ff, 0xff7a2a, 0x8bc34a, 0xe8f4ff]) if (Math.random() < 0.5) g.particles.emit({ pos: hero.pos.clone().setY(hero.pos.y + 1.2), count: 1, radius: 1.4, life: [0.4, 0.9], size: [0.3, 0.05], color: col, intensity: 3.5, alpha: [1, 0], sprite: 'glow', add: true, swirl: 9, swirlC: hero.pos.clone().setY(hero.pos.y + 1.2) });
-    };
-    await c.wait(2.4); g.audio.play('crack', mid); await c.wait(1.4); g.audio.play('ice'); await c.wait(1.8);
-    c.flash(1.6); g.audio.play('shatter', mid);
-    await c.fade(1, 0.8);
-    // ---- the flashback: that same night, at the Sanctum ----
-    c.onUpdate = null; saga.underwater(false); W?.setSea(0);
-    await SCENES.flashback(c, g, saga);
-    // ---- back under the sea: the ice sinks into the dark ----
-    saga.underwater(true); saga.avatarQuiet(); hero.char.pose = { kind: 'lotus', k: 1, dur: 1, hold: true }; hero.char.eyesClosed = 1;
-    S.grp.scale.setScalar(1); S.outer.material.opacity = 0.42; S.inner.material.opacity = 0.16;
-    const rest = Math.max(floor + 6.5 * 0.55, mid.y - 4), ho = hero.pos.clone().sub(mid), bo = b.pos.clone().sub(mid);
-    c.onUpdate = (dt) => { const y = Math.max(rest, S.grp.position.y - dt * 0.6); S.grp.position.y = y; hero.pos.copy(S.grp.position).add(ho); b.pos.copy(S.grp.position).add(bo); S.light.intensity = Math.max(2, S.light.intensity - dt * 1.2); };
-    c.shot(S.grp.position.clone().add(V(10, 3, 12)), S.grp.position.clone(), { follow: { pos: S.grp.position }, off: V(10, 3, 12), dur: 10, fov: 48 }); c.shotK.look = V(0, 0, 0);
-    await c.fade(0, 1.4);
-    await c.narrate('The ice sank into the deep. And there it kept the boy and his bison, asleep, for a hundred years.', 'הקרח שקע אל המעמקים. ושם הוא שמר על הילד והביזון שלו, ישנים, במשך מאה שנה.');
-    await c.wait(2);
-    await c.fade(1, 2.5);
-    c.onUpdate = null; saga.underwater(false); saga.clearSphere(); hero.char.pose = null; hero.char.play(null);
-    c.keepBlack = true; c.mood('mystery');
-    await c.wait(1.5);
-    await c.card('', '100 YEARS LATER', 'מאה שנים מאוחר יותר', 5);
-    c.after(() => saga.toSouth());
-  },
-  // the flashback: the same night, the Ashen Host comes to the Sanctum and finds the boy gone
-  async flashback(c, g, saga) {
-    const s = g.sanctum.spots, B = g.sanctum.base, sefa = g.npcById.sefa, varn = g.npcById.varn, lio = g.npcById.lio, oren = g.npcById.oren;
-    g.sky.time = 1.6; g.sky.envTimer = 0; g.sky.setWeather('cloudy');
-    for (const n of saga.past) n.setOffstage(true);
-    if (sefa) { sefa.setOffstage(false); sefa.placeAt(s.court, 0); }
-    if (lio) { lio.setOffstage(false); lio.placeAt(s.court.clone().add(V(-2.4, 0, -0.6)), 0.3); }
-    if (oren) { oren.setOffstage(false); oren.placeAt(s.court.clone().add(V(2.4, 0, -0.6)), -0.3); }
-    const gp = s.gate.clone().setZ(s.gate.z - 5);
-    if (varn) { varn.setOffstage(false); varn.placeAt(gp, Math.PI); }
-    let foes = [];
-    try { foes = await Promise.race([saga._soldiers(4, 'flash', gp.clone().setZ(gp.z + 2), { passive: true, spread: 3, yaw: Math.PI }), new Promise((r) => setTimeout(() => r([]), 7000))]) || []; } catch (e) { foes = []; }
-    g.sanctum.burn(0.3);
-    await c.card('', 'באותו לילה, במקדש וינדמיר…', 'That same night, at the Windmere Sanctum…', 3);
-    c.mood('tension');
-    c.shot(V(S0.x + 34, B + 16, S0.z + 34), V(S0.x, B + 5, S0.z), { to: V(S0.x + 22, B + 10, S0.z + 24), dur: 8, fov: 48 });
-    await c.fade(0, 1.4);
-    if (varn) { c.closeUp(varn); await c.say(varn, 'Where is the child, old woman? The one the winds whisper about.', 'איפה הילד, זקנה? זה שהרוחות לוחשות עליו.', { anim: null }); }
-    if (sefa) {
-      c.closeUp(sefa); await c.say(sefa, 'Gone. His bed was empty tonight, and his bison with him. The wind carried him far from your reach.', 'איננו. המיטה שלו הייתה ריקה הלילה, וגם הביזון שלו איננו. הרוח נשאה אותו הרחק מהיד שלך.', { face: 'concern' });
-      await c.say(sefa, 'Wherever he is, Marshal, you will never find him.', 'איפה שהוא לא יהיה, מרשלית, לעולם לא תמצאי אותו.');
-    }
-    if (varn) { c.closeUp(varn); await c.say(varn, 'Then this place is of no use to anyone. Burn it.', 'אז המקום הזה לא שווה כלום. תשרפו אותו.', { anim: null }); }
-    c.mood('battle');
-    c.shot(V(S0.x + 22, B + 7, S0.z + 30), V(S0.x, B + 9, S0.z), { to: V(S0.x + 16, B + 10, S0.z + 22), dur: 6, fov: 50 });
-    const shooters = foes.length ? foes : (varn ? [varn] : []);
-    for (let k = 0; k < 6 && shooters.length; k++) {
-      const f = shooters[k % shooters.length], tgt = g.sanctum.fires[k % g.sanctum.fires.length], from = f.pos.clone().setY(f.pos.y + 1.5);
-      fireBolt(g, from, tgt.clone().sub(from).normalize(), 0, null, 30, { big: true, scene: true, target: tgt }); await c.wait(0.4);
-      if (k === 2) { g.sanctum.burn(0.7); c.shake(0.4); }
+    for (let k = 0; k < 4 && shooters.length; k++) { bolt(shooters[k % shooters.length], g.sanctum.fires[k % g.sanctum.fires.length]); await c.wait(0.35); if (k === 2) { g.sanctum.burn(0.7); c.shake(0.4); } }
+    // the Sky Orders stand up to them
+    if (lio) { c.closeUp(lio); await c.say(lio, 'Sky Orders! Defend the Sanctum!', 'מסדרי השמיים! להגן על המקדש!', { anim: null, face: 'concern' }); }
+    const side = (k) => { const mz = (s.court.z + gp.z) / 2; c.shot(V(S0.x + 15 * k, s.court.y + 3.2, mz + 2), V(S0.x, s.court.y + 1.4, mz - 1), { to: V(S0.x + 13 * k, s.court.y + 2.8, mz), dur: 5, fov: 54 }); };
+    side(1);
+    for (const n of monks) { blast(n); await c.wait(0.18); }
+    c.shake(0.35); await c.wait(1.0);
+    // the fire comes back at them; the wind turns it aside
+    side(-1);
+    for (let k = 0; k < 5 && shooters.length; k++) { const m = monks[k % monks.length]; bolt(shooters[(k + 1) % shooters.length], m.pos.clone().setY(m.pos.y + 1.2)); await c.wait(0.25); shield(m); await c.wait(0.2); }
+    await c.wait(0.4);
+    if (oren) { c.closeUp(oren); await c.say(oren, 'There are too many of them! They keep coming!', 'הם יותר מדי! הם לא מפסיקים לבוא!', { anim: null, face: 'concern' }); }
+    // the Marshal and the Elder: a river of fire against a wall of wind
+    if (varn && sefa) {
+      const vf = varn.pos.clone().setY(varn.pos.y + 1.4), sp = sefa.pos.clone().setY(sefa.pos.y + 1.3), dv = sp.clone().sub(vf).normalize();
+      c.shot(vf.clone().lerp(sp, 0.5).add(V(9, 1.5, 0)), vf.clone().lerp(sp, 0.5), { to: vf.clone().lerp(sp, 0.5).add(V(7.5, 2, 1.5)), dur: 5, fov: 52 });
+      varn.char.pose = { kind: 'push', k: 0, dur: 2.4, aim: dv, hold: false }; sefa.char.pose = { kind: 'wall', k: 0, dur: 2.4 }; g.audio.play('fireCast', varn.pos);
+      for (let i = 0; i < 26; i++) {
+        g.particles.emit({ pos: vf.clone().addScaledVector(dv, 0.6), count: 10, radius: 0.25, spread: 0.12, vel: dv.clone().multiplyScalar(16), life: [0.5, 0.75], size: [0.5, 1.6], color: 0xff7a22, intensity: 2.2, alpha: [0.95, 0], sprite: 'flame', add: true });
+        const wallC = sp.clone().addScaledVector(dv, -1.6);
+        g.particles.emit({ pos: wallC, count: 8, radius: 1.6, life: [0.3, 0.6], size: [0.2, 1.2], color: 0xeaf4ff, alpha: [0.5, 0], sprite: 'streak', swirl: 12, swirlC: wallC });
+        await c.wait(0.08);
+      }
+      c.shake(0.5); g.audio.play('airBlast', sefa.pos);
+      c.closeUp(sefa); await c.say(sefa, 'Brothers, sisters — save the young ones! Go! I will hold the door!', 'אחים, אחיות — הצילו את הצעירים! לכו! אני אחזיק את השער!', { face: 'concern', anim: null });
     }
     g.sanctum.burn(1); c.flash(0.4); c.shake(0.5);
-    for (const n of [lio, oren, sefa]) if (n) { n.char.pose = { kind: 'push', k: 0, dur: 0.8, aim: V(0, 0, 1) }; g.particles.emit({ pos: n.pos.clone().setY(n.pos.y + 1.2), count: 60, radius: 0.6, spread: 0.4, vel: V(0, 0.5, 13), life: [0.5, 1.1], size: [0.1, 1.2], color: 0xf2f8ff, alpha: [0.6, 0], sprite: 'streak', drag: 1 }); }
-    g.audio.play('airBlast', s.court); for (const f of foes) f.hit?.(0, 'air', V(0, 0, 1), 8, null, { quiet: true });
+    c.shot(V(S0.x - 24, B + 14, S0.z + 26), V(S0.x, B + 8, S0.z), { to: V(S0.x - 18, B + 12, S0.z + 20), dur: 6, fov: 50 });
+    for (let k = 0; k < 4 && shooters.length; k++) { bolt(shooters[k % shooters.length], g.sanctum.fires[(k + 2) % g.sanctum.fires.length]); await c.wait(0.3); }
     await c.wait(1.2);
     if (sefa) { c.closeUp(sefa); await c.say(sefa, '(Fly, Arin. Fly far… and live.)', '(עוף, ארין. עוף רחוק… ותחיה.)', { face: 'concern' }); }
     c.orbit(V(S0.x, B + 8, S0.z), 75, 26, 0.4, 0.4, { dur: 10, fov: 46 });
     await c.narrate('The Sanctum burned that night. Arin never knew. The ice had already closed around him.', 'המקדש נשרף באותו לילה. ארין אף פעם לא ידע. הקרח כבר נסגר סביבו.');
     await c.fade(1, 1.2);
     g.sanctum.burn(0); for (const f of foes) { f.remove?.(); const i = g.enemies.indexOf(f); if (i >= 0) g.enemies.splice(i, 1); }
-    for (const n of [lio, oren, sefa, varn]) n?.setOffstage(true);
+    for (const n of [lio, oren, sefa, varn, tal, mei]) { if (n) { n.faceYaw = undefined; n.setOffstage(true); } }
   },
   // a hundred years: the world that came after
   async century(c, g, saga) {
@@ -1259,6 +1022,36 @@ const SCENES = {
     const oar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.4, 6), wood); oar.position.set(0.9, 0.1, -1.1); oar.rotation.z = 1.1; b.add(oar);
     g.scene.add(b); return b;
   },
+  // a war-ship of the Cinder Throne: black iron, a tower, a smoking stack, red banners
+  makeWarship() {
+    const g = this.game, ship = new THREE.Group(), K = 2.2;
+    const iron = new THREE.MeshStandardMaterial({ color: 0x2b2725, roughness: 0.55, metalness: 0.55 }), deckM = new THREE.MeshStandardMaterial({ color: 0x3a3330, roughness: 0.8 });
+    const red = new THREE.MeshStandardMaterial({ color: 0x8a1410, roughness: 0.8, side: THREE.DoubleSide }), gold = new THREE.MeshStandardMaterial({ color: 0xc89a3a, roughness: 0.4, metalness: 0.8 });
+    const add = (geo, m, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Mesh(geo, m); o.position.set(x * K, y * K, z * K); o.rotation.set(rx, ry, rz); o.scale.set(sx * K, sy * K, sz * K); o.castShadow = true; o.receiveShadow = true; ship.add(o); return o; };
+    add(new THREE.CylinderGeometry(2.6, 1.6, 15, 6, 1), iron, 0, 0.4, 0, Math.PI / 2, 0, 0, 1, 1, 0.55);
+    add(new THREE.ConeGeometry(1.6, 4, 6), iron, 0, 0.4, 9.4, Math.PI / 2, 0, 0, 1, 1, 0.55);
+    add(new THREE.BoxGeometry(4, 0.25, 14), deckM, 0, 1.5, 0);
+    add(new THREE.BoxGeometry(3, 2.4, 4), iron, 0, 2.8, -3);
+    add(new THREE.BoxGeometry(2.2, 1.4, 2.4), iron, 0, 4.7, -3.4);
+    add(new THREE.CylinderGeometry(0.55, 0.65, 4.5, 10), iron, 0, 5.6, -5.2);
+    add(new THREE.TorusGeometry(0.62, 0.1, 6, 16), gold, 0, 7.0, -5.2, Math.PI / 2);
+    for (const x of [-1.95, 1.95]) add(new THREE.BoxGeometry(0.08, 0.5, 13), iron, x, 1.85, 0.4);
+    add(new THREE.CylinderGeometry(0.06, 0.06, 6, 6), iron, 0, 8.4, -3.4);
+    const flag = add(new THREE.PlaneGeometry(1.8, 1.0), red, 0.9, 10.6, -3.4); flag.userData.flag = true;
+    add(new THREE.PlaneGeometry(1.2, 1.6), red, 1.52, 3.0, -3, 0, Math.PI / 2, 0); add(new THREE.PlaneGeometry(1.2, 1.6), red, -1.52, 3.0, -3, 0, -Math.PI / 2, 0);
+    ship.userData = { deckY: 1.63 * K, prowZ: 6.2 * K, stack: new THREE.Vector3(0, 8.0 * K, -5.2 * K), flag };
+    g.scene.add(ship); return ship;
+  },
+  // the exiled prince of the Cinder Throne and his uncle (made while the screen is still dark)
+  async makeShipCast() {
+    const g = this.game, mk = async (head, body, o, look) => { const c = await g.humans.make(head, body, { height: o.height, cape: o.cape, capeLen: o.capeLen }); look(c); c.addTo(g.scene);
+      return { char: c, pos: new THREE.Vector3(), yaw: 0, vel: new THREE.Vector3(), name: o.name, nameEn: o.nameEn, voice: o.voice }; };
+    const prince = await mk('Male_Adult_02', 'Male_Adult_09', { height: 1.76, cape: 0x1a0c0a, capeLen: 1.1, name: 'הנסיך קאלן', nameEn: 'Prince Kaelan', voice: { g: 'm', pitch: 0.92, rate: 1.05, idx: 1 } },
+      (c) => { c.makeBald(); dress(c, null, null, { shirt: 0x6a1210, pants: 0x141010, boots: 0x0c0a09, acc: ['pauldrons', 'belt', 'topknot'], metal: 0xc89a3a, armor: 0x2a1c18, belt: 0xc89a3a, hair: 0x120e0c }); });
+    const uncle = await mk('Male_Adult_10', 'Male_Adult_10', { height: 1.72, name: 'הדוד בראם', nameEn: 'Uncle Bram', voice: { g: 'm', pitch: 0.72, rate: 0.9, idx: 3 } },
+      (c) => { c.broaden?.(1.3); dress(c, null, null, { shirt: 0x7a2a18, pants: 0x2a1e18, boots: 0x1e1610, acc: ['sash', 'belt'], sash: 0xc89a3a, belt: 0x5a3a1a }); });
+    return [prince, uncle];
+  },
   // the beam of light between the sky and the sea when the ice opens
   _beam(at) {
     const g = this.game, grp = new THREE.Group(); grp.position.copy(at); g.scene.add(grp);
@@ -1272,6 +1065,7 @@ const SCENES = {
     const B0 = saga.berg || saga.seaSpot(), M = g.companion, N = g.companion2, hero = g.player, b = g.bison, S = saga.sphere;
     const f = g.regions.southShore?.toLake || V(0, 0, 1), sd = V(f.z, 0, -f.x);
     c.black(); c.mood('hope'); g.sky.time = 7.4; g.sky.envTimer = 0;
+    const castP = SCENES.makeShipCast.call(saga).catch((e) => { console.warn('ship cast', e); return null; });
     // the canoe comes along the shore toward the ice
     const boat = SCENES.makeBoat.call(saga), from = B0.clone().addScaledVector(sd, -36).addScaledVector(f, -6), stop = B0.clone().addScaledVector(sd, -11.5).addScaledVector(f, -2.5);
     const bdir = stop.clone().sub(from).setY(0).normalize(), byaw = Math.atan2(bdir.x, bdir.z), bside = V(bdir.z, 0, -bdir.x);
@@ -1285,7 +1079,7 @@ const SCENES = {
     put();
     c.shot(B0.clone().addScaledVector(f, -16).addScaledVector(sd, -26).setY(4), stop.clone().setY(1), { to: B0.clone().addScaledVector(f, -12).addScaledVector(sd, -22).setY(3.2), dur: 12, fov: 46 });
     await c.fade(0, 2);
-    await c.card('', 'מפרץ קורן · שבט הגאות הדרומי', 'Corran Bay · the southern Tide-Clan', 3);
+    await c.card('', 'מפרץ קורן · שבט הגאות הדרומי', '', 3);
     c.shot(N.pos.clone(), N.pos.clone(), { follow: N, off: bside.clone().multiplyScalar(3.4).addScaledVector(bdir, 1.5).add(V(0, 1.6, 0)), dur: 30, fov: 42 }); c.shotK.look = V(0, -0.1, 0);
     await c.say(N, 'Watch and learn, sister. Today, Naor the Great catches the biggest fish in the southern sea.', 'תסתכלי ותלמדי, אחותי. היום, נאור הגדול תופס את הדג הכי גדול בים הדרומי.', { anim: null });
     c.closeUp(M, N, 1);
@@ -1342,9 +1136,10 @@ const SCENES = {
     saga.shatter(); c.flash(0.8); c.shake(1.2); g.audio.play('shatter', B0); g.audio.play('avatarOn', B0); g.audio.play('airBlast', B0);
     g.avatar?.begin(); hero.char.eyesClosed = 0; hero.char.pose = { kind: 'lotus', k: 1, dur: 1, hold: true };
     rock = 0.12;
-    let bt = 0;
+    let bt = 0, beamOut = 0;
     c.onUpdate = (dt) => {
-      bt += dt; put(); beam.set(Math.min(1, bt * 2) * (bt > 4.8 ? Math.max(0, 1 - (bt - 4.8) / 1.2) : 1));
+      bt += dt; put(); beam.set(Math.min(1, bt * 2) * (beamOut > 0 ? Math.max(0, 1 - beamOut / 1.6) : 1) * (0.92 + 0.08 * Math.sin(bt * 7)));
+      if (beamOut > 0) beamOut += dt;
       hero.pos.y += (2.6 - hero.pos.y) * Math.min(1, dt * 0.8);   // the boy rises, glowing, out of the broken ice
       if (Math.random() < 0.9) g.particles.emit({ pos: B0.clone().setY(rand(0, 30)), count: 2, radius: 3, vel: V(0, rand(8, 18), 0), life: [0.8, 1.5], size: [0.3, 0.06], color: 0x9fdcff, intensity: 3, alpha: [1, 0], sprite: 'glow', add: true });
       if (bt < 0.6) g.particles.emit({ pos: B0.clone().setY(0.4), count: 30, radius: 2, radial: 22, life: [0.6, 1.2], size: [1, 3.5], color: 0xffffff, alpha: [0.7, 0], sprite: 'smoke', drag: 1.2 });
@@ -1353,10 +1148,61 @@ const SCENES = {
     await c.wait(2.6);
     // seen from the village on the shore: a blue light from the sky to the sea
     { const So = P.south, cp = V(So.x - 18, 0, So.z - 4); cp.y = g.terrain.heightAt(cp.x, cp.z) + 9; c.shot(cp, B0.clone().setY(30), { to: cp.clone().add(V(2, 1, 0)), dur: 4, fov: 56 }); }
-    await c.wait(2.4);
-    await c.wait(0.6);
-    c.shot(c.rel(hero, 0.3, 1.45, 5), c.head(hero), { follow: hero, off: V(Math.sin(hero.yaw) * 5.5, 1.6, Math.cos(hero.yaw) * 5.5), dur: 30, fov: 30 }); c.shotK.look = V(0, -0.05, 0);
+    await c.wait(3.4);
+    // far out at sea, on a black iron ship, someone else sees the light
+    const cast = await castP;
+    if (cast && !c.skipping) {
+      const [kp, ub] = cast, ship = SCENES.makeWarship.call(saga), U = ship.userData;
+      const SP = B0.clone().addScaledVector(f, 230).addScaledVector(sd, 140), toB = B0.clone().sub(SP).setY(0).normalize(), syaw = Math.atan2(toB.x, toB.z), sside = V(toB.z, 0, -toB.x);
+      ship.position.copy(SP); ship.rotation.y = syaw;
+      const deck = (fw, sdw) => SP.clone().addScaledVector(toB, fw).addScaledVector(sside, sdw);
+      kp.pos.copy(deck(U.prowZ - 1.2, 0.3)); kp.yaw = syaw; ub.pos.copy(deck(U.prowZ - 4.6, -1.6)); ub.yaw = syaw + 0.5;
+      const prevU = c.onUpdate; let st = 0;
+      c.onUpdate = (dt) => { prevU(dt); st += dt; const by = 0.2 + Math.sin(st * 0.8) * 0.18; ship.position.y = by; ship.rotation.z = Math.sin(st * 0.6) * 0.025;
+        for (const a of cast) { a.pos.y = by + U.deckY; const ch = a.char; ch.root.position.copy(a.pos); ch.root.rotation.y = a.yaw; ch.speed = 0; ch.grounded = true; ch.vy = 0; ch.vel = a.vel; ch.update(dt, g.camera); }
+        U.flag.rotation.y = Math.sin(st * 3) * 0.25;
+        if (Math.random() < 0.5) { const sp = U.stack.clone().applyMatrix4(ship.matrixWorld); g.particles.emit({ pos: sp, count: 1, vel: V(rand(-0.5, 0.5), 3, rand(-0.5, 0.5)).addScaledVector(toB, -1.5), life: [2, 3.5], size: [1.2, 4], color: 0x2a2624, alpha: [0.55, 0], sprite: 'smoke', drag: 0.3 }); } };
+      c.onUpdate(0);
+      c.mood('tension');
+      // the ship on the sea, the light far beyond it
+      c.shot(SP.clone().addScaledVector(toB, -55).addScaledVector(sside, 26).setY(9), B0.clone().setY(40), { to: SP.clone().addScaledVector(toB, -44).addScaledVector(sside, 20).setY(8), dur: 7, fov: 46 });
+      await c.fade(0, 0.6);
+      await c.wait(2.6);
+      // at the prow, a young man with a tied knot of black hair
+      c.shot(kp.pos.clone(), kp.pos.clone(), { follow: kp, off: toB.clone().multiplyScalar(2.2).addScaledVector(sside, 0.9).add(V(0, 1.55, 0)), dur: 30, fov: 38 }); c.shotK.look = V(0, -0.05, 0);
+      kp.char.browUp = 1; await c.wait(1.2);
+      await c.say(kp, 'Uncle! Uncle, wake up! Look — the light!', 'דוד! דוד, תתעורר! תסתכל — האור!', { face: 'surprised', anim: null });
+      kp.yaw = syaw + Math.PI * 0.8;
+      c.closeUp(ub, kp, 1);
+      await c.say(ub, 'Hmm? Kaelan, it is very early… and my tea is still too hot.', 'הממ? קאלן, מוקדם מאוד… והתה שלי עדיין חם מדי.', { anim: null });
+      c.shot(kp.pos.clone().addScaledVector(toB, -6).addScaledVector(sside, -2.5).setY(kp.pos.y + 2.2), B0.clone().setY(35), { dur: 6, fov: 44 });
+      kp.yaw = syaw;
+      await c.say(kp, 'A pillar of light, from the sky to the sea. Only one in all the world has such power. It is him — the Master of the Four Elements!', 'עמוד של אור, מהשמיים עד הים. רק לאחד בכל העולם יש כוח כזה. זה הוא — מאסטר ארבעת היסודות!', { anim: null });
+      c.closeUp(ub, null, -1);
+      await c.say(ub, 'Or a very beautiful sunrise.', 'או זריחה מאוד יפה.', { anim: null, face: 'smile' });
+      c.closeUp(kp, null, 1);
+      await c.say(kp, 'Finally. A hundred years, and nobody found him. Three years I have searched every ice floe of the south. My father said I could never come home without him.', 'סוף סוף. מאה שנה, ואף אחד לא מצא אותו. שלוש שנים אני מחפש בכל גוש קרח בדרום. אבא שלי אמר שלעולם לא אוכל לחזור הביתה בלעדיו.', { anim: null, face: 'concern' });
+      c.closeUp(ub, kp, -1);
+      await c.say(ub, 'Then before you capture the last hope of the world, my nephew… at least drink your tea.', 'אז לפני שאתה לוכד את התקווה האחרונה של העולם, אחייני… לפחות תשתה את התה שלך.', { anim: null, face: 'smile' });
+      c.shot(kp.pos.clone().addScaledVector(toB, 3).addScaledVector(sside, -1.2).setY(kp.pos.y + 1.3), kp.pos.clone().setY(kp.pos.y + 1.6), { to: kp.pos.clone().addScaledVector(toB, 2.4).addScaledVector(sside, -0.9).setY(kp.pos.y + 1.2), dur: 4, fov: 36 });
+      kp.char.pose = { kind: 'point', k: 0, dur: 0.6, aim: toB.clone() };
+      await c.say(kp, 'Helmsman! Turn the ship to the light! Full speed!', 'הגאי! הפנה את הספינה אל האור! במלוא המהירות!', { anim: null });
+      g.audio.play('bell', SP);
+      c.shot(SP.clone().addScaledVector(toB, -38).addScaledVector(sside, -22).setY(6), SP.clone().setY(5), { dur: 5, fov: 44 });
+      await c.say(ub, '…And I was hoping for a quiet morning.', '…ואני קיוויתי לבוקר שקט.', { anim: null });
+      await c.wait(0.6);
+      await c.fade(1, 0.8);
+      c.onUpdate = prevU; ship.removeFromParent(); for (const a of cast) a.char.removeFrom(g.scene);
+      c.mood('epic');
+      c.shot(c.rel(hero, 0.3, 1.45, 5), c.head(hero), { follow: hero, off: V(Math.sin(hero.yaw) * 5.5, 1.6, Math.cos(hero.yaw) * 5.5), dur: 30, fov: 30 }); c.shotK.look = V(0, -0.05, 0);
+      await c.fade(0, 0.8);
+    } else {
+      if (cast) for (const a of cast) a.char.removeFrom(g.scene);
+      c.shot(c.rel(hero, 0.3, 1.45, 5), c.head(hero), { follow: hero, off: V(Math.sin(hero.yaw) * 5.5, 1.6, Math.cos(hero.yaw) * 5.5), dur: 30, fov: 30 }); c.shotK.look = V(0, -0.05, 0);
+    }
     await c.wait(2.2);
+    beamOut = 0.01;
+    await c.wait(1.6);
     saga.avatarQuiet(); hero.char.eyesClosed = 1;
     await c.fade(1, 1.4);
     // on the beach: the siblings pulled him ashore
@@ -1421,7 +1267,7 @@ const SCENES = {
     await c.narrate('And so three travellers who had not known each other that morning set out together: to learn the four elements, to find what the hundred years had stolen, and to restore the balance of the world.', 'וכך שלושה מטיילים, שבבוקר עוד לא הכירו זה את זה, יצאו לדרך יחד: ללמוד את ארבעת היסודות, למצוא את מה שמאה השנים גנבו, ולהחזיר לעולם את האיזון.');
     await c.wait(1);
     await c.fade(1, 1.4);
-    await c.card('THE JOURNEY BEGINS', 'המסע מתחיל', 'סוף פרק 1 · ההתעוררות', 5);
+    await c.card('', 'המסע מתחיל', 'סוף פרק 1 · ההתעוררות', 5);
     saga.finishCh1();
     await g.chapters.titleCard(c, 1);
     b.autoCtl = { mag: 0.6, wish: dir, sprint: false, jumpHeld: false, down: false, camPitch: 0.05 };
@@ -1478,7 +1324,7 @@ const SCENES = {
     await c.wait(1);
     await c.fade(1, 1.2);
     g.chapters.complete(1);
-    await c.card('סוף פרק 2', 'המשך יבוא: פרק 3 · שבטי הגאות', 'To be continued — Chapter 3: The Tide-Clans', 5);
+    await c.card('סוף פרק 2', 'המשך יבוא: פרק 3 · שבטי הגאות', '', 5);
     c.after(() => { g.hud.banner('פרק 3 — בקרוב', 'בינתיים: חקור/י את ארבע הארצות, השלם/י משימות צד והתאמן/י', 6); g.save.auto(); });
   },
 };

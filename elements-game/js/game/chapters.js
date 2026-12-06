@@ -41,5 +41,5 @@ export class Chapters {
   set(i) { const S = this.S; S.cur = i; this.game.quests?.journal(`${CHAPTERS[i].label}: ${CHAPTERS[i].title}`); this.game.save?.auto(); }
   complete(i) { const S = this.S; if (!S.done.includes(i)) S.done.push(i); this.game.save?.auto(); }
   // the chapter's opening card
-  async titleCard(c, i) { const C = CHAPTERS[i]; await c.card(C.label + ' · ' + C.labelEn, C.title, C.en, 4.2); }
+  async titleCard(c, i) { const C = CHAPTERS[i]; await c.card(C.label, C.title, '', 4.2); }
 }

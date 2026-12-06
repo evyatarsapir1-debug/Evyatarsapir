@@ -219,12 +219,16 @@ export class HUD {
   _guide() {
     const g = this.game, pl = g.player, m = g.quests.marker(), box = $('#guide');
     const txt = g.quests.tracked ? g.quests.label(g.quests.tracked) : '';
-    if (!m || !txt || g.dialogue?.active) { if (box.style.display !== 'none') box.style.display = 'none'; return; }
+    if (!txt || g.dialogue?.active) { if (box.style.display !== 'none') box.style.display = 'none'; return; }
     if (box.style.display !== 'flex') box.style.display = 'flex';
+    if (txt !== this._gTxt) { this._gTxt = txt; box.querySelector('.gt').textContent = txt; box.classList.remove('pulse'); void box.offsetWidth; box.classList.add('pulse'); }
+    // no place to point at (e.g. call the bison): the task is still shown, without the arrow
+    const arr = box.querySelector('.garr'), gd = box.querySelector('.gd');
+    if (!m) { if (arr.style.visibility !== 'hidden') { arr.style.visibility = 'hidden'; gd.textContent = ''; this._gDist = ''; } return; }
+    if (arr.style.visibility === 'hidden') arr.style.visibility = '';
     const dx = m.x - pl.pos.x, dz = m.z - pl.pos.z, d = Math.hypot(dx, dz), yw = g.cam.yaw;
     const f = dx * -Math.sin(yw) + dz * -Math.cos(yw), r = dx * Math.cos(yw) + dz * -Math.sin(yw);
     box.querySelector('.garr').style.transform = `rotate(${Math.atan2(r, f) - Math.PI / 2}rad)`;
-    if (txt !== this._gTxt) { this._gTxt = txt; box.querySelector('.gt').textContent = txt; }
     const dt = d < 8 ? 'כאן!' : `${Math.round(d)} מ׳`; if (dt !== this._gDist) { this._gDist = dt; box.querySelector('.gd').textContent = dt; }
   }
   update(dt) {
@@ -273,7 +277,7 @@ export class HUD {
   banner(a, b, sec = 4) { $('#qbanner').classList.remove('show'); const el = $('#banner'); el.querySelector('.b1').textContent = a; el.querySelector('.b2').textContent = b || ''; el.classList.add('show'); clearTimeout(this._bt); this._bt = setTimeout(() => el.classList.remove('show'), sec * 1000); }
   questBanner(a, b, c) { $('#banner').classList.remove('show'); const el = $('#qbanner'); el.querySelector('.q0').textContent = a; el.querySelector('.q1').textContent = b; el.querySelector('.q2').textContent = c || ''; el.classList.add('show'); clearTimeout(this._qt); this._qt = setTimeout(() => el.classList.remove('show'), 3800); this.questUpdate(); }
   combo(he, en) { const el = $('#combo'); el.innerHTML = `${he}<small>${en}</small>`; el.classList.add('show'); clearTimeout(this._ct); this._ct = setTimeout(() => el.classList.remove('show'), 1800); this.game.companion?.bark('combo'); }
-  subtitle(name, en, he, sec = 4) { const el = $('#subtitle'); el.innerHTML = `<div class="se"><span class="sn">${name}:</span> ${this.game.dialogue._fmt(en)}</div><div class="sh">${this.game.dialogue._fmt(he || '')}</div>`; el.classList.add('show'); clearTimeout(this._st); this._st = setTimeout(() => el.classList.remove('show'), sec * 1000); }
+  subtitle(name, en, he, sec = 4) { const el = $('#subtitle'), F = (t) => this.game.dialogue._fmt(t); el.innerHTML = `<div class="sn" style="direction:ltr">${name}</div>${he ? '' : `<div class="se">${F(en)}</div>`}<div class="sh" style="font-size:16px;color:#f4ecd8">${F(he || '')}</div>`; el.classList.add('show'); clearTimeout(this._st); this._st = setTimeout(() => el.classList.remove('show'), sec * 1000); }
   trial(time, n) { const el = $('#trialClock'); if (time == null) { el.style.display = 'none'; return; } el.style.display = 'block'; el.textContent = `⏱ ${time.toFixed(1)}  ·  ${n || 0}/8`; }
   hurt(k) { const el = $('#hurtFlash'); el.style.opacity = Math.min(1, 0.4 + k * 3); clearTimeout(this._ht); this._ht = setTimeout(() => el.style.opacity = 0, 250); }
   flash(what) { $(what === 'energy' ? '.vbar.en' : '.vbar.hp').animate?.([{ boxShadow: 'none' }, { boxShadow: '0 0 12px #fff' }, { boxShadow: 'none' }], { duration: 400, iterations: 2 }); }
