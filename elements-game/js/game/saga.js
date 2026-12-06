@@ -1414,7 +1414,7 @@ export const SCENES = {
     const g = this.game, mk = async (head, body, o, look) => { const c = await g.humans.make(head, body, { height: o.height, cape: o.cape, capeLen: o.capeLen }); look(c); c.addTo(g.scene);
       return { char: c, pos: new THREE.Vector3(), yaw: 0, vel: new THREE.Vector3(), name: o.name, nameEn: o.nameEn, voice: o.voice }; };
     // the exiled prince: head shaved but for one long ponytail, an old burn scar around his left eye
-    const prince = await mk('Male_Adult_06', 'Male_Adult_09', { height: 1.76, cape: 0x1a0c0a, capeLen: 1.1, name: 'הנסיך קאלן', nameEn: 'Prince Kaelan', voice: { g: 'm', pitch: 0.92, rate: 1.05, idx: 1 } },
+    const prince = await mk('Male_Adult_08', 'Male_Adult_09', { height: 1.76, cape: 0x1a0c0a, capeLen: 1.1, name: 'הנסיך קאלן', nameEn: 'Prince Kaelan', voice: { g: 'm', pitch: 0.92, rate: 1.05, idx: 1 } },
       (c) => { c.makeBald(false); dress(c, null, null, { shirt: 0x6a1210, pants: 0x141010, boots: 0x0c0a09, acc: ['pauldrons', 'belt', 'topknot', 'scar'], metal: 0xc89a3a, armor: 0x2a1c18, belt: 0xc89a3a, hair: 0x120e0c }); });
     // his uncle: an old man, grey-bearded and broad, in no hurry at all
     const uncle = await mk('Male_Adult_05', 'Male_Adult_10', { height: 1.7, name: 'הדוד בראם', nameEn: 'Uncle Bram', voice: { g: 'm', pitch: 0.62, rate: 0.84, idx: 3 } },
@@ -1436,7 +1436,7 @@ export const SCENES = {
     c.black(); c.mood('hope'); g.sky.time = 7.4; g.sky.envTimer = 0;
     const castP = SCENES.makeShipCast.call(saga).catch((e) => { console.warn('ship cast', e); return null; });
     // the canoe comes along the shore toward the ice
-    const boat = SCENES.makeBoat.call(saga), from = B0.clone().addScaledVector(sd, -36).addScaledVector(f, -6), stop = B0.clone().addScaledVector(sd, -11.5).addScaledVector(f, -2.5);
+    const boat = SCENES.makeBoat.call(saga), from = B0.clone().addScaledVector(sd, -36).addScaledVector(f, -6), stop = B0.clone().addScaledVector(sd, -15.5).addScaledVector(f, -2.5);
     const bdir = stop.clone().sub(from).setY(0).normalize(), byaw = Math.atan2(bdir.x, bdir.z), bside = V(bdir.z, 0, -bdir.x);
     for (const n of [M, N]) { n.setOffstage(false); n.leave?.(); n.held = true; n.char.pose = null; }
     let bk = 0, sail = 0.12, rock = 0;
@@ -1492,7 +1492,7 @@ export const SCENES = {
     await c.say(N, 'Get him out?! What if he is a monster? What if he is a very polite monster?', 'להוציא אותו?! מה אם הוא מפלצת? מה אם הוא מפלצת מאוד מנומסת?', { face: 'surprised', anim: null });
     // the two of them in the canoe, from behind, both looking at the ice — and bickering
     { const toI = B0.clone().sub(stop).setY(0).normalize(), sideI = V(toI.z, 0, -toI.x);
-      c.shot(stop.clone().addScaledVector(toI, -4.2).addScaledVector(sideI, 1.6).add(V(0, 2.1, 0)), B0.clone().setY(2.6), { to: stop.clone().addScaledVector(toI, -3.4).addScaledVector(sideI, 1.2).add(V(0, 2.0, 0)), dur: 14, fov: 50 }); }
+      c.shot(stop.clone().addScaledVector(toI, -5.5).addScaledVector(sideI, 2.2).add(V(0, 2.3, 0)), B0.clone().setY(2.8), { to: stop.clone().addScaledVector(toI, -4.6).addScaledVector(sideI, 1.6).add(V(0, 2.2, 0)), dur: 14, fov: 54 }); }
     M.faceYaw = Math.atan2(B0.x - M.pos.x, B0.z - M.pos.z); N.faceYaw = M.faceYaw;
     await c.say(M, "Monsters don't sit like that, Naor. Look at him. He looks… peaceful.", 'מפלצות לא יושבות ככה, נאור. תסתכל עליו. הוא נראה… שליו.', { anim: null });
     await c.say(N, "Oh, so now you're an expert on monsters? Last week you ran away from a crab.", 'אה, אז עכשיו את מומחית למפלצות? בשבוע שעבר ברחת מסרטן.', { anim: null });
@@ -1505,7 +1505,7 @@ export const SCENES = {
     { const hand = M.pos.clone().setY(M.pos.y + 1.3), headN = N.pos.clone().setY(N.pos.y + 1.55), ice = S ? S.center.clone() : B0.clone().setY(3);
       const toN = headN.clone().sub(hand).setY(0).normalize();
       M.faceYaw = Math.atan2(toN.x, toN.z); M.char.pose = { kind: 'push', k: 0, dur: 0.8, aim: toN.clone().setY(0.05) }; g.audio.play('waterCast', M.pos);
-      c.shot(hand.clone().lerp(ice, 0.35).addScaledVector(bdir, -6).add(V(0, 2.4, 0)), hand.clone().lerp(ice, 0.4), { to: hand.clone().lerp(ice, 0.45).addScaledVector(bdir, -5).add(V(0, 2.8, 0)), dur: 4, fov: 58 });
+      { const mid = hand.clone().lerp(ice, 0.4), side = V(toN.z, 0, -toN.x); c.shot(mid.clone().addScaledVector(bdir, -13).addScaledVector(side, 3).add(V(0, 3.5, 0)), mid, { to: mid.clone().addScaledVector(bdir, -11.5).addScaledVector(side, 2).add(V(0, 3.8, 0)), dur: 4, fov: 60 }); }
       N.char.play('crouch', 0.15);
       for (let i = 0; i <= 18; i++) { const t = i / 18, a = hand.clone().lerp(headN, t), b2 = headN.clone().lerp(ice, t), pp = a.lerp(b2, t); pp.y += Math.sin(Math.PI * t) * 0.6;
         g.particles.emit({ pos: pp, count: 16, radius: 0.35, spread: 0.3, life: [0.3, 0.6], size: [0.35, 0.08], color: 0x8fd8ff, intensity: 1.8, alpha: [0.9, 0], sprite: 'drop', add: true }); await c.wait(0.045); }
