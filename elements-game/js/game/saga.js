@@ -1084,10 +1084,10 @@ const SCENES = {
     wantYawOff = Math.PI * 0.75; speed = 4; yT = 6;
     c.shot(b.pos.clone(), b.pos.clone(), { follow: b, off: sd.clone().multiplyScalar(14).add(V(0, 2, 0)), dur: 30, fov: 50 }); c.shotK.look = V(0, 1.5, 0);
     await c.wait(1.6);
-    g.sky.flash = 2; g.audio.play('lightning'); c.flash(1.2); c.shake(0.8); wantYawOff = 0.15; speed = 10; yT = 3.2;
+    g.sky.flash = 1.1; g.audio.play('lightning'); c.flash(0.7); c.shake(0.8); wantYawOff = 0.15; speed = 10; yT = 3.2;
     await c.say(hero, "Kelo, up! Fly up! …The wind won't let us!", 'קלו, למעלה! תעוף למעלה! …הרוח לא נותנת לנו!', { anim: null });
     // skimming the waves: the camera low over the water
-    c.shot(b.pos.clone(), b.pos.clone(), { follow: b, off: dir.clone().multiplyScalar(16).addScaledVector(sd, -5).add(V(0, -1.2, 0)), dur: 30, fov: 54 }); c.shotK.look = V(0, 1.2, 0);
+    c.shot(b.pos.clone(), b.pos.clone(), { follow: b, off: dir.clone().multiplyScalar(16).addScaledVector(sd, -5).add(V(0, 1.4, 0)), dur: 30, fov: 54 }); c.shotK.look = V(0, 0.6, 0);
     yT = 1.6;
     await c.say(hero, "We're too low… Higher, Kelo! Come on, you can do it!", 'אנחנו נמוכים מדי… יותר גבוה, קלו! קדימה, אתה יכול!', { face: 'concern', anim: null });
     await c.wait(1.2);
@@ -1110,7 +1110,7 @@ const SCENES = {
     saga.underwater(true);
     // (the ice is made now, invisible, so nothing has to be built in the middle of the moment)
     const mid0 = U.clone().setY(deep + 3.5), S = saga.makeSphere(mid0, 6.5); S.outer.material.opacity = 0; S.inner.material.opacity = 0; S.light.intensity = 0; S.grp.scale.setScalar(0.05);
-    hero.pos.set(U.x - 1.2, -2.5, U.z); b.pos.set(U.x + 2.8, -3.6, U.z + 0.9); hero.yaw = yaw0; b.yaw = yaw0 + 0.6;
+    hero.pos.set(U.x - 1.2, -4.5, U.z); b.pos.set(U.x + 2.8, -5.6, U.z + 0.9); hero.yaw = yaw0; b.yaw = yaw0 + 0.6;
     hero.char.play('crouch', 0.3); hero.char.eyesClosed = 1;
     let sinkK = 0.5;
     c.onUpdate = (dt) => {
@@ -1131,7 +1131,7 @@ const SCENES = {
     await c.wait(1.2); hero.char.eyesClosed = 0; hero.char.play(null, 0.6); await c.wait(1.2);
     // the salute: right fist into the left palm
     hero.char.pose = { kind: 'fists', k: 0, dur: 0.9, hold: true };
-    c.shot(hero.pos.clone(), hero.pos.clone(), { follow: hero, off: V(Math.sin(hero.yaw) * 1.6, 1.25, Math.cos(hero.yaw) * 1.6), dur: 30, fov: 40 }); c.shotK.look = V(0, -0.25, 0);
+    c.shot(hero.pos.clone(), hero.pos.clone(), { follow: hero, off: V(Math.sin(hero.yaw) * 2.3, 1.45, Math.cos(hero.yaw) * 2.3), dur: 30, fov: 42 }); c.shotK.look = V(0, -0.3, 0);
     g.audio._tone?.({ type: 'sine', f: 196, dur: 2.5, vol: 0.08, attack: 0.2 });
     await c.wait(2.2);
     // he sits in the air, legs crossed, like the masters taught him

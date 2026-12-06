@@ -82,7 +82,10 @@ export class Cinema {
     if (S.orbit) { const O = S.orbit, a = O.a0 + O.sweep * k; pos = new THREE.Vector3(O.c.x + Math.sin(a) * O.r, O.c.y + O.h, O.c.z + Math.cos(a) * O.r); look = O.c.clone(); }
     else { pos = S.to ? S.from.clone().lerp(S.to, k) : S.from.clone(); look = S.lookTo ? S.look.clone().lerp(S.lookTo, k) : S.look.clone(); }
     if (S.follow) { const f = S.follow.char?.headPos || S.follow.pos; const base = S.follow.pos; look = f.clone().add(S.look); if (S.off) pos = base.clone().add(S.off); }
-    const gy = g.terrain.heightAt(pos.x, pos.z) + 0.4; if (pos.y < gy) pos.y = gy;
+    let gy = g.terrain.heightAt(pos.x, pos.z) + 0.4;
+    // over a stormy sea, keep the lens above the swell (unless the scene is under the water)
+    if (!g.underwater && g.water?.storm > 0.02 && g.water.isSea?.(pos.x, pos.z)) gy = Math.max(gy, g.water.waveH(pos.x, pos.z) + 1.1);
+    if (pos.y < gy) pos.y = gy;
     const C = g.cam.cine; if (!C) return; C.pos.copy(pos); C.look.copy(look); C.hard = true; C.fov = S.fov2 ? lerp(S.fov, S.fov2, k) : S.fov;
   }
   update(dt) { if (!this.active) return; this._applyShot(dt); this.onUpdate?.(dt); }

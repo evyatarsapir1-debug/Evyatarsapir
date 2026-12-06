@@ -231,7 +231,7 @@ export class Water {
     // the sea: swells follow the storm (a scene can call them up), the wave sheet follows the camera
     this.storm += (this.stormTarget - this.storm) * Math.min(1, dt * 0.8);
     const W = this.waveU; W.uWT.value += dt; W.uAmp.value = this.storm * 1.7; W.uFlash.value = g.sky.flash || 0;
-    const cp = g.camera.position; this.waves.visible = this.storm > 0.02 && cp.z > 150;
+    const cp = g.camera.position; this.waves.visible = this.storm > 0.02 && cp.z > 150 && !g.underwater; this.ocean.visible = !g.underwater;
     if (this.waves.visible) this.waves.position.set(Math.round(cp.x / 2) * 2, 0, Math.round(cp.z / 2) * 2);
     this.ocean.position.y = this.waves.visible ? -W.uAmp.value * 1.25 : 0;
   }
