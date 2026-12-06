@@ -284,6 +284,8 @@ export class Character {
     this.arm = { R: { a: bone('Bip01_R_UpperArm'), b: bone('Bip01_R_Forearm'), c: bone('Bip01_R_Hand') }, L: { a: bone('Bip01_L_UpperArm'), b: bone('Bip01_L_Forearm'), c: bone('Bip01_L_Hand') } };
     this.leg = { R: { a: bone('Bip01_R_Thigh'), b: bone('Bip01_R_Calf'), c: bone('Bip01_R_Foot') }, L: { a: bone('Bip01_L_Thigh'), b: bone('Bip01_L_Calf'), c: bone('Bip01_L_Foot') } };
     // face rest pose (the layer adds to it)
+    // finger joints, for closing the hands into fists (pose.fist / fingerCurl)
+    this.fingers = []; this.model.traverse((o) => { const m = /^Bip01_([LR])_Finger(\d)(\d?)$/.exec(o.name); if (m) this.fingers.push({ b: o, q0: o.quaternion.clone(), thumb: m[2] === '0', side: m[1] }); });
     this.faceRest = new Map(); for (const b of [this.bones.jaw, this.bones.lipB, ...this.bones.blink, ...this.bones.blinkB, ...this.bones.brows, ...this.bones.corners]) if (b) this.faceRest.set(b, { q: b.quaternion.clone(), p: b.position.clone() });
     this.blinkT = 2 + Math.random() * 3; this.blinkK = 0; this.talkK = 0; this.speaking = false; this.mouth = 0;
     this.lookTarget = null; this.lookK = 0; this.headQ = new THREE.Quaternion();
@@ -495,6 +497,15 @@ export class Character {
   }
   // a younger build: slightly larger head for the body (the whole body is scaled down by the height)
   // a sturdier build: wider and deeper, same height
+  // grey hair for the old: the hair cards' texture (and the eyebrows/beard drawn with it) washed to silver
+  greyHair(k = 0.85) {
+    this.model.traverse((o) => { if (!o.isMesh) return; for (const m of [o.material].flat()) { if (!/_opacity/.test(m.name || '') || !m.map?.image || m.userData.grey) continue;
+      try { const img = m.map.image, c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+        const d = x.getImageData(0, 0, c.width, c.height), a = d.data;
+        for (let i = 0; i < a.length; i += 4) { const l = (a[i] * 0.3 + a[i + 1] * 0.59 + a[i + 2] * 0.11) / 255, gv = (0.55 + 0.4 * l) * 255; a[i] += (gv - a[i]) * k; a[i + 1] += (gv - a[i + 1]) * k; a[i + 2] += (gv * 1.02 - a[i + 2]) * k; }
+        x.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = m.map.colorSpace; t.flipY = m.map.flipY; t.wrapS = m.map.wrapS; t.wrapT = m.map.wrapT;
+        const nm = m.clone(); nm.map = t; nm.userData.grey = 1; if (Array.isArray(o.material)) o.material = o.material.map((q) => q === m ? nm : q); else o.material = nm; } catch (e) { /* keep the colour */ } } });
+  }
   broaden(k = 1.12) {
     this.root.scale.set(k, 1, k); this.root.updateMatrixWorld(true);
     // the head keeps its own shape: undo the widening on its two horizontal axes
@@ -737,7 +748,7 @@ export class Character {
       reach(this.leg.L, _PT.copy(hips).addScaledVector(lr, -0.12).addScaledVector(u, up ? -0.82 : -0.7).addScaledVector(f, up ? -0.18 : -0.05), _PG.copy(f), k);
       if (!P) { reach(this.arm.R, T(sR, 0.15, -0.25, 0.32), poleR, 0.7 * k); reach(this.arm.L, T(sL, -0.05, -0.25, -0.32), poleL, 0.7 * k); }
     }
-    if (!P) return;
+    this.fingerCurl = 0; if (!P) return;
     P.k += dt / (P.dur || 0.5);
     const k = Math.min(1, P.k), out = P.hold ? 1 : Math.min(1, (1 - Math.max(0, P.k - 1) * 3));
     if (P.k > 1 && !P.hold && out <= 0) { this.pose = null; return; }
@@ -839,9 +850,9 @@ export class Character {
         reach(this.leg.R, _PT.copy(hips).addScaledVector(u, -LL * 0.42).addScaledVector(r, -0.16).addScaledVector(f, 0.3), _PF.copy(r).addScaledVector(f, 0.8), w);
         reach(this.leg.L, _PT.copy(hips).addScaledVector(u, -LL * 0.46).addScaledVector(r, 0.16).addScaledVector(f, 0.26), _PG.copy(r).multiplyScalar(-1).addScaledVector(f, 0.8), w);
         // pose.fist (0..1): the open hands close into fists and are drawn in tight before the belly, trembling with power
-        const fk = this.pose.fist || 0, tr = fk > 0.5 ? Math.sin(performance.now() * 0.045) * 0.008 * fk : 0;
-        reach(this.arm.R, _PT.copy(hips).addScaledVector(u, -0.1 + 0.26 * fk + tr).addScaledVector(r, 0.34 - 0.12 * fk).addScaledVector(f, 0.36 - 0.1 * fk), poleR, w);
-        reach(this.arm.L, _PT.copy(hips).addScaledVector(u, -0.1 + 0.26 * fk - tr).addScaledVector(r, -0.34 + 0.12 * fk).addScaledVector(f, 0.36 - 0.1 * fk), poleL, w);
+        const fk = this.pose.fist || 0, tr = fk > 0.5 ? Math.sin(performance.now() * 0.045) * 0.008 * fk : 0; this.fingerCurl = fk;
+        reach(this.arm.R, _PT.copy(hips).addScaledVector(u, -0.1 + 0.4 * fk + tr).addScaledVector(r, 0.34 - 0.13 * fk).addScaledVector(f, 0.36 + 0.04 * fk), poleR, w);
+        reach(this.arm.L, _PT.copy(hips).addScaledVector(u, -0.1 + 0.4 * fk - tr).addScaledVector(r, -0.34 + 0.13 * fk).addScaledVector(f, 0.36 + 0.04 * fk), poleL, w);
         break;
       }
       case 'strike': {   // lightning from the sky: the right arm thrust up, then brought down to point
@@ -884,6 +895,10 @@ export class Character {
     const bk = Math.max(Math.sin(Math.min(1, this.blinkK) * Math.PI), this.eyesClosed || 0);   // eyesClosed: held shut (entering the Avatar State)
     for (const b of B.blink) if (b) { const R = this.faceRest.get(b); b.position.copy(R.p); b.position.y -= bk * 0.55; }
     for (const b of B.blinkB) if (b) { const R = this.faceRest.get(b); b.position.copy(R.p); b.position.y += bk * 0.15; }
+    // fists: every finger joint bends in (the thumb less), over whatever the animation does
+    const fc = this.fingerCurl || 0;
+    if (fc > 0.01 || this._fcOn) { this._fcOn = fc > 0.01;
+      for (const F of this.fingers) { F.b.quaternion.copy(F.q0); if (fc > 0.01) F.b.quaternion.multiply(_q1.setFromAxisAngle(_AXZ, (F.thumb ? 0.55 : 1.45) * fc * FCURL)); } }
     // speaking: jaw and lower lip move with a syllable rhythm (or with the voice's word boundaries)
     const target = this.speaking ? (0.35 + 0.65 * Math.abs(Math.sin(performance.now() * 0.018 + Math.sin(performance.now() * 0.007) * 2))) * (this.wordPulse > 0 ? 1 : 0.6) : 0;
     this.wordPulse = Math.max(0, (this.wordPulse || 0) - dt);
@@ -950,5 +965,6 @@ export class Character {
   }
 }
 const _F = new THREE.Vector3(), _R = new THREE.Vector3(), _U = new THREE.Vector3(0, 1, 0), _ZERO = new THREE.Vector3(), _AXZ = new THREE.Vector3(0, 0, 1), _eul = new THREE.Euler();
+const FCURL = 1;   // the direction a finger joint bends to close the hand
 const _PA = new THREE.Vector3(), _PB = new THREE.Vector3(), _PC = new THREE.Vector3(), _PD = new THREE.Vector3(), _PE = new THREE.Vector3(), _PF = new THREE.Vector3(), _PG = new THREE.Vector3(), _PT = new THREE.Vector3(), _PR = new THREE.Vector3(), _PL = new THREE.Vector3(), _PH = new THREE.Vector3(), _PI = new THREE.Vector3(), _PJ = new THREE.Vector3(), _PK = new THREE.Vector3(), _PM = new THREE.Vector3();
 const _CA = new THREE.Vector3(), _CB = new THREE.Vector3(), _CC = new THREE.Vector3(), _CD = new THREE.Vector3(), _CE = new THREE.Vector3(), _CF = new THREE.Vector3(), _CG = new THREE.Vector3(), _CH = new THREE.Vector3(), _CI = new THREE.Vector3();

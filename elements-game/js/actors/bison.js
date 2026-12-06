@@ -409,7 +409,7 @@ export class Bison {
     g.hud?.toast('🦬 הביזון שמע את הקריאה שלך ובא בדרך'); g.save?.auto();
   }
   command(c) {
-    if (this.noMount && c !== 'dismount') { this.game.hud?.toast('🦬 קלו לכוד מתחת לקורות הבוערות — שחרר/י אותו!'); return; }
+    if (this.noMount && c !== 'dismount') { this.game.hud?.toast('🦬 הביזון לכוד מתחת לקורות הבוערות — שחרר/י אותו!'); return; }
     const g = this.game, H = g.hud;
     if (!this.present) { if (c !== 'leave') this.summon(); return; }
     if (c === 'dismount') { this.dismount(); return; }

@@ -14,7 +14,7 @@ export class Cinema {
   constructor(game) {
     this.game = game; this.active = false; this.skipping = false; this.wakers = new Set(); this.shotK = null;
     this.fadeEl = $('#cineFade'); this.cardEl = $('#titleCard'); this.skipEl = $('#skipCine'); this.subEl = $('#cineSub');
-    this.skipEl.onclick = (e) => { e.stopPropagation(); this.skip(); };
+    this.skipEl.onclick = (e) => { e.stopPropagation(); this.skipLine(); };   // the button skips only the moment on screen, never the whole scene
     addEventListener('keydown', (e) => { if (this.active && (e.code === 'Escape' || e.code === 'Backspace')) { e.preventDefault(); e.stopImmediatePropagation(); this.skip(); } }, true);
   }
   // run a scene; resolves when it is over (or skipped)
@@ -40,6 +40,8 @@ export class Cinema {
   }
   idle() { return new Promise((res) => { const w = setInterval(() => { if (!this.active) { clearInterval(w); res(); } }, 100); }); }
   skip() { if (!this.active || this.skipping) return; this.skipping = true; this.game.voice.stop(); for (const w of this.wakers) w(); this.wakers.clear(); this.game.audio.play('ui'); }
+  // skip just the current line / pause: the scene goes on from the next moment
+  skipLine() { if (!this.active || this.skipping) return; this.game.voice.stop(); const W = [...this.wakers]; this.wakers.clear(); for (const w of W) w(); this.game.audio.play('ui'); }
   // ---- timing ----
   wait(sec) {
     if (this.skipping || sec <= 0) return Promise.resolve();

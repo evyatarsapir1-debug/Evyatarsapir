@@ -165,12 +165,32 @@ const PIECES = {
     const p = bonePos(char, B.head); p.y += 0.2 * s; p.z += 0.07 * s;
     attach(char, B.head, sc(new THREE.Mesh(geo('cfFlame', () => { const g = new THREE.ConeGeometry(0.028, 0.13, 5); g.translate(0, 0.04, 0); return g; }), mat(A.metal ?? 0xd8a640, 'metal')), s), p, new THREE.Euler(-0.2, 0, 0));
   },
-  topknot(char, A) {     // a shaved head with one tied knot of hair on top and a ponytail falling behind it
+  topknot(char, A) {     // a shaved head with one tied knot of hair at the crown and a long ponytail falling down the back
     const B = char.bones, s = S(char); if (!B.head) return; const hm = mat(A.hair ?? 0x161210, 'fur');
-    const p = bonePos(char, B.head); p.y += 0.155 * s; p.z -= 0.035 * s;
-    attach(char, B.head, sc(new THREE.Mesh(geo('tkKnot', () => new THREE.SphereGeometry(0.052, 12, 8)), hm), s), p);
-    attach(char, B.head, sc(new THREE.Mesh(geo('tkBand', () => new THREE.CylinderGeometry(0.022, 0.026, 0.03, 10)), mat(A.metal ?? 0xd8a640, 'metal')), s), p.clone().add(new THREE.Vector3(0, -0.02 * s, -0.012 * s)), new THREE.Euler(0.5, 0, 0));
-    attach(char, B.head, sc(new THREE.Mesh(geo('tkTail', () => { const g = new THREE.ConeGeometry(0.042, 0.4, 8); g.translate(0, -0.2, 0); return g; }), hm), s), p.clone().add(new THREE.Vector3(0, -0.005 * s, -0.03 * s)), new THREE.Euler(-0.55, 0, 0));
+    char.root.updateMatrixWorld(true);
+    // on the scalp itself (the cap fitted by makeBald), just behind the crown
+    const onCap = (x, y, z) => char.cap ? char.root.worldToLocal(char.cap.localToWorld(new THREE.Vector3(x, y, z))) : (() => { const p = bonePos(char, B.head); p.y += 0.12 * s * y; p.z += 0.1 * s * z; return p; })();
+    const p = onCap(0, 0.66, -0.68), back = onCap(0, 0.3, -0.9);
+    attach(char, B.head, sc(new THREE.Mesh(geo('tkKnot', () => new THREE.SphereGeometry(0.04, 12, 8)), hm), s), p);
+    attach(char, B.head, sc(new THREE.Mesh(geo('tkBand', () => new THREE.CylinderGeometry(0.02, 0.024, 0.026, 10)), mat(A.metal ?? 0xd8a640, 'metal')), s), p.clone().lerp(back, 0.35), new THREE.Euler(1.0, 0, 0));
+    // the tail: from the knot, back and down along the back of the head, a little past the nape
+    const tail = new THREE.Mesh(geo('tkTail2', () => { const g = new THREE.CylinderGeometry(0.026, 0.008, 0.34, 8, 6); g.translate(0, -0.17, 0); const P = g.attributes.position;
+      for (let i = 0; i < P.count; i++) { const y = P.getY(i); P.setZ(i, P.getZ(i) - 0.5 * y * y); } g.computeVertexNormals(); return g; }), hm);
+    attach(char, B.head, sc(tail, s), p.clone().lerp(back, 0.5), new THREE.Euler(0.6, 0, 0));
+  },
+  scar(char, A) {        // an old burn scar around the left eye
+    const B = char.bones, s = S(char); if (!B.head || !B.eyeL) return;
+    char.root.updateMatrixWorld(true);
+    const eL = bonePos(char, B.eyeL), eR = B.eyeR ? bonePos(char, B.eyeR) : eL.clone(), hd = bonePos(char, B.head);
+    const fwd = eL.clone().add(eR).multiplyScalar(0.5).sub(hd); fwd.y = 0; fwd.normalize(); const out = eL.clone().sub(eR).setY(0).normalize();
+    const tex = geo('scarTex', () => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+      const gr = x.createRadialGradient(64, 60, 6, 64, 64, 60); gr.addColorStop(0, 'rgba(150,66,54,0.82)'); gr.addColorStop(0.55, 'rgba(168,86,70,0.55)'); gr.addColorStop(1, 'rgba(170,90,74,0)'); x.fillStyle = gr; x.beginPath(); x.ellipse(64, 64, 58, 50, 0.3, 0, Math.PI * 2); x.fill();
+      for (let i = 0; i < 260; i++) { const a = Math.random() * 6.28, r = Math.random() * 44; x.fillStyle = `rgba(${120 + Math.random() * 60 | 0},${50 + Math.random() * 30 | 0},${40 + Math.random() * 20 | 0},${Math.random() * 0.35})`; x.fillRect(64 + Math.cos(a) * r, 64 + Math.sin(a) * r * 0.85, 3, 2); }
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; });
+    const m = new THREE.Mesh(geo('scarG', () => new THREE.PlaneGeometry(0.055, 0.05)), new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -4 }));
+    const at = eL.clone().addScaledVector(fwd, 0.024).addScaledVector(out, 0.012); at.y += 0.006;
+    m.scale.setScalar(s); m.position.copy(at); m.lookAt(at.clone().add(fwd.clone().addScaledVector(out, 0.35)));
+    attach(char, B.head, m, at, m.rotation.clone()); m.castShadow = false; m.renderOrder = 2;
   },
   wideHat(char, A) {     // a woven sun hat
     const B = char.bones, s = S(char); if (!B.head) return;

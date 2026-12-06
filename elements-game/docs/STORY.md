@@ -27,13 +27,13 @@ Four peoples once lived in balance, each tied to one element:
 ## Main characters
 - **Arin**, the hero: a young air mage raised by the monks of the Windmere Sanctum. Kind, playful and brave.
   He learns the other three elements one at a time.
-- **Kelo**, Arin's sky bison: his closest friend, his ride, and part of every chapter.
+- **The bison**, Arin's sky bison: his closest friend, his ride, and part of every chapter.
 - **Elder Sefa Windholm**: Arin's mentor. She falls defending the Sanctum.
 - **Mira of Corran Bay** (מִירָה): a young, self-taught water mage of the southern Tide-Clan. Wise, brave, calm.
   The Throne took her mother twelve winters ago. She finds the ice sphere on the beach and becomes Arin's first
-  companion (seat 1 on Kelo). She hopes to study under Master Nala in the north.
+  companion (seat 1 on the bison). She hopes to study under Master Nala in the north.
 - **Naor of Corran Bay** (נָאוֹר): Mira's younger brother. A brave, curious, talkative hunter and map-maker. Cannot
-  bend; fights with spear and sling (code id `tam`, seat 2 on Kelo).
+  bend; fights with spear and sling (code id `tam`, seat 2 on the bison).
 - **Aunt Wenna**: the siblings' aunt and the voice of Corran Bay.
 - Later teachers (original characters): **Master Nala** (water), **Borga** (earth), **Rhea Solvane** (fire).
 - **Rhea Solvane**: a fire-born runaway from the Ember Coast, now living quietly in Lumenreach. Planned to teach fire.
@@ -57,31 +57,38 @@ Four peoples once lived in balance, each tied to one element:
 | 8 | The Burning Sky | Planned | The war, the reawakening |
 
 ### Chapter 1 — The Awakening (playable)
-1. **Opening.** The four peoples; the novices training on the terraces; Kelo lands. The Windmere Sanctum stands on
+1. **Opening.** The four peoples; the novices training on the terraces; the bison lands. The Windmere Sanctum stands on
    a stone spire above the clouds (two more Sky Sanctums, North and West, stand on their own spires; West rises from
    the sea).
-2. **Morning, chimes, flight.** Breakfast with Oren, Lio's drills, eight chimes, five rings with Kelo.
+2. **Morning, chimes, flight.** Breakfast with Oren, Lio's drills, eight chimes, five rings with the bison.
 3. **The council (night).** By two fire bowls before the tower, all the masters of Windmere (Sefa, Lio, Oren, Tal,
    Mei) tell Arin together that he is the **Master of the Four Elements**. Tomorrow the masters of the other
    Sanctums take him north; his real training begins.
 4. **Nightfall.** Alone in the dormitory doorway, Arin decides. He packs an old map while everyone sleeps, sneaks to
-   the stable, and flies south on Kelo.
-5. **The storm over the great southern sea.** Kelo tries to turn back but the wind will not let him; they fly lower
-   and lower, skim the waves, and a great wave takes them under (no fall from the sky).
-6. **Beneath the sea.** Sinking in the dark; Arin opens his eyes, presses his right fist into his left palm, then sits
-   in meditation facing us, eyes closed; his open hands close into fists, his eyes open shining, and the Avatar state
-   wakes: the water turns to ice around boy and bison. Flashback: Varn's soldiers come to the Sanctum ("Where is the
-   child?"); the monks fight back with wind (blasts, shields, Sefa's wall of wind against Varn's river of fire) until
-   Sefa sends them to save the young ones, and the Sanctum burns. Back in the deep, the years count by (year 1 … 100)
-   over the still boy in the ice. Card: "100 שנים לאחר מכן".
-7. **Montage**, then **discovery:** the iceberg floats off the snowy shore of Corran Bay. Mira and her brother Naor
-   are fishing in their canoe; they quarrel, and Mira's angry water flies wide and cracks the ice by mistake. Inside: a
-   boy and a bison. She opens it; a beam of blue light joins the sky and the sea and stays. Far out at sea, on a black
-   iron ship of the Cinder Throne, the exiled **Prince Kaelan** (shaved head, a tied knot of black hair) and his easy-
-   going **Uncle Bram** see it: "It is him — the Master of the Four Elements!" Three years he has searched; his father
-   said he could not come home without him. "Helmsman! Turn the ship to the light!" They bring Arin ashore.
-8. **Corran Bay:** Aunt Wenna explains the world, the Quieting, and the siblings' mother.
-9. **The oath** and the journey: "THE JOURNEY BEGINS". Chapter 2 opens, autosave.
+   the stable, and flies south on the bison.
+5. **That same night, at the Sanctum.** As soon as he is gone, the Ashen Host comes up to the Sanctum, now a whole
+   city of the Sky Orders (an outer terrace ringed with towers and two-storey halls). Varn asks for the child; Sefa
+   says he is gone. Fourteen soldiers against the monks and nuns of every hall: wind blasts, shields, Sefa's wall of
+   wind against Varn's river of fire; she sends them to save the young ones. A storm of fire rolls over the courtyard
+   and the Sky Orders are gone; the Sanctum burns. "Arin never knew. He was already far away, over the dark sea."
+6. **The storm over the great southern sea.** The bison tries to turn back but the wind will not let him; they fly
+   lower and lower, skim the waves, and a great wave takes them under. (The camera rides with the bison, so whoever
+   speaks is always in the picture.)
+7. **Beneath the sea.** Sinking in the dark; Arin opens his eyes, presses his right fist into his left palm, then sits
+   in meditation facing us; close on his hands as they clench into fists; his eyes open shining white-blue, and the
+   Avatar state wakes: the water turns to ice around boy and bison (all of the bison, tail too). The ice sinks; inside
+   it he stays in the Avatar state, eyes and arrows glowing, while the years count by (year 1 … 100). Card:
+   "100 שנים לאחר מכן".
+8. **Montage**, then **discovery:** the iceberg floats off the snowy shore of Corran Bay. Mira and her brother Naor
+   are fishing in their canoe; they quarrel, and Mira's angry water cracks the ice. Inside: a boy and a bison. Looking
+   at it, they bicker (monsters, a crab, who screamed louder; neither means it); she flicks water at him, he ducks,
+   and the splash hits the ice and breaks it open. A beam of blue light joins the sky and the sea and stays. Far out at
+   sea, on a black iron ship of the Cinder Throne, the exiled **Prince Kaelan** (head shaved but for one long
+   ponytail, an old burn scar around his left eye) and his old, grey-bearded **Uncle Bram** see it: "It is him — the
+   Master of the Four Elements!" Three years he has searched; his father said he could not come home without him.
+   "Helmsman! Turn the ship to the light!" They bring Arin ashore.
+9. **Corran Bay:** Aunt Wenna explains the world, the Quieting, and the siblings' mother.
+10. **The oath** and the journey: "THE JOURNEY BEGINS". Chapter 2 opens, autosave.
 
 ## World notes
 - The great southern sea opens south of Corran Bay to the horizon; the coast is snowy (the southern Tide-Clan).
@@ -113,7 +120,7 @@ Clothing (`js/actors/attire.js`) is chosen by culture and role, e.g. fire soldie
 - **Chapter 7 — The Burning Sky.** The war:
   - Rhea leads the rebels.
   - Tam sabotages the Engine.
-  - Kelo carries allies.
+  - the bison carries allies.
 
   The duel at the Cinder Spire: Vorrath slams Arin into a wall, and the Avatar State **reawakens** with blue eyes,
   blue marks, an awakening animation and powerful music. The final phase uses all four elements.
@@ -139,5 +146,7 @@ Clothing (`js/actors/attire.js`) is chosen by culture and role, e.g. fire soldie
 ## Presentation
 - Every line is spoken in English, women in women's voices and men in men's; the hero (twelve years old) has a young,
   high voice. The subtitles are Hebrew only; the speaker's name is shown in English.
-- The next objective is always shown at the top of the screen (with an arrow and distance when there is a place to
-  go); Mira reminds the hero of it now and then if nothing happens for a while.
+- The skip button in a scene skips only the moment on screen (one line or pause), never the whole scene.
+- The sky bison has no name: everyone calls him the bison.
+- The next objective is always shown at the top of the screen (with an arrow, the distance in metres or kilometres
+  and about how long it takes to get there when there is a place to go); Mira reminds the hero of it now and then if nothing happens for a while.

@@ -229,7 +229,11 @@ export class HUD {
     const dx = m.x - pl.pos.x, dz = m.z - pl.pos.z, d = Math.hypot(dx, dz), yw = g.cam.yaw;
     const f = dx * -Math.sin(yw) + dz * -Math.cos(yw), r = dx * Math.cos(yw) + dz * -Math.sin(yw);
     box.querySelector('.garr').style.transform = `rotate(${Math.atan2(r, f) - Math.PI / 2}rad)`;
-    const dt = d < 8 ? 'כאן!' : `${Math.round(d)} מ׳`; if (dt !== this._gDist) { this._gDist = dt; box.querySelector('.gd').textContent = dt; }
+    // the distance (metres, or kilometres when far) and about how long it takes to get there the way you travel now
+    const spd = pl.mount ? 24 : pl.flying || pl.gliding ? 14 : 6.5, sec = d / spd;
+    const dist = d < 8 ? 'כאן!' : d < 1000 ? `${Math.round(d / 10) * 10} מ׳` : `${(d / 1000).toFixed(1)} ק״מ`;
+    const eta = d < 8 ? '' : sec < 60 ? ` · כ־${Math.max(5, Math.round(sec / 5) * 5)} שניות` : ` · כ־${Math.round(sec / 60)} דק׳`;
+    const dt = dist + eta; if (dt !== this._gDist) { this._gDist = dt; box.querySelector('.gd').textContent = dt; }
   }
   update(dt) {
     // on the bison the jump button flies it up
@@ -378,7 +382,7 @@ export class HUD {
     B.innerHTML = `<div class="party">${cards.map(([n, he, en, d, gd], i) => `<div class="pcard"><h3>${he}</h3><div class="hint">${en}</div>
       <p>${!met ? 'עוד לא פגשת' : n?.inParty ? (gd === 'f' ? '✔ מצטרפת אלייך למסע' : '✔ מצטרף אלייך למסע') : 'ממתין/ה כאן'}</p>
       <p class="hint">${d}</p>${met && n ? `<button class="mbtn" data-pi="${i}">${n.inParty ? 'בקש/י לחכות' : 'צרף/י למסע'}</button>` : ''}</div>`).join('')}
-      <div class="pcard"><h3>🦬 קלו</h3><div class="hint">Kelo · ביזון השמיים</div><p class="hint">החבר הכי ותיק של ארין. B לקריאה.</p></div></div>`;
+      <div class="pcard"><h3>🦬 הביזון</h3><div class="hint">The bison · ביזון השמיים</div><p class="hint">החבר הכי ותיק של ארין. B לקריאה.</p></div></div>`;
     B.querySelectorAll('[data-pi]').forEach((b) => { b.onclick = () => { const n = cards[+b.dataset.pi][0]; n.inParty ? n.leave() : (n.join(), n.teleportNear()); this.tab('party'); }; });
   }
   _tab_settings(B) {
