@@ -15,6 +15,7 @@ function cylGeo(rt, rb, h, seg, tile = 2, open = false) {
 }
 import { rand, mulberry32 } from '../core/util.js';
 import { cloudBank } from './clouds.js';
+import { floatingRock } from './floatrock.js';
 
 const _v = new THREE.Vector3();
 
@@ -22,7 +23,8 @@ export class Sanctum {
   constructor(game) {
     this.game = game; const S = PLACES.sanctum, T = game.terrain, M = game.village.M;
     this.c = new THREE.Vector3(S.x, 0, S.z);
-    let base = -1e9; for (let r = 0; r <= 20; r += 5) for (let a = 0; a < 6.28; a += 0.5) base = Math.max(base, T.heightAt(S.x + Math.cos(a) * r, S.z + Math.sin(a) * r));
+    // it floats high above Windmere Heights on an island of rock (no mountain under it)
+    const base = PLACES.highland.h + S.rise;
     this.base = base; const B = base, col = game.collision;
     this.root = new THREE.Group(); this.root.position.set(S.x, 0, S.z); game.scene.add(this.root);
     // the Sanctum stands above the clouds: banks of cloud drift around the spire below the terraces
@@ -161,9 +163,10 @@ export class Sanctum {
     // ---- the outer ring: a great lower terrace around everything, with towers and two-storey halls all the way round,
     // so the Sanctum is a whole city of the Sky Orders, not one courtyard ----
     const T0 = B, RO = 44; this.outer = [];
-    add(common, cylGeo(RO, RO + 1.2, 40, 40, 3), stone, 0, T0 - 20, 0, 0, false);
+    add(common, cylGeo(RO, RO - 1.5, 6, 40, 3), stone, 0, T0 - 3, 0, 0, false);
+    floatingRock(game.scene, game.terrain.tx, S.x, S.z, T0 - 5.5, RO - 1, 36, 3);
     add(common, cylGeo(RO + 0.05, RO + 0.05, 0.12, 40, 3), oldStone, 0, T0 - 0.04, 0, 0, false);
-    col.addCircle(S.x, S.z, RO - 0.4, T0 - 40, T0, 'sanctum');
+    col.addCircle(S.x, S.z, RO - 0.4, T0 - 30, T0, 'sanctum');
     // a low parapet along the rim, open at the south where the road comes up
     for (let i = 0; i < 64; i++) { const a = (i + 0.5) / 64 * Math.PI * 2; if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 0.12) continue;
       add(common, boxGeo(3.6, 0.9, 0.5), stone, Math.sin(a) * (RO - 0.4), T0 + 0.45, Math.cos(a) * (RO - 0.4), a, false); }
@@ -211,7 +214,7 @@ export class Sanctum {
     this.spots = {
       door: at(0, 5.6, T3), court: at(0, 8.4, T3), ring: at(0, 13.6, tiers[1][1]), gate: at(0, 22, T1), outside: at(0, 38, B), outerGate: at(0, 41, B),
       kitchen: this.halls[0].door.clone().setY(T1), dorm: this.halls[3].door.clone().setY(T1), library: this.halls[1].door.clone().setY(T1), stable: at(-15, 0, T1), garden: at(17.5, 0, T1),
-      slope: at(0, 60, T.heightAt(S.x, S.z + 60)),
+      slope: at(0, 41, T0),   // the rim of the outer terrace (the soldiers climb up on ropes)
     };
     this.state = null; this.setState('ruined');
   }

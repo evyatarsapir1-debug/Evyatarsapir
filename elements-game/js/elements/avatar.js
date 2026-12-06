@@ -86,12 +86,16 @@ export class AvatarState {
     this._hide();
   }
   get player() { return this.game.player; }
+  // woken yet? (in the storm at sea; old saves from after it count too)
+  get awake() { const g = this.game, Q = g.quests; if (!g.state.flags.avatarAwake && (Q?.started?.('n_awake') || Q?.done?.('n_awake'))) g.state.flags.avatarAwake = true; return !!g.state.flags.avatarAwake; }
   // the button: start it, or (while active) show how much is left
   press() {
     const g = this.game;
     if (this.active) { this.end(); return; }   // a second press leaves the state
     if (this.cool > 0) { g.hud?.toast(`מצב האווטאר יחזור בעוד ${Math.ceil(this.cool)} שניות`); g.audio.play('nope'); g.hud?.pulseAvatar?.(); return; }
     if (g.dialogue?.active || this.player?.dead) return;
+    // the Avatar State wakes for the first time in the storm at sea (when the ice closes around him): never before
+    if (!this.awake) { g.hud?.toast('הכוח הזה עוד ישן בתוכך'); g.audio.play('nope'); return; }
     this.begin();
   }
   // entering: the hero shuts his eyes for a moment (the world goes quiet), then - boom - they open blazing

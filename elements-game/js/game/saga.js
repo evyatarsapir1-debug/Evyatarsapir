@@ -45,7 +45,7 @@ export const SAGA_CAST = [
   { id: 'tam', era: 'present', name: 'נָאוֹר', nameEn: 'Naor of Corran Bay', head: 'Male_Adult_12', body: 'Male_Adult_12', height: 1.68, young: 1.08, attire: ['south', 'hunter'],
     companion: true, el: 'sling', side: 1.6, voice: { g: 'm', pitch: 1.2, rate: 1.12, idx: 2 },
     barks: {
-      combat: [["Sling ready! Point me at something!", 'קלע מוכן! תכוונו אותי למשהו!'], ["I'm not a mage, but I have excellent aim! …Usually.", 'אני לא מאג, אבל יש לי כיוון מעולה! …בדרך כלל.']],
+      combat: [["Sling ready! Point me at something!", 'קלע מוכן! תכוונו אותי למשהו!'], ["I'm not a wielder, but I have excellent aim! …Usually.", 'אני לא כשף, אבל יש לי כיוון מעולה! …בדרך כלל.']],
       lowhp: [["Ow! Ow ow ow. I'm fine. Mostly.", 'איי! איי איי. אני בסדר. בערך.']],
       levelup: [["Whoa! Do that again, I want to draw it!", 'וואו! תעשה את זה שוב, אני רוצה לצייר את זה!']],
       rain: [['Rain! My maps! Everybody protect the maps!', 'גשם! המפות שלי! כולם להגן על המפות!']],
@@ -55,7 +55,7 @@ export const SAGA_CAST = [
       combo: [['Two elements at once?! My notebook is not ready for this.', 'שני יסודות בבת אחת?! המחברת שלי לא מוכנה לזה.']],
       snow: [['Snow in my boots. Snow in my maps. Snow in places I did not know I had.', 'שלג במגפיים. שלג במפות. שלג במקומות שלא ידעתי שיש לי.']],
     } },
-  // Mira: Naor's older sister, the last young water mage of Corran Bay (the southern Tide-Clan) — wise, brave, stubborn
+  // Mira: Naor's older sister, the last young water wielder of Corran Bay (the southern Tide-Clan) — wise, brave, stubborn
   { id: 'miraw', era: 'present', name: 'מִירָה', nameEn: 'Mira of Corran Bay', head: 'Female_Adult_07', body: 'Female_Adult_07', height: 1.64, attire: ['south', 'mage'],
     companion: true, el: 'water', side: -1.6, voice: { g: 'f', pitch: 1.1, rate: 1.02, idx: 2 },
     barks: {
@@ -187,8 +187,8 @@ export const SAGA_DIALOGUES = {
     ] },
     d2: line('miraw', "The big furry one? He's right there, still asleep. Breathing slow and deep, like a bear in winter.", 'הפרוותי הגדול? הוא ממש שם, עדיין ישן. נושם לאט ועמוק, כמו דוב בחורף.', 'd3', { face: 'smile' }),
     d3: line('hero', "Thank the winds… I'm Arin. Of the Windmere Sanctum.", 'תודה לרוחות… אני ארין. ממקדש וינדמיר.', 'e'),
-    e: line('tam', "Windmere? The Sky Monks? Wait. When you fell out, you blew the sand off my whole face. With your hands. You're… an air mage?!", 'וינדמיר? נזירי השמיים? רגע. כשנפלת החוצה, העפת לי את החול מכל הפנים. עם הידיים. אתה… מאג אוויר?!', 'f', { face: 'surprised' }),
-    f: line('miraw', "That's impossible. There haven't been any air mages for a hundred years. Not since the Ashen Host burned the Sky Orders.", 'זה בלתי אפשרי. כבר מאה שנה אין מאגי אוויר. מאז שצבא האפר שרף את מסדרי השמיים.', 'g', { face: 'surprised' }),
+    e: line('tam', "Windmere? The Sky Monks? Wait. When you fell out, you blew the sand off my whole face. With your hands. You're… an air wielder?!", 'וינדמיר? נזירי השמיים? רגע. כשנפלת החוצה, העפת לי את החול מכל הפנים. עם הידיים. אתה… כשף אוויר?!', 'f', { face: 'surprised' }),
+    f: line('miraw', "That's impossible. There haven't been any air wielders for a hundred years. Not since the Ashen Host burned the Sky Orders.", 'זה בלתי אפשרי. כבר מאה שנה אין כשפי אוויר. מאז שצבא האפר שרף את מסדרי השמיים.', 'g', { face: 'surprised' }),
     g: line('hero', 'A hundred… no. No, that was last night. I ran away from the Sanctum on the bison. There was a storm, we fell into the water, and then…', 'מאה… לא. לא, זה היה אתמול בלילה. ברחתי מהמקדש על הביזון. הייתה סערה, נפלנו למים, ואז…', 'h'),
     h: line('miraw', 'Arin… the Ashen Host burned the Sanctum a hundred years ago. That same night, they say. Every child in the bay learns that story.', 'ארין… צבא האפר שרף את המקדש לפני מאה שנה. באותו לילה, כך אומרים. כל ילד במפרץ לומד את הסיפור הזה.', 'i', { face: 'concern' }),
     i: { choices: [
@@ -202,11 +202,11 @@ export const SAGA_DIALOGUES = {
   } },
   n_chief: { start: 'a', focus: 'wenna', nodes: {
     a: line('wenna', "Mira! Naor! You were out on the beach in the middle of a storm. Again. …And you brought back a stranger. And a — by the tides. Is that a sky bison?", 'מירה! נאור! הייתם על החוף באמצע סערה. שוב. …והבאתם זר. ו— בשם הגאות. זה ביזון שמיים?', 'b', { face: 'surprised' }),
-    b: line('miraw', 'He was inside the ice, Aunt Wenna. For a hundred years. His name is Arin, and he is an air mage.', 'הוא היה בתוך הקרח, דודה ונה. מאה שנה. קוראים לו ארין, והוא מאג אוויר.', 'c'),
-    c: line('wenna', 'An air mage… Then you have woken into a hard world, boy. Sit by the fire. Let me tell you what the hundred years have done.', 'מאג אוויר… אז התעוררת לעולם קשה, ילד. שב ליד האש. תן לי לספר לך מה עשו מאה השנים.', 'd'),
+    b: line('miraw', 'He was inside the ice, Aunt Wenna. For a hundred years. His name is Arin, and he is an air wielder.', 'הוא היה בתוך הקרח, דודה ונה. מאה שנה. קוראים לו ארין, והוא כשף אוויר.', 'c'),
+    c: line('wenna', 'An air wielder… Then you have woken into a hard world, boy. Sit by the fire. Let me tell you what the hundred years have done.', 'כשף אוויר… אז התעוררת לעולם קשה, ילד. שב ליד האש. תן לי לספר לך מה עשו מאה השנים.', 'd'),
     d: line('wenna', 'The Cinder Throne rules from the Ember Coast. Its fortress Cinderhold stands on our own lake, under the smoke of Mount Ashfall. Its iron ship takes a tax on every net we cast.', 'כס הגחלת שולט מחוף הגחלים. המצודה שלו, מצודת הגחלת, עומדת על האגם שלנו, מתחת לעשן של הר האפר. ספינת הברזל שלו גובה מס על כל רשת שאנחנו זורקים.', 'e', { face: 'concern' }),
-    e: line('wenna', "The stone city of Varo-Dun flies the Throne's banners. Twelve winters ago the Host came here and took every water mage of the bay. Mira and Naor's mother went with them, so they would spare the village.", 'עיר האבן וארו־דון מניפה את דגלי הכס. לפני שתים־עשרה שנה הצבא בא לכאן ולקח את כל מאגי המים של המפרץ. אמא של מירה ונאור הלכה איתם, כדי שיחוסו על הכפר.', 'f', { face: 'concern' }),
-    f: line('wenna', 'Since then, Mira is the only water mage left in Corran Bay. And she taught herself. And the elements grow quiet everywhere. We call it the Quieting.', 'מאז, מירה היא מאגית המים היחידה שנשארה במפרץ קורן. והיא לימדה את עצמה. והיסודות משתתקים בכל מקום. אנחנו קוראים לזה "ההשתקה".', 'g'),
+    e: line('wenna', "The stone city of Varo-Dun flies the Throne's banners. Twelve winters ago the Host came here and took every water wielder of the bay. Mira and Naor's mother went with them, so they would spare the village.", 'עיר האבן וארו־דון מניפה את דגלי הכס. לפני שתים־עשרה שנה הצבא בא לכאן ולקח את כל כשפי המים של המפרץ. אמא של מירה ונאור הלכה איתם, כדי שיחוסו על הכפר.', 'f', { face: 'concern' }),
+    f: line('wenna', 'Since then, Mira is the only water wielder left in Corran Bay. And she taught herself. And the elements grow quiet everywhere. We call it the Quieting.', 'מאז, מירה היא כשפית המים היחידה שנשארה במפרץ קורן. והיא לימדה את עצמה. והיסודות משתתקים בכל מקום. אנחנו קוראים לזה "ההשתקה".', 'g'),
     g: { choices: [
       { en: 'Elder Sefa told me I am the Master of the Four Elements. That I can hear all four elements.', he: 'הזקנה ספה אמרה לי שאני מאסטר ארבעת היסודות. שאני יכול לשמוע את כל ארבעת היסודות.', next: 'g1', do: (g) => g.flag('fourfoldKnown', 1) },
       { en: 'Why would the Throne silence the elements?', he: 'למה שהכס ישתיק את היסודות?', next: 'g2' },
@@ -816,7 +816,7 @@ export class Saga {
     return p.setY(0);
   }
   async toSouth() {
-    const g = this.game, Q = g.quests;
+    const g = this.game, Q = g.quests; g.state.flags.avatarAwake = true;   // (it woke in the storm)
     if (g.player.mount) g.bison.dismount(true);
     this.underwater(false); g.avatar?.active && this.avatarQuiet();
     g.cinema.black();
@@ -957,7 +957,7 @@ export const SCENES = {
     await c.fade(0, 1.6);
     await c.wait(1);
     c.shot(c.rel(pim, 0.4, 1.3, 1.3), c.head(pim), { fov: 40 });
-    pim.faceYaw = pim.yaw = 0; await c.say(pim, 'Elder! Elder Sefa! Lights on the mountain path! Hundreds of them!', 'זקנה! הזקנה ספה! אורות בשביל ההר! מאות!', { face: 'surprised', anim: 'nervous' });
+    pim.faceYaw = pim.yaw = 0; await c.say(pim, 'Elder! Elder Sefa! Ropes and hooks on the outer terrace! Hundreds of them, climbing up!', 'זקנה! הזקנה ספה! חבלים ווים על הטרסה החיצונית! מאות מהם מטפסים!', { face: 'surprised', anim: 'nervous' });
     g.audio.play('gong', V(S0.x, g.sanctum.top[2] + 6, S0.z)); c.shake(0.15);
     varn.goTo(s.gate.clone().setZ(s.gate.z + 3)); foes.forEach((f, i) => { f.goTo(V(s.gate.x - 6 + i * 3, 0, s.gate.z + 6 + (i % 2) * 2)); f.goalYaw = Math.PI; });
     c.shot(V(S0.x - 10, B + 3, S0.z + 44), varn.pos.clone(), { follow: varn, dur: 7 }); c.shotK.look = V(0, 0.2, 0);
@@ -1193,13 +1193,16 @@ export const SCENES = {
     { const hy = hero.char.headPos.y - hero.pos.y; c.shot(hero.pos.clone(), hero.pos.clone(), { follow: hero, off: front(1.55, hy - 0.42), dur: 30, fov: 40 }); c.shotK.look = V(0, -0.62, 0); }
     g.audio._tone?.({ type: 'sine', f: 98, dur: 3, vol: 0.12, attack: 0.4 });
     for (let i = 1; i <= 34; i++) { hero.char.pose.fist = Math.pow(i / 34, 2.2); await c.wait(0.07); }
-    g.audio.play('stomp', hero.pos); c.shake(0.35);
-    g.particles.emit({ pos: hero.pos.clone().setY(hero.pos.y + 1.0), count: 40, radius: 0.5, radial: 3, life: [0.6, 1.2], size: [0.08, 0.02], color: 0xe8fbff, intensity: 2, alpha: [1, 0], sprite: 'glow', add: true });
+    // the fists slam together in front of his chest: a crack of light, and the sea shudders
+    { const hands = hero.pos.clone().setY(hero.char.headPos.y - 0.42);
+      hero.char.pose.fist = 1; g.audio.play('stomp', hero.pos); g.audio.play('airBlast', hero.pos); c.flash(0.35); c.shake(0.6);
+      g.particles.emit({ pos: hands, count: 60, radius: 0.05, radial: 6, life: [0.3, 0.7], size: [0.07, 0.01], color: 0xffffff, intensity: 3, alpha: [1, 0], sprite: 'glow', add: true });
+      g.particles.emit({ pos: hero.pos.clone().setY(hero.pos.y + 0.3), count: 70, radius: 0.6, radial: 7, life: [0.6, 1.3], size: [0.12, 0.03], color: 0xbfefff, intensity: 2, alpha: [0.9, 0], sprite: 'glow', add: true }); }
     await c.wait(0.8);
     // his face: the eyes open, and they shine
     { const hy = hero.char.headPos.y - hero.pos.y; c.shot(hero.pos.clone(), hero.pos.clone(), { follow: hero, off: front(1.25, hy + 0.04), dur: 30, fov: 34 }); c.shotK.look = V(0, 0, 0); }
     await c.wait(1.0);
-    g.avatar?.begin(); g.audio.play('avatarOn', hero.pos); c.flash(0.5); hero.char.eyesClosed = 0;
+    g.state.flags.avatarAwake = true; g.avatar?.begin(); g.audio.play('avatarOn', hero.pos); c.flash(0.5); hero.char.eyesClosed = 0;
     await c.wait(1.6);
     c.shot(hero.pos.clone(), hero.pos.clone(), { follow: hero, off: front(3.4, 1.1), dur: 30, fov: 42 }); c.shotK.look = V(0, -0.35, 0);
     await c.narrate('And there, in the dark of the deep, the Master of the Four Elements awoke for the first time.', 'ושם, בחושך של המעמקים, מאסטר ארבעת היסודות התעורר בפעם הראשונה.');
@@ -1369,7 +1372,7 @@ export const SCENES = {
     await c.narrate('Villages burned, were rebuilt, and burned again.', 'כפרים נשרפו, נבנו מחדש, ונשרפו שוב.');
     // Lumenreach: people living quietly
     c.shot(hp(g, Vi.x + 30, Vi.z + 40, 12), hp(g, Vi.x, Vi.z, 3), { to: hp(g, Vi.x + 18, Vi.z + 28, 8), dur: 10, fov: 46 });
-    await c.narrate('People forgot the Sky Orders. Air mages became a story told to children at bedtime.', 'אנשים שכחו את מסדרי השמיים. מאגי אוויר הפכו לסיפור שמספרים לילדים לפני השינה.');
+    await c.narrate('People forgot the Sky Orders. Air wielders became a story told to children at bedtime.', 'אנשים שכחו את מסדרי השמיים. כשפי אוויר הפכו לסיפור שמספרים לילדים לפני השינה.');
     // the Sanctum, in ruins
     c.mood('sad');
     c.orbit(V(S0.x, g.sanctum.base + 6, S0.z), 46, 14, 1.2, 0.5, { dur: 10, fov: 46 });
@@ -1410,6 +1413,11 @@ export const SCENES = {
     add(new THREE.CylinderGeometry(0.06, 0.06, 6, 6), iron, 0, 8.4, -3.4);
     const flag = add(new THREE.PlaneGeometry(1.8, 1.0), red, 0.9, 10.6, -3.4); flag.userData.flag = true;
     add(new THREE.PlaneGeometry(1.2, 1.6), red, 1.52, 3.0, -3, 0, Math.PI / 2, 0); add(new THREE.PlaneGeometry(1.2, 1.6), red, -1.52, 3.0, -3, 0, -Math.PI / 2, 0);
+    // deck lanterns and a soft key light, so the faces on the prow read clearly at dawn
+    const lampM = new THREE.MeshBasicMaterial({ color: 0xffc070 });
+    for (const [x, z] of [[1.7, 5.2], [-1.7, 3.6], [1.7, 1.0]]) { add(new THREE.SphereGeometry(0.13, 8, 6), lampM, x, 2.25, z); const L = new THREE.PointLight(0xffb060, 26, 14 * K / 2.2 * 1.2, 1.6); L.position.set(x * K, 2.4 * K, z * K); ship.add(L); }
+    { const key = new THREE.SpotLight(0xffe2c0, 60, 30, 0.7, 0.6, 1.2); key.position.set(2.5 * K, 6.5 * K, 9.5 * K); key.target.position.set(0, 2.2 * K, 3.0 * K); ship.add(key, key.target);
+      const fill = new THREE.PointLight(0x9fc0ff, 10, 20, 1.4); fill.position.set(-2.5 * K, 4 * K, 7 * K); ship.add(fill); }
     ship.userData = { deckY: 1.63 * K, prowZ: 6.2 * K, stack: new THREE.Vector3(0, 8.0 * K, -5.2 * K), flag };
     g.scene.add(ship); return ship;
   },

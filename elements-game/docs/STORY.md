@@ -19,17 +19,17 @@ Four peoples once lived in balance, each tied to one element:
 
 ## Antagonists
 - **Sovereign Azkar Vorrath** rules the **Cinder Throne** on the Ember Coast.
-- **The Ashen Host** is his army: crimson and black, ash-grey masks, fire mages and soldiers.
+- **The Ashen Host** is his army: crimson and black, ash-grey masks, fire wielders and soldiers.
 - **Marshal Ysolde Varn** commands the Host in the Prologue.
 - **The secret (Chapter 4):** the Throne drains the Wellsprings, causing *the Quieting*. It feeds the Eclipse
   Engine, whose *nullfire* lance can sever a Fourfold from the Avatar State.
 
 ## Main characters
-- **Arin**, the hero: a young air mage raised by the monks of the Windmere Sanctum. Kind, playful and brave.
+- **Arin**, the hero: a young air wielder raised by the monks of the Windmere Sanctum. Kind, playful and brave.
   He learns the other three elements one at a time.
 - **The bison**, Arin's sky bison: his closest friend, his ride, and part of every chapter.
 - **Elder Sefa Windholm**: Arin's mentor. She falls defending the Sanctum.
-- **Mira of Corran Bay** (מִירָה): a young, self-taught water mage of the southern Tide-Clan. Wise, brave, calm.
+- **Mira of Corran Bay** (מִירָה): a young, self-taught water wielder of the southern Tide-Clan. Wise, brave, calm.
   The Throne took her mother twelve winters ago. She finds the ice sphere on the beach and becomes Arin's first
   companion (seat 1 on the bison). She hopes to study under Master Nala in the north.
 - **Naor of Corran Bay** (נָאוֹר): Mira's younger brother. A brave, curious, talkative hunter and map-maker. Cannot
@@ -57,9 +57,9 @@ Four peoples once lived in balance, each tied to one element:
 | 8 | The Burning Sky | Planned | The war, the reawakening |
 
 ### Chapter 1 — The Awakening (playable)
-1. **Opening.** The four peoples; the novices training on the terraces; the bison lands. The Windmere Sanctum stands on
-   a stone spire above the clouds (two more Sky Sanctums, North and West, stand on their own spires; West rises from
-   the sea).
+1. **Opening.** The four peoples; the novices training on the terraces; the bison lands. The Windmere Sanctum floats
+   above the clouds on an island of rock, with no mountain beneath it (two more Sky Sanctums, North and West, float
+   the same way; West hangs over the sea).
 2. **Morning, chimes, flight.** Breakfast with Oren, Lio's drills, eight chimes, five rings with the bison.
 3. **The council (night).** By two fire bowls before the tower, all the masters of Windmere (Sefa, Lio, Oren, Tal,
    Mei) tell Arin together that he is the **Master of the Four Elements**. Tomorrow the masters of the other

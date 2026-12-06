@@ -10,6 +10,7 @@
 // Each has its own people (dressed by culture and role, see attire.js), its own music, a market or teacher, and a
 // side quest. The people appear when you come near (their bodies are loaded only then).
 import * as THREE from 'three';
+import { floatingRock } from './floatrock.js';
 import { PLACES } from './layout.js';
 import { boxGeo, cylGeo as cylRaw, mergeStatic } from './village.js';
 import { mulberry32, rand, pick } from '../core/util.js';
@@ -504,7 +505,10 @@ export class Regions {
     const A = PLACES[key], M = this.M, g = this.group(), cx = A.x, cz = A.z, T = A.top, K = A.r / 15;
     const plaster = M.plaster, stone = M.stone, roof = M.roofBlue || M.roof;
     const saffron = new THREE.MeshStandardMaterial({ color: 0xe8901c, roughness: 0.9, side: THREE.DoubleSide });
-    this.cyl(g, A.r + 0.6, A.r + 1.4, 3, stone, cx, T - 2.6, cz, 36, { tile: 3 });
+    // it floats: a stone rim on an island of rock hanging in the air, nothing under it
+    this.cyl(g, A.r + 0.6, A.r - 0.6, 3, stone, cx, T - 2.6, cz, 36, { tile: 3 });
+    this.col.addCircle(cx, cz, A.r + 0.4, T - 22, T + 0.4, 'sanctum');
+    floatingRock(this.scene, this.T.tx, cx, cz, T - 2.5, A.r, 30, key.length + face * 3);
     this.cyl(g, A.r - 4, A.r - 3.6, 0.5, stone, cx, T, cz, 32, { tile: 3, solid: true });
     // a raised inner terrace and the great tower of the winds
     this.cyl(g, 8.5 * K * 0.8, 9 * K * 0.8, 0.5, stone, cx, T + 0.5, cz, 28, { tile: 3, solid: true });

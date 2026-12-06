@@ -954,12 +954,16 @@ export class Character {
       }
       case 'lotus': {    // seated meditation (floating): legs crossed, knees wide, the backs of the hands resting on the knees
         const hips = this.bones.hips.getWorldPosition(_PE), LL = this._legLen();
-        reach(this.leg.R, _PT.copy(hips).addScaledVector(u, -LL * 0.42).addScaledVector(r, -0.16).addScaledVector(f, 0.3), _PF.copy(r).addScaledVector(f, 0.8), w);
-        reach(this.leg.L, _PT.copy(hips).addScaledVector(u, -LL * 0.46).addScaledVector(r, 0.16).addScaledVector(f, 0.26), _PG.copy(r).multiplyScalar(-1).addScaledVector(f, 0.8), w);
+        // a true lotus: the thighs open flat to the sides, the knees wide and low, the shins crossed in front, each foot
+        // drawn in over the other leg near hip height (not kneeling)
+        reach(this.leg.R, _PT.copy(hips).addScaledVector(u, -LL * 0.1).addScaledVector(r, -0.12).addScaledVector(f, LL * 0.3), _PF.copy(r).addScaledVector(f, 0.35).addScaledVector(u, -0.3), w);
+        reach(this.leg.L, _PT.copy(hips).addScaledVector(u, -LL * 0.16).addScaledVector(r, 0.12).addScaledVector(f, LL * 0.34), _PG.copy(r).multiplyScalar(-1).addScaledVector(f, 0.35).addScaledVector(u, -0.3), w);
         // pose.fist (0..1): the open hands close into fists and are drawn in tight before the belly, trembling with power
         const fk = this.pose.fist || 0, tr = fk > 0.5 ? Math.sin(performance.now() * 0.045) * 0.008 * fk : 0; this.fingerCurl = fk;
-        reach(this.arm.R, _PT.copy(hips).addScaledVector(u, -0.1 + 0.4 * fk + tr).addScaledVector(r, 0.34 - 0.13 * fk).addScaledVector(f, 0.36 + 0.04 * fk), poleR, w);
-        reach(this.arm.L, _PT.copy(hips).addScaledVector(u, -0.1 + 0.4 * fk - tr).addScaledVector(r, -0.34 + 0.13 * fk).addScaledVector(f, 0.36 + 0.04 * fk), poleL, w);
+        // ...and as they close, the two fists come together before the chest and press knuckle to knuckle
+        const fe = fk * fk * (3 - 2 * fk), gap = 0.115;   // wrist to the middle: the fists themselves meet there
+        reach(this.arm.R, _PT.copy(hips).addScaledVector(u, -0.1 + 0.46 * fe + tr).addScaledVector(r, 0.34 - (0.34 - gap) * fe).addScaledVector(f, 0.36 - 0.04 * fe), poleR, w);
+        reach(this.arm.L, _PT.copy(hips).addScaledVector(u, -0.1 + 0.46 * fe - tr).addScaledVector(r, -0.34 + (0.34 - gap) * fe).addScaledVector(f, 0.36 - 0.04 * fe), poleL, w);
         break;
       }
       case 'strike': {   // lightning from the sky: the right arm thrust up, then brought down to point

@@ -7,7 +7,7 @@ import { clamp, damp, dampAngle, lerp, angleDiff, rand } from '../core/util.js';
 import { ABILITIES, ELEMENTS, SPECIAL_OF, BASIC_OF, LADDER } from '../elements/defs.js';
 
 const FINISHERS = new Set(['cone', 'aoe', 'storm', 'bolt']);   // big area spells; before any is learned the finisher is a heavy version of the basic shot
-const WALK = 0.95, STROLL = 1.45, RUN = 3.2, SPRINT = 5.4, SWIM = 2.4, GRAV = 21, JUMP = 7.4;
+const WALK = 0.95, STROLL = 1.7, RUN = 3.2, SPRINT = 4.4, SWIM = 2.4, GRAV = 21, JUMP = 7.4;
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _f = new THREE.Vector3(), _q0 = new THREE.Quaternion(), _up0 = new THREE.Vector3(0, 1, 0);
 
 export class Player {

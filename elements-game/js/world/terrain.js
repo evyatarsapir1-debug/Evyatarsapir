@@ -51,10 +51,9 @@ export function heightRaw(x, z) {
   const blend = lerp(85, 9, steep);
   const target = H.h + N.fbm(x / 60, z / 60, 3) * 1.6;
   if (d < H.r + blend) h = Math.max(h, lerp(h, target, 1 - smoothstep(H.r, H.r + blend, d)));
-  // the Sky Sanctums stand high in the air: Windmere on a sheer rock spire rising from the heights, the others on
-  // mountain peaks (a column with steep, broken sides and a flat top for the temple)
-  { const Sx = PLACES.sanctum; h = spire(h, x, z, Sx.x, Sx.z, H.h + Sx.rise, 29, 15); }
-  for (const k of ['airN', 'airW']) { const A = PLACES[k]; h = spire(h, x, z, A.x, A.z, A.top, A.r, 22); }
+  // (the Sky Sanctums float high in the air on islands of rock: no mountain holds them up; see floatrock.js) — the
+  // northern one hangs over a valley cut into the mountains, so the peaks keep well clear of its rock
+  { const A = PLACES.airN, d = Math.hypot(x - A.x, z - A.z); if (d < A.r + 140) h = Math.min(h, lerp(A.top - 70, h, smoothstep(A.r + 20, A.r + 140, d))); }
   // lake basin
   const L = PLACES.lake, ld = Math.hypot(x - L.x, z - L.z), ang = Math.atan2(z - L.z, x - L.x);
   const R = L.r + N.noise(Math.cos(ang) * 1.3 + 7, Math.sin(ang) * 1.3) * 12;
@@ -76,8 +75,7 @@ export function heightRaw(x, z) {
     if (dz > -90) {
       const floor = dz < 0 ? 0.7 - dz * 0.07 : Math.max(0.7 - dz * 0.16, -24 + N.fbm(x / 70, z / 70, 2) * 3);
       h = lerp(h, Math.min(h, floor), smoothstep(-90, -10, dz));
-    }
-    const A = PLACES.airW; h = spire(h, x, z, A.x, A.z, A.top, A.r, 22); }
+    } }
   { const Vo = PLACES.volcano, vd = Math.hypot(x - Vo.x, z - Vo.z);
     if (vd < 190) { const top = 205, k = 1 - vd / 190; let cone = top * Math.pow(k, 1.6) + N.ridged(x / 40, z / 40, 3) * 10 * k; if (vd < 22) cone = top * Math.pow(1 - 22 / 190, 1.6) - (22 - vd) * 1.6; h = Math.max(h, cone); } }
   // paths: smoothed and slightly sunk
