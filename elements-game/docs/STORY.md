@@ -68,12 +68,18 @@ Four peoples once lived in balance, each tied to one element:
    the stable, and flies south on Kelo.
 5. **The storm over the great southern sea.** Kelo tries to turn back but the wind will not let him; they fly lower
    and lower, skim the waves, and a great wave takes them under (no fall from the sky).
-6. **Beneath the sea.** Sinking in the dark; Arin opens his eyes, presses his right fist into his left palm, sits in
-   meditation, and the Avatar state wakes: the water turns to ice around boy and bison. Flashback: Varn's soldiers
-   burn the Sanctum ("Where is the child?"). The ice sinks. "100 YEARS LATER".
+6. **Beneath the sea.** Sinking in the dark; Arin opens his eyes, presses his right fist into his left palm, then sits
+   in meditation facing us, eyes closed; his open hands close into fists, his eyes open shining, and the Avatar state
+   wakes: the water turns to ice around boy and bison. Flashback: Varn's soldiers come to the Sanctum ("Where is the
+   child?"); the monks fight back with wind (blasts, shields, Sefa's wall of wind against Varn's river of fire) until
+   Sefa sends them to save the young ones, and the Sanctum burns. Back in the deep, the years count by (year 1 … 100)
+   over the still boy in the ice. Card: "100 שנים לאחר מכן".
 7. **Montage**, then **discovery:** the iceberg floats off the snowy shore of Corran Bay. Mira and her brother Naor
    are fishing in their canoe; they quarrel, and Mira's angry water flies wide and cracks the ice by mistake. Inside: a
-   boy and a bison. She opens it; a beam of blue light joins the sky and the sea. They bring him ashore.
+   boy and a bison. She opens it; a beam of blue light joins the sky and the sea and stays. Far out at sea, on a black
+   iron ship of the Cinder Throne, the exiled **Prince Kaelan** (shaved head, a tied knot of black hair) and his easy-
+   going **Uncle Bram** see it: "It is him — the Master of the Four Elements!" Three years he has searched; his father
+   said he could not come home without him. "Helmsman! Turn the ship to the light!" They bring Arin ashore.
 8. **Corran Bay:** Aunt Wenna explains the world, the Quieting, and the siblings' mother.
 9. **The oath** and the journey: "THE JOURNEY BEGINS". Chapter 2 opens, autosave.
 
@@ -129,3 +135,9 @@ Clothing (`js/actors/attire.js`) is chosen by culture and role, e.g. fire soldie
 - `js/actors/soldier.js`: soldiers of the Ashen Host, plus a fireball shared with scenes.
 - `audio.setMood(name)`: sanctum, mystery, tension, battle, sad, hope, epic.
 - Saves from before the saga keep the old story (no `state.chapter`); new games start the Prologue.
+
+## Presentation
+- Every line is dubbed in Hebrew (the device's Hebrew voice, each character with their own pitch and pace); the
+  subtitles are Hebrew only; the speaker's name is shown in English.
+- The next objective is always shown at the top of the screen (with an arrow and distance when there is a place to
+  go); Mira reminds the hero of it now and then if nothing happens for a while.
