@@ -12,6 +12,12 @@ import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
 import { clamp, lerp, damp } from '../core/util.js';
 
 const BASE = './assets/people/web/';
+// phones and tablets: people's textures at half size, from the start (a quarter of the memory; a phone closes the game otherwise)
+export const LITE = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
+export function shrinkTex(t, max = 256) {
+  const im = t?.image; if (!im || t.userData.lite || !(im.width > max)) return; t.userData.lite = true;
+  try { const c = document.createElement('canvas'), sc = max / Math.max(im.width, im.height); c.width = Math.max(1, Math.round(im.width * sc)); c.height = Math.max(1, Math.round(im.height * sc)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); t.image = c; t.needsUpdate = true; } catch (e) { /* keep it */ }
+}
 export const HEADS = {   // face + hair choices for the hero (and the NPC cast)
   male: ['Male_Adult_05', 'Male_Adult_04', 'Male_Adult_06', 'Male_Adult_09', 'Male_Adult_12', 'Male_Adult_14', 'Male_Adult_02', 'Male_Adult_10'],
   female: ['Female_Adult_01', 'Female_Adult_04', 'Female_Adult_06', 'Female_Adult_09', 'Female_Adult_11', 'Female_Adult_13', 'Female_Adult_02', 'Female_Adult_07'],
@@ -242,7 +248,7 @@ export class Humans {
       g.scene.traverse((o) => {
         if (o.isMesh) {
           o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
-          for (const m of [o.material].flat()) { if (/opacity/.test(m.name)) { m.alphaTest = 0.4; m.transparent = false; m.side = THREE.DoubleSide; } m.envMapIntensity = 0.8; if (/head/.test(m.name)) m.roughness = Math.min(m.roughness ?? 0.6, 0.6); }
+          for (const m of [o.material].flat()) { if (LITE) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'alphaMap']) shrinkTex(m[k]); if (/opacity/.test(m.name)) { m.alphaTest = 0.4; m.transparent = false; m.side = THREE.DoubleSide; } m.envMapIntensity = 0.8; if (/head/.test(m.name)) m.roughness = Math.min(m.roughness ?? 0.6, 0.6); }
         }
       });
       const hb = new THREE.Box3().setFromObject(g.scene), h = (hb.max.y - hb.min.y) * 0.01;
