@@ -257,6 +257,7 @@ export class Humans {
       g.scene.traverse((o) => {
         if (o.isMesh) {
           o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+          if (!LITE && o.material && !Array.isArray(o.material) && /_head$/.test(o.material.name)) { const m0 = o.material, pm = new THREE.MeshPhysicalMaterial(); THREE.MeshStandardMaterial.prototype.copy.call(pm, m0); pm.name = m0.name; pm.defines = { STANDARD: "", PHYSICAL: "" }; pm.sheen = 0.35; pm.sheenRoughness = 0.55; pm.sheenColor = new THREE.Color(1, 0.62, 0.5); o.material = pm; }   // skin: a soft warm sheen at grazing angles
           for (const m of [o.material].flat()) { if (LITE) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'alphaMap']) shrinkTex(m[k]); if (/opacity/.test(m.name)) { m.alphaTest = 0.4; m.transparent = false; m.side = THREE.DoubleSide; } m.envMapIntensity = 0.8; if (/head/.test(m.name)) m.roughness = Math.min(m.roughness ?? 0.6, 0.6); }
         }
       });
@@ -304,6 +305,7 @@ export class Character {
     // finger joints, for closing the hands into fists (pose.fist / fingerCurl)
     this.fingers = []; this.model.traverse((o) => { const m = /^Bip01_([LR])_Finger(\d)(\d?)$/.exec(o.name); if (m) this.fingers.push({ b: o, q0: o.quaternion.clone(), thumb: m[2] === '0', side: m[1] }); });
     this.faceRest = new Map(); for (const b of [this.bones.jaw, this.bones.lipB, ...this.bones.blink, ...this.bones.blinkB, ...this.bones.brows, ...this.bones.corners]) if (b) this.faceRest.set(b, { q: b.quaternion.clone(), p: b.position.clone() });
+    this._catchlights();
     this.blinkT = 2 + Math.random() * 3; this.blinkK = 0; this.talkK = 0; this.speaking = false; this.mouth = 0;
     this.lookTarget = null; this.lookK = 0; this.headQ = new THREE.Quaternion();
     this.pose = null;      // { kind, k, hand: 'R'|'L'|'both' }
@@ -313,6 +315,21 @@ export class Character {
     if (opts.cape) { this.cape = new Cape(opts.cape, opts.capeLen || (this.female ? 1.0 : 1.12)); }
     if (opts.mantle) { this.mantle = new Mantle(opts.mantle, opts.mantleLen || 0.42 * (this.height / 1.55)); }
     this.windV = new THREE.Vector3();
+  }
+  // a small bright reflection on each eye (the wet cornea catching the light): eyes look alive, not painted
+  _catchlights() {
+    const B = this.bones; if (!B.eyeL || !B.eyeR || !B.head) return;
+    CATCH_MAT ||= (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), gr = x.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,0.75)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 32, 32);
+      return new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), color: new THREE.Color(1.6, 1.6, 1.7), transparent: true, depthWrite: false, opacity: 0.75, fog: false, toneMapped: false }); })();
+    this.model.updateMatrixWorld(true);
+    const hd = B.head.getWorldPosition(new THREE.Vector3()), eL = B.eyeL.getWorldPosition(new THREE.Vector3()), eR = B.eyeR.getWorldPosition(new THREE.Vector3());
+    const fwd = eL.clone().add(eR).multiplyScalar(0.5).sub(hd), upW = new THREE.Vector3(0, 1, 0); fwd.addScaledVector(upW, -fwd.dot(upW)).normalize();
+    const side = new THREE.Vector3().crossVectors(upW, fwd), ipd = eL.distanceTo(eR) || 0.063, r = 0.0118 * ipd / 0.063;
+    this.catch = [];
+    for (const [bone, w] of [[B.eyeL, eL], [B.eyeR, eR]]) {
+      const sp = new THREE.Sprite(CATCH_MAT), at = w.clone().addScaledVector(fwd, r * 2.0).addScaledVector(upW, r * 0.32).addScaledVector(side, r * 0.25);
+      bone.worldToLocal(at); sp.position.copy(at); const bs = bone.getWorldScale(new THREE.Vector3()).x || 1; sp.scale.setScalar(0.0042 * ipd / 0.063 / bs); sp.renderOrder = 3; sp.frustumCulled = false; bone.add(sp); this.catch.push(sp);
+    }
   }
   _swapHead(head) {
     const H = this.H.tpl.get(head);
@@ -354,11 +371,14 @@ export class Character {
     // fit an ellipsoid cap to the scalp, and read the skin tone at the forehead
     let hmax = -1, smax = 0, fmin = 1, fmax = -1, best = 1e9, skinUV = null, skinMap = null;
     const brow = eyes.clone().addScaledVector(up, 0.035);
+    // several places on the face to read the skin tone from (forehead, temples, cheeks): one point can fall on a highlight or a shadow
+    const SAMP = [brow, eyes.clone().addScaledVector(up, 0.05), eyes.clone().addScaledVector(up, -0.035).addScaledVector(side, 0.035), eyes.clone().addScaledVector(up, -0.035).addScaledVector(side, -0.035), eyes.clone().addScaledVector(up, 0.03).addScaledVector(side, 0.04), eyes.clone().addScaledVector(up, 0.03).addScaledVector(side, -0.04)], sBest = SAMP.map(() => 1e9), sUV = SAMP.map(() => null);
     for (const m of heads) {
       const g = m.geometry, uv = g.attributes.uv;
       for (let i = 0; i < g.attributes.position.count; i++) {
         m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld);
         const db = v.distanceTo(brow); if (db < best && uv) { best = db; skinUV = [uv.getX(i), uv.getY(i)]; skinMap = [m.material].flat()[0].map; }
+        if (uv) for (let s2 = 0; s2 < SAMP.length; s2++) { const dd = v.distanceTo(SAMP[s2]); if (dd < sBest[s2]) { sBest[s2] = dd; sUV[s2] = [uv.getX(i), uv.getY(i)]; } }
         const d = v.sub(head), h = d.dot(up); if (h < eyeH + 0.015) continue;
         hmax = Math.max(hmax, h); smax = Math.max(smax, Math.abs(d.dot(side))); const f = d.dot(fwd); fmin = Math.min(fmin, f); fmax = Math.max(fmax, f);
       }
@@ -370,7 +390,8 @@ export class Character {
       hmax = c0 + Math.min((hmax - c0) * 0.82, 0.1 * sc); smax = Math.min(smax * 0.92, 0.074 * sc);
       const rfh = Math.min((fmax - fmin) / 2 * 0.9, 0.09 * sc); fmin = fmax - 2 * rfh; }
     let skin = new THREE.Color(0xc89a7c);
-    try { const img = skinMap?.image; if (img && skinUV) { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0); const px = x.getImageData(Math.floor(skinUV[0] * (img.width - 1)), Math.floor((skinMap.flipY ? 1 - skinUV[1] : skinUV[1]) * (img.height - 1)), 3, 3).data; let r = 0, gg = 0, b = 0; for (let k = 0; k < 9; k++) { r += px[k * 4]; gg += px[k * 4 + 1]; b += px[k * 4 + 2]; } skin = new THREE.Color(`rgb(${r / 9 | 0},${gg / 9 | 0},${b / 9 | 0})`); } } catch (e) { /* keep the default tone */ }
+    try { const img = skinMap?.image; if (img && skinUV) { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0); const L = []; for (const u of [skinUV, ...sUV.filter((u, k) => u && sBest[k] < 0.02)]) { const px = x.getImageData(Math.max(0, Math.floor(u[0] * (img.width - 1)) - 3), Math.max(0, Math.floor((skinMap.flipY ? 1 - u[1] : u[1]) * (img.height - 1)) - 3), 7, 7).data; for (let k = 0; k < 49; k++) L.push([px[k * 4], px[k * 4 + 1], px[k * 4 + 2]]); }
+          L.sort((a2, b2) => (a2[0] + a2[1] + a2[2]) - (b2[0] + b2[1] + b2[2])); const mid = L.slice(Math.floor(L.length * 0.25), Math.ceil(L.length * 0.75)); let r = 0, gg = 0, b = 0; for (const q2 of mid) { r += q2[0]; gg += q2[1]; b += q2[2]; } const n2 = mid.length || 1; skin = new THREE.Color(`rgb(${r / n2 | 0},${gg / n2 | 0},${b / n2 | 0})`); /* the middle half by brightness: no highlights, no shadows */ } } catch (e) { /* keep the default tone */ }
     // the hair painted into the head texture (back and sides of the head) is repainted in skin tone, triangle by triangle
     try { this._repaintScalp(heads, head, up, fwd, eyeH, (fmin + fmax) / 2, skin, side, smax); } catch (e) { console.warn('scalp repaint', e); }
     // the ponytail modelled into the head mesh (skinned to the head bone, hanging behind the neck) is cut away
@@ -384,16 +405,20 @@ export class Character {
         m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); const d = v.sub(head), h = d.dot(up) - eyeH, f = d.dot(fwd);
         if (h < -0.13 && f < -0.06) tail[i] = 1;
       }
-      const a = idx.array.slice(); for (let t = 0; t < a.length; t += 3) if (tail[a[t]] || tail[a[t + 1]] || tail[a[t + 2]]) a[t] = a[t + 1] = a[t + 2] = a[t];
+      const a = idx.array.slice(); for (let t = 0; t < a.length; t += 3) if (tail[a[t]] && tail[a[t + 1]] && tail[a[t + 2]]) a[t] = a[t + 1] = a[t + 2] = a[t];   // only whole tail triangles: the edge stays closed (no hole at the nape)
       g.setIndex(new THREE.BufferAttribute(a, 1));
     }
+    // the scalp cap's ellipsoid (the same numbers as below): the head under it is pressed just inside it, so nothing pokes through
+    { const ch0 = eyeH + 0.004, rf0 = (fmax - fmin) / 2 * 1.06, RF = window.__capRf ?? 0.86, tilt = window.__capTilt ?? 0.22;
+      this._capE = { c: head.clone().addScaledVector(up, ch0).addScaledVector(fwd, (fmin + fmax) / 2 + rf0 * (1 - RF) * 0.6), side: side.clone(), up: up.clone().multiplyScalar(Math.cos(tilt)).addScaledVector(fwd, Math.sin(tilt)), fw: fwd.clone().multiplyScalar(Math.cos(tilt)).addScaledVector(up, -Math.sin(tilt)), rs: smax * 1.045, ry: (hmax - ch0) * 1.045 * (window.__capRy ?? 0.96), rf: rf0 * RF }; }
     try { this._smoothBackOfHead(heads, head, up, fwd, side, eyeH, (fmin + fmax) / 2, smax, (fmax - fmin) / 2, hmax); } catch (e) { console.warn('head smoothing', e); }
+    try { this._plugHoles(heads, head, up, fwd, eyeH, (fmin + fmax) / 2, skin); } catch (e) { console.warn('plug', e); }
     this.skinMats = heads.map((m) => m.material); this.skinColor = skin.clone();
     const ch = eyeH + 0.004, cf = (fmin + fmax) / 2, rs = smax * 1.045, ry = (hmax - ch) * 1.045, rf = (fmax - fmin) / 2 * 1.06;
     // scalp texture: skin with fine pores; the tattoo (map) and its light (emissive map) share one drawing
     const TH = 2.25, K = 1.5 / TH;   // the cap spans 0..TH from the crown; K maps the old 0..1.5 layout onto it
     const W = 512, H = 256, cm = document.createElement('canvas'); cm.width = W; cm.height = H; const x = cm.getContext('2d');
-    x.fillStyle = `#${skin.clone().multiplyScalar(0.92).getHexString()}`; x.fillRect(0, 0, W, H);
+    x.fillStyle = `#${skin.clone().multiplyScalar(0.96).getHexString()}`; x.fillRect(0, 0, W, H);
     for (let i = 0; i < 2600; i++) { x.fillStyle = `rgba(${Math.random() < 0.5 ? '0,0,0' : '255,255,255'},${Math.random() * 0.04})`; x.fillRect(Math.random() * W, Math.random() * H, 2, 2); }
     const g2 = x.createLinearGradient(0, 0, 0, H); g2.addColorStop(0, 'rgba(255,255,255,0.05)'); g2.addColorStop(1, 'rgba(0,0,0,0.08)'); x.fillStyle = g2; x.fillRect(0, 0, W, H);
     const drawArrow = (ctx, col, glow) => {
@@ -405,13 +430,28 @@ export class Character {
     if (tattoo) { x.filter = 'blur(1.2px)'; drawArrow(x, 'rgba(44,70,108,0.78)'); x.filter = 'none'; }
     for (let i = 0; i < 900; i++) { const px = (Math.random() < 0.5 ? 0.25 : 0.75) * W + (Math.random() - 0.5) * 14, py = Math.random() * H * 0.9; x.fillStyle = `rgba(${Math.random() < 0.5 ? '20,30,50' : '255,230,210'},${Math.random() * 0.12})`; x.fillRect(px, py, 2, 2); }
     const ce = document.createElement('canvas'); ce.width = W; ce.height = H; const xe = ce.getContext('2d'); xe.fillStyle = '#000'; xe.fillRect(0, 0, W, H); if (tattoo) drawArrow(xe, '#ffffff', true);
-    const tMap = new THREE.CanvasTexture(cm); tMap.colorSpace = THREE.SRGBColorSpace; const tE = new THREE.CanvasTexture(ce); tE.colorSpace = THREE.SRGBColorSpace;
+    // a freshly shaved scalp: the faint blue-grey shadow of the hair roots, densest on the crown and the back, none at the forehead edge
+    for (let i = 0; i < 9000; i++) { const py = Math.random() * H, fade = Math.min(1, py / (H * 0.12)) * (1 - THREE.MathUtils.smoothstep(py / H, 0.78, 0.98)); if (Math.random() > fade) continue; x.fillStyle = `rgba(58,52,58,${0.05 + Math.random() * 0.07})`; x.fillRect(Math.random() * W, py, 1, 1); }
+    const tMap = new THREE.CanvasTexture(cm); tMap.colorSpace = THREE.SRGBColorSpace;
+    // skin relief: pores and tiny bumps (a normal map from a noise height field) and a roughness that varies, so the
+    // light breaks up over the scalp like on real skin instead of a smooth plastic shine
+    { const NW = LITE ? 128 : 256, NH = NW / 2, hgt = new Float32Array(NW * NH);
+      for (let k = 0; k < NW * NH * 0.18; k++) { const i = (Math.random() * NW * NH) | 0; hgt[i] -= 0.6 + Math.random() * 0.6; }   // pores
+      for (let pass = 0; pass < 2; pass++) for (let y = 0; y < NH; y++) for (let xx = 0; xx < NW; xx++) { const i = y * NW + xx; hgt[i] = hgt[i] * 0.6 + (hgt[y * NW + (xx + 1) % NW] + hgt[y * NW + (xx + NW - 1) % NW] + hgt[Math.min(NH - 1, y + 1) * NW + xx] + hgt[Math.max(0, y - 1) * NW + xx]) * 0.1 + (Math.random() - 0.5) * 0.08; }
+      const cn = document.createElement('canvas'); cn.width = NW; cn.height = NH; const xn = cn.getContext('2d'), D = xn.createImageData(NW, NH);
+      const cr = document.createElement('canvas'); cr.width = NW; cr.height = NH; const xr = cr.getContext('2d'), R = xr.createImageData(NW, NH);
+      for (let y = 0; y < NH; y++) for (let xx = 0; xx < NW; xx++) { const i = y * NW + xx, dx = hgt[y * NW + (xx + 1) % NW] - hgt[y * NW + (xx + NW - 1) % NW], dy = hgt[Math.min(NH - 1, y + 1) * NW + xx] - hgt[Math.max(0, y - 1) * NW + xx];
+        const nx = -dx * 1.6, ny = -dy * 1.6, l = Math.hypot(nx, ny, 1); D.data[i * 4] = (nx / l * 0.5 + 0.5) * 255; D.data[i * 4 + 1] = (ny / l * 0.5 + 0.5) * 255; D.data[i * 4 + 2] = (1 / l * 0.5 + 0.5) * 255; D.data[i * 4 + 3] = 255;
+        const r = 160 + hgt[i] * -60 + (Math.random() - 0.5) * 30; R.data[i * 4] = R.data[i * 4 + 1] = R.data[i * 4 + 2] = Math.max(90, Math.min(235, r)); R.data[i * 4 + 3] = 255; }
+      xn.putImageData(D, 0, 0); xr.putImageData(R, 0, 0);
+      this._capN = new THREE.CanvasTexture(cn); this._capR = new THREE.CanvasTexture(cr);
+      for (const t of [this._capN, this._capR]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 3); } } const tE = new THREE.CanvasTexture(ce); tE.colorSpace = THREE.SRGBColorSpace;
     // the cap's lower edge fades into the real skin so no seam shows around the head
-    const ca = document.createElement('canvas'); ca.width = 8; ca.height = 256; const xa = ca.getContext('2d'); const ga = xa.createLinearGradient(0, 0, 0, 256); ga.addColorStop(0, '#fff'); ga.addColorStop(0.93, "#fff"); ga.addColorStop(1, '#000'); xa.fillStyle = ga; xa.fillRect(0, 0, 8, 256);
+    const ca = document.createElement('canvas'); ca.width = 8; ca.height = 256; const xa = ca.getContext('2d'); const ga = xa.createLinearGradient(0, 0, 0, 256); ga.addColorStop(0, '#fff'); ga.addColorStop(0.965, "#fff"); ga.addColorStop(1, '#000'); xa.fillStyle = ga; xa.fillRect(0, 0, 8, 256);
     const tA = new THREE.CanvasTexture(ca);
-    const mat = new THREE.MeshStandardMaterial({ alphaMap: tA, transparent: true, map: tMap, emissiveMap: tE, emissive: new THREE.Color(0.5, 1.7, 4), emissiveIntensity: 0, roughness: Math.max(0.6, [heads[0]?.material].flat()[0]?.roughness ?? 0.7), metalness: 0 });
+    const mat = new THREE.MeshStandardMaterial({ alphaMap: tA, transparent: true, map: tMap, emissiveMap: tE, emissive: new THREE.Color(0.5, 1.7, 4), emissiveIntensity: 0, roughness: Math.max(0.62, [heads[0]?.material].flat()[0]?.roughness ?? 0.7), metalness: 0, normalMap: this._capN, normalScale: new THREE.Vector2(0.45, 0.45), roughnessMap: this._capR });
     // below the equator the cap only continues at the back, down over the skull to the nape
-    const capG = new THREE.SphereGeometry(1, 48, 32, 0, Math.PI * 2, 0, TH), cp = capG.attributes.position, stretch = Math.max(1, 0.18 / ry);
+    const capG = new THREE.SphereGeometry(1, 48, 32, 0, Math.PI * 2, 0, TH), cp = capG.attributes.position, stretch = Math.max(1, 0.13 / ry);
     for (let i = 0; i < cp.count; i++) { const y = cp.getY(i); if (y >= 0) continue; const r = Math.hypot(cp.getX(i), cp.getZ(i)) || 1, back = THREE.MathUtils.smoothstep(-cp.getZ(i) / r, 0.05, 0.75); cp.setY(i, y * back * stretch); }
     // at the front the cap ends higher, on the forehead, and fades out there: no rim over the brows and eyes
     const cAl = new Float32Array(cp.count * 4).fill(1), HP = Math.PI / 2;
@@ -425,11 +465,39 @@ export class Character {
     capG.setAttribute('color', new THREE.BufferAttribute(cAl, 4)); mat.vertexColors = true;
     capG.computeVertexNormals();
     const cap = new THREE.Mesh(capG, mat); cap.castShadow = true; cap.receiveShadow = true;
-    const M = new THREE.Matrix4().makeBasis(side.clone().multiplyScalar(rs), up.clone().multiplyScalar(ry), fwd.clone().multiplyScalar(rf));
-    M.setPosition(head.clone().addScaledVector(up, ch).addScaledVector(fwd, cf));
+    // the skull's axis leans forward of the neck line (the neck is tilted, the crown sits above the ears): without this the
+    // dome leaned back and the head looked like an egg in profile
+    const tilt = window.__capTilt ?? 0.22, upT = up.clone().multiplyScalar(Math.cos(tilt)).addScaledVector(fwd, Math.sin(tilt)), fwT = fwd.clone().multiplyScalar(Math.cos(tilt)).addScaledVector(up, -Math.sin(tilt));
+    const M = new THREE.Matrix4().makeBasis(side.clone().multiplyScalar(rs), upT.multiplyScalar(ry * (window.__capRy ?? 0.96)), fwT.multiplyScalar(rf * (window.__capRf ?? 0.86)));
+    this._capDbg = { rs, ry, rf, ch, cf, ipd: eL.distanceTo(eR) };
+    M.setPosition(head.clone().addScaledVector(up, ch).addScaledVector(fwd, cf + rf * (1 - (window.__capRf ?? 0.86)) * 0.6));
     M.premultiply(new THREE.Matrix4().copy(B.head.matrixWorld).invert());
     M.decompose(cap.position, cap.quaternion, cap.scale);
     B.head.add(cap); this.cap = cap;
+    // a skin-coloured back of the skull just inside the head: any gap the model had under its hair shows skin, not darkness
+    { const ig = capG.clone(); ig.deleteAttribute('color'); const ip = ig.attributes.position; for (let i = 0; i < ip.count; i++) if (ip.getY(i) < 0) ip.setY(i, ip.getY(i) * 0.97); const im = new THREE.MeshStandardMaterial({ color: skin.clone().multiplyScalar(0.9), roughness: 0.75, metalness: 0 });
+      const inner = new THREE.Mesh(ig, im); inner.position.copy(cap.position); inner.quaternion.copy(cap.quaternion); inner.scale.copy(cap.scale).multiplyScalar(0.955); inner.castShadow = false; B.head.add(inner); this.capInner = inner; }
+  }
+  // openings the model had in the back of the head (hidden under its hair): find their edges (edges used by one
+  // triangle only, with the UV seams welded) and close each with a small patch of skin
+  _plugHoles(heads, head, up, fwd, eyeH, fmid, skin) {
+    const v = new THREE.Vector3(), pts = new Map(), edge = new Map(), q = (p) => `${Math.round(p.x * 4e3)},${Math.round(p.y * 4e3)},${Math.round(p.z * 4e3)}`;
+    for (const m of heads) { const g = m.geometry, idx = g.index; if (!idx) continue; const a = idx.array, wk = new Array(g.attributes.position.count);
+      const W = (i) => { if (wk[i] === undefined) { m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); const k = q(v); wk[i] = k; if (!pts.has(k)) pts.set(k, v.clone()); } return wk[i]; };
+      for (let t = 0; t < a.length; t += 3) { const A = a[t], Bv = a[t + 1], C = a[t + 2]; if (A === Bv && Bv === C) continue; const ks = [W(A), W(Bv), W(C)]; if (ks[0] === ks[1] || ks[1] === ks[2] || ks[0] === ks[2]) continue;
+        for (let e = 0; e < 3; e++) { const k1 = ks[e], k2 = ks[(e + 1) % 3], ek = k1 < k2 ? k1 + '|' + k2 : k2 + '|' + k1; edge.set(ek, (edge.get(ek) || 0) + 1); } } }
+    // boundary points at the back of the skull, between the ears' height and the crown
+    const bp = []; for (const [ek, n] of edge) { if (n !== 1) continue; for (const k of ek.split('|')) { const p = pts.get(k), d = p.clone().sub(head), h = d.dot(up) - eyeH, f = d.dot(fwd); if (f < fmid - 0.03 && h > -0.17 && h < 0.08) bp.push(p); } }
+    if (!bp.length) return;
+    // group them into holes
+    const groups = []; for (const p of bp) { let gr = groups.find((G) => G.c.distanceTo(p) < 0.03); if (!gr) groups.push(gr = { c: p.clone(), ps: [] }); gr.ps.push(p); gr.c.set(0, 0, 0); for (const x of gr.ps) gr.c.add(x); gr.c.divideScalar(gr.ps.length); }
+    const B = this.bones, inv = new THREE.Matrix4().copy(B.head.matrixWorld).invert(), hs = B.head.getWorldScale(new THREE.Vector3()).x || 1;
+    const mat = new THREE.MeshStandardMaterial({ color: skin.clone().multiplyScalar(0.92), roughness: 0.72, metalness: 0 });
+    for (const G of groups) { if (G.ps.length < 3) continue; let r = 0; for (const p of G.ps) r = Math.max(r, p.distanceTo(G.c)); if (r > 0.035) continue;
+      const toC = head.clone().addScaledVector(up, eyeH - 0.03).sub(G.c).normalize(), c = G.c.clone().addScaledVector(toC, r * 0.32);   // a thin lens just under the surface: it fills the gap, never bulges
+      const plug = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), mat); plug.position.copy(c.applyMatrix4(inv));
+      const qw = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), toC), qb = B.head.getWorldQuaternion(new THREE.Quaternion()).invert(); plug.quaternion.copy(qb.multiply(qw));
+      plug.scale.set(r * 1.35 / hs, r * 1.35 / hs, r * 0.4 / hs); B.head.add(plug); (this.plugs ||= []).push(plug); }
   }
   _repaintScalp(heads, head, up, fwd, eyeH, fmid, skin, side, smax) {
     const v = new THREE.Vector3(), done = new Map();
@@ -538,17 +606,26 @@ export class Character {
   _smoothBackOfHead(heads, head, up, fwd, side, eyeH, fmid, rs, rf, hmax) {
     const v = new THREE.Vector3(), si = new THREE.Vector4(), sw = new THREE.Vector4(), S = new THREE.Matrix4(), A = new THREE.Matrix4(), T = new THREE.Matrix4(), e = new Float32Array(16);
     // a shell just inside the scalp cap (above eye level) and a round skull below it at the back
-    const ch = eyeH + 0.004, ryUp = (hmax - ch) * 0.985, ryDown = 0.125;
+    const ch = eyeH + 0.004, ryUp = (hmax - ch) * 0.985, ryDown = 0.112, E = this._capE;
     for (const m of heads) {
       m.geometry = m.geometry.clone(); const g = m.geometry, P = g.attributes.position, N0 = g.attributes.normal?.array.slice(), mv = new Uint8Array(P.count); let moved = 0;
       for (let i = 0; i < P.count; i++) {
         m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); const d = v.clone().sub(head), h = d.dot(up), f = d.dot(fwd), sd = d.dot(side);
-        const top = h > eyeH + 0.022; if (h < eyeH - 0.2 || (!top && f > fmid - 0.005)) continue;
-        const ry = h > ch ? ryUp : ryDown, nx = sd / (rs * 0.985), ny = (h - ch) / ry, nz = (f - fmid) / (rf * 0.985), q = nx * nx + ny * ny + nz * nz;
-        if (q <= 1) continue;
-        const k = 1 / Math.sqrt(q), target = head.clone().addScaledVector(side, sd * k).addScaledVector(up, ch + (h - ch) * k).addScaledVector(fwd, fmid + (f - fmid) * k);
+        const top = h > eyeH + 0.022, temple = E && !top && h > eyeH + 0.01 && Math.abs(sd) > E.rs * 0.6;   // temple: the sideburn's bulge above the ear
+        if (h < eyeH - 0.2 || (!top && !temple && f > fmid - 0.005)) continue;
+        let target;
+        if (E && h > ch) {   // above eye level: just inside the scalp cap itself
+          const rel = v.clone().sub(E.c), K = 0.965, nx = rel.dot(E.side) / (E.rs * K), ny = rel.dot(E.up) / (E.ry * K), nz = rel.dot(E.fw) / (E.rf * K), q = nx * nx + ny * ny + nz * nz;
+          if (q <= 1) continue; const k = K / Math.sqrt(q);
+          target = E.c.clone().addScaledVector(E.side, nx * E.rs * k).addScaledVector(E.up, ny * E.ry * k).addScaledVector(E.fw, nz * E.rf * k);
+        } else {
+          const rfB = E ? E.rf * 0.97 : rf * 0.985, fmB = E ? E.c.clone().sub(head).dot(fwd) : fmid;
+          const ry = h > ch ? ryUp : ryDown, nx = sd / (rs * 0.985), ny = (h - ch) / ry, nz = (f - fmB) / rfB, q = nx * nx + ny * ny + nz * nz;
+          if (q <= 1) continue;
+          const k = 1 / Math.sqrt(q); target = head.clone().addScaledVector(side, sd * k).addScaledVector(up, ch + (h - ch) * k).addScaledVector(fwd, fmB + (f - fmB) * k);
+        }
         // fade the reshaping out towards its edges (behind the ears, down the neck) so no folds or spikes form there
-        const SS = THREE.MathUtils.smoothstep, w = top ? 1 : SS(fmid - 0.005 - f, 0, 0.045) * SS(h - (eyeH - 0.2), 0, 0.06); if (w < 0.999) target.lerp(v, 1 - w);
+        const SS = THREE.MathUtils.smoothstep, w = top || temple ? 1 : SS(fmid - 0.005 - f, 0, 0.045) * SS(h - (eyeH - 0.2), 0, 0.06); if (w < 0.999) target.lerp(v, 1 - w);
         // invert this vertex's skinning (world = W * Binv * sum(w * bone * boneInv) * B * p) to move it in bind space
         si.fromBufferAttribute(g.attributes.skinIndex, i); sw.fromBufferAttribute(g.attributes.skinWeight, i); e.fill(0);
         for (let j = 0; j < 4; j++) { const w = sw.getComponent(j); if (!w) continue; const b = si.getComponent(j); T.multiplyMatrices(m.skeleton.bones[b].matrixWorld, m.skeleton.boneInverses[b]); for (let q2 = 0; q2 < 16; q2++) e[q2] += T.elements[q2] * w; }
@@ -556,6 +633,10 @@ export class Character {
         target.applyMatrix4(A.invert()); P.setXYZ(i, target.x, target.y, target.z); moved++; mv[i] = 1;
       }
       if (moved) { P.needsUpdate = true; g.computeVertexNormals(); if (N0) { const N = g.attributes.normal.array; for (let i = 0; i < mv.length; i++) if (!mv[i]) { N[i * 3] = N0[i * 3]; N[i * 3 + 1] = N0[i * 3 + 1]; N[i * 3 + 2] = N0[i * 3 + 2]; } } }   // only the reshaped back of the head gets new normals: the face keeps its smooth modelled ones
+      // smooth shading across the model's split vertices (UV seams): average the normals of vertices at the same place
+      if (moved) { const N = g.attributes.normal, key = (k) => `${Math.round(P.getX(k) * 2e3)},${Math.round(P.getY(k) * 2e3)},${Math.round(P.getZ(k) * 2e3)}`, acc = new Map();
+        for (let k = 0; k < P.count; k++) { const kk = key(k); let a = acc.get(kk); if (!a) acc.set(kk, a = [0, 0, 0]); a[0] += N.getX(k); a[1] += N.getY(k); a[2] += N.getZ(k); }
+        for (let k = 0; k < P.count; k++) if (mv[k]) { const a = acc.get(key(k)), l = Math.hypot(a[0], a[1], a[2]) || 1; N.setXYZ(k, a[0] / l, a[1] / l, a[2] / l); } N.needsUpdate = true; }
     }
   }
   setTattooGlow(k) {
@@ -918,7 +999,8 @@ export class Character {
     // blinking
     this.blinkT -= dt; if (this.blinkT < 0) { this.blinkT = 2 + Math.random() * 4; this.blinkK = 1; }
     this.blinkK = Math.max(0, this.blinkK - dt * 9);
-    const bk = Math.max(Math.sin(Math.min(1, this.blinkK) * Math.PI), this.eyesClosed || 0);   // eyesClosed: held shut (entering the Avatar State)
+    const bk = Math.max(Math.sin(Math.min(1, this.blinkK) * Math.PI), this.eyesClosed || 0);
+    if (this.catch) { const vis = bk < 0.35 && this.root.visible; for (const c of this.catch) c.visible = vis; }   // eyesClosed: held shut (entering the Avatar State)
     for (const b of B.blink) if (b) { const R = this.faceRest.get(b); b.position.copy(R.p); b.position.y -= bk * 0.55; }
     for (const b of B.blinkB) if (b) { const R = this.faceRest.get(b); b.position.copy(R.p); b.position.y += bk * 0.15; }
     // fists: every finger joint bends in (the thumb less), over whatever the animation does
@@ -991,6 +1073,7 @@ export class Character {
   }
 }
 const _F = new THREE.Vector3(), _R = new THREE.Vector3(), _U = new THREE.Vector3(0, 1, 0), _ZERO = new THREE.Vector3(), _AXZ = new THREE.Vector3(0, 0, 1), _eul = new THREE.Euler();
-const FCURL = 1;   // the direction a finger joint bends to close the hand
+const FCURL = 1;
+let CATCH_MAT = null;   // the direction a finger joint bends to close the hand
 const _PA = new THREE.Vector3(), _PB = new THREE.Vector3(), _PC = new THREE.Vector3(), _PD = new THREE.Vector3(), _PE = new THREE.Vector3(), _PF = new THREE.Vector3(), _PG = new THREE.Vector3(), _PT = new THREE.Vector3(), _PR = new THREE.Vector3(), _PL = new THREE.Vector3(), _PH = new THREE.Vector3(), _PI = new THREE.Vector3(), _PJ = new THREE.Vector3(), _PK = new THREE.Vector3(), _PM = new THREE.Vector3();
 const _CA = new THREE.Vector3(), _CB = new THREE.Vector3(), _CC = new THREE.Vector3(), _CD = new THREE.Vector3(), _CE = new THREE.Vector3(), _CF = new THREE.Vector3(), _CG = new THREE.Vector3(), _CH = new THREE.Vector3(), _CI = new THREE.Vector3();
