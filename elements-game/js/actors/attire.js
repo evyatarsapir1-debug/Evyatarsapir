@@ -192,6 +192,82 @@ const PIECES = {
     m.scale.setScalar(s); m.position.copy(at); m.lookAt(at.clone().add(fwd.clone().addScaledVector(out, 0.35)));
     attach(char, B.head, m, at, m.rotation.clone()); m.castShadow = false; m.renderOrder = 2;
   },
+
+  // ---- the main cast's own pieces ----
+  drape(char, A) {      // a monk's outer robe: a broad band of cloth from one shoulder, across chest and back, to the other hip
+    const B = char.bones, s = S(char); if (!B.spine2 || !B.neck || !B.eyeL) return;
+    const hips = bonePos(char, B.hips || B.spine), neck = bonePos(char, B.neck), hd = bonePos(char, B.head);
+    const eL = bonePos(char, B.eyeL), eR = B.eyeR ? bonePos(char, B.eyeR) : eL.clone();
+    const fwd = eL.clone().add(eR).multiplyScalar(0.5).sub(hd).setY(0).normalize(), side = eL.clone().sub(eR).setY(0).normalize();
+    const c = hips.clone().lerp(neck, 0.5); c.addScaledVector(fwd, 0.01 * s);
+    const d = new THREE.Vector3(0, 1, 0).addScaledVector(side, -0.62).normalize();   // up over the right shoulder, down to the left hip
+    const n = new THREE.Vector3().crossVectors(d, fwd).normalize();
+    const a = Math.hypot(neck.y - hips.y, 0.2) * 0.62, bb = 0.135 * s, W = 0.07 * s, N = 40, pos = [], idx = [];
+    for (let i = 0; i <= N; i++) { const t = i / N * Math.PI * 2, p = c.clone().addScaledVector(d, Math.cos(t) * a).addScaledVector(fwd, Math.sin(t) * bb * (1 + 0.12 * Math.sin(t)));
+      for (const w of [-1, 1]) { const q = p.clone().addScaledVector(n, w * W); pos.push(q.x - c.x, q.y - c.y, q.z - c.z); } }
+    for (let i = 0; i < N; i++) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, mat(A.drape ?? 0xd8681a)); m.material.side = THREE.DoubleSide;
+    attach(char, B.spine2, m, c);
+  },
+  sashTails(char, A) {  // a wide sash knotted at the waist, its two long ends hanging at the side
+    const B = char.bones, s = S(char); if (!B.spine) return; const bone = B.hips || B.spine;
+    const p = bonePos(char, bone); p.y += 0.1 * s;
+    const m = new THREE.Mesh(geo('sashBand', () => new THREE.TorusGeometry(0.158, 0.034, 5, 24)), mat(A.sash ?? 0x7a2e1a));
+    m.scale.set(s * 1.06, s * 0.75, s); attach(char, bone, m, p, new THREE.Euler(Math.PI / 2, 0, 0));
+    const knot = p.clone().add(new THREE.Vector3(0.12 * s, 0, 0.07 * s));
+    attach(char, bone, sc(new THREE.Mesh(geo('sashKnot', () => new THREE.SphereGeometry(0.035, 8, 6)), mat(A.sash ?? 0x7a2e1a)), s, 1, 0.8), knot);
+    for (const [k, len, rz] of [[0, 0.5, 0.18], [1, 0.4, 0.38]]) {
+      const t = new THREE.Mesh(geo('sashTail' + k, () => { const g = new THREE.PlaneGeometry(0.075, len, 1, 5); g.translate(0, -len / 2, 0); const P = g.attributes.position; for (let i = 0; i < P.count; i++) { const y = -P.getY(i) / len; P.setX(i, P.getX(i) * (1 + y * 0.6)); P.setZ(i, Math.sin(y * 3 + k) * 0.03); } return g; }), mat(A.sash ?? 0x7a2e1a));
+      t.material.side = THREE.DoubleSide; t.scale.setScalar(s); attach(char, bone, t, knot.clone().add(new THREE.Vector3(0.01 * k, -0.01, 0)), new THREE.Euler(0.1, 0.4, rz));
+    }
+  },
+  braid(char, A) {      // one long braid from the back of the head down between the shoulder blades
+    const B = char.bones, s = S(char); if (!B.head) return; const hm = mat(A.hair ?? 0x2a1a12, 'fur');
+    const p0 = bonePos(char, B.head); p0.y += 0.02 * s; p0.z -= 0.09 * s;
+    for (let i = 0; i < 11; i++) { const k = i / 10, r = (0.032 - k * 0.014) * s;
+      const q = p0.clone().add(new THREE.Vector3(0, -k * 0.42 * s, -Math.sin(k * 1.6) * 0.05 * s));
+      attach(char, B.head, sc(new THREE.Mesh(geo('braidBead', () => new THREE.SphereGeometry(1, 8, 6)), hm), r / s * s, 1, 1.35), q); }
+    attach(char, B.head, sc(new THREE.Mesh(geo('braidTie', () => new THREE.CylinderGeometry(0.014, 0.014, 0.02, 8)), mat(A.metal ?? 0x7fc0ff, 'metal')), s), p0.clone().add(new THREE.Vector3(0, -0.4 * s, -0.04 * s)));
+  },
+  pendant(char, A) {    // a cloth choker with a carved blue stone
+    const B = char.bones, s = S(char); if (!B.neck) return;
+    const p = bonePos(char, B.neck); p.y += 0.0 * s;
+    attach(char, B.neck, sc(new THREE.Mesh(geo('choker', () => new THREE.TorusGeometry(0.058, 0.009, 5, 22)), mat(0x1a2a3a)), s, 1.05, 1), p, new THREE.Euler(Math.PI / 2 + 0.25, 0, 0));
+    attach(char, B.neck, sc(new THREE.Mesh(geo('pendStone', () => new THREE.CylinderGeometry(0.016, 0.016, 0.006, 14)), new THREE.MeshStandardMaterial({ color: 0x5ab0e8, emissive: 0x103050, emissiveIntensity: 0.4, roughness: 0.3, metalness: 0.2 })), s), p.clone().add(new THREE.Vector3(0, -0.02 * s, 0.06 * s)), new THREE.Euler(Math.PI / 2 - 0.2, 0, 0));
+  },
+  bracers(char, A) {    // leather guards on both forearms
+    const s = S(char);
+    for (const side of ['L', 'R']) {
+      const f = char.arm[side]?.b, h = char.arm[side]?.c; if (!f || !h) continue;
+      const a = bonePos(char, f), b = bonePos(char, h), mid = a.clone().lerp(b, 0.62), dir = b.clone().sub(a).normalize();
+      const m = new THREE.Mesh(geo('bracer', () => new THREE.CylinderGeometry(0.05, 0.056, 0.14, 10)), mat(A.bracer ?? 0x6a5236, 'armor'));
+      m.scale.setScalar(s); const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+      attach(char, f, m, mid, new THREE.Euler().setFromQuaternion(q));
+    }
+  },
+  tail(char, A) {       // hair pulled back into one short tail at the crown
+    const B = char.bones, s = S(char); if (!B.head) return; const hm = mat(A.hair ?? 0x1a120c, 'fur');
+    const p = bonePos(char, B.head); p.y += 0.15 * s; p.z -= 0.07 * s;
+    attach(char, B.head, sc(new THREE.Mesh(geo('tlKnot', () => new THREE.SphereGeometry(0.045, 10, 8)), hm), s, 1, 1.2), p);
+    const t = new THREE.Mesh(geo('tlTail', () => { const g = new THREE.CylinderGeometry(0.022, 0.006, 0.15, 8, 4); g.translate(0, -0.075, 0); const P = g.attributes.position; for (let i = 0; i < P.count; i++) { const y = P.getY(i); P.setZ(i, P.getZ(i) - 0.8 * y * y); } g.computeVertexNormals(); return g; }), hm);
+    attach(char, B.head, sc(t, s), p.clone().add(new THREE.Vector3(0, 0.01, -0.02 * s)), new THREE.Euler(0.9, 0, 0));
+  },
+  beard(char, A) {      // a full grey beard and long side whiskers
+    const B = char.bones, s = S(char); if (!B.head || !B.eyeL) return; const bm = mat(A.beard ?? 0x8a8680, 'fur');
+    const eL = bonePos(char, B.eyeL), eR = B.eyeR ? bonePos(char, B.eyeR) : eL.clone(), hd = bonePos(char, B.head), mid = eL.clone().add(eR).multiplyScalar(0.5);
+    const fwd = mid.clone().sub(hd); fwd.y = 0; fwd.normalize(); const side = eL.clone().sub(eR).setY(0).normalize();
+    const chin = mid.clone().addScaledVector(fwd, -0.03); chin.y -= 0.125 * s;
+    attach(char, B.head, sc(new THREE.Mesh(geo('beard', () => { const g = new THREE.SphereGeometry(1, 14, 10); g.scale(0.048, 0.075, 0.034); g.translate(0, -0.03, 0); return g; }), bm), s), chin);
+    for (const sd of [-1, 1]) { const q = mid.clone().addScaledVector(side, sd * 0.05 * s).addScaledVector(fwd, -0.025); q.y -= 0.095 * s;
+      attach(char, B.head, sc(new THREE.Mesh(geo('whisk', () => { const g = new THREE.SphereGeometry(1, 10, 8); g.scale(0.014, 0.045, 0.02); return g; }), bm), s), q, new THREE.Euler(0, 0, sd * 0.25)); }
+  },
+  collar(char, A) {     // a high stiff collar edged in gold
+    const B = char.bones, s = S(char); if (!B.neck) return;
+    const p = bonePos(char, B.neck); p.y -= 0.01 * s;
+    attach(char, B.spine2 || B.neck, sc(new THREE.Mesh(geo('collarC', () => new THREE.CylinderGeometry(0.075, 0.09, 0.07, 18, 1, true)), mat(A.collar ?? 0x3a0c0a)), s), p);
+    attach(char, B.spine2 || B.neck, sc(new THREE.Mesh(geo('collarR', () => new THREE.TorusGeometry(0.075, 0.006, 4, 22)), mat(A.metal ?? 0xc89a3a, 'metal')), s), p.clone().add(new THREE.Vector3(0, 0.035 * s, 0)), new THREE.Euler(Math.PI / 2, 0, 0));
+  },
   wideHat(char, A) {     // a woven sun hat
     const B = char.bones, s = S(char); if (!B.head) return;
     const p = bonePos(char, B.head); p.y += 0.17 * s;

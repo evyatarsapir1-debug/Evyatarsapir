@@ -43,7 +43,7 @@ export const SAGA_CAST = [
     id: 'nov' + i, era: 'past', name, nameEn, head: av, body: av, height, bald: i % 2 === 0, young: 1.14, attire: ['air', 'novice'], trainee: true,
     voice: { g: i % 2 ? 'f' : 'm', pitch: 1.35, rate: 1.1, idx: i + 2 } })),
   // Naor (the save keeps his old id): Mira's younger brother, of Corran Bay. Brave, curious, funny; no magic, a sling and a spear, and maps
-  { id: 'tam', era: 'present', name: 'נָאוֹר', nameEn: 'Naor of Corran Bay', head: 'Male_Adult_12', body: 'Male_Adult_12', height: 1.68, young: 1.08, attire: ['south', 'hunter'],
+  { id: 'tam', era: 'present', name: 'נָאוֹר', nameEn: 'Naor of Corran Bay', head: 'Male_Adult_12', body: 'Male_Adult_12', height: 1.68, young: 1.08, attire: ['south', 'hunter', { acc: ['furCollar', 'belt', 'tail', 'bracers'], hair: 0x1a120c, bracer: 0x6a5236 }],
     companion: true, el: 'sling', side: 1.6, voice: { g: 'm', pitch: 1.2, rate: 1.12, idx: 2 },
     barks: {
       combat: [["Sling ready! Point me at something!", 'קלע מוכן! תכוונו אותי למשהו!'], ["I'm not a wielder, but I have excellent aim! …Usually.", 'אני לא כשף, אבל יש לי כיוון מעולה! …בדרך כלל.']],
@@ -57,7 +57,7 @@ export const SAGA_CAST = [
       snow: [['Snow in my boots. Snow in my maps. Snow in places I did not know I had.', 'שלג במגפיים. שלג במפות. שלג במקומות שלא ידעתי שיש לי.']],
     } },
   // Mira: Naor's older sister, the last young water wielder of Corran Bay (the southern Tide-Clan) — wise, brave, stubborn
-  { id: 'miraw', era: 'present', name: 'מִירָה', nameEn: 'Mira of Corran Bay', head: 'Female_Adult_07', body: 'Female_Adult_07', height: 1.64, attire: ['south', 'mage'],
+  { id: 'miraw', era: 'present', name: 'מִירָה', nameEn: 'Mira of Corran Bay', head: 'Female_Adult_07', body: 'Female_Adult_07', height: 1.64, attire: ['south', 'mage', { acc: ['sash', 'braid', 'pendant'], hair: 0x2a1a12 }],
     companion: true, el: 'water', side: -1.6, voice: { g: 'f', pitch: 1.1, rate: 1.02, idx: 2 },
     barks: {
       combat: [["Stay behind me. The water knows what to do.", 'תישארו מאחוריי. המים יודעים מה לעשות.'], ['Here they come. Breathe, then strike.', 'הנה הם באים. קודם לנשום, אחר כך להכות.']],
@@ -1434,10 +1434,10 @@ export const SCENES = {
       return { char: c, pos: new THREE.Vector3(), yaw: 0, vel: new THREE.Vector3(), name: o.name, nameEn: o.nameEn, voice: o.voice }; };
     // the exiled prince: head shaved but for one long ponytail, an old burn scar around his left eye
     const prince = await mk('Male_Adult_08', 'Male_Adult_09', { height: 1.76, cape: 0x1a0c0a, capeLen: 1.1, name: 'הנסיך קאלן', nameEn: 'Prince Kaelan', voice: { g: 'm', pitch: 0.92, rate: 1.05, idx: 1 } },
-      (c) => { c.makeBald(false); dress(c, null, null, { shirt: 0x6a1210, pants: 0x141010, boots: 0x0c0a09, acc: ['pauldrons', 'belt', 'topknot', 'scar'], metal: 0xc89a3a, armor: 0x2a1c18, belt: 0xc89a3a, hair: 0x120e0c }); });
+      (c) => { c.makeBald(false); dress(c, null, null, { shirt: 0x6a1210, pants: 0x141010, boots: 0x0c0a09, acc: ['pauldrons', 'belt', 'topknot', 'scar', 'collar'], collar: 0x3a0c0a, metal: 0xc89a3a, armor: 0x2a1c18, belt: 0xc89a3a, hair: 0x120e0c }); });
     // his uncle: an old man, grey-bearded and broad, in no hurry at all
     const uncle = await mk('Male_Adult_05', 'Male_Adult_10', { height: 1.7, name: 'הדוד בראם', nameEn: 'Uncle Bram', voice: { g: 'm', pitch: 0.62, rate: 0.84, idx: 3 } },
-      (c) => { c.broaden?.(1.3); c.greyHair?.(0.9); dress(c, null, null, { shirt: 0x7a2a18, pants: 0x2a1e18, boots: 0x1e1610, acc: ['sash', 'belt'], sash: 0xc89a3a, belt: 0x5a3a1a }); });
+      (c) => { c.broaden?.(1.3); c.greyHair?.(0.9); dress(c, null, null, { shirt: 0x7a2a18, pants: 0x2a1e18, boots: 0x1e1610, acc: ['sash', 'belt', 'beard'], beard: 0x8a8680, sash: 0xc89a3a, belt: 0x5a3a1a }); });
     return [prince, uncle];
   },
   // the beam of light between the sky and the sea when the ice opens

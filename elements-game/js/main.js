@@ -27,6 +27,7 @@ import { Particles } from './elements/particles.js';
 import { Magic } from './elements/magic.js';
 import { Progress } from './elements/progress.js';
 import { AvatarState } from './elements/avatar.js';
+import { dress } from './actors/attire.js';
 import { Guard } from './elements/guard.js';
 import { ELEMENTS, ORDER, ABILITIES } from './elements/defs.js';
 import { Quests, Inventory } from './game/quests.js';
@@ -247,7 +248,7 @@ class Game {
     const H = this.state.hero = { ...HERO, name: this.state.hero?.name || HERO.name };   // the one fixed hero
     if (this.preview) { this.preview.removeFrom(this.scene); this.preview = null; }
     const ch = await this.humans.make(H.head, H.body, { height: H.height, footIK: true });
-    ch.addTo(this.scene); ch.youthful(1.13); ch.makeBald(); ch.recolorOutfit({ shirt: 0xf5921f, sleeveless: true }); ch.broaden(1.25); for (const e of [ch.bones.eyeL, ch.bones.eyeR]) e?.scale.setScalar(1.18);   // eyes at a natural size (not bulging)   // orange sleeveless top, no cape
+    ch.addTo(this.scene); ch.youthful(1.13); ch.makeBald(); ch.recolorOutfit({ shirt: 0xf5921f, pants: 0x8a6a4a, boots: 0x7a2a18, sleeveless: true }); dress(ch, null, null, { acc: ['drape', 'sashTails'], drape: 0xd8681a, sash: 0x8a2e18 }); ch.broaden(1.25); for (const e of [ch.bones.eyeL, ch.bones.eyeR]) e?.scale.setScalar(1.18);   // eyes at a natural size (not bulging)   // orange sleeveless top, no cape
     if (this.player?.glider) this.scene.remove(this.player.glider.root);
     this.player = new Player(this, ch);
     this.player.glider = new Glider(this, this.player);   // folded on the hero's back
