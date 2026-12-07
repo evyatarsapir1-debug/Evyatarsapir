@@ -456,6 +456,8 @@ export class Character {
     const mat = new THREE.MeshStandardMaterial({ alphaMap: tA, transparent: true, map: tMap, emissiveMap: tE, emissive: new THREE.Color(0.5, 1.7, 4), emissiveIntensity: 0, roughness: Math.max(0.62, [heads[0]?.material].flat()[0]?.roughness ?? 0.7), metalness: 0, normalMap: this._capN, normalScale: new THREE.Vector2(0.45, 0.45), roughnessMap: this._capR });
     // below the equator the cap only continues at the back, down over the skull to the nape
     const capG = new THREE.SphereGeometry(1, 48, 32, 0, Math.PI * 2, 0, TH), cp = capG.attributes.position, stretch = Math.max(1, 0.13 / ry);
+    // the back of the skull bulges out behind the ears (the occiput), most just above the ears and none at the crown or the nape: no flat back
+    { const OB = window.__capOcc ?? 0.24, SS = THREE.MathUtils.smoothstep; for (let i = 0; i < cp.count; i++) { const z = cp.getZ(i); if (z >= 0) continue; const y = cp.getY(i), w = SS(y, -0.85, -0.15) * (1 - SS(y, 0.45, 0.92)), r = Math.hypot(cp.getX(i), z) || 1, bk = SS(-z / r, 0.1, 0.8); cp.setZ(i, z * (1 + OB * w * bk)); } }
     for (let i = 0; i < cp.count; i++) { const y = cp.getY(i); if (y >= 0) continue; const r = Math.hypot(cp.getX(i), cp.getZ(i)) || 1, back = THREE.MathUtils.smoothstep(-cp.getZ(i) / r, 0.05, 0.75); cp.setY(i, y * back * stretch); }
     // at the front the cap ends higher, on the forehead, and fades out there: no rim over the brows and eyes
     const cAl = new Float32Array(cp.count * 4).fill(1), HP = Math.PI / 2;
