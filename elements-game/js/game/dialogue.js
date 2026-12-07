@@ -1,3 +1,4 @@
+import { fetchRetry } from '../core/net.js';
 // Conversations as scenes: English voice acting with Hebrew subtitles and English names (the browser's speech synthesis, a different voice / pitch / pace for
 // each character), subtitles (English + Hebrew translation), lips and jaw moving with the words, expressions and
 // gestures, cinematic over-the-shoulder camera shots that cut between speakers, letterbox bars, and answer choices that
@@ -12,7 +13,7 @@ export class Voice {
       for (const ev of ['pointerdown', 'touchend', 'keydown', 'click']) addEventListener(ev, unlock, { capture: true, passive: true });
       // the recorded narration (an audio element plays even when speech synthesis is silent, e.g. in an iPhone app's web view)
       this.clip = new Audio(); this.clip.preload = 'auto'; this.clip.setAttribute('playsinline', ''); this._nar = {};
-      fetch('assets/voice/narration.json').then((r) => r.json()).then((j) => { this._nar = j; }).catch(() => {});
+      fetchRetry('assets/voice/narration.json', { as: 'json', timeout: 15000 }).then((j) => { this._nar = j; }).catch(() => {});
       // iPhone: the audio element may only play after it was started from a touch, so every touch until it worked starts it silently
       const SIL = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
       const unlockClip = () => { if (this._clipOk || this._clipBusy) return; const c = this.clip; c.src = SIL; c.muted = true; const p = c.play(); if (p?.then) p.then(() => { c.pause(); c.muted = false; this._clipOk = true; }).catch(() => { c.muted = false; }); else { c.muted = false; this._clipOk = true; } };

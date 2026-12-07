@@ -145,6 +145,17 @@
   </div>
 </div>
 
-<script type="module" src="js/main.js"></script>
+<script>
+// a weak connection can break the first download of the game's code: show it and try again by itself
+// (after the connection returns when the device is offline), a few times before asking for a tap
+window.__bootFail = function () {
+  var t = document.getElementById('loadText'), n = 1; try { n = +(sessionStorage.getItem('bootTry') || 0) + 1; sessionStorage.setItem('bootTry', n); } catch (e) { }
+  if (n > 6) { t.textContent = 'לא מצליח להתחבר. בדוק את האינטרנט ולחץ כאן כדי לנסות שוב'; t.style.cursor = 'pointer'; t.onclick = function () { try { sessionStorage.removeItem('bootTry'); } catch (e) { } location.reload(); }; return; }
+  var go = function () { location.reload(); };
+  if (navigator.onLine === false) { t.textContent = 'אין חיבור לאינטרנט · ממתין שהחיבור יחזור…'; addEventListener('online', go, { once: true }); }
+  else { t.textContent = 'החיבור חלש · מנסה שוב…'; setTimeout(go, 1500 * n); }
+};
+</script>
+<script type="module" src="js/main.js" onerror="__bootFail()"></script>
 </body>
 </html>

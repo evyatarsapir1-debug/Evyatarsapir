@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { RENDER } from '../render/renderer.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { fetchRetry, importRetry } from '../core/net.js';
 import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
 import { clamp, lerp, damp } from '../core/util.js';
 
@@ -35,14 +36,15 @@ const CLIPS = {
 const LOCO = ['idle', 'walk', 'run', 'sprint'];
 
 // hosted pages can block fetch(): glTF data is shipped as JS modules and re-packed into a GLB in memory
-let fetchOk = true;
+let fetchOk = null;   // null: not known yet; true: this host serves fetch(); false: it blocks it (modules only)
 async function loadGltf(loader, url) {
   // read as text and parse (the text is freed afterwards); a module import is the fallback where a host blocks fetch —
   // but the browser keeps a module's whole source in memory for good (tens of MB for all the people)
   const href = new URL(url, document.baseURI).href;
   let mod = null;
-  try { if (!fetchOk) throw 0; const r = await fetch(href); if (!r.ok) throw new Error(r.status); const t = await r.text(); const a = t.indexOf('{'), b = t.lastIndexOf('}'); mod = { default: JSON.parse(t.slice(a, b + 1)) }; }
-  catch (e) { if (e !== 0) fetchOk = false; mod = await import(href); }
+  // a weak connection: each download is retried (with time limits and pauses) before anything gives up
+  try { if (fetchOk === false) throw 0; const t = await fetchRetry(href, { tries: fetchOk ? 6 : 2, timeout: 60000 }); const a = t.indexOf('{'), b = t.lastIndexOf('}'); mod = { default: JSON.parse(t.slice(a, b + 1)) }; fetchOk = true; }
+  catch (e) { mod = await importRetry(href); if (e !== 0 && fetchOk === null) fetchOk = false; }
   const J = { ...mod.default, buffers: (mod.default.buffers || []).map((b) => ({ ...b })) };
   let bin = null; const buf = J.buffers[0];
   if (buf?.uri?.startsWith('data:')) { const s = atob(buf.uri.slice(buf.uri.indexOf(',') + 1)); bin = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) bin[i] = s.charCodeAt(i); delete buf.uri; }
@@ -239,11 +241,18 @@ class Mantle {
   }
 }
 
+// a texture image that fails to arrive (a weak connection) is asked for again a few times, with pauses, before giving up
+class RetryTextureLoader extends THREE.TextureLoader {
+  load(url, onLoad, onProgress, onError) {
+    let i = 0; const attempt = () => super.load(i ? `${url}${url.includes('?') ? '&' : '?'}r=${i}` : url, onLoad, onProgress, (e) => { if (++i < 6) setTimeout(attempt, Math.min(12000, 800 * 2 ** i)); else onError?.(e); });
+    attempt();
+  }
+}
 export class Humans {
   constructor(game) {
     this.game = game;
     this.loader = new GLTFLoader();
-    this.loader.register((parser) => { parser.textureLoader = new THREE.TextureLoader(parser.options.manager); parser.textureLoader.setCrossOrigin('anonymous'); return { name: 'imgTextures' }; });
+    this.loader.register((parser) => { parser.textureLoader = new RetryTextureLoader(parser.options.manager); parser.textureLoader.setCrossOrigin('anonymous'); return { name: 'imgTextures' }; });
     this.tpl = new Map(); this.pending = new Map(); this.clips = null; this.speeds = {};
   }
   async init() {
@@ -266,6 +275,7 @@ export class Humans {
       const T = { scene: g.scene, female: name.includes('Female'), k: h > 1 ? 1 / h : 1 };
       this.tpl.set(name, T); return T;
     });
+    p.catch(() => this.pending.delete(name));   // a download that failed is tried afresh the next time someone needs it
     this.pending.set(name, p); return p;
   }
   // a person: head (face + hair) from one model, clothes from another, height in metres

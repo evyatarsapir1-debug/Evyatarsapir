@@ -1,6 +1,7 @@
 // ELEMENTS - main: boots the engine and the world, runs the title screen, the character creator and the game loop,
 // and connects the systems (player, people, spells, quests, story events, interface, sound, saving).
 import * as THREE from 'three';
+import { net } from './core/net.js';
 import { createRenderer, Post } from './render/renderer.js';
 import { Textures, TEX } from './render/textures.js';
 import { SkySystem } from './render/sky.js';
@@ -94,6 +95,9 @@ class Game {
     this.progress = new Progress(this);
     this.inv = new Inventory(this);
     this.quests = new Quests(this, QUESTS);
+    // a weak or dropped connection: say so (on the loading screen, or as a short note in play) while the downloads retry
+    { let lastT = 0; net.listeners.add((st) => { const L = document.getElementById('loading'), T = document.getElementById('loadText'), msg = st === 'offline' ? 'אין חיבור לאינטרנט · ממתין שהחיבור יחזור…' : st === 'retry' ? 'החיבור חלש · ממשיך לנסות…' : st === 'online' ? 'החיבור חזר · ממשיך…' : '';
+      if (!msg) return; if (L?.classList.contains('show') && T) { T.textContent = msg; return; } const now = performance.now(); if (now - lastT > 8000 || st !== 'retry') { lastT = now; this.hud?.toast?.(msg, 3); } }); }
     this.voice = new Voice(this); this.voice.enabled = this.settings.voice;
     this.dialogue = new Dialogue(this);
     this.save = new Save(this);
@@ -115,6 +119,7 @@ class Game {
     this.renderer.compile(this.scene, this.camera);
     await this.step(100, '');
     $('#loading').classList.remove('show');
+    try { sessionStorage.removeItem('bootTry'); } catch (e) { /* */ }
     this._title();
     this.last = performance.now();
     this.renderer.setAnimationLoop(() => this.frame());
