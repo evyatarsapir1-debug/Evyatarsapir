@@ -369,6 +369,7 @@ body.touch #elBar .sep { height: 32px; }
 #btnBison small { position: absolute; bottom: -2px; right: -2px; font-size: 9px; color: var(--gold); background: rgba(0,0,0,.6); border-radius: 4px; padding: 0 3px; }
 body.touch #btnBison { top: max(12px, env(safe-area-inset-top, 0px)); left: calc(max(12px, env(safe-area-inset-left, 0px)) + 52px); width: 42px; height: 42px; font-size: 20px; }
 body.touch #btnBison small { display: none; }
+#btnBison::after { content: 'ביזון'; position: absolute; top: calc(100% + 3px); left: 50%; transform: translateX(-50%); font: 600 11px/1 system-ui, sans-serif; color: var(--text); text-shadow: 0 1px 2px #000, 0 0 4px #000; white-space: nowrap; pointer-events: none; }
 #bisonCmds { position: absolute; top: calc(max(14px, env(safe-area-inset-top, 0px)) + 54px); left: max(14px, env(safe-area-inset-left, 0px)); display: none; flex-direction: column; gap: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px; pointer-events: auto; min-width: 150px; }
 body.touch #bisonCmds { left: calc(max(12px, env(safe-area-inset-left, 0px)) + 30px); }
 #bisonCmds.show { display: flex; }
