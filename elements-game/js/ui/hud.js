@@ -123,7 +123,7 @@ export class HUD {
     // the buttons are rewritten only when something they show has changed (no per-frame DOM work)
     const now = performance.now(), live = pl.lastPower && now - pl.lastPower < 1300, combo = live ? pl.combo : 0;
     const pid = BASIC_OF[P.active], sid = SPECIAL_OF[P.active];
-    const key = [P.active, sid, pl.flying ? 1 : 0, combo, av ? Math.round(av.charge) : 0, av?.active ? 1 : 0, av ? Math.ceil(av.cool) : 0, pl.glider?.state || ''].join('|');
+    const key = [P.active, sid, pl.flying ? 1 : 0, combo, av ? Math.round(av.charge) : 0, av?.active ? 1 : 0, av ? Math.ceil(av.cool) : 0, pl.glider?.state || '', av?.available ? 1 : 0, av?.called ? 1 : 0].join('|');
     if (key !== this._btnKey) {
       this._btnKey = key;
     const setBtn = (el, id) => { const A = id && ABILITIES[id]; el.style.setProperty('--c', A ? ELEMENTS[A.el].color : '#888'); el.querySelector('.ai').textContent = A ? (SP[id] || (id === 'avatar_burst' ? '✺' : ICON[A.kind]) || '✦') : '🔒'; el.classList.toggle('locked', !A); el.querySelector('.cd').style.transform = 'scaleY(0)'; el.title = A ? A.he : ''; };
@@ -134,7 +134,9 @@ export class HUD {
       const gs = pl.glider?.state, gOpen = gs === 'open' || gs === 'draw' || gs === 'staff' || gs === 'unfold';
       if (gOpen) { $('#btnPower').style.setProperty('--c', '#e8b45a'); $('#btnPower .ai').textContent = '🪁'; $('#btnSpecial').style.setProperty('--c', '#e8b45a'); $('#btnSpecial .ai').textContent = '↻'; $('#btnSpecial .al').textContent = 'התחמקות'; $('#btnSpecial').classList.remove('locked'); }
       const gb = $('#btnGlider'); if (gb) { gb.classList.toggle('on', gOpen); const gm = pl.glider?.mode || 'back'; if (!gb.classList.contains('drag')) gb.querySelector('.al').textContent = gm === 'staff' ? 'מקל' : gm === 'open' ? 'פתוח' : 'דאון'; gb.querySelectorAll('.sw i').forEach((d) => d.classList.toggle('on', d.dataset.m === gm)); }
-      if (av) { const b0 = $('#btnAvatar'), aw = av.available; if (b0.style.display !== (aw ? '' : 'none')) b0.style.display = aw ? '' : 'none'; b0.classList.toggle('call', !av.active && av.called); }
+      if (av) { const b0 = $('#btnAvatar'), aw = av.available; if (b0.style.display !== (aw ? '' : 'none')) b0.style.display = aw ? '' : 'none'; const cl = !av.active && av.called; b0.classList.toggle('call', cl);
+        let hn = this._avHint; if (!hn && cl) { hn = this._avHint = document.createElement('div'); hn.id = 'avHint'; hn.textContent = 'לחץ/י כאן — מצב אווטאר! ⬇'; document.body.appendChild(hn); }
+        if (hn) { hn.style.display = cl ? '' : 'none'; if (cl) { const r = b0.getBoundingClientRect(); hn.style.left = (r.left + r.width / 2) + 'px'; hn.style.top = (r.top - 12) + 'px'; } } }
       if (av) { const b = $('#btnAvatar'), ch = av.charge / 100, ready = !av.active && (av.cool <= 0 || av.called); b.querySelector('.ring').style.background = `conic-gradient(${av.active ? '#7fd0ff' : ready ? '#5aa8ff' : '#55606e'} ${ch * 360}deg, rgba(255,255,255,0.08) 0)`; b.classList.toggle('on', av.active); b.classList.toggle('ready', ready); b.classList.toggle('locked', !av.active && !ready); b.querySelector('.al').textContent = av.active ? 'יציאה' : ready ? 'אווטאר' : `${Math.ceil(av.cool)}ש׳`; }
     }
     const G = this.game.guard;

@@ -227,9 +227,9 @@ export const AP_SCENES = {
     const mtn = new THREE.Mesh(geo, mat); mtn.castShadow = true; mtn.receiveShadow = true; mtn.position.set(at.x, at.y - 1, at.z); mtn.scale.set(0.3, 0.05, 0.3); g.scene.add(mtn);
     const spears = []; const sg = new THREE.ConeGeometry(1.4, 7, 6); sg.translate(0, 3.5, 0);
     for (let ring = 0; ring < 3; ring++) { const n = 10 + ring * 4, r = 9 + ring * 8; for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2 + ring * 0.3, x = at.x + Math.cos(a) * r, z = at.z + Math.sin(a) * r, m = new THREE.Mesh(sg, mat); m.position.set(x, g.terrain.heightAt(x, z) - 7.5, z); m.rotation.set(rand(-0.3, 0.3), rand(0, 6), rand(-0.3, 0.3)); m.scale.setScalar(rand(0.8, 1.5)); m.castShadow = true; g.scene.add(m); spears.push({ m, ring, y0: m.position.y, t: -ring * 0.45 }); } }
-    let t = 0, rise = 0, phase = 0;
-    c.onUpdate = (dt) => {
-      t += dt;
+    let t = 0, rise = 0, phase = 0, last = performance.now();
+    c.onUpdate = () => {   // real time, so the rising keeps pace with the scene's timing even at a low frame rate
+      const now = performance.now(), dt = Math.min(0.25, (now - last) / 1000); last = now; t += dt;
       if (phase === 1) { rise = Math.min(1, rise + dt / 2.6); const e = rise * rise * (3 - 2 * rise); mtn.scale.set(0.3 + e * 0.7, 0.05 + e * 0.95, 0.3 + e * 0.7); mtn.position.y = at.y - 1 + e * 22.5;
         hero.pos.y = at.y + e * 21; c.shake(0.35); if (Math.random() < 0.8) g.particles.emit({ pos: at.clone().add(V(rand(-10, 10), 0.5, rand(-10, 10))), count: 4, radius: 2, vel: V(0, 2, 0), radial: 4, life: [1, 2], size: [1.5, 4], color: 0x9a8a72, alpha: [0.5, 0], sprite: 'dust', drag: 1 }); }
       if (phase >= 2) for (const s of spears) { s.t += dt; const k = Math.min(1, Math.max(0, s.t / 0.35)); s.m.position.y = s.y0 + k * 7.5; }
