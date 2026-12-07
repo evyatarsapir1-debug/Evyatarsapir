@@ -87,7 +87,7 @@ export class NPC {
     const d = _v.copy(this.pos).sub(pos).setY(0).normalize(); this.path = [this.pos.clone().addScaledVector(d, 2.5)]; this.mode = 'walk'; this.run = false;
     if (this.barkCD <= 0) { this.barkCD = 12; this.say(pick(REACT[el] || REACT.any)); }
   }
-  say(line) { this.game.voice.bark(this, line[0], line[1]); }
+  say(line, talk) { this.game.voice.bark(this, line[0], line[1], talk); }
   update(dt, player) {
     if (this.offstage) return;   // not part of the story's present moment (another era / not arrived yet)
     const g = this.game, ch = this.char;

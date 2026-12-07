@@ -1036,7 +1036,7 @@ export class Character {
     if (fc > 0.01 || this._fcOn) { this._fcOn = fc > 0.01;
       for (const F of this.fingers) { F.b.quaternion.copy(F.q0); if (fc > 0.01) F.b.quaternion.multiply(_q1.setFromAxisAngle(_AXZ, (F.thumb ? 0.55 : 1.45) * fc * FCURL)); } }
     // speaking: jaw and lower lip move with a syllable rhythm (or with the voice's word boundaries)
-    const target = this.speaking ? (0.35 + 0.65 * Math.abs(Math.sin(performance.now() * 0.018 + Math.sin(performance.now() * 0.007) * 2))) * (this.wordPulse > 0 ? 1 : 0.6) : 0;
+    const target = this.speaking && this.lipAmp != null ? Math.min(1, this.lipAmp * 1.15) : this.speaking ? (0.35 + 0.65 * Math.abs(Math.sin(performance.now() * 0.018 + Math.sin(performance.now() * 0.007) * 2))) * (this.wordPulse > 0 ? 1 : 0.6) : 0;
     this.wordPulse = Math.max(0, (this.wordPulse || 0) - dt);
     this.mouth = damp(this.mouth, target, 18, dt);
     if (B.jaw) { const R = this.faceRest.get(B.jaw); B.jaw.quaternion.copy(R.q).multiply(_q1.setFromAxisAngle(_AXZ, this.mouth * 0.22)); }

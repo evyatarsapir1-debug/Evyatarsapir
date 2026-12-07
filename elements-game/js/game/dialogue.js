@@ -14,6 +14,7 @@ export class Voice {
       // the recorded narration (an audio element plays even when speech synthesis is silent, e.g. in an iPhone app's web view)
       this.clip = new Audio(); this.clip.preload = 'auto'; this.clip.setAttribute('playsinline', ''); this._nar = {};
       fetchRetry('assets/voice/narration.json', { as: 'json', timeout: 15000 }).then((j) => { this._nar = j; }).catch(() => {});
+      this._banks = new Map(); fetchRetry('assets/voice/dialogue.json', { as: 'json', tries: 10, timeout: 20000 }).then((j) => { this._dlg = j; this._bank(0).catch(() => {}); }).catch(() => {});
       // iPhone: the audio element may only play after it was started from a touch, so every touch until it worked starts it silently
       const SIL = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
       const unlockClip = () => { if (this._clipOk || this._clipBusy) return; const c = this.clip; c.src = SIL; c.muted = true; const p = c.play(); if (p?.then) p.then(() => { c.pause(); c.muted = false; this._clipOk = true; }).catch(() => { c.muted = false; }); else { c.muted = false; this._clipOk = true; } };
@@ -38,24 +39,57 @@ export class Voice {
   // speak a line as a character, in English (the subtitles carry the Hebrew); resolves when finished (or after a
   // reading-time estimate without speech)
   speak(actor, text, opts = {}) {
-    const line = String(text || '');
+    const g = this.game; let line = String(text || ''); try { if (g.dialogue?._fmt && /\{/.test(line)) line = g.dialogue._fmt(line); } catch (e) { /* not ready yet */ }
     if (!line.trim()) return Promise.resolve();
+    const on = this.enabled && g.audio.vol.master > 0;
     // the narrator's lines are recorded: played from the file, and only if that fails spoken by the browser
-    if (actor?.narrator && this.enabled && this.game.audio.vol.master > 0) { const k = Voice.key(line); if (this._nar?.[k]) return this._playClip(k, actor, line, opts); }
+    if (actor?.narrator) { const k = Voice.key(line); if (on && this._nar?.[k]) return this._playSrc(`assets/voice/n_${k}.mp3`, this._nar[k], null, actor, line, opts); return this._speakTTS(actor, line, opts); }
+    // every other line is recorded too, in that character's own voice (the hero: a boy's or a girl's)
+    if (on && this._dlg) {
+      const hero = actor === g.player, keys = hero ? [(g.state?.hero?.gender === 'female' ? 'hf|' : 'h|') + line] : [line, (actor?.voice?.g || 'm') + '|' + line];
+      for (const t of keys) { const k = Voice.key(t); if (this._dlg[k] !== undefined) return this._playBank(this._dlg[k], k, actor, line, opts); }
+      (this.missing ||= new Set()).add(line);
+    }
     return this._speakTTS(actor, line, opts);
   }
   static key(t) { let x = 5381; for (let i = 0; i < t.length; i++) x = (Math.imul(x, 33) ^ t.charCodeAt(i)) >>> 0; return x.toString(16).padStart(8, '0'); }
-  _playClip(k, actor, line, opts) {
+  // the recordings come in packs of about sixty lines, fetched when first needed (and the next pack ahead of time)
+  _bank(b) {
+    let p = this._banks.get(b);
+    if (!p) {
+      p = fetchRetry(`assets/voice/dlg_${b}.json`, { as: 'json', tries: 8, timeout: 30000 }); p.catch(() => this._banks.delete(b));
+      this._banks.set(b, p);
+      if (this._banks.size > 5) { const old = this._banks.keys().next().value; if (old !== b) { this._banks.get(old)?.then((B) => { for (const v of Object.values(B)) if (v.url) URL.revokeObjectURL(v.url); }, () => {}); this._banks.delete(old); } }
+    } else { this._banks.delete(b); this._banks.set(b, p); }
+    return p;
+  }
+  async _playBank(b, k, actor, line, opts) {
+    const id = (this._seq = (this._seq || 0) + 1); this._cancelRes?.();
+    let B = null; const nextB = b + 1;
+    const ch = actor?.char; if (ch) ch.speaking = true;
+    let cancel; const stopped = new Promise((r) => { cancel = r; }); this._cancelRes = () => { this._seq++; cancel('stop'); };
+    try { B = await Promise.race([this._bank(b), stopped, new Promise((r) => setTimeout(() => r(null), 7000))]); } catch (e) { B = null; }
+    if (Object.values(this._dlg).includes(nextB)) this._bank(nextB).catch(() => {});
+    if (id !== this._seq || B === 'stop') { if (ch) ch.speaking = false; return; }   // another line started meanwhile
+    const E = B?.[k];
+    if (!E) { if (ch) ch.speaking = false; return this._speakTTS(actor, line, opts); }
+    if (!E.url) { const bin = atob(E[0]), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); E.url = URL.createObjectURL(new Blob([u8], { type: 'audio/mpeg' })); }
+    return this._playSrc(E.url, E[1], E[2], actor, line, opts);
+  }
+  // plays a recording on the shared audio element; the speaker's lips follow the loudness of the voice
+  _playSrc(src, dur, env, actor, line, opts) {
     this._cancelRes?.(); try { speechSynthesis.cancel(); } catch (e) { /* */ }
     return new Promise((res) => {
-      const c = this.clip, dur = this._nar[k] || 6; let over = false, started = false;
-      this._clipBusy = true;
-      const end = (fallback) => { if (over) return; over = true; clearTimeout(guard); c.onended = c.onerror = null; this._clipBusy = false;
+      const c = this.clip, ch = actor?.char; let over = false, started = false;
+      this._clipBusy = true; if (ch) { ch.speaking = true; ch.lipAmp = env ? 0 : null; }
+      const lip = env && ch ? setInterval(() => { const i = Math.floor(c.currentTime * 20); ch.lipAmp = started ? (+env[i] || 0) / 9 : 0; }, 40) : 0;
+      const end = (fallback) => { if (over) return; over = true; clearTimeout(guard); clearInterval(lip); c.onended = c.onerror = null; this._clipBusy = false;
+        if (ch) { ch.speaking = false; ch.lipAmp = null; }
         if (fallback && !started) this._speakTTS(actor, line, opts).then(res); else res(); };
-      const guard = setTimeout(() => end(!started), dur * 1000 + 4000);
+      const guard = setTimeout(() => end(!started), (dur || 6) * 1000 + 4000);
       this._cancelRes = () => { try { c.pause(); } catch (e) { /* */ } end(false); };
       c.onended = () => end(false); c.onerror = () => end(true);
-      c.muted = false; c.volume = Math.min(1, this.game.audio.vol.master * 1.1); c.src = `assets/voice/n_${k}.mp3`;
+      c.muted = false; c.volume = Math.min(1, (opts.volume ?? 1) * this.game.audio.vol.master * 1.1); c.src = src;
       const p = c.play(); if (p?.then) p.then(() => { started = true; this._clipOk = true; }).catch(() => end(true)); else started = true;
     });
   }
@@ -102,12 +136,13 @@ export class Voice {
   }
   stop() { this._cancelRes?.(); }
   // a short remark heard in the world (subtitle at the bottom, voice by distance)
-  bark(actor, en, he) {
-    return;   // people's passing remarks are not shown or spoken: only real conversations
-    const g = this.game; if (g.dialogue.active) return;
+  bark(actor, en, he, talk) {
+    // only the companions travelling with the hero remark on things (the townsfolk's passing remarks stay quiet)
+    const g = this.game; if (!(actor?.inParty || talk) || g.dialogue.active || g.cinema?.active || g._banterOn) return;
     const d = actor.pos ? actor.pos.distanceTo(g.player.pos) : 0; if (d > 25) return;
+    if (talk) this.stop();
     g.hud?.subtitle(actor.name, en, he, 3.5 + en.split(' ').length * 0.25);
-    if (!this._barking) { this._barking = true; this.speak(actor, en, { volume: Math.max(0.15, 1 - d / 25), interrupt: false }).then(() => { this._barking = false; }); }
+    if (talk || !this._barking) { this._barking = true; this.speak(actor, en, { volume: Math.max(0.15, 1 - d / 25), interrupt: false }).then(() => { this._barking = false; }); }
   }
 }
 

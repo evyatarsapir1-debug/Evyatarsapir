@@ -1,5 +1,6 @@
 // ELEMENTS - main: boots the engine and the world, runs the title screen, the character creator and the game loop,
 // and connects the systems (player, people, spells, quests, story events, interface, sound, saving).
+import { banter } from './game/banter.js';
 import * as THREE from 'three';
 import { net } from './core/net.js';
 import { createRenderer, Post } from './render/renderer.js';
@@ -398,13 +399,13 @@ class Game {
     if (id === 'ivo') {
       if (Q.is('main1', 0)) return this.talkTo('ivo', 'ivo_intro', () => Q.advance('main1'));
       if (Q.is('main1', 7)) return this.talkTo('ivo', 'ivo_return', () => Q.advance('main1'));
-      return npc.say(pick([["Trust the amulet, {name}.", 'סמוך/סמכי על הקמע, {name}.'], ['The Wellsprings will not wait forever.', 'המעיינות לא יחכו לנצח.'], ['Train well. The Circle teaches those who listen.', 'התאמן/י היטב. המעגל מלמד את מי שמקשיב.']]));
+      return npc.say(pick([["Trust the amulet, {name}.", 'סמוך/סמכי על הקמע, {name}.'], ['The Wellsprings will not wait forever.', 'המעיינות לא יחכו לנצח.'], ['Train well. The Circle teaches those who listen.', 'התאמן/י היטב. המעגל מלמד את מי שמקשיב.']]), true);
     }
-    if (id === 'rhea') { if (!this.flag('rheaMet')) return npc.say(["You must be the one the Keeper sent. Come to the plaza!", 'את/ה בטח זה/זו שהשומר שלח. בוא/י לרחבה!']); return this.talkTo('rhea', 'rhea_chat'); }
+    if (id === 'rhea') { if (!this.flag('rheaMet')) return npc.say(["You must be the one the Keeper sent. Come to the plaza!", 'את/ה בטח זה/זו שהשומר שלח. בוא/י לרחבה!'], true); return this.talkTo('rhea', 'rhea_chat'); }
     if (id === 'mira') { if (Q.is('mira_herbs', 1)) return this.talkTo('mira', 'mira_done', () => Q.advance('mira_herbs')); if (!Q.started('mira_herbs')) return this.talkTo('mira', 'mira_offer'); return this.talkTo('mira', 'mira_idle'); }
     if (id === 'bram') return this.talkTo('bram', Q.done('bram_trial') || Q.started('bram_trial') ? 'bram_idle' : 'bram_offer');
     if (id === 'tobin') return this.talkTo('tobin', 'tobin_talk');
-    npc.say(pick(npc.o.greet || [['Hello.', 'שלום.']]));
+    npc.say(pick(npc.o.greet || [['Hello.', 'שלום.']]), true);
   }
   // ---------------- world bits ----------------
   _moonpetals() {
@@ -630,6 +631,7 @@ class Game {
   }
   _companionContext(dt) {
     const c = this.companion || {}, p = this.player.pos; if (!c.inParty && !this.companion2?.inParty) return; c.bark ||= () => {};
+    banter(this, dt);
     this._ctxT = (this._ctxT || 0) - dt; if (this._ctxT > 0) return; this._ctxT = 3;
     if (Math.hypot(p.x - PL.lake.x, p.z - PL.lake.z) < PL.lake.r + 8) c.bark('lake');
     if (this.water.fallBase.distanceTo(p) < 40) c.bark('falls');
