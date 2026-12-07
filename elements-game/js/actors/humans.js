@@ -257,7 +257,7 @@ export class Humans {
     this.game = game;
     this.loader = new GLTFLoader();
     this.loader.register((parser) => { parser.textureLoader = new RetryTextureLoader(parser.options.manager); parser.textureLoader.setCrossOrigin('anonymous'); return { name: 'imgTextures' }; });
-    this.tpl = new Map(); this.pending = new Map(); this.clips = null; this.speeds = {};
+    this.tpl = new Map(); this.pending = new Map(); this.sharp = new Set(['Male_Adult_09']); this.clips = null; this.speeds = {};
   }
   async init() {
     const g = await loadGltf(this.loader, BASE + 'anims.js');
@@ -272,7 +272,7 @@ export class Humans {
         if (o.isMesh) {
           o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
           if (!LITE && o.material && !Array.isArray(o.material) && /_head$/.test(o.material.name)) { const m0 = o.material, pm = new THREE.MeshPhysicalMaterial(); THREE.MeshStandardMaterial.prototype.copy.call(pm, m0); pm.name = m0.name; pm.defines = { STANDARD: "", PHYSICAL: "" }; pm.sheen = 0.35; pm.sheenRoughness = 0.55; pm.sheenColor = new THREE.Color(1, 0.62, 0.5); o.material = pm; }   // skin: a soft warm sheen at grazing angles
-          for (const m of [o.material].flat()) { if (LITE) { /* phones: no relief maps on people (a third of their texture memory; invisible at phone size) */ for (const k of ['normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) if (m[k]) { m[k].dispose?.(); m[k] = null; } m.needsUpdate = true; } if (LITE) for (const k of ['map', 'emissiveMap', 'alphaMap']) shrinkTex(m[k], k === 'map' && /_head|_opacity/.test(m.name) ? 512 : 256); /* phones: the face and hair stay sharp */ if (/opacity/.test(m.name)) { m.alphaTest = 0.4; m.transparent = false; m.side = THREE.DoubleSide; m.alphaToCoverage = RENDER.msaa > 0; /* soft hair strands with MSAA */ } m.envMapIntensity = 0.8; if (/head/.test(m.name)) m.roughness = Math.min(m.roughness ?? 0.6, 0.6); }
+          for (const m of [o.material].flat()) { if (LITE) { /* phones: no relief maps on people (a third of their texture memory; invisible at phone size) */ for (const k of ['normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) if (m[k]) { m[k].dispose?.(); m[k] = null; } m.needsUpdate = true; } if (LITE) for (const k of ['map', 'emissiveMap', 'alphaMap']) shrinkTex(m[k], k === 'map' && /_head|_opacity/.test(m.name) && this.sharp.has(name) ? 512 : 256); /* phones: the hero's face stays sharp; everyone else's at 256 (memory) */ if (/opacity/.test(m.name)) { m.alphaTest = 0.4; m.transparent = false; m.side = THREE.DoubleSide; m.alphaToCoverage = RENDER.msaa > 0; /* soft hair strands with MSAA */ } m.envMapIntensity = 0.8; if (/head/.test(m.name)) m.roughness = Math.min(m.roughness ?? 0.6, 0.6); }
         }
       });
       const hb = new THREE.Box3().setFromObject(g.scene), h = (hb.max.y - hb.min.y) * 0.01;
