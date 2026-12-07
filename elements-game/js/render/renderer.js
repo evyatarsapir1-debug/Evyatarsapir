@@ -45,10 +45,10 @@ export function createRenderer(canvas, quality) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
   // multisampling the HDR picture needs float colour buffers; a device without them falls back to FXAA
   { const gl = renderer.getContext(); if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) RENDER.msaa = 0;
-    else RENDER.msaa = Math.min(RENDER.msaa, gl.getParameter(gl.MAX_SAMPLES) || 0); }
+    else RENDER.msaa = Math.min(RENDER.msaa, gl.getParameter(gl.MAX_SAMPLES) || 0); if (matchMedia('(pointer: coarse)').matches) RENDER.msaa = Math.min(RENDER.msaa, 2); }
   // phones have dense screens: rendering at 1x CSS pixels looks blurry there, so they get more pixels
   // (an iPhone screen is 3x: 2x keeps it sharp; the frame-rate guard in main.js steps it down if the phone struggles)
-  const coarse = matchMedia('(pointer: coarse)').matches, pr = coarse ? { low: 1.3, medium: 2.0, high: 2.5 }[quality] || 2.0 : Q.pixelRatio;
+  const coarse = matchMedia('(pointer: coarse)').matches, pr = coarse ? { low: 1.2, medium: 1.6, high: 2.0 }[quality] || 1.6 : Q.pixelRatio;   /* phones: a full-resolution HDR picture with 4x MSAA used so much memory that iPhones closed the page */
   renderer.setPixelRatio(Math.min(devicePixelRatio, pr));
   renderer.setSize(innerWidth, innerHeight);
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = coarse ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;   // phones: the soft filter costs too much

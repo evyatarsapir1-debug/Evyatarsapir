@@ -59,7 +59,25 @@ class Game {
     return { quality: s.quality || 'medium', vol: s.vol, voice: s.voice ?? true, sens: s.sens ?? 1, invertY: !!s.invertY };
   }
   saveSettings() { try { localStorage.setItem('elements_settings', JSON.stringify(this.settings)); } catch {} }
-  async step(p, text) { $('#loadBar').style.width = p + '%'; $('#loadText').textContent = text; await new Promise((r) => setTimeout(r, 16)); }
+  async step(p, text) { this._realP = p; if (!this._pacing) this._showPct(p); if (text) $('#loadText').textContent = text; await new Promise((r) => setTimeout(r, 16)); }
+  // the loading bar with a percentage under it
+  _showPct(p) { $('#loadBar').style.width = p + '%'; let e = document.getElementById('loadPct'); if (!e) { e = document.createElement('div'); e.id = 'loadPct'; e.style.cssText = 'margin-top:12px;font:600 22px/1 system-ui,sans-serif;color:#f3ead8;letter-spacing:1px;direction:ltr'; $('#loadBar').parentElement.after(e); } e.textContent = Math.round(p) + '%'; }
+  // entering the world: the percentage climbs at a set pace (1 → 10 → 20 … → 90), waits at 90 until everything is
+  // really loaded (and at least 4 seconds), then 100 and in
+  _paceLoad() {
+    const K = [[0, 1], [2, 10], [5, 20], [7, 30], [12, 40], [18, 50], [22, 60], [28, 70], [31, 80], [35, 90]], t0 = performance.now();
+    this._pacing = true; this._loadDone = false; this._showPct(1);
+    return new Promise((res) => {
+      let at90 = 0;
+      const tick = () => {
+        const t = (performance.now() - t0) / 1000; let p = 90;
+        for (let i = 1; i < K.length; i++) if (t < K[i][0]) { const [a, pa] = K[i - 1], [b, pb] = K[i]; p = pa + (pb - pa) * (t - a) / (b - a); break; }
+        if (p >= 90) { at90 ||= performance.now(); if (this._loadDone && performance.now() - at90 >= 4000) { this._showPct(100); this._pacing = false; return setTimeout(res, 350); } }
+        this._showPct(Math.floor(p)); setTimeout(tick, 100);
+      };
+      tick();
+    });
+  }
   async boot() {
     const canvas = $('#game'), q = this.settings.quality;
     await this.step(4, 'מכין את מנוע הגרפיקה…');
@@ -207,7 +225,7 @@ class Game {
     this.hud.banner('ברוכים השבים', `${this.state.hero.name} · ${ELEMENTS[this.progress.active].en}`, 3);
   }
   async _enterWorld() {
-    $('#loading').classList.add('show'); await this.step(30, 'מכין את הגיבור/ה…');
+    $('#loading').classList.add('show'); const paced = this._paceLoad(); await this.step(30, 'מכין את הגיבור/ה…');
     const H = this.state.hero = { ...HERO, name: this.state.hero?.name || HERO.name };   // the one fixed hero
     if (this.preview) { this.preview.removeFrom(this.scene); this.preview = null; }
     const ch = await this.humans.make(H.head, H.body, { height: H.height, footIK: true });
@@ -224,7 +242,7 @@ class Game {
     await this.step(60, 'אנשי לומנריץ׳ מתעוררים…');
     await this._spawnCast();
     this._warmAll();
-    await this.step(100, '');
+    await this.step(100, 'כמעט מוכן…'); this._loadDone = true; await paced;
     $('#loading').classList.remove('show'); this.hud.show(true); document.body.classList.add('playing');
     this.state.phase = 'playing'; this.input.wantLock = true; this.input.requestLock();
     this.cam.mode = 'follow'; this.cam.orbit = null; this.sky.weatherTimer = rand(200, 400);
@@ -514,7 +532,7 @@ class Game {
     P.sum += realDt; P.n++; P.t += realDt; if (P.t < 2.5) return;
     const avg = P.sum / P.n; P.t = P.sum = P.n = 0;
     // only ever step down (changing the resolution reallocates buffers, which itself stalls), and rarely
-    let pr = P.pr; if (avg > 0.045 && (P.last = (P.last || 0) + 1) >= 2) { pr = Math.max(Math.min(this.input?.isTouch ? 1.4 : 1, P.max), pr - 0.1); /* never below 1x (1.4x on phones): lower than that the picture turns blurry */ P.last = 0; } else if (avg <= 0.045) P.last = 0;
+    let pr = P.pr; if (avg > 0.045 && (P.last = (P.last || 0) + 1) >= 2) { pr = Math.max(Math.min(this.input?.isTouch ? 1.2 : 1, P.max), pr - 0.1); /* never below 1x (1.4x on phones): lower than that the picture turns blurry */ P.last = 0; } else if (avg <= 0.045) P.last = 0;
     if (Math.abs(pr - P.pr) > 0.01) { P.pr = pr; this.renderer.setPixelRatio(pr); this.post.resize(); }
   }
   // phones and tablets: people's textures at half size (512 → 256) — a quarter of the memory; without it a phone

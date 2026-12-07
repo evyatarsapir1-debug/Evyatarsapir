@@ -36,15 +36,19 @@ const CLIPS = {
 const LOCO = ['idle', 'walk', 'run', 'sprint'];
 
 // hosted pages can block fetch(): glTF data is shipped as JS modules and re-packed into a GLB in memory
-let fetchOk = null;   // null: not known yet; true: this host serves fetch(); false: it blocks it (modules only)
+let fetchOk = null, probeP = null;   // null: not known yet; true: this host serves fetch(); false: it blocks it (modules only)
 async function loadGltf(loader, url) {
   // read as text and parse (the text is freed afterwards); a module import is the fallback where a host blocks fetch —
   // but the browser keeps a module's whole source in memory for good (tens of MB for all the people)
   const href = new URL(url, document.baseURI).href;
   let mod = null;
   // a weak connection: each download is retried (with time limits and pauses) before anything gives up
-  try { if (fetchOk === false) throw 0; const t = await fetchRetry(href, { tries: fetchOk ? 6 : 2, timeout: 60000 }); const a = t.indexOf('{'), b = t.lastIndexOf('}'); mod = { default: JSON.parse(t.slice(a, b + 1)) }; fetchOk = true; }
-  catch (e) { mod = await importRetry(href); if (e !== 0 && fetchOk === null) fetchOk = false; }
+  // Whether this host allows fetch() is found out once, with a small file: a dropped connection must never switch the
+  // game to module imports, which keep every model's text in memory for good (on mobile data that filled an iPhone's
+  // memory and the page was closed). Where fetch works, a failing download is only ever retried.
+  if (fetchOk === null) fetchOk = await (probeP ||= fetchRetry(new URL('assets/voice/narration.json', document.baseURI).href, { tries: 4, timeout: 15000 }).then(() => true, () => false));
+  if (fetchOk) { const t = await fetchRetry(href, { tries: 10, timeout: 60000 }); const a = t.indexOf('{'), b = t.lastIndexOf('}'); mod = { default: JSON.parse(t.slice(a, b + 1)) }; }
+  else mod = await importRetry(href);
   const J = { ...mod.default, buffers: (mod.default.buffers || []).map((b) => ({ ...b })) };
   let bin = null; const buf = J.buffers[0];
   if (buf?.uri?.startsWith('data:')) { const s = atob(buf.uri.slice(buf.uri.indexOf(',') + 1)); bin = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) bin[i] = s.charCodeAt(i); delete buf.uri; }
