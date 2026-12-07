@@ -419,3 +419,8 @@ body.cine #dialogue { display: none; }
 /* the hundred years going by under the sea */
 #yearCount { position: fixed; top: 16%; left: 0; right: 0; text-align: center; z-index: 30; pointer-events: none; font-size: clamp(26px, 6vw, 52px); font-weight: 700; color: #e8f6ff; text-shadow: 0 0 22px rgba(120, 200, 255, 0.7), 0 2px 6px #000; opacity: 0; transition: opacity 0.6s ease; font-variant-numeric: tabular-nums; }
 #yearCount.show { opacity: 1; }
+
+/* the story calls for the Avatar State: the button blazes and a sign points at it */
+#btnAvatar.call { animation: avCall 0.9s ease-in-out infinite; box-shadow: 0 0 0 3px #8fd8ff, 0 0 28px 8px rgba(110, 200, 255, 0.85); z-index: 5; }
+#btnAvatar.call::after { content: 'לחץ/י כאן! ⬇'; position: absolute; bottom: 118%; left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 5px 10px; border-radius: 10px; background: rgba(10, 40, 80, 0.92); color: #dff4ff; font-size: 13px; font-weight: 700; border: 1px solid #8fd8ff; pointer-events: none; }
+@keyframes avCall { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.22); } }

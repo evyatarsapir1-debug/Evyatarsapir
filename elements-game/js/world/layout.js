@@ -85,6 +85,7 @@ export const OUTER = {
   desert:  { x: -2650, z: 2200, r: 950, name: 'מדבר הזעפרן', en: 'The Saffron Waste', kind: 'zone' },
   lakeV:   { x: -1650, z: 1650, r: 260, name: 'אגם ויל', en: 'Lake Veyl', kind: 'lake' },
   peakE:   { x: 1450, z: -1250, top: 330, r: 22, name: 'פסגת הנץ', en: "Hawk's Peak", kind: 'peak' },
+  hermit:  { x: 1300, z: -1210, r: 42, h: 120, name: 'מנזר הענן — ביתו של החכם אֵלוּן', short: 'מנזר הענן', en: 'The Cloud Hermitage', kind: 'hermit' },
   ruins:   { x: -600, z: -1500, r: 40, name: 'חורבות העתיקים', en: 'The Elder Ruins', kind: 'secret' },
   cave:    { x: 700, z: -800, r: 20, name: 'מערת הבדולח', en: 'Crystal Cave', kind: 'secret' },
   volE:    { x: 3150, z: 420, name: 'הר הזעם', en: 'Mount Wrath', kind: 'volcano' },

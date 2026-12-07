@@ -129,6 +129,8 @@ export function outerH(x, z) {
       h += k * (1 - pass * 0.9) * (80 + N.ridged(x / 220, z / 220, 5) * 300 + N2.fbm(x / 500, z / 500, 3) * 60); } }
   // Hawk's Peak: a lone needle of rock (a high place, hard to reach but by air)
   { const P = OUTER.peakE; h = spire(h, x, z, P.x, P.z, P.top, P.r, 190); }
+  // the Cloud Hermitage: a ledge cut into the peak's western flank, high above the land
+  { const o = OUTER.hermit; h = flatten(h, o.h + N.fbm(x / 30, z / 30, 2) * 0.3, x, z, o.x, o.z, o.r, 40); }
   // the Saffron Waste: long dunes
   { const D = OUTER.desert, d = Math.hypot(x - D.x, z - D.z); if (d < D.r) {
     const k = 1 - smoothstep(D.r * 0.55, D.r, d), w = N.noise(x / 260, z / 260) * 3;

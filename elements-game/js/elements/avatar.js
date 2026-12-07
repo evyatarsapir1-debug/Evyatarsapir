@@ -86,16 +86,26 @@ export class AvatarState {
     this._hide();
   }
   get player() { return this.game.player; }
-  // woken yet? (in the storm at sea; old saves from after it count too)
+  // woken yet? (in the storm at sea; old saves from after it count too). The scenes of the story use it; the player
+  // cannot call it up until a teacher has shown the way
   get awake() { const g = this.game, Q = g.quests; if (!g.state.flags.avatarAwake && (Q?.started?.('n_awake') || Q?.done?.('n_awake'))) g.state.flags.avatarAwake = true; return !!g.state.flags.avatarAwake; }
-  // the button: start it, or (while active) show how much is left
+  // the player can enter it only: when the story calls for it (the Sage's lesson, the great battle), and - once mastered -
+  // when the danger is truly great (many enemies close around). Never before Sage Elun's teaching.
+  get learned() { return this.game.state.flags.avatarLvl || 0; }
+  get mastered() { return !!this.game.state.flags.avatarMaster; }
+  get called() { const g = this.game; if (g.avatarCall) return true; const Q = g.quests; return !!Q?.active.some((id) => { const st = Q.stageOf(id); return st?.type === 'avatar' || st?.avatarOK; }); }
+  danger() { const g = this.game, p = this.player?.pos; if (!p) return false; let n = 0, near = 0; for (const e of g.enemies) if (e.alive && !e.passive) { const d = e.pos.distanceTo(p); if (d < 26) n++; if (d < 18) near++; } return n >= 4 || (near >= 2 && this.player.hp < this.player.maxHp * 0.35); }
+  get available() { return this.active || this.called || (this.mastered && this.danger()); }
+  // the button: start it, or (while active) leave it
   press() {
     const g = this.game;
     if (this.active) { this.end(); return; }   // a second press leaves the state
-    if (this.cool > 0) { g.hud?.toast(`מצב האווטאר יחזור בעוד ${Math.ceil(this.cool)} שניות`); g.audio.play('nope'); g.hud?.pulseAvatar?.(); return; }
+    if (!this.available) {
+      g.hud?.toast(!this.learned ? 'הכוח הזה עוד ישן בתוכך — רק מורה אמיתי יוכל לעורר אותו' : this.mastered ? 'מצב האווטאר מתעורר רק כשהסכנה באמת גדולה' : 'עוד לא. החכם אֵלוּן יגיד לך מתי');
+      g.audio.play('nope'); return;
+    }
+    if (this.cool > 0 && !this.called) { g.hud?.toast(`מצב האווטאר יחזור בעוד ${Math.ceil(this.cool)} שניות`); g.audio.play('nope'); g.hud?.pulseAvatar?.(); return; }
     if (g.dialogue?.active || this.player?.dead) return;
-    // the Avatar State wakes for the first time in the storm at sea (when the ice closes around him): never before
-    if (!this.awake) { g.hud?.toast('הכוח הזה עוד ישן בתוכך'); g.audio.play('nope'); return; }
     this.begin();
   }
   // entering: the hero shuts his eyes for a moment (the world goes quiet), then - boom - they open blazing

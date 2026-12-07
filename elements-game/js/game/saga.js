@@ -12,6 +12,7 @@ import { CHAPTERS } from './chapters.js';
 import { dress } from '../actors/attire.js';
 import { ITEMS } from './quests.js';
 import { rand, pick, clamp } from '../core/util.js';
+import { SAGE, AP_DIALOGUES, AP_QUESTS, AP_SCENES, AvatarPath } from './avatarpath.js';
 
 const P = PLACES, S0 = PLACES.sanctum;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -70,6 +71,7 @@ export const SAGA_CAST = [
       snow: [['So this is the north… Mother told me about the snow.', 'אז זה הצפון… אמא סיפרה לי על השלג.']],
     } },
 ];
+SAGA_CAST.push(SAGE);   // Sage Elun of the Cloud Hermitage (Chapter Three)
 
 // ---------------- conversations ----------------
 const line = (who, en, he, next, x = {}) => ({ who, en, he, next, ...x });
@@ -315,6 +317,7 @@ export const SAGA_DIALOGUES = {
     b: line('tam', "Here. I marked every healing spring in the valley for you. And a potion I definitely didn't make myself.", 'הנה. סימנתי לך כל מעיין מרפא בעמק. וגם שיקוי שבהחלט לא הכנתי בעצמי.', 'end'),
   } },
 };
+Object.assign(SAGA_DIALOGUES, AP_DIALOGUES);
 
 // ---------------- quests ----------------
 const sp = (g, k) => g.sanctum?.spots[k];
@@ -393,6 +396,7 @@ export const SAGA_QUESTS = {
     { type: 'talk', npc: 'tam', dlg: 'tam_maps_done', text: 'החזר/י לנאור את המפות', marker: npcAt('tam'), onStart: (g) => g.saga.pages(false), onLoad: (g) => g.saga.pages(false) },
   ] },
 };
+Object.assign(SAGA_QUESTS, AP_QUESTS);
 
 // shouts of the monks defending the Sanctum
 const SHOUTS = [['Protect the novices!', 'הגנו על הטירונים!'], ['Hold the terrace!', 'תחזיקו את המרפסת!'], ['Arin, behind you!', 'ארין, מאחוריך!'], ['For the Sanctum!', 'למען המקדש!'], ['Push them back down the mountain!', 'תדחפו אותם בחזרה במורד ההר!'], ['Breathe! Then strike!', 'לנשום! ואז להכות!']];
@@ -430,7 +434,7 @@ function mulberryIce(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t
 
 // ---------------- the director ----------------
 export class Saga {
-  constructor(game) { this.game = game; this.soldiers = []; this.past = []; this.trainees = []; this.debris = null; }
+  constructor(game) { this.game = game; this.soldiers = []; this.past = []; this.trainees = []; this.debris = null; this.path = new AvatarPath(game, this); }
   get on() { return this.game.chapters.on; }
   get ch() { return this.game.chapters.index; }
   // the part of Chapter One that happens a hundred years ago
@@ -457,6 +461,7 @@ export class Saga {
       } catch (e) { console.warn('saga cast', o.id, e); }
     }
     if (this.rhea) { this.rhea.leave?.(); this.rhea.o.calm = 'story'; }
+    this.path.place();
   }
   // the present-day people are off stage in the past (and the past ones in the present)
   _era(past) {
@@ -515,8 +520,8 @@ export class Saga {
       if (!Q.started('c1_world')) { this.joinParty(); Q.start('c1_world'); }
       else if (Q.done('c1_world') && !Q.started('c1_patrol')) this.scene('patrol');
       else if (Q.done('c1_patrol') && !Q.started('c1_ruins')) Q.start('c1_ruins');
-      else if (Q.done('c1_ruins') && !g.chapters.isDone(1)) g.chapters.complete(1);
-    }
+      else if (Q.done('c1_ruins')) this.path.toCh3();
+    } else if (this.ch === 2) this.path.resume();
   }
   // the elders gather at the tower for the evening council
   council() {
@@ -551,6 +556,7 @@ export class Saga {
     if (fresh || !this.met()) { for (const n of [M, N]) if (n) { n.leave(); n.setOffstage(true); } }
     else if (g.quests.started('c1_maps') && !g.quests.done('c1_maps')) this.pages(g.quests.is('c1_maps', 0));
     g.sky.weatherTimer = rand(200, 400);
+    this.path.place();
   }
   // ---- helpers the quests use ----
   bisonHome() {
@@ -720,10 +726,11 @@ export class Saga {
     if (id === 'ivo' && this.ch >= 1) { say(...pick([['The old books speak of you, Arin. I never thought I would read them aloud again.', 'הספרים העתיקים מדברים עלייך, ארין. לא חשבתי שאקרא אותם שוב בקול.'], ['The Quieting grows. Be careful out there.', 'ההשתקה מתפשטת. תיזהר שם בחוץ.']])); return true; }
     return false;
   }
-  respawnPoint() { if (this.isPast()) return this.game.sanctum.spots.court; if (this.on && this.ch === 0) { const S = P.south; return V(S.x, S.h, S.z); } return null; }
+  respawnPoint() { if (this.on && this.ch === 2) return this.path.respawn(); if (this.isPast()) return this.game.sanctum.spots.court; if (this.on && this.ch === 0) { const S = P.south; return V(S.x, S.h, S.z); } return null; }
   // ---- every frame ----
   update(dt) {
     const g = this.game, Q = g.quests, pl = g.player; if (!this.on || !pl) return;
+    this.path.update(dt);
     const b = g.bison;
     if (b.mode === 'script' && !b.script?.goal && !b.air && !g.cinema.active) b.mode = 'wait';
     // the ice floating in the sea: it rocks on the swell, and the boy and his bison inside with it
@@ -1732,9 +1739,11 @@ export const SCENES = {
     await c.wait(1);
     await c.fade(1, 1.2);
     g.chapters.complete(1);
-    await c.card('סוף פרק 2', 'המשך יבוא: פרק 3 · שבטי הגאות', '', 5);
-    c.after(() => { g.hud.banner('פרק 3 — בקרוב', 'בינתיים: חקור/י את ארבע הארצות, השלם/י משימות צד והתאמן/י', 6); g.save.auto(); });
+    await c.card('סוף פרק 2', '', '', 3.5);
+    await g.chapters.titleCard(c, 2);
+    c.after(() => saga.path.toCh3());
   },
 };
 SCENES.ch1End = SCENES.ch2End;   // (old saves)
+Object.assign(SCENES, AP_SCENES);
 export const CHAPTER_LIST = CHAPTERS;

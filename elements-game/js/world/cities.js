@@ -198,11 +198,33 @@ export class Cities {
     if (!snowy && !sandy) for (let k = 0; k < 3; k++) { const a = rr() * 6.28, x = o.x + Math.cos(a) * (o.r + 25), z = o.z + Math.sin(a) * (o.r + 25); this.box(C, 22, 0.25, 14, M.field, x, this.gy(x, z) - 0.15, z, a, false); }
     C.spots = { plaza: V(o.x + 4, 0, o.z + 4), gate: [] };
   }
+  // the Cloud Hermitage: Sage Elun's stone hut, a meditation stone in a ring of four little shrines (water, earth, fire,
+  // air), prayer flags in the wind, steps down the ledge
+  _hermitage(C) {
+    const o = C.o, M = this.M, y0 = this.gy(o.x, o.z);
+    this.house(C, o.x - 14, o.z - 12, 0.6, 7, 6, 3.2, M.earthWall, M.redRoof, 'pagoda', true);
+    const sx = o.x + 6, sz = o.z + 4, sy = this.gy(sx, sz);
+    this.cyl(C, 2.4, 2.7, 0.55, M.earthWall, sx, sy - 0.2, sz, 16);   // the meditation stone
+    for (let k = 0; k < 4; k++) { const a = k / 4 * Math.PI * 2 + 0.4, x = sx + Math.cos(a) * 7, z = sz + Math.sin(a) * 7, y = this.gy(x, z);
+      this.cyl(C, 0.7, 0.8, 1.1, M.earthWall, x, y - 0.2, z, 8);
+      if (k === 0) this.cyl(C, 0.62, 0.62, 0.12, M.ice, x, y + 0.86, z, 12, false);
+      else if (k === 1) this.box(C, 0.7, 0.7, 0.7, M.earthWall, x, y + 0.9, z, 0.5, false);
+      else if (k === 2) this.cyl(C, 0.5, 0.3, 0.3, M.glow, x, y + 0.9, z, 10, false);
+      else { this.box(C, 0.12, 3.2, 0.12, M.wood, x, y + 0.9, z, 0, false); this.box(C, 1.2, 0.08, 0.08, M.wood, x, y + 3.9, z, 0, false); } }
+    // prayer flags strung between poles round the ledge
+    for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2, x = o.x + Math.cos(a) * (o.r - 6), z = o.z + Math.sin(a) * (o.r - 6), y = this.gy(x, z);
+      this.box(C, 0.18, 4.5, 0.18, M.wood, x, y - 0.2, z, 0);
+      const a2 = (k + 1) / 6 * Math.PI * 2, x2 = o.x + Math.cos(a2) * (o.r - 6), z2 = o.z + Math.sin(a2) * (o.r - 6), L = Math.hypot(x2 - x, z2 - z);
+      for (let f = 1; f < 8; f++) { const t = f / 8; this.box(C, 0.5, 0.6, 0.03, [M.cloth, M.redRoof, M.glow, M.ice][f % 4], x + (x2 - x) * t, y + 3.2 - Math.sin(t * Math.PI) * 0.8, z + (z2 - z) * t, -Math.atan2(z2 - z, x2 - x), false); }
+      void L; }
+    C.spots = { plaza: V(sx, 0, sz), gate: [] };
+  }
   _build(key) {
     const C = this._new(key), o = C.o; o.key = key;
     if (key === 'ecap') this._earthCity(C, true); else if (key === 'etown') this._earthCity(C, false);
     else if (key === 'ncity') this._waterCity(C);
     else if (key === 'fcap') this._fireCity(C, 'cap'); else if (key === 'fport') this._fireCity(C, 'port'); else if (key === 'ffort') this._fireCity(C, 'fort');
+    else if (o.kind === 'hermit') this._hermitage(C);
     else this._village(C);
     // merge everything that does not need to move (the roofs of the rooms stay separate)
     const keep = new Set(C.keep); const moving = C.g.children.filter((m) => keep.has(m)); for (const m of moving) C.g.remove(m);
@@ -222,6 +244,7 @@ export class Cities {
   }
   // townsfolk and guards (fewer on phones)
   async _people(C) {
+    if (C.o.kind === 'hermit') return;   // only the Sage lives here
     const g = this.game, o = C.o, kind = o.kind === 'village' ? 'village' : o.kind, att = { water: 'north', earth: 'earth', fire: 'fire', village: 'earth' }[kind] || 'earth';
     const n = LITE ? (o.r > 150 ? 4 : 2) : (o.r > 150 ? 9 : 4), rr = mulberry32((o.x + o.z) | 0);
     for (let k = 0; k < n; k++) {
