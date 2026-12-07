@@ -146,7 +146,7 @@ export function outerH(x, z) {
   for (const o of VILL) h = flatten(h, siteH(o) + N.fbm(x / 40, z / 40, 2) * 0.4, x, z, o.x, o.z, o.r, o.r > 150 ? 90 : 45);
   // Iskarra's canals: a cross of canals and a ring canal, cut down to the sea's level
   { const o = OUTER.ncity, dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz), R = o.r * 0.9;
-    if (d < R + 30) { const c = Math.min(Math.abs(dx), Math.abs(dz), Math.abs(d - R * 0.55)); if (c < 13) h = lerp(h, -2.4, (1 - smoothstep(6.5, 10.5, c)) * (1 - smoothstep(R - 2, R + 30, d))); } }
+    if (d < R + 30) { const c = Math.min(dz < 0 ? Math.abs(dx) : 99, Math.abs(dz), Math.abs(d - R * 0.55)); /* the southern avenue from the gate stays dry */ if (c < 13) h = lerp(h, -2.4, (1 - smoothstep(6.5, 10.5, c)) * (1 - smoothstep(R - 2, R + 30, d))); } }
   // the seas
   { const s = seaS(x, z); if (s > -220) { const floor = s < 0 ? 0.8 - s * 0.06 : Math.max(0.8 - s * 0.14, -30 + N.fbm(x / 80, z / 80, 2) * 3); h = lerp(h, Math.min(h, floor), smoothstep(-220, -20, s)); } }
   // the volcanoes of the Fire Isles

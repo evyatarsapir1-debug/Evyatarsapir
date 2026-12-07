@@ -17,9 +17,16 @@ export class OuterLand {
     // which tiles are drawn in detail (the far landscape is cut away there)
     this.mask = new THREE.DataTexture(new Uint8Array(NT * NT * 4), NT, NT, THREE.RGBAFormat); this.mask.magFilter = this.mask.minFilter = THREE.NearestFilter; this.mask.needsUpdate = true;
     this._index();
-    try { this.worker = new Worker(new URL('./tileworker.js', import.meta.url), { type: 'module' }); this.worker.onmessage = (e) => this._got(e.data); this.worker.onerror = () => { this.worker = null; }; }
+    try { this.worker = new Worker(new URL('./tileworker.js', import.meta.url), { type: 'module' }); this.worker.onmessage = (e) => this._got(e.data); this.worker.onerror = () => this._workerFailed(); }
     catch (e) { this.worker = null; }
     this._farMesh();
+  }
+  // the worker could not run here (an old browser or a blocked script): everything it had in hand is built on the main
+  // thread instead, between frames
+  _workerFailed() {
+    if (!this.worker) return; try { this.worker.terminate(); } catch (e) { /* */ } this.worker = null;
+    for (const t of this.tiles.values()) if (!t.mesh && t.sent) { this.inflight--; this._mainThread(t, true); }
+    if (!this.far.visible) this._farMesh(true);
   }
   // ---- physics: the height anywhere outside the valley ----
   heightAt(x, z) {
@@ -40,7 +47,8 @@ export class OuterLand {
     for (let e = 0; e < edge.length; e++) { const a = edge[e], b = edge[(e + 1) % edge.length], A = top + e, B = top + (e + 1) % edge.length; idx.push(a, A, b, b, A, B, a, b, A, b, B, A); }
     this.index = new THREE.BufferAttribute(new Uint32Array(idx), 1);
   }
-  _farMesh() {
+  _farMesh(retry) {
+    if (retry) { const n = FAR_SEG + 1; setTimeout(() => { const Y = new Float32Array(n * n), Nm = new Float32Array(n * n * 3), cs = FAR_HALF * 2 / FAR_SEG; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { Y[j * n + i] = heightAnalytic(-FAR_HALF + i * cs, -FAR_HALF + j * cs); Nm[(j * n + i) * 3 + 1] = 1; } this._fillFar(Y, Nm); }, 0); return; }
     const n = FAR_SEG + 1, geo = new THREE.PlaneGeometry(FAR_HALF * 2, FAR_HALF * 2, FAR_SEG, FAR_SEG); geo.rotateX(-Math.PI / 2);
     geo.setAttribute('aPath', new THREE.BufferAttribute(new Float32Array(n * n), 1));
     const mat = this.T.material.clone(), base = this.T.material.onBeforeCompile, mask = this.mask;
@@ -104,11 +112,12 @@ void main() {
     while (this.queue.length && this.inflight < 2) {
       const t = this.queue.shift(); if (t.dead) continue;
       this.inflight++;
+      t.sent = true;
       if (this.worker) this.worker.postMessage({ key: t.key, x0: t.x0, z0: t.z0, size: TILE, seg: this.seg, density: this.treeDensity });
       else this._mainThread(t);
     }
   }
-  _mainThread(t) {   // no worker: the same work here, one tile at a time between frames
+  _mainThread(t, again) { if (again) this.inflight++;   // no worker: the same work here, one tile at a time between frames
     setTimeout(() => {
       const s = this.seg, n = s + 1, cs = TILE / s, Y = new Float32Array(n * n), Nm = new Float32Array(n * n * 3), P = new Float32Array(n * n);
       for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i, x = t.x0 + i * cs, z = t.z0 + j * cs; Y[k] = heightAnalytic(x, z); const hl = heightAnalytic(x - cs, z), hr = heightAnalytic(x + cs, z), hd = heightAnalytic(x, z - cs), hu = heightAnalytic(x, z + cs); const l = Math.hypot(hl - hr, 2 * cs, hd - hu); Nm[k * 3] = (hl - hr) / l; Nm[k * 3 + 1] = 2 * cs / l; Nm[k * 3 + 2] = (hd - hu) / l; }

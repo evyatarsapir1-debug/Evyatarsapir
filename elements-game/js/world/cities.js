@@ -146,7 +146,7 @@ export class Cities {
     this.box(C, 44, 10, 30, M.ice, px, py, pz, 0); this.box(C, 30, 8, 20, M.ice, px, py + 10, pz, 0); this.box(C, 16, 6, 12, M.ice, px, py + 18, pz, 0);
     for (const [dx, dz, h] of [[-20, -13, 30], [20, -13, 30], [-20, 13, 24], [20, 13, 24], [0, 0, 38]]) { this.cyl(C, 2.2, 2.6, h, M.ice, px + dx, py, pz + dz, 10); this.cone(C, 2.8, 9, M.crystal, px + dx, py + h, pz + dz, 8); }
     // houses: domes and long halls between the canals (the canals are cut into the ground; see height.js)
-    const canal = (x, z) => { const dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz); return Math.abs(dx) < 10 || Math.abs(dz) < 10 || Math.abs(d - R * 0.55) < 10; };
+    const canal = (x, z) => { const dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz); return (dz < 0 && Math.abs(dx) < 10) || Math.abs(dz) < 10 || Math.abs(d - R * 0.55) < 10; };
     let n = 0;
     for (let gx = -R; gx <= R; gx += 13) for (let gz = -R; gz <= R; gz += 13) {
       const x = o.x + gx + (rr() - 0.5) * 3, z = o.z + gz + (rr() - 0.5) * 3, d = Math.hypot(x - o.x, z - o.z);
@@ -155,7 +155,7 @@ export class Cities {
       else this.house(C, x, z, Math.round(rr()) * Math.PI / 2, 10, 6, 3.2, M.ice, M.snowHouse, 'flat', n++ % 6 === 0);
     }
     // ice bridges over the canals (walkable)
-    for (const [bx, bz, yaw] of [[o.x + R * 0.3, o.z, 0], [o.x - R * 0.3, o.z, 0], [o.x, o.z + R * 0.3, Math.PI / 2], [o.x, o.z - R * 0.3, Math.PI / 2], [o.x + R * 0.75, o.z, 0], [o.x - R * 0.75, o.z, 0], [o.x, o.z + R * 0.75, Math.PI / 2]]) {
+    for (const [bx, bz, yaw] of [[o.x + R * 0.3, o.z, 0], [o.x - R * 0.3, o.z, 0], [o.x, o.z - R * 0.3, Math.PI / 2], [o.x + R * 0.75, o.z, 0], [o.x - R * 0.75, o.z, 0]]) {
       const y = Math.max(this.gy(bx + 14, bz), this.gy(bx - 14, bz), this.gy(bx, bz + 14), this.gy(bx, bz - 14), 1.2);
       this.box(C, 5, 0.8, 26, M.ice, bx, y - 0.6, bz, yaw);
     }

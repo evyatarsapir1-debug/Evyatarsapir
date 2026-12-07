@@ -67,7 +67,7 @@ export class Vegetation {
         vec2 base = (cellW + vec2(r1, r2)) * uSp;
         vec4 hd = hData(base);
         float d = length(base - uCenter);
-        float keep = step(r3, hd.g) * smoothstep(uR, uR * 0.7, d);
+        float keep = step(r3, hd.g) * smoothstep(uR, uR * 0.7, d) * step(max(abs(base.x), abs(base.y)), uHalf - 2.0);   // (no grass blades outside the valley's height map)
         float sc = keep * (0.55 + r1 * 0.55) * mix(0.7, 1.2, hd.b);
         float ang = r2 * 6.2831;
         vec3 transformed = vec3(position.x * cos(ang) - position.z * sin(ang), position.y, position.x * sin(ang) + position.z * cos(ang)) * sc;

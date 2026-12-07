@@ -39,14 +39,14 @@ function trees(x0, z0, size, Y, seg, density) {
   }
   return new Float32Array(out);
 }
-onmessage = (e) => {
+self.onmessage = (e) => {
   const d = e.data;
   if (d.far) {   // the whole land, coarse
     const { Y, Nm } = grid(-d.half, -d.half, d.half * 2, d.seg, false);
-    postMessage({ far: true, Y, Nm }, [Y.buffer, Nm.buffer]);
+    self.postMessage({ far: true, Y, Nm }, [Y.buffer, Nm.buffer]);
     return;
   }
   const { Y, Nm, P } = grid(d.x0, d.z0, d.size, d.seg, true);
   const T = trees(d.x0, d.z0, d.size, Y, d.seg, d.density);
-  postMessage({ key: d.key, Y, Nm, P, T }, [Y.buffer, Nm.buffer, P.buffer, T.buffer]);
+  self.postMessage({ key: d.key, Y, Nm, P, T }, [Y.buffer, Nm.buffer, P.buffer, T.buffer]);
 };
