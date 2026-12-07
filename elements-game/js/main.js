@@ -14,7 +14,7 @@ import * as layout from './world/layout.js';
 import { Input } from './core/input.js';
 import { Audio } from './core/audio.js';
 import { CameraRig } from './core/camera.js';
-import { Humans, HEADS, BODIES } from './actors/humans.js';
+import { Humans, HEADS, BODIES, LITE } from './actors/humans.js';
 import { Player } from './actors/player.js';
 import { NPC, Companion } from './actors/npc.js';
 import { Glider } from './actors/glider.js';
@@ -272,7 +272,8 @@ class Game {
     };
     for (const o of CAST.filter((c) => !c.villager)) await make(o);
     // everyone is loaded before play starts (loading them during play caused stalls)
-    for (const o of CAST.filter((c) => c.villager)) { try { await make(o); } catch (e) { console.warn('villager', e); } }
+    // phones: the villagers with daily routines are left out (six more people filled an iPhone's memory and it closed the game)
+    if (!LITE) for (const o of CAST.filter((c) => c.villager)) { try { await make(o); } catch (e) { console.warn('villager', e); } }
     if (this.chapters?.on) await this.saga.spawn();   // the saga's people (monks of the Sanctum, Tam)
   }
   // ---------------- systems API used by the modules ----------------
