@@ -31,7 +31,8 @@ import { CAST, DIALOGUES, QUESTS, routineFor } from './game/story.js';
 import { Voice, Dialogue } from './game/dialogue.js';
 import { Save } from './game/save.js';
 import { Chapters } from './game/chapters.js';
-import { Cinema } from './game/cinema.js';
+import { Cinema, NARRATOR } from './game/cinema.js';
+import { INTRO } from './game/intro.js';
 import { Saga, SAGA_DIALOGUES, SAGA_QUESTS } from './game/saga.js';
 import { Sanctum } from './world/sanctum.js';
 import { Regions, REGION_DIALOGUES, REGION_QUESTS } from './world/regions.js';
@@ -197,7 +198,7 @@ class Game {
     this.chapters.start();   // the saga: chapters, starting with the Prologue a hundred years ago
     $('#creator').classList.remove('show'); $('#title').classList.remove('show');
     this.cinema.black();
-    await this._enterWorld();
+    await this._enterWorld(true);
     await this.saga.startPrologue();
     this.save.write();
   }
@@ -224,8 +225,19 @@ class Game {
     this.hud.questUpdate(); this.hud.elementChanged();
     this.hud.banner('ברוכים השבים', `${this.state.hero.name} · ${ELEMENTS[this.progress.active].en}`, 3);
   }
-  async _enterWorld() {
-    $('#loading').classList.add('show'); const paced = this._paceLoad(); await this.step(30, 'מכין את הגיבור/ה…');
+  // a new game: a narrator explains the world, the hero and the Avatar State over the loading screen (English voice, Hebrew subtitles)
+  async _playIntro() {
+    let sub = document.getElementById('loadSub');
+    if (!sub) { sub = document.createElement('div'); sub.id = 'loadSub'; sub.style.cssText = 'margin:22px auto 0;max-width:min(680px,88vw);min-height:3.2em;font:500 19px/1.5 system-ui,sans-serif;color:#fff;text-align:center;direction:rtl;text-shadow:0 1px 3px #000;transition:opacity .35s'; ($('#loadPct') || $('#loadBar').parentElement).after(sub); }
+    for (const L of INTRO) {
+      if (!$('#loading').classList.contains('show')) break;
+      sub.style.opacity = 0; await new Promise((r) => setTimeout(r, 250)); sub.textContent = L.he; sub.style.opacity = 1;
+      await this.voice.speak(NARRATOR, L.en); await new Promise((r) => setTimeout(r, 400));
+    }
+    sub.style.opacity = 0;
+  }
+  async _enterWorld(intro = false) {
+    $('#loading').classList.add('show'); const paced = this._paceLoad(); const told = intro ? this._playIntro().catch(() => {}) : null; await this.step(30, 'מכין את הגיבור/ה…');
     const H = this.state.hero = { ...HERO, name: this.state.hero?.name || HERO.name };   // the one fixed hero
     if (this.preview) { this.preview.removeFrom(this.scene); this.preview = null; }
     const ch = await this.humans.make(H.head, H.body, { height: H.height, footIK: true });
@@ -242,7 +254,7 @@ class Game {
     await this.step(60, 'אנשי לומנריץ׳ מתעוררים…');
     await this._spawnCast();
     this._warmAll();
-    await this.step(100, 'כמעט מוכן…'); this._loadDone = true; await paced;
+    await this.step(100, 'כמעט מוכן…'); if (told) await told; this._loadDone = true; await paced;
     $('#loading').classList.remove('show'); this.hud.show(true); document.body.classList.add('playing');
     this.state.phase = 'playing'; this.input.wantLock = true; this.input.requestLock();
     this.cam.mode = 'follow'; this.cam.orbit = null; this.sky.weatherTimer = rand(200, 400);
