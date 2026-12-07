@@ -10,6 +10,13 @@ export class Voice {
       // iPhone / iPad: speech works only after it is first started from a touch, so the first tap anywhere unlocks it
       const unlock = () => { if (this._unlocked) return; this._unlocked = true; try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); speechSynthesis.resume(); } catch (e) { /* no speech */ } load(); };
       for (const ev of ['pointerdown', 'touchend', 'keydown', 'click']) addEventListener(ev, unlock, { capture: true, passive: true });
+      // the recorded narration (an audio element plays even when speech synthesis is silent, e.g. in an iPhone app's web view)
+      this.clip = new Audio(); this.clip.preload = 'auto'; this.clip.setAttribute('playsinline', ''); this._nar = {};
+      fetch('assets/voice/narration.json').then((r) => r.json()).then((j) => { this._nar = j; }).catch(() => {});
+      // iPhone: the audio element may only play after it was started from a touch, so every touch until it worked starts it silently
+      const SIL = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
+      const unlockClip = () => { if (this._clipOk || this._clipBusy) return; const c = this.clip; c.src = SIL; c.muted = true; const p = c.play(); if (p?.then) p.then(() => { c.pause(); c.muted = false; this._clipOk = true; }).catch(() => { c.muted = false; }); else { c.muted = false; this._clipOk = true; } };
+      for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) addEventListener(ev, unlockClip, { capture: true, passive: true });
       // coming back to the page: the speech engine can be left paused
       document.addEventListener('visibilitychange', () => { if (!document.hidden) try { speechSynthesis.resume(); } catch (e) { /* */ } });
     }
@@ -29,9 +36,29 @@ export class Voice {
   }
   // speak a line as a character, in English (the subtitles carry the Hebrew); resolves when finished (or after a
   // reading-time estimate without speech)
-  speak(actor, text, { volume = 1, interrupt = true } = {}) {
+  speak(actor, text, opts = {}) {
     const line = String(text || '');
     if (!line.trim()) return Promise.resolve();
+    // the narrator's lines are recorded: played from the file, and only if that fails spoken by the browser
+    if (actor?.narrator && this.enabled && this.game.audio.vol.master > 0) { const k = Voice.key(line); if (this._nar?.[k]) return this._playClip(k, actor, line, opts); }
+    return this._speakTTS(actor, line, opts);
+  }
+  static key(t) { let x = 5381; for (let i = 0; i < t.length; i++) x = (Math.imul(x, 33) ^ t.charCodeAt(i)) >>> 0; return x.toString(16).padStart(8, '0'); }
+  _playClip(k, actor, line, opts) {
+    this._cancelRes?.(); try { speechSynthesis.cancel(); } catch (e) { /* */ }
+    return new Promise((res) => {
+      const c = this.clip, dur = this._nar[k] || 6; let over = false, started = false;
+      this._clipBusy = true;
+      const end = (fallback) => { if (over) return; over = true; clearTimeout(guard); c.onended = c.onerror = null; this._clipBusy = false;
+        if (fallback && !started) this._speakTTS(actor, line, opts).then(res); else res(); };
+      const guard = setTimeout(() => end(!started), dur * 1000 + 4000);
+      this._cancelRes = () => { try { c.pause(); } catch (e) { /* */ } end(false); };
+      c.onended = () => end(false); c.onerror = () => end(true);
+      c.muted = false; c.volume = Math.min(1, this.game.audio.vol.master * 1.1); c.src = `assets/voice/n_${k}.mp3`;
+      const p = c.play(); if (p?.then) p.then(() => { started = true; this._clipOk = true; }).catch(() => end(true)); else started = true;
+    });
+  }
+  _speakTTS(actor, line, { volume = 1, interrupt = true } = {}) {
     const g = this.game, hero = actor === g.player;
     // the hero is a twelve-year-old: a young voice, high and quick (a girl's voice for a heroine)
     const V = hero ? (g.state?.hero?.gender === 'female' ? { g: 'f', pitch: 1.35, rate: 1.06, idx: 0, kid: true } : { g: 'm', pitch: 1.6, rate: 1.08, idx: 0, kid: true }) : (actor?.voice || {});

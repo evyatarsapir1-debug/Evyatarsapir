@@ -8,7 +8,7 @@ import { clamp, lerp } from '../core/util.js';
 
 const $ = (s) => document.querySelector(s);
 const ease = (k) => k * k * (3 - 2 * k);
-export const NARRATOR = { name: '', voice: { g: 'm', pitch: 0.72, rate: 0.86, idx: 3 } };
+export const NARRATOR = { name: '', narrator: true, voice: { g: 'm', pitch: 0.72, rate: 0.86, idx: 3 } };
 
 export class Cinema {
   constructor(game) {
