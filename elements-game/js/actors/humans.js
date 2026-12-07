@@ -456,9 +456,13 @@ export class Character {
     const mat = new THREE.MeshStandardMaterial({ alphaMap: tA, transparent: true, map: tMap, emissiveMap: tE, emissive: new THREE.Color(0.5, 1.7, 4), emissiveIntensity: 0, roughness: Math.max(0.62, [heads[0]?.material].flat()[0]?.roughness ?? 0.7), metalness: 0, normalMap: this._capN, normalScale: new THREE.Vector2(0.45, 0.45), roughnessMap: this._capR });
     // below the equator the cap only continues at the back, down over the skull to the nape
     const capG = new THREE.SphereGeometry(1, 48, 32, 0, Math.PI * 2, 0, TH), cp = capG.attributes.position, stretch = Math.max(1, 0.13 / ry);
-    // the back half of the skull is longer than the front (the occiput rounds out behind the ears) in one smooth curve from the crown, tucking in at the nape: no flat back, no lump
-    { const OB = window.__capOcc ?? 0.17, SS = THREE.MathUtils.smoothstep; for (let i = 0; i < cp.count; i++) { const z = cp.getZ(i); if (z >= 0) continue; const y = cp.getY(i), w = SS(y, -0.95, -0.1); cp.setZ(i, z * (1 + OB * w)); } }
     for (let i = 0; i < cp.count; i++) { const y = cp.getY(i); if (y >= 0) continue; const r = Math.hypot(cp.getX(i), cp.getZ(i)) || 1, back = THREE.MathUtils.smoothstep(-cp.getZ(i) / r, 0.05, 0.75); cp.setY(i, y * back * stretch); }
+    // the cap is tilted forward with the skull, but below its equator the head itself curves in to the neck untilted: there the
+    // tilt is undone step by step, so the back of the cap follows the round skull down to the nape (with the tilt it stood out
+    // behind the head like a shelf and the back looked flat)
+    { const t = window.__capTilt ?? 0.22, ryL = ry * (window.__capRy ?? 0.96), rfL = rf * (window.__capRf ?? 0.86), c = Math.cos(t), sn = Math.sin(t);
+      for (let i = 0; i < cp.count; i++) { const y = cp.getY(i); if (y >= 0) continue; const z = cp.getZ(i), Y = y * ryL, Z = z * rfL, b = THREE.MathUtils.smoothstep(-y, 0, 0.45);
+        cp.setY(i, THREE.MathUtils.lerp(y, (c * Y + sn * Z) / ryL, b)); cp.setZ(i, THREE.MathUtils.lerp(z, (-sn * Y + c * Z) / rfL, b)); } }
     // at the front the cap ends higher, on the forehead, and fades out there: no rim over the brows and eyes
     const cAl = new Float32Array(cp.count * 4).fill(1), HP = Math.PI / 2;
     for (let i = 0; i < cp.count; i++) {
