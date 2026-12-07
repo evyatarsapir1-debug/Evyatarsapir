@@ -1,6 +1,8 @@
 // ELEMENTS - main: boots the engine and the world, runs the title screen, the character creator and the game loop,
 // and connects the systems (player, people, spells, quests, story events, interface, sound, saving).
 import { banter } from './game/banter.js';
+import { Cities } from './world/cities.js';
+import { Ships } from './world/ships.js';
 import * as THREE from 'three';
 import { net } from './core/net.js';
 import { createRenderer, Post } from './render/renderer.js';
@@ -107,8 +109,11 @@ class Game {
     this.village = new Village(this);
     await this.step(60, 'מגדל עצים, דשא ופרחים…');
     this.vegetation = new Vegetation(this);
+    this.terrain.outer.setVegetation(this.vegetation, this.collision);
     this.sanctum = new Sanctum(this);
-    this.regions = new Regions(this);   // the four peoples: Ilvaris, Corran Bay, Varo-Dun, Cinderhold
+    this.regions = new Regions(this);
+    this.cities = new Cities(this);
+    this.ships = new Ships(this);   // the great cities and villages of the wide world (built when you come near)   // the four peoples: Ilvaris, Corran Bay, Varo-Dun, Cinderhold
     await this.step(70, 'מערכת היסודות…');
     this.particles = new Particles(this);
     this.magic = new Magic(this);
@@ -611,6 +616,9 @@ class Game {
     this.magic.update(dt);
     this.particles.update(dt);
     this.vegetation.update(dt, playing ? this.player.pos : this.camera.position, playing ? this.player.pos : null);
+    this.terrain.outer.update(dt, this.camera.position);
+    if (playing) this.cities?.update(dt);
+    this.ships?.update(dt);
     this.village.update(dt, now() / 1000, focus);
     this.sanctum?.update(dt, now() / 1000);
     this._ambient(dt);

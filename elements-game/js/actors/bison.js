@@ -402,7 +402,7 @@ export class Bison {
     // it comes from far away, from where you are looking, so you can watch it arrive
     const f = g.cam.dir(new THREE.Vector3()).setY(0); if (f.lengthSq() < 0.01) f.set(0, 0, 1); f.normalize();
     const side = new THREE.Vector3(f.z, 0, -f.x);
-    this.pos.copy(p).addScaledVector(f, 150).addScaledVector(side, 30); const r = Math.hypot(this.pos.x, this.pos.z); if (r > 430) this.pos.multiplyScalar(430 / r);
+    this.pos.copy(p).addScaledVector(f, 150).addScaledVector(side, 30); this.pos.x = Math.max(-4300, Math.min(4300, this.pos.x)); this.pos.z = Math.max(-4300, Math.min(4300, this.pos.z));
     this.pos.y = Math.max(g.terrain.heightAt(this.pos.x, this.pos.z), p.y) + 45;
     this.yaw = Math.atan2(p.x - this.pos.x, p.z - this.pos.z); this.vel.set(Math.sin(this.yaw) * 20, 0, Math.cos(this.yaw) * 20); this.vy = 0; this.gSpeed = 20;
     this.air = true; this.airK = 1; this.mode = 'arrive'; this.spot = null; this.root.visible = true;
@@ -608,7 +608,7 @@ export class Bison {
       const want = this.gSpeed * dt, moved = Math.hypot(this.pos.x - prev.x, this.pos.z - prev.z);
       if (want > 0.02 && moved < want * 0.3) this.stuck += dt; else this.stuck = Math.max(0, this.stuck - dt);
     }
-    const r = Math.hypot(this.pos.x, this.pos.z); if (r > 452) { this.pos.x *= 452 / r; this.pos.z *= 452 / r; }
+    this.pos.x = Math.max(-4400, Math.min(4400, this.pos.x)); this.pos.z = Math.max(-4400, Math.min(4400, this.pos.z));
     // a solid body you bump into (and can even stand on) while it stands on the ground without a rider
     const S = this.solid; if (!this.air && !this.rider) { S.x = this.pos.x; S.z = this.pos.z; S.y0 = this.pos.y; S.y1 = this.pos.y + (BODY_Y + 1.15) * SC; C.addDynamic(S); } else C.removeDynamic(S);
     this._anim(dt);

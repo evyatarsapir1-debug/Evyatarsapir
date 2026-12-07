@@ -169,7 +169,7 @@ export class Player {
     if (this.grounded && n.y < 0.68 && !C.lastGround) { this.vel.x += n.x * 14 * dt; this.vel.z += n.z * 14 * dt; }
     C.resolve(this.pos, 0.36, 1.75, this.grounded ? 0.55 : 0.25);
     // world edge (the mountains)
-    const r = Math.hypot(this.pos.x, this.pos.z); if (r > 455) { this.pos.x *= 455 / r; this.pos.z *= 455 / r; }
+    this.pos.x = Math.max(-4400, Math.min(4400, this.pos.x)); this.pos.z = Math.max(-4400, Math.min(4400, this.pos.z));   // the edge of the wide world (open sea)
     // frost walk: ice under the feet on water
     const wy = T.waterAt(this.pos.x, this.pos.z);
     if (this.frostWalk && wy !== null && this.pos.y >= wy - 0.6 && this.state !== 'swim') { this.iceTimer -= dt; if (this.iceTimer <= 0) { this.iceTimer = 0.18; this._ice(wy); } }

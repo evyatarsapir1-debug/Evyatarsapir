@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { PLACES, WORLD_HALF, coastZ } from './layout.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const MAX_RIPPLES = 12;
 const common = `
@@ -97,7 +98,11 @@ export class Water {
     const frag = LakeShader.fragmentShader.replace('float depth = max(0.0, vW.y - terrainH(vW.xz));',
       'float depth = max(0.0, vW.y - terrainH(vW.xz)); depth = max(depth, smoothstep(480.0, 560.0, max(abs(vW.x), abs(vW.z))) * 30.0);');
     const mat = new THREE.ShaderMaterial({ uniforms: { ...shared, uReflect: { value: 0 }, textureMatrix: { value: new THREE.Matrix4() }, tDiffuse: { value: null } }, vertexShader: LakeShader.vertexShader, fragmentShader: frag, transparent: true });
-    const z0 = 212, z1 = 4200, geo = new THREE.PlaneGeometry(8400, z1 - z0); geo.rotateX(-Math.PI / 2); geo.translate(0, 0, (z0 + z1) / 2);
+    // the sea all around the wide world (south of the valley, and everywhere outside it: the polar sea, the eastern sea,
+    // the rivers and lakes, all at sea level; the land hides it wherever the ground is higher)
+    const rect = (x0, x1, z0, z1) => { const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0); g.rotateX(-Math.PI / 2); g.translate((x0 + x1) / 2, 0, (z0 + z1) / 2); return g; };
+    const E = 6000, parts = [rect(-E, E, 212, E), rect(-E, E, -E, -500), rect(-E, -500, -500, 212), rect(500, E, -500, 212)];
+    const geo = mergeGeometries(parts);
     this.ocean = new THREE.Mesh(geo, mat); this.ocean.renderOrder = 2; this.ocean.frustumCulled = false; scene.add(this.ocean);
     // storm waves (a 2 m grid around the camera; the sum of a few long swells, the same in JS for floating things)
     this.waveU = { uAmp: { value: 0 }, uWT: { value: 0 }, uFlash: { value: 0 } };

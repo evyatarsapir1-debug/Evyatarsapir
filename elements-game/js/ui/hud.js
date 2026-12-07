@@ -299,9 +299,52 @@ export class HUD {
     this.curTab = t; document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
     const B = $('#tabBody'); B.innerHTML = ''; this['_tab_' + t](B); this.game.audio.play('ui');
   }
+  // the picture of the whole wide world (from the coarse far landscape), with the roads, rivers and places
+  _worldImage() {
+    const F = this.game.terrain.outer?.farY; if (!F) return null; if (this.worldCanvas) return this.worldCanvas;
+    const L = this.game.layout, S = 720, R = L.OUTER_HALF + 200, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), img = g.createImageData(S, S);
+    const at = (x, z) => { const fx = Math.max(0, Math.min(F.n - 1.001, (x + F.half) / (2 * F.half) * (F.n - 1))), fz = Math.max(0, Math.min(F.n - 1.001, (z + F.half) / (2 * F.half) * (F.n - 1))), i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, Y = F.Y, n = F.n;
+      return (Y[j * n + i] * (1 - u) + Y[j * n + i + 1] * u) * (1 - v) + (Y[(j + 1) * n + i] * (1 - u) + Y[(j + 1) * n + i + 1] * u) * v + 0.4; };
+    const D = L.OUTER.desert;
+    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+      const x = -R + (i / S) * 2 * R, z = -R + (j / S) * 2 * R, h = at(x, z), hx = at(x + 25, z), hz = at(x, z + 25);
+      const shade = Math.max(0.4, Math.min(1.35, 1 + (h - hx) * 0.03 + (h - hz) * 0.03));
+      let col;
+      if (h < 0) col = [38 + Math.max(-30, h) * 0.6, 84 + Math.max(-30, h), 118 + Math.max(-30, h) * 0.5];
+      else if (h < 1.6) col = [190, 176, 140];
+      else if (z < -1800 + Math.sin(x / 300) * 80 || h > 150) col = [222, 226, 232];
+      else if (Math.hypot(x - D.x, z - D.z) < D.r * 0.7) col = [206, 176, 118];
+      else if (x > L.ESEA_X - 150) col = [92, 80, 72];
+      else col = [86 + Math.min(60, h) * 0.6, 112 + Math.min(60, h) * 0.3, 60];
+      const k = (j * S + i) * 4; img.data[k] = col[0] * shade; img.data[k + 1] = col[1] * shade; img.data[k + 2] = col[2] * shade; img.data[k + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+    const P = (x, z) => [(x + R) / (2 * R) * S, (z + R) / (2 * R) * S];
+    g.strokeStyle = 'rgba(160,125,80,0.9)'; g.lineWidth = 2;
+    for (const p of L.ROADS) { g.beginPath(); p.forEach(([x, z], i) => { const [a, b] = P(x, z); i ? g.lineTo(a, b) : g.moveTo(a, b); }); g.stroke(); }
+    g.strokeStyle = 'rgba(255,255,255,0.5)'; g.lineWidth = 1; const [a0, b0] = P(-500, -500), [a1] = P(500, 500); g.strokeRect(a0, b0, a1 - a0, a1 - a0);
+    this.worldCanvas = c; this.worldR = R; return c;
+  }
   _tab_map(B) {
+    const pl0 = this.game.player.pos, W = this._worldImage();
+    if (this.mapMode === undefined) this.mapMode = Math.max(Math.abs(pl0.x), Math.abs(pl0.z)) > 420 ? 'world' : 'valley';
+    if (this.mapMode === 'world' && W) {
+      const L = this.game.layout, places = Object.values(L.OUTER).filter((p) => p.kind !== 'zone' || p.name);
+      B.innerHTML = `<div class="mapwrap"><canvas id="bigmap" width="720" height="720"></canvas><div class="legend"><button class="mbtn" id="mapToggle">מפת העמק</button>
+        <div><span style="color:#fff">▲</span> את/ה</div><div><span style="color:#e8c77a">◆</span> יעד המשימה</div><hr style="border-color:var(--line);width:100%">
+        <div>· עמק סנוויל (באמצע)</div>${places.map((p) => `<div>· ${p.name}</div>`).join('')}</div></div>`;
+      const c = $('#bigmap'), g = c.getContext('2d'), S = 720, R = this.worldR, P = (x, z) => [(x + R) / (2 * R) * S, (z + R) / (2 * R) * S], pl = this.game.player;
+      g.drawImage(W, 0, 0, S, S);
+      g.font = '13px sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.75)'; g.fillStyle = '#f2ead8';
+      for (const p of places) { const [x, y] = P(p.x, p.z); const t = p.short || p.name.split(' — ')[0]; if (p.kind !== 'zone' && p.kind !== 'lake' && p.kind !== 'volcano' && p.kind !== 'peak') { g.fillRect(x - 2, y - 2, 4, 4); } g.strokeText(t, x, y - 6); g.fillText(t, x, y - 6); }
+      { const [x, y] = P(0, 0); g.strokeText('סנוויל', x, y); g.fillText('סנוויל', x, y); }
+      const m = this.game.quests.marker(); if (m) { const [x, y] = P(m.x, m.z); g.fillStyle = '#e8c77a'; g.save(); g.translate(x, y); g.rotate(Math.PI / 4); g.fillRect(-6, -6, 12, 12); g.restore(); }
+      const [px, py] = P(pl.pos.x, pl.pos.z); g.save(); g.translate(px, py); g.rotate(Math.PI - pl.yaw); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, -11); g.lineTo(7, 8); g.lineTo(0, 4); g.lineTo(-7, 8); g.closePath(); g.fill(); g.restore();
+      $('#mapToggle').onclick = () => { this.mapMode = 'valley'; this.tab('map'); };
+      return;
+    }
     B.innerHTML = `<div class="mapwrap"><canvas id="bigmap" width="720" height="720"></canvas><div class="legend">
-      <div><span style="color:#fff">▲</span> את/ה</div><div><span style="color:#ff9a5a">●</span> ריאה</div><div><span style="color:#e8c77a">◆</span> יעד המשימה</div><div><span style="color:#b070ff">●</span> חלולים</div><hr style="border-color:var(--line);width:100%">
+      ${this._worldImage() ? '<button class="mbtn" id="mapToggle">מפת העולם</button>' : ''}<div><span style="color:#fff">▲</span> את/ה</div><div><span style="color:#ff9a5a">●</span> ריאה</div><div><span style="color:#e8c77a">◆</span> יעד המשימה</div><div><span style="color:#b070ff">●</span> חלולים</div><hr style="border-color:var(--line);width:100%">
       ${Object.values(PLACES).filter((p) => p.name).map((p) => `<div>· ${p.name}</div>`).join('')}</div></div>`;
     const c = $('#bigmap'), g = c.getContext('2d'), S = 720, R = this.mapR, P = (x, z) => [(x + R) / (2 * R) * S, (z + R) / (2 * R) * S], pl = this.game.player;
     g.drawImage(this.mapCanvas, 0, 0, S, S);
@@ -311,6 +354,7 @@ export class HUD {
     for (const e of this.game.enemies) if (e.alive) { const [x, y] = P(e.pos.x, e.pos.z); g.fillStyle = '#b070ff'; g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill(); }
     const r = this.game.companion; if (r) { const [x, y] = P(r.pos.x, r.pos.z); g.fillStyle = '#ff9a5a'; g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill(); }
     const [px, py] = P(pl.pos.x, pl.pos.z); g.save(); g.translate(px, py); g.rotate(Math.PI - pl.yaw); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, -11); g.lineTo(7, 8); g.lineTo(0, 4); g.lineTo(-7, 8); g.closePath(); g.fill(); g.restore();
+    const tg = $('#mapToggle'); if (tg) tg.onclick = () => { this.mapMode = 'world'; this.tab('map'); };
   }
   _tab_quests(B) {
     const Q = this.game.quests;

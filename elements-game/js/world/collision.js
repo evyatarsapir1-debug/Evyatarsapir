@@ -16,6 +16,7 @@ export class Collision {
   // box: centre x,z, half sizes hx,hz, rotation yaw, bottom y0 / top y1 (top is walkable)
   addBox(x, z, hx, hz, yaw, y0, y1, tag = null) { const s = { type: 'b', x, z, hx, hz, yaw, c: Math.cos(yaw), s: Math.sin(yaw), y0, y1, tag }; this._add(s); return s; }
   _add(s) { this._cells(s, (k) => { let a = this.grid.get(k); if (!a) this.grid.set(k, a = []); a.push(s); }); }
+  remove(s) { this._cells(s, (k) => { const a = this.grid.get(k); if (!a) return; const i = a.indexOf(s); if (i >= 0) a.splice(i, 1); if (!a.length) this.grid.delete(k); }); }
   addDynamic(s) { if (s.type === 'b') { s.c = Math.cos(s.yaw); s.s = Math.sin(s.yaw); } this.dynamic.add(s); return s; }
   removeDynamic(s) { this.dynamic.delete(s); }
   near(x, z, out = []) {

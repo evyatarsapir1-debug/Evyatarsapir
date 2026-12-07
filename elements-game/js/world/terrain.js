@@ -5,94 +5,13 @@
 import * as THREE from 'three';
 import { Simplex } from '../core/noise.js';
 import { clamp, smoothstep, lerp, segDist } from '../core/util.js';
-import { WORLD_HALF, PLACES, PATHS, STREAM, PLAY_RADIUS, SNOW, SNOW_S, coastZ, snowAt } from './layout.js';
+import { WORLD_HALF, PLACES, PATHS, STREAM, PLAY_RADIUS, SNOW, SNOW_S, coastZ, snowAt, OUTER_HALF } from './layout.js';
+import { OUTER, ESEA_X } from './layout.js';
+import { GRID, RES, heightRaw, heightAnalytic, pathWeight, polyDist, climate, roadWeight } from './height.js';
+import { OuterLand } from './outer.js';
+export { heightRaw, heightAnalytic, pathWeight };
 
-const N = new Simplex(1337), N2 = new Simplex(4242);
-const GRID = 2;                              // physics height grid spacing (m)
-const RES = Math.round((WORLD_HALF * 2) / GRID);
-
-function flatten(h, target, x, z, cx, cz, r, blend) {
-  const d = Math.hypot(x - cx, z - cz); if (d > r + blend) return h;
-  return lerp(h, target, 1 - smoothstep(r, r + blend, d));
-}
-// a rock column: flat top of radius r at height top, sides falling away over `blend` metres (craggy)
-function spire(h, x, z, cx, cz, top, r, blend) {
-  const d = Math.hypot(x - cx, z - cz); if (d > r + blend + 6) return h;
-  if (d <= r) return top;
-  const n = N.noise(x * 0.11, z * 0.11) * 4 + N.ridged(x / 9, z / 9, 2) * 2.5;
-  const k = 1 - smoothstep(r, r + blend, d + n);
-  // ledges: the drop comes in steps
-  const kk = Math.pow(k, 0.55), step = Math.floor(kk * 6) / 6, ks = lerp(kk, step, 0.35);
-  return Math.max(h, lerp(h, top, ks));
-}
-// distance to a polyline
-function polyDist(x, z, pts) {
-  let best = 1e9, bt = 0;
-  for (let i = 0; i < pts.length - 1; i++) { const [d, t] = segDist(x, z, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]); if (d < best) { best = d; bt = i + t; } }
-  return [best, bt];
-}
-// the natural landscape (no stream carving)
-function baseH(x, z) {
-  let h = 5 + N.fbm(x / 300, z / 300, 4) * 14 + N.fbm(x / 80, z / 80, 4) * 3.5;
-  const hilly = smoothstep(-0.2, 0.6, N2.fbm(x / 400, z / 400, 2));
-  return h + N.ridged(x / 140, z / 140, 4) * 9 * hilly;
-}
-// the level a region is built on: its own h, or the natural ground at its centre
-const regionH = (R) => R.h ?? (R._h ??= baseH(R.x, R.z));
-export function heightRaw(x, z) {
-  const r = Math.hypot(x, z);
-  let h = baseH(x, z);
-  // mountains around the valley (and far away, smaller ranges for the horizon)
-  const mr = smoothstep(PLAY_RADIUS - 30, 470, r) * (1 - smoothstep(1600, 3200, r) * 0.65);
-  if (mr > 0) h += mr * (55 + N.ridged(x / 170, z / 170, 6) * 150 + N2.fbm(x / 600, z / 600, 3) * 40);
-  // Windmere Heights plateau: a sharp cliff on the lake side (the waterfall), a long ramp from the west
-  const H = PLACES.highland, dx = x - H.x, dz = z - H.z, d = Math.hypot(dx, dz) || 1;
-  const steep = smoothstep(0.1, 0.6, dz / d) * smoothstep(-70, -25, dx);
-  const blend = lerp(85, 9, steep);
-  const target = H.h + N.fbm(x / 60, z / 60, 3) * 1.6;
-  if (d < H.r + blend) h = Math.max(h, lerp(h, target, 1 - smoothstep(H.r, H.r + blend, d)));
-  // (the Sky Sanctums float high in the air on islands of rock: no mountain holds them up; see floatrock.js) — the
-  // northern one hangs over a valley cut into the mountains, so the peaks keep well clear of its rock
-  { const A = PLACES.airN, d = Math.hypot(x - A.x, z - A.z); if (d < A.r + 140) h = Math.min(h, lerp(A.top - 70, h, smoothstep(A.r + 20, A.r + 140, d))); }
-  // lake basin
-  const L = PLACES.lake, ld = Math.hypot(x - L.x, z - L.z), ang = Math.atan2(z - L.z, x - L.x);
-  const R = L.r + N.noise(Math.cos(ang) * 1.3 + 7, Math.sin(ang) * 1.3) * 12;
-  if (ld < R * 1.5) {
-    const prof = ld < R ? 0.9 - 9 * Math.pow(1 - ld / R, 0.65) : 0.9 + (ld - R) * 0.06;
-    h = lerp(h, Math.min(h, prof), 1 - smoothstep(R * 0.92, R * 1.5, ld));
-  }
-  // places built on flattened ground
-  const V = PLACES.village; h = flatten(h, V.h + N.fbm(x / 40, z / 40, 2) * 0.6, x, z, V.x, V.z, V.r, 45);
-  const C = PLACES.circle; h = flatten(h, C.h, x, z, C.x, C.z, C.r, 40);
-  const S = PLACES.shrine; h = flatten(h, S.h, x, z, S.x, S.z, S.r, 55);
-  const G = PLACES.grove; h = flatten(h, 6 + N.fbm(x / 30, z / 30, 2) * 1.5, x, z, G.x, G.z, G.r, 40);
-  // the four peoples' towns, the glacier, and Mount Ashfall (a volcano with a crater, beyond the eastern ridge)
-  for (const k of ['north', 'earth', 'fire', 'glacier']) { const R = PLACES[k]; h = flatten(h, regionH(R) + N.fbm(x / 35, z / 35, 2) * 0.35, x, z, R.x, R.z, R.r, 40); }
-  { const R = PLACES.south; h = flatten(h, R.h + N.fbm(x / 30, z / 30, 2) * 0.3, x, z, R.x, R.z, R.r, 22); }
-  // the great southern sea: a sandy beach, then the sea floor falling away to the deep (the mountains end at the coast,
-  // so the south lies open to the horizon); the western Sky Sanctum stands on a stack out in the water
-  { const cz = coastZ(x) + N.noise(x / 90, 3.3) * 12 * smoothstep(25, 80, Math.abs(x - PLACES.south.x)), dz = z - cz;
-    if (dz > -90) {
-      const floor = dz < 0 ? 0.7 - dz * 0.07 : Math.max(0.7 - dz * 0.16, -24 + N.fbm(x / 70, z / 70, 2) * 3);
-      h = lerp(h, Math.min(h, floor), smoothstep(-90, -10, dz));
-    } }
-  { const Vo = PLACES.volcano, vd = Math.hypot(x - Vo.x, z - Vo.z);
-    if (vd < 190) { const top = 205, k = 1 - vd / 190; let cone = top * Math.pow(k, 1.6) + N.ridged(x / 40, z / 40, 3) * 10 * k; if (vd < 22) cone = top * Math.pow(1 - 22 / 190, 1.6) - (22 - vd) * 1.6; h = Math.max(h, cone); } }
-  // paths: smoothed and slightly sunk
-  for (const p of PATHS) { const [pd] = polyDist(x, z, p); if (pd < 5) h -= 0.22 * (1 - pd / 5); }
-  return h;
-}
-// the stream carved into the plateau
-function streamCarve(x, z, h) {
-  const [d] = polyDist(x, z, STREAM);
-  if (d > 8) return h;
-  return h - 1.8 * (1 - smoothstep(1.5, 7, d));
-}
-export function heightAnalytic(x, z) { return streamCarve(x, z, heightRaw(x, z)); }
-export function pathWeight(x, z) {
-  let w = 0; for (const p of PATHS) { const [pd] = polyDist(x, z, p); w = Math.max(w, 1 - smoothstep(1.4, 3.4, pd + N.noise(x * 0.3, z * 0.3) * 0.8)); }
-  return w;
-}
+const N2 = new Simplex(4242);
 
 export class Terrain {
   constructor(scene, textures, quality) {
@@ -102,11 +21,12 @@ export class Terrain {
     this.streamPts = STREAM.map(([x, z]) => [x, z, heightRaw(x, z) - 0.75]);
     this.material = this._material();
     this._mesh();
-    this._ring();
+    this.outer = new OuterLand(this);
     this._heightTexture();
   }
   // bilinear height from the grid (fast, used by physics every frame)
   heightAt(x, z) {
+    if (x < -WORLD_HALF || x > WORLD_HALF || z < -WORLD_HALF || z > WORLD_HALF) return this.outer ? this.outer.heightAt(x, z) : heightAnalytic(x, z);
     const fx = clamp((x + WORLD_HALF) / GRID, 0, RES - 0.001), fz = clamp((z + WORLD_HALF) / GRID, 0, RES - 0.001);
     const i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, W = RES + 1, H = this.H;
     const a = H[j * W + i], b = H[j * W + i + 1], c = H[(j + 1) * W + i], d = H[(j + 1) * W + i + 1];
@@ -118,6 +38,7 @@ export class Terrain {
   }
   // water surface height here, or null (the lake, and the stream on the heights)
   waterAt(x, z) {
+    if (Math.abs(x) > WORLD_HALF - 2 || Math.abs(z) > WORLD_HALF - 2) return this.heightAt(x, z) < 0 ? 0 : null;   // the wide world: seas, rivers and lakes all lie at sea level
     const L = PLACES.lake; if (Math.hypot(x - L.x, z - L.z) < L.r * 1.35 && this.heightAt(x, z) < 0) return 0;
     if (z > 200 && this.heightAt(x, z) < 0) return 0;   // the sea
     const [d, t] = polyDist(x, z, this.streamPts);
@@ -126,6 +47,7 @@ export class Terrain {
   }
   surfaceAt(x, z) {
     const h = this.heightAt(x, z), n = this.normalAt(x, z);
+    if (Math.abs(x) > WORLD_HALF || Math.abs(z) > WORLD_HALF) { const c = climate(x, z); if (h < 1.6 || c.sand > 0.5) return 3; if (n.y < 0.8) return 2; if (roadWeight(x, z) > 0.5) return 2.2; return 1; }
     if (h < 1.6 && (z > 200 || Math.hypot(x - PLACES.lake.x, z - PLACES.lake.z) < PLACES.lake.r * 1.4)) return 3;   // sand
     if (n.y < 0.8) return 2;                                                                            // rock
     if (pathWeight(x, z) > 0.5) return 2.2;                                                             // trodden earth
@@ -134,7 +56,7 @@ export class Terrain {
   _material() {
     const T = this.tx, g = T.get('grass'), d = T.get('dirt'), r = T.get('rock'), s = T.get('sand');
     const m = new THREE.MeshStandardMaterial({ map: g.map, roughness: 0.95, metalness: 0 });
-    const U = { tGrassN: { value: g.normal }, tDirt: { value: d.map }, tDirtN: { value: d.normal }, tRock: { value: r.map }, tRockN: { value: r.normal }, tSand: { value: s.map }, tSandN: { value: s.normal }, uScorch: { value: new THREE.Vector4(0, 0, 0, 0) }, uSnowZone: { value: new THREE.Vector4(SNOW.x, SNOW.z, SNOW.r, SNOW.blend) }, uSnowZone2: { value: new THREE.Vector4(SNOW_S.x, SNOW_S.z, SNOW_S.r, SNOW_S.blend) }, uAsh: { value: new THREE.Vector4(PLACES.fire.x, PLACES.fire.z, PLACES.volcano.x, PLACES.volcano.z) }, uSanct: { value: new THREE.Vector2(PLACES.sanctum.x, PLACES.sanctum.z) } };
+    const U = { tGrassN: { value: g.normal }, tDirt: { value: d.map }, tDirtN: { value: d.normal }, tRock: { value: r.map }, tRockN: { value: r.normal }, tSand: { value: s.map }, tSandN: { value: s.normal }, uScorch: { value: new THREE.Vector4(0, 0, 0, 0) }, uSnowZone: { value: new THREE.Vector4(SNOW.x, SNOW.z, SNOW.r, SNOW.blend) }, uSnowZone2: { value: new THREE.Vector4(SNOW_S.x, SNOW_S.z, SNOW_S.r, SNOW_S.blend) }, uAsh: { value: new THREE.Vector4(PLACES.fire.x, PLACES.fire.z, PLACES.volcano.x, PLACES.volcano.z) }, uSanct: { value: new THREE.Vector2(PLACES.sanctum.x, PLACES.sanctum.z) }, uDesert: { value: new THREE.Vector4(OUTER.desert.x, OUTER.desert.z, OUTER.desert.r * 0.5, OUTER.desert.r * 0.85) }, uIsles: { value: ESEA_X } };
     m.userData.U = U;
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, U);
@@ -144,9 +66,10 @@ export class Terrain {
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', `#include <common>
 uniform sampler2D tGrassN, tDirt, tDirtN, tRock, tRockN, tSand, tSandN;
-uniform vec4 uSnowZone, uSnowZone2, uAsh; uniform vec2 uSanct;
+uniform vec4 uSnowZone, uSnowZone2, uAsh, uDesert; uniform vec2 uSanct; uniform float uIsles;
 varying vec3 vWPos; varying vec3 vWN; varying float vPath;
 vec3 gW; float gRock, gSand, gPath, gSnow, gWet;
+float desertK;
 float hash12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 // texture with the tiling broken up (two rotated scales mixed by a macro pattern)
 vec4 tex2(sampler2D t, vec2 uv){ vec4 a = texture2D(t, uv); vec4 b = texture2D(t, uv * 0.37 + vec2(0.31, 0.77)); float m = texture2D(tDirt, uv * 0.031).r; return mix(a, b, smoothstep(0.35, 0.65, m)); }
@@ -169,6 +92,10 @@ vec3 triRockN(vec3 p, vec3 n, float sc){ vec3 w = pow(abs(n), vec3(4.0)); w /= (
   float nFar = 1.0 - smoothstep(0.0, 160.0, length(vWPos.xz - uSnowZone.xy) - uSnowZone.z);
   // ash: dark volcanic soil around Cinderhold and on Mount Ashfall (no snow there)
   float ash = max(1.0 - smoothstep(40.0, 95.0, length(vWPos.xz - uAsh.xy) + (macro - 0.5) * 30.0), 1.0 - smoothstep(120.0, 200.0, length(vWPos.xz - uAsh.zw)));
+  ash = max(ash, smoothstep(uIsles - 160.0, uIsles + 40.0, vWPos.x + (macro - 0.5) * 120.0) * 0.85);   // the Fire Isles: dark volcanic soil
+  // the far north: everything under snow; the Saffron Waste: sand and dunes
+  nz = max(nz, 1.0 - smoothstep(-2150.0, -1500.0, vWPos.z + (macro - 0.5) * 160.0 + (snPatch - 0.5) * 90.0));
+  float desert = 1.0 - smoothstep(uDesert.z, uDesert.w, length(vWPos.xz - uDesert.xy) + (macro - 0.5) * 140.0);
   // snow settles on ledges and gentle slopes; steep faces stay bare rock (crisp ridges instead of white smears)
   float bigM = texture2D(tDirt, uv * 0.0011).r;
   gSnow = smoothstep(mix(62.0, 22.0, nFar), mix(90.0, 40.0, nFar), vWPos.y + macro * 20.0 + (bigM - 0.5) * 30.0) * smoothstep(0.5 + (snPatch - 0.5) * 0.2, 0.18, slope);
@@ -187,6 +114,7 @@ vec3 triRockN(vec3 p, vec3 n, float sc){ vec3 w = pow(abs(n), vec3(4.0)); w /= (
   vec3 col = grass;
   col = mix(col, dirt, gPath);
   col = mix(col, sand, gSand);
+  col = mix(col, sand * vec3(1.12, 0.98, 0.8), desert * (1.0 - gRock * 0.6));
   col = mix(col, rock, gRock);
   col = mix(col, mix(dirt, rock, 0.5) * vec3(0.32, 0.29, 0.28), ash * (1.0 - gSand));
   col = mix(col, vec3(0.92, 0.94, 0.98) * (0.94 + texture2D(tSand, uv * 0.11).r * 0.08), gSnow);
