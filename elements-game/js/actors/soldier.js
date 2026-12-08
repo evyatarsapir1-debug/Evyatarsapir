@@ -24,8 +24,8 @@ export class Soldier {
     this.center = new THREE.Vector3(); this.state = 'idle'; this.atkT = rand(1.5, 3); this.stun = 0; this.slow = 0; this.t = rand(0, 9);
     this.passive = !!o.passive; this.goal = null; this.cds = {}; this.power = 1;
     ch.root.position.copy(this.pos); ch.ground = (x, z) => game.collision.groundAt(x, z, this.pos.y + 0.6); ch.footIK = true;
-    // an ash-grey half mask over the face
-    if (!o.noMask && ch.bones.head) {
+    // an ash-grey half mask over the face (only the shades wear it now - the Throne's soldiers show their eyes under the helm)
+    if (o.mask && ch.bones.head) {
       maskGeo ||= new THREE.SphereGeometry(0.105, 14, 10, -Math.PI * 0.5, Math.PI, Math.PI * 0.32, Math.PI * 0.36);
       maskMat ||= new THREE.MeshStandardMaterial({ color: 0x8a8580, roughness: 0.55, metalness: 0.3 });
       const m = new THREE.Mesh(maskGeo, maskMat); this.mask = m; game.scene.add(m);

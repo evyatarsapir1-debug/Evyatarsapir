@@ -581,7 +581,7 @@ export class Saga {
       for (const n of this.trainees) n.char.pose = null;
       c.shot(V(S0.x + 30, g.sanctum.base + 14, S0.z + 40), V(S0.x, g.sanctum.base + 8, S0.z), { to: V(S0.x + 18, g.sanctum.base + 9, S0.z + 30), dur: 6 });
       c.mood('hope'); await c.fade(0, 1.4);
-      await c.card('', 'הלילה יורד על רמת הרוחות', '', 2.6);
+      await c.card('', 'הלילה יורד על מקדש האוויר', '', 2.6);
       await c.wait(1.5);
     });
   }
@@ -918,7 +918,7 @@ export const SCENES = {
     await c.narrate('Long ago, the four peoples of Elyndra lived in balance.', 'לפני זמן רב, ארבעת העמים של אלינדרה חיו באיזון.');
     await c.narrate('The Tide-Clans of the frozen north. The Stonehold kingdoms of the mountains. The proud people of the Ember Coast.', 'שבטי הגאות של הצפון הקפוא. ממלכות האבן שבהרים. בני חוף הגחלים הגאים.');
     c.shot(V(F.x - 60, 20, F.z + 60), V(F.x, 12, F.z), { to: V(F.x - 40, B - 6, F.z + 40), lookTo: V(S0.x, B + 10, S0.z), dur: 11 });
-    await c.narrate('And high above the clouds, on the Windmere Heights, the Sky Orders kept the winds.', 'ובגובה, מעל העננים, על רמת הרוחות, מסדרי השמיים שמרו על הרוחות.');
+    await c.narrate('And high above the clouds, in the Air Temple, the Sky Orders kept the winds.', 'ובגובה, מעל העננים, במקדש האוויר, מסדרי השמיים שמרו על הרוחות.');
     c.mood('sanctum');
     c.orbit(V(S0.x, T3 + 7, S0.z), 58, 16, 2.4, 0.9, { dur: 14, fov: 46 });
     await c.wait(1.2);
@@ -1120,7 +1120,7 @@ export const SCENES = {
       { const K = c.shotK; if (K?.relB) { const fy = yaw0 + yawOff, fw = V(Math.sin(fy), 0, Math.cos(fy)), sv = V(fw.z, 0, -fw.x); K.off = sv.multiplyScalar(K.relB[0]).addScaledVector(fw, K.relB[1]).add(V(0, K.relB[2], 0)); } }
       // touching the waves: spray and the slap of the water
       spray -= dt;
-      if (y - 0.6 < wv && spray <= 0) { spray = 0.35; const at = V(x, wv + 0.3, z); g.audio.play('splash', at, 1.2);
+      if (y - 0.6 < wv && spray <= 0) { spray = 0.6; const at = V(x, wv + 0.3, z); g.audio.play('splash', at, 0.45);
         g.particles.emit({ pos: at, count: 50, radius: 2.5, spread: 0.4, vel: V(0, 5, 0), velSpread: 4, life: [0.6, 1.2], size: [0.15, 0.4], color: 0xdff4ff, alpha: [0.85, 0], sprite: 'drop', gravity: 12 });
         g.particles.emit({ pos: at, count: 14, radius: 3, radial: 4, life: [0.8, 1.5], size: [1, 3], color: 0xffffff, alpha: [0.6, 0], sprite: 'smoke', drag: 1.5 }); }
       if (Math.random() < 0.6) g.particles.emit({ pos: V(x + rand(-12, 12), y + rand(2, 8), z + rand(-12, 12)), count: 1, vel: V(rand(-3, 3), -2, rand(-3, 3)), life: [0.6, 1], size: [0.6, 1.6], color: 0xc8d4e0, alpha: [0.25, 0], sprite: 'smoke', drag: 0.5 });
@@ -1151,10 +1151,14 @@ export const SCENES = {
     await c.say(hero, 'Bison… I… I can’t hold on…', 'ביזון… אני… אני לא מצליח להחזיק…', { face: 'concern', anim: null });
     // the great wave
     fshot(b, 7, -15, 0.8, 54, V(0, 1, 0));
-    yT = -1; speed = 6; await c.wait(1.2); g.sky.flash = 1.5; g.audio.play('thunder'); yT = -4.5;
+    yT = -1; speed = 6; await c.wait(1.2); g.sky.flash = 1.5; g.audio.play('thunder');
+    // the bison bellows once, long and afraid, before the sea takes them
+    fshot(b, 4, 9, 1.6, 48, V(0, 2.2, 0)); g.audio.play('bisonCall', b.pos, 1.6); c.shake(0.35);
+    await c.wait(1.9); yT = -4.5;
+    fshot(b, 7, -15, 0.8, 54, V(0, 1, 0));
     await c.say(hero, 'No— NO!', 'לא— לא!', { anim: null });
     await c.wait(1.3);
-    { const at = b.pos.clone().setY(0.3); g.audio.play('splash', at, 2); g.audio.play('splash', at, 2); c.shake(0.8);
+    { const at = b.pos.clone().setY(0.3); g.audio.play('splash', at, 1.1); c.shake(0.8);
       g.particles.emit({ pos: at, count: 160, radius: 3, spread: 0.3, vel: V(0, 9, 0), velSpread: 5, life: [0.8, 1.6], size: [0.15, 0.4], color: 0xdff4ff, alpha: [0.9, 0], sprite: 'drop', gravity: 14 }); }
     await c.wait(0.6);
     await c.fade(1, 0.35);
@@ -1293,7 +1297,7 @@ export const SCENES = {
     c.mood('tension');
     c.shot(V(S0.x + 34, B + 16, S0.z + 34), V(S0.x, B + 5, S0.z), { to: V(S0.x + 22, B + 10, S0.z + 24), dur: 8, fov: 48 });
     await c.fade(0, 1.4);
-    if (varn) { c.closeUp(varn); await c.say(varn, 'Where is the child, old woman? The one the winds whisper about.', 'איפה הילד, זקנה? זה שהרוחות לוחשות עליו.', { anim: null }); }
+    if (varn) { c.closeUp(varn); await c.say(varn, 'Where is the one who commands all four elements? We know he is here. You will not hide him from us.', 'איפה ההוא ששולט בארבעת היסודות? אנחנו יודעים שהוא כאן. אתם לא תסתירו אותו מאיתנו.', { anim: null }); }
     if (sefa) {
       c.closeUp(sefa); await c.say(sefa, 'Gone. His bed was empty tonight, and his bison with him. The wind carried him far from your reach.', 'איננו. המיטה שלו הייתה ריקה הלילה, וגם הביזון שלו איננו. הרוח נשאה אותו הרחק מהיד שלך.', { face: 'concern' });
       await c.say(sefa, 'Wherever he is, Marshal, you will never find him.', 'איפה שהוא לא יהיה, מרשלית, לעולם לא תמצאי אותו.');

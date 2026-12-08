@@ -1,4 +1,5 @@
 import { fetchRetry } from '../core/net.js';
+import { onTap } from '../ui/tap.js';
 // Conversations as scenes: English voice acting with Hebrew subtitles and English names (the browser's speech synthesis, a different voice / pitch / pace for
 // each character), subtitles (English + Hebrew translation), lips and jaw moving with the words, expressions and
 // gestures, cinematic over-the-shoulder camera shots that cut between speakers, letterbox bars, and answer choices that
@@ -147,7 +148,7 @@ export class Voice {
 }
 
 export class Dialogue {
-  constructor(game) { this.game = game; this.active = false; this.el = document.getElementById('dialogue'); }
+  constructor(game) { this.game = game; this.active = false; this.el = document.getElementById('dialogue'); onTap(() => { if (this.active) this._skipRes?.(); }); }
   // tree: { start, nodes: { id: { who, en, he, next, choices:[{en,he,next,do,if}], anim, face, do, cam } } }; actors: { id: npc|player }
   async run(tree, actors) {
     const g = this.game; if (this.active) return; this.active = true; g.input.releaseLock();
@@ -234,9 +235,8 @@ export class Dialogue {
     el.querySelector('.d-choices').innerHTML = ''; el.querySelector('.d-next').style.display = 'none';
   }
   _delay(ms) { return new Promise((r) => setTimeout(r, ms)); }
-  // lines are not skipped by touches or keys any more (on a phone every touch of the screen cut them off): each one
-  // is heard to its end; the conversation moves on by itself
-  _waitSkip() { this._cleanupSkip?.(); return new Promise(() => {}); }
+  // a tap anywhere on the screen (or space) skips the current line - one line at a time, never the whole talk
+  _waitSkip() { this._cleanupSkip?.(); return new Promise((res) => { const t0 = performance.now(); this._skipRes = () => { if (performance.now() - t0 < 350) return; this._skipRes = null; this.game.audio.play('ui'); res(); }; this._cleanupSkip = () => { this._skipRes = null; }; }); }
   _choose(opts) {
     const box = this.el.querySelector('.d-choices'); box.innerHTML = ''; this.el.querySelector('.d-next').style.display = 'none';
     return new Promise((res) => {

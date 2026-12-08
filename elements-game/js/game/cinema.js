@@ -1,4 +1,5 @@
 // The cinema director: scripted scenes between the playable parts. A scene is an async script that moves the camera
+import { onTap } from '../ui/tap.js';
 // (cuts, dolly moves, orbits and tracking shots), has people speak (English voice + subtitles in English and Hebrew),
 // fades to and from black, shows title cards, sets the music's mood and fires effects. The player can tap to hurry a
 // line along, or skip the whole scene: skipping runs the rest of the script instantly, so the world still ends up in
@@ -14,7 +15,8 @@ export class Cinema {
   constructor(game) {
     this.game = game; this.active = false; this.skipping = false; this.wakers = new Set(); this.shotK = null;
     this.fadeEl = $('#cineFade'); this.cardEl = $('#titleCard'); this.skipEl = $('#skipCine'); this.subEl = $('#cineSub');
-    // no skipping: the scenes play through in full, every line heard (the skip button stays hidden)
+    // no skip button: a tap anywhere on the screen moves the scene on by one line (never the whole scene)
+    onTap(() => { if (this.active && !this.skipping && performance.now() - (this._lineT || 0) > 350) { this._lineT = performance.now(); this.skipLine(); } });
     this.skipEl.onclick = (e) => { e.stopPropagation(); };
     addEventListener('keydown', (e) => { if (this.active && (e.code === 'Escape' || e.code === 'Backspace')) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
   }

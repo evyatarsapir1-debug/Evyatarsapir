@@ -296,7 +296,7 @@ export class AvatarPath {
     if (left <= 0 || g.enemies.some((e) => e.alive && e.tag === 'shade')) return;
     for (let i = 0; i < left; i++) {
       const a = i / left * Math.PI * 2, p = SPOT.stone.clone().add(V(Math.cos(a) * 9, 0, Math.sin(a) * 9));
-      const s = await Soldier.create(g, p, { tag: 'shade', hp: 55, dmg: 7, shirt: 0x0c0c12, pants: 0x060608, yaw: a + Math.PI });
+      const s = await Soldier.create(g, p, { tag: 'shade', hp: 55, dmg: 7, shirt: 0x0c0c12, pants: 0x060608, yaw: a + Math.PI, mask: true });
       s.char.root.traverse((m) => { if (m.isMesh && m.material && !m.material._shade) { const mm = m.material.clone(); mm.color?.multiplyScalar(0.25); mm.emissive?.setHex(0x101830); mm._shade = true; m.material = mm; } });
       s.shade = true; s.aggro = true; g.enemies.push(s); this.saga.soldiers.push(s);
       g.particles.emit({ pos: p.clone().setY(g.terrain.heightAt(p.x, p.z) + 1), count: 40, radius: 1, radial: 2, life: [0.8, 1.4], size: [0.6, 1.6], color: 0x0a0a14, alpha: [0.8, 0], sprite: 'dust', drag: 1 });
