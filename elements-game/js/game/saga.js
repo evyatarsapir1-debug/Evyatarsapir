@@ -37,6 +37,7 @@ export const SAGA_CAST = [
   { id: 'monk2', era: 'past', name: 'האחות מיי', nameEn: 'Sister Mei', head: 'Female_Adult_09', body: 'Female_Adult_09', height: 1.62, outfit: ROBE,
     voice: { g: 'f', pitch: 0.95, rate: 1.0, idx: 3 } },
   { id: 'varn', era: 'past', name: 'המרשלית איזולדה וארן', nameEn: 'Marshal Ysolde Varn', head: 'Female_Adult_11', body: 'Female_Adult_11', height: 1.76, cape: 0x1a0c0a, capeLen: 1.45, outfit: { shirt: 0x5a0e0a, pants: 0x141010, boots: 0x0c0a09 },
+    attire: ['fire', 'officer', { shirt: 0x5a0e0a, acc: ['helmFire', 'spikePauldrons', 'belt', 'flameEmblem', 'tag'], tagText: 'אומת האש' }],
     voice: { g: 'f', pitch: 0.7, rate: 0.9, idx: 4 }, offstart: true },
   // novices training in the courtyard (the Sanctum's mornings)
   ...[['Male_Adult_04', 'הטירון בן', 'Novice Ben', 1.42], ['Female_Adult_02', 'הטירונה איה', 'Novice Aya', 1.5], ['Male_Adult_14', 'הטירון סול', 'Novice Sol', 1.55], ['Female_Adult_09', 'הטירונה נוי', 'Novice Noy', 1.48]].map(([av, name, nameEn, height], i) => ({

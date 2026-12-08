@@ -33,9 +33,9 @@ export const ATTIRE = {
     merchant:{ shirt: 0x7a6a2a, pants: 0x3a5a2a, boots: 0x3a2a1c, acc: ['sash', 'cap'], sash: 0xd8b040, hat: 0x2e4a22 },
   },
   fire: {    // Cinder Throne: red, dark red, black, gold; armour by rank
-    leader:  { shirt: 0x5a0c08, pants: 0x0e0a08, boots: 0x0a0806, cape: 0x120806, capeLen: 1.5, acc: ['helmFire', 'pauldrons', 'crownFire', 'belt'], metal: 0xd8a640, armor: 0x1a1210, belt: 0xd8a640 },
-    officer: { shirt: 0x7a1410, pants: 0x141010, boots: 0x0c0a09, cape: 0x1a0c0a, capeLen: 1.2, acc: ['helmFire', 'pauldrons', 'belt'], metal: 0xb08a3a, armor: 0x2a1c18, belt: 0xb08a3a },
-    soldier: { shirt: 0x6e1410, pants: 0x18120f, boots: 0x0c0a09, acc: ['helmFire', 'belt'], metal: 0x3a3230, armor: 0x2a2220, belt: 0x2a1e18 },
+    leader:  { shirt: 0x5a0c08, pants: 0x0e0a08, boots: 0x0a0806, cape: 0x120806, capeLen: 1.5, acc: ['helmFire', 'spikePauldrons', 'crownFire', 'belt', 'flameEmblem', 'tag'], metal: 0xd8a640, armor: 0x1a1210, belt: 0xd8a640, trim: 0xb01a10 },
+    officer: { shirt: 0x7a1410, pants: 0x141010, boots: 0x0c0a09, cape: 0x1a0c0a, capeLen: 1.2, acc: ['helmFire', 'spikePauldrons', 'belt', 'flameEmblem', 'tag'], metal: 0xb08a3a, armor: 0x161010, belt: 0xb08a3a, trim: 0xa0140e },
+    soldier: { shirt: 0x6e1410, pants: 0x18120f, boots: 0x0c0a09, acc: ['helmFire', 'spikePauldrons', 'belt', 'flameEmblem'], metal: 0x3a3230, armor: 0x161212, belt: 0x2a1e18, trim: 0x8a120c },
     citizen: { shirt: 0x8a3a24, pants: 0x2a1e18, boots: 0x1e1610, acc: ['sash'], sash: 0x1a1210 },
   },
   air: {     // the Sky Orders: saffron, yellow, light brown and white
@@ -140,13 +140,19 @@ const PIECES = {
     attach(char, B.head, sc(new THREE.Mesh(geo('heBrim', () => new THREE.CylinderGeometry(0.19, 0.2, 0.012, 22)), mat(A.armor ?? 0x4e6a36, 'armor')), s), p.clone().add(new THREE.Vector3(0, 0.0, 0)));
     attach(char, B.head, sc(new THREE.Mesh(geo('heRidge', () => new THREE.BoxGeometry(0.02, 0.03, 0.2)), mat(A.metal ?? 0x8a8a5a, 'metal')), s), p.clone().add(new THREE.Vector3(0, 0.1 * s, 0)));
   },
-  helmFire(char, A) {    // a close helmet with a swept-back crest
+  helmFire(char, A) {    // the Throne's helm: a raised skull-cap with a brow ridge, a flame plate on the front, a crest and a neck guard - the face stays open
     const B = char.bones, s = S(char); if (!B.head) return;
-    const p = bonePos(char, B.head); p.y += 0.1 * s; p.z -= 0.005;
-    attach(char, B.head, sc(new THREE.Mesh(geo('hfCap', () => new THREE.SphereGeometry(0.118, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.56)), mat(A.armor ?? 0x2a2220, 'armor')), s, 1.05, 0.95), p);
-    const crest = new THREE.Mesh(geo('hfCrest', () => { const g = new THREE.ConeGeometry(0.03, 0.26, 4); g.rotateX(-Math.PI / 2 - 0.5); g.translate(0, 0.07, -0.08); return g; }), mat(A.metal ?? 0xb08a3a, 'metal'));
+    const p = bonePos(char, B.head); p.y += 0.135 * s; p.z -= 0.012 * s;
+    const arm = mat(A.armor ?? 0x2a2220, 'armor'), gold = mat(A.metal ?? 0xb08a3a, 'metal');
+    attach(char, B.head, sc(new THREE.Mesh(geo('hfCap2', () => new THREE.SphereGeometry(0.118, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.42)), arm), s, 1.06, 0.98), p);
+    attach(char, B.head, sc(new THREE.Mesh(geo('hfBand', () => new THREE.TorusGeometry(0.106, 0.012, 5, 24)), A.trim ? mat(A.trim) : gold), s, 1.06, 0.98), p.clone().add(new THREE.Vector3(0, -0.028 * s, 0)), new THREE.Euler(Math.PI / 2, 0, 0));
+    const plate = new THREE.Mesh(geo('hfPlate', () => { const sh = new THREE.Shape(); sh.moveTo(0, 0.085); sh.lineTo(0.022, 0.03); sh.lineTo(0.05, 0.05); sh.lineTo(0.036, -0.005); sh.lineTo(-0.036, -0.005); sh.lineTo(-0.05, 0.05); sh.lineTo(-0.022, 0.03); sh.closePath(); return new THREE.ExtrudeGeometry(sh, { depth: 0.008, bevelEnabled: false }); }), gold);
+    attach(char, B.head, sc(plate, s), p.clone().add(new THREE.Vector3(0, -0.02 * s, 0.1 * s)), new THREE.Euler(-0.25, 0, 0));
+    const crest = new THREE.Mesh(geo('hfCrest2', () => { const g = new THREE.ConeGeometry(0.026, 0.22, 4); g.rotateX(-Math.PI / 2 - 0.55); g.translate(0, 0.075, -0.06); return g; }), gold);
     attach(char, B.head, sc(crest, s), p);
-    for (const sx of [-1, 1]) attach(char, B.head, sc(new THREE.Mesh(geo('hfCheek', () => new THREE.BoxGeometry(0.02, 0.09, 0.07)), mat(A.armor ?? 0x2a2220, 'armor')), s), p.clone().add(new THREE.Vector3(sx * 0.105 * s, -0.07 * s, 0.01)));
+    const guard = new THREE.Mesh(geo('hfGuard', () => new THREE.CylinderGeometry(0.112, 0.13, 0.09, 14, 1, true, Math.PI * 0.62, Math.PI * 0.76)), arm);
+    guard.material.side = THREE.DoubleSide; attach(char, B.head, sc(guard, s), p.clone().add(new THREE.Vector3(0, -0.075 * s, -0.008 * s)));
+    for (const sx of [-1, 1]) attach(char, B.head, sc(new THREE.Mesh(geo('hfCheek2', () => new THREE.BoxGeometry(0.016, 0.075, 0.05)), arm), s), p.clone().add(new THREE.Vector3(sx * 0.108 * s, -0.085 * s, -0.012 * s)));
   },
   circlet(char, A) {
     const B = char.bones, s = S(char); if (!B.head) return;
@@ -267,6 +273,43 @@ const PIECES = {
     const p = bonePos(char, B.neck); p.y -= 0.01 * s;
     attach(char, B.spine2 || B.neck, sc(new THREE.Mesh(geo('collarC', () => new THREE.CylinderGeometry(0.075, 0.09, 0.07, 18, 1, true)), mat(A.collar ?? 0x3a0c0a)), s), p);
     attach(char, B.spine2 || B.neck, sc(new THREE.Mesh(geo('collarR', () => new THREE.TorusGeometry(0.075, 0.006, 4, 22)), mat(A.metal ?? 0xc89a3a, 'metal')), s), p.clone().add(new THREE.Vector3(0, 0.035 * s, 0)), new THREE.Euler(Math.PI / 2, 0, 0));
+  },
+
+  // ---- the armies of the Cinder Throne ----
+  spikePauldrons(char, A) {   // angular black shoulder plates rising to a sharp point, edged in red
+    const s = S(char);
+    for (const side of ['L', 'R']) {
+      const up = char.arm[side]?.a, cl = side === 'L' ? char.bones.clavL : char.bones.clavR; if (!up || !cl) continue;
+      const sd = side === 'L' ? 1 : -1, p = bonePos(char, up); p.y += 0.055 * s;
+      const plate = new THREE.Mesh(geo('spkPlate', () => { const g = new THREE.CylinderGeometry(0.05, 0.1, 0.07, 4, 1); g.rotateY(Math.PI / 4); g.scale(1.25, 1, 1); return g; }), mat(A.armor ?? 0x141010, 'armor'));
+      plate.scale.setScalar(s); attach(char, cl, plate, p, new THREE.Euler(0, 0, sd * 0.45));
+      const spike = new THREE.Mesh(geo('spkSpike', () => { const g = new THREE.ConeGeometry(0.045, 0.16, 4); g.translate(0, 0.08, 0); return g; }), mat(A.armor ?? 0x141010, 'armor'));
+      spike.scale.setScalar(s); attach(char, cl, spike, p.clone().add(new THREE.Vector3(sd * 0.03 * s, 0.03 * s, 0)), new THREE.Euler(0, Math.PI / 4, sd * 0.75));
+      const rim = new THREE.Mesh(geo('spkRim', () => { const g = new THREE.CylinderGeometry(0.103, 0.103, 0.014, 4, 1, true); g.rotateY(Math.PI / 4); g.scale(1.25, 1, 1); return g; }), mat(A.trim ?? 0xa0140e));
+      rim.material.side = THREE.DoubleSide; rim.scale.setScalar(s); attach(char, cl, rim, p.clone().add(new THREE.Vector3(0, -0.035 * s, 0)), new THREE.Euler(0, 0, sd * 0.45));
+    }
+  },
+  flameEmblem(char, A) {      // the Throne's sign on the chest: a yellow flame
+    const B = char.bones, s = S(char); if (!B.spine2) return;
+    let fwd = new THREE.Vector3(0, 0, 1);
+    if (B.eyeL && B.head) { const eL = bonePos(char, B.eyeL), eR = B.eyeR ? bonePos(char, B.eyeR) : eL.clone(); const f = eL.add(eR).multiplyScalar(0.5).sub(bonePos(char, B.head)).setY(0); if (f.lengthSq() > 1e-6) fwd = f.normalize(); }
+    const p = bonePos(char, B.spine2); p.y -= 0.02 * s; p.addScaledVector(fwd, 0.135 * s);
+    const tex = geo('flameTex', () => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#f2c230'; x.strokeStyle = '#7a4a08'; x.lineWidth = 4;
+      x.beginPath(); x.moveTo(64, 8); x.bezierCurveTo(78, 40, 104, 52, 100, 84); x.bezierCurveTo(98, 108, 80, 120, 64, 120); x.bezierCurveTo(48, 120, 30, 108, 28, 84); x.bezierCurveTo(26, 64, 44, 56, 48, 34); x.bezierCurveTo(54, 50, 58, 56, 62, 60); x.bezierCurveTo(64, 40, 60, 24, 64, 8); x.closePath(); x.fill(); x.stroke();
+      x.fillStyle = '#5a0c08'; x.beginPath(); x.moveTo(64, 70); x.bezierCurveTo(74, 86, 78, 96, 64, 108); x.bezierCurveTo(50, 96, 54, 86, 64, 70); x.fill();
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; });
+    const m = new THREE.Mesh(geo('flameG', () => new THREE.PlaneGeometry(0.09, 0.09)), new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.3, roughness: 0.5, metalness: 0.3, emissive: 0x3a2a00, polygonOffset: true, polygonOffsetFactor: -4 }));
+    m.scale.setScalar(s); m.position.copy(p); m.lookAt(p.clone().add(fwd)); attach(char, B.spine2, m, p, m.rotation.clone()); m.castShadow = false;
+  },
+  tag(char, A) {              // a yellow name sign floating over the head ("אומת האש")
+    const B = char.bones, s = S(char); if (!B.head) return;
+    const text = A.tagText || 'אומת האש', key = 'tagTex' + text;
+    const tex = geo(key, () => { const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d'); x.direction = 'rtl'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.font = 'bold 64px "Rubik", "Arial Hebrew", Arial, sans-serif'; x.lineWidth = 10; x.strokeStyle = 'rgba(40,8,4,0.9)'; x.strokeText(text, 256, 66); x.fillStyle = '#ffd23a'; x.fillText(text, 256, 66);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; });
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+    sp.scale.set(0.9 * s, 0.225 * s, 1); const p = bonePos(char, B.head); p.y += 0.42 * s;
+    attach(char, B.head, sp, p); sp.castShadow = false; sp.renderOrder = 5;
   },
   wideHat(char, A) {     // a woven sun hat
     const B = char.bones, s = S(char); if (!B.head) return;
