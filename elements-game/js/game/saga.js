@@ -847,7 +847,7 @@ export class Saga {
     await this.scene('discovery');
   }
   // the Avatar State, ended without the usual banner (after the scene under the lake)
-  avatarQuiet() { const A = this.game.avatar; if (!A) return; A.active = false; A.cool = 0; A._closing = 0; A.k = 0; A._hide?.(); this.game.audio.avatarDrone?.(0); this.game.player.char.eyesClosed = 0; }
+  avatarQuiet() { const A = this.game.avatar; if (!A) return; A.active = false; A.cool = 0; A._closing = 0; A.waking = null; A.k = 0; A._hide?.(); this.game.audio.avatarDrone?.(0); this.game.player.char.eyesClosed = 0; }
   // under the lake: blue-green murk, the surface glittering above, shafts of light, a dark backdrop past the fog
   underwater(on) {
     const g = this.game;
@@ -860,7 +860,7 @@ export class Saga {
     // the surface seen from below: a bright rippled sheet
     const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
     x.fillStyle = '#5fb8cc'; x.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 160; i++) { x.strokeStyle = `rgba(230,255,255,${0.15 + Math.random() * 0.35})`; x.lineWidth = 1 + Math.random() * 2.5; x.beginPath(); const cx = Math.random() * 256, cy = Math.random() * 256, rr = 6 + Math.random() * 26; x.ellipse(cx, cy, rr, rr * 0.6, Math.random() * 3, 0, Math.PI * (0.6 + Math.random())); x.stroke(); }
+    for (let i = 0; i < 160; i++) { x.strokeStyle = `rgba(230,255,255,${0.06 + Math.random() * 0.14})`; x.lineWidth = 0.8 + Math.random() * 1.4; x.beginPath(); const cx = Math.random() * 256, cy = Math.random() * 256, rr = 6 + Math.random() * 26; x.ellipse(cx, cy, rr, rr * 0.6, Math.random() * 3, 0, Math.PI * (0.6 + Math.random())); x.stroke(); }
     const tx = new THREE.CanvasTexture(c); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(10, 10); tx.colorSpace = THREE.SRGBColorSpace;
     const surf = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), new THREE.MeshBasicMaterial({ map: tx, transparent: true, opacity: 0.85, side: THREE.DoubleSide, fog: false, depthWrite: false }));
     surf.rotation.x = Math.PI / 2; surf.position.y = -0.05; grp.add(surf);
@@ -1130,7 +1130,7 @@ export const SCENES = {
     const fshot = (who, sk, fk, uk, fov, look) => { c.shot(who.pos.clone(), who.pos.clone(), { follow: who, off: V(0, uk, 0), dur: 30, fov }); c.shotK.look = who.char?.headPos ? V(0, look.y - 1.5, 0) : look; c.shotK.relB = [sk, fk, uk]; };   // (for a person the look point is the head itself)
     fshot(b, 6, -12, 3, 50, V(0, 1.4, 0));
     await c.fade(0, 1.2);
-    await c.wait(0.8); g.sky.flash = 1; g.audio.play('thunder');
+    await c.wait(0.8); g.sky.flash = 0.6; g.audio.play('thunder', null, 0.4);
     await c.narrate('The storm found them over the great southern sea.', 'הסערה מצאה אותם מעל הים הגדול של הדרום.');
     fshot(hero, -1.9, 1.7, 1.7, 40, V(0, 1.45, 0));
     await c.say(hero, 'The wind is so strong… Hold on, Bison!', 'הרוח כל כך חזקה… תחזיק מעמד, ביזון!', { anim: null });
@@ -1140,7 +1140,7 @@ export const SCENES = {
     wantYawOff = Math.PI * 0.75; speed = 4; yT = 6;
     fshot(b, 14, 0, 2, 50, V(0, 1.5, 0));
     await c.wait(1.6);
-    g.sky.flash = 1.1; g.audio.play('lightning'); c.flash(0.7); c.shake(0.8); wantYawOff = 0.15; speed = 10; yT = 3.2;
+    g.sky.flash = 0.7; g.audio.play('lightning', null, 0.35); c.flash(0.3); c.shake(0.4); wantYawOff = 0.15; speed = 10; yT = 3.2;
     await c.say(hero, "Bison, up! Fly up! …The wind won't let us!", 'ביזון, למעלה! תעוף למעלה! …הרוח לא נותנת לנו!', { anim: null });
     // skimming the waves: the camera low over the water
     fshot(b, -5, 16, 1.4, 54, V(0, 0.6, 0));
@@ -1151,39 +1151,102 @@ export const SCENES = {
     await c.say(hero, 'Bison… I… I can’t hold on…', 'ביזון… אני… אני לא מצליח להחזיק…', { face: 'concern', anim: null });
     // the great wave
     fshot(b, 7, -15, 0.8, 54, V(0, 1, 0));
-    yT = -1; speed = 6; await c.wait(1.2); g.sky.flash = 1.5; g.audio.play('thunder');
+    yT = -1; speed = 6; await c.wait(1.2); g.sky.flash = 0.8; g.audio.play('thunder', null, 0.45);
     // the bison bellows once, long and afraid, before the sea takes them
-    fshot(b, 4, 9, 1.6, 48, V(0, 2.2, 0)); g.audio.play('bisonCall', b.pos, 1.6); c.shake(0.35);
-    await c.wait(1.9); yT = -4.5;
+    fshot(b, 4, 9, 1.6, 48, V(0, 2.2, 0)); g.audio.play('bisonCall', b.pos, 1.6); c.shake(0.25);
+    await c.wait(1.9);
     fshot(b, 7, -15, 0.8, 54, V(0, 1, 0));
     await c.say(hero, 'No— NO!', 'לא— לא!', { anim: null });
-    await c.wait(1.3);
-    { const at = b.pos.clone().setY(0.3); g.audio.play('splash', at, 1.1); c.shake(0.8);
-      g.particles.emit({ pos: at, count: 160, radius: 3, spread: 0.3, vel: V(0, 9, 0), velSpread: 5, life: [0.8, 1.6], size: [0.15, 0.4], color: 0xdff4ff, alpha: [0.9, 0], sprite: 'drop', gravity: 14 }); }
-    await c.wait(0.6);
-    await c.fade(1, 0.35);
+    // ---- the wave tears him from the saddle: a real fall, gravity and momentum, the body turning in the air ----
+    const fly = c.onUpdate; yT = -4.5;
+    const fy0 = yaw0 + yawOff, fw = V(Math.sin(fy0), 0, Math.cos(fy0)), sv = V(fw.z, 0, -fw.x);
+    if (hero.mount) b.dismount(true);
+    hero.scripted = true; b.scripted = true; hero.char.play(null, 0.2); hero.yaw = fy0;
+    const HR = hero.char.root; HR.rotation.order = 'YXZ';
+    hero.char.pose = { kind: 'fallSea', k: 0, dur: 0.25, hold: true, panic: 1 };
+    const body = hero.pos.clone().add(V(0, 1, 0)), vel = fw.clone().multiplyScalar(speed * 0.85).addScaledVector(sv, 1.4).add(V(0, 4.6, 0));
+    let tx = 0, tz = 0, wx = 2.1, wz = 0.55, phase = 'air', pt = 0, camP = null, camL = null, under = false, bub = 0, sea0 = 0;
+    const _eu = new THREE.Euler();
+    const place = () => { const upv = V(0, 1, 0).applyEuler(_eu.set(tx, hero.yaw, tz, 'YXZ')); hero.pos.copy(body).addScaledVector(upv, -1.0); HR.rotation.x = tx; HR.rotation.z = tz; HR.position.copy(hero.pos); };
+    const camTo = (want, look, dt, kp = 2.6, kl = 5) => { camP = camP ? camP.lerp(want, 1 - Math.exp(-dt * kp)) : want.clone(); camL = camL ? camL.lerp(look, 1 - Math.exp(-dt * kl)) : look.clone(); c.shotK.from.copy(camP); c.shotK.look.copy(camL); };
+    const bubbles = (n, sz = 1) => g.particles.emit({ pos: hero.char.headPos.clone().add(V(rand(-0.08, 0.08), 0.02, rand(-0.08, 0.08))), count: n, radius: 0.08, vel: V(0, 1.6, 0), velSpread: 0.5, life: [1.2, 2.2], size: [0.03 * sz, 0.09 * sz], color: 0xe8fbff, alpha: [0.85, 0], sprite: 'glow', add: true, swirl: 1.5, swirlC: hero.pos.clone() });
+    c.shot(body.clone().addScaledVector(fw, -6).addScaledVector(sv, -4).add(V(0, 1.6, 0)), body.clone(), { dur: 999, fov: 50 });
+    c.onUpdate = (dt) => {
+      fly(dt); pt += dt;
+      if (phase === 'air') {
+        const ft = dt * 0.62;   // a touch of slow motion while he falls
+        vel.y -= 9.8 * ft; vel.multiplyScalar(1 - 0.12 * ft); body.addScaledVector(vel, ft);
+        tx += wx * ft; tz += wz * ft; place();
+        const sea = wave(body.x, body.z);
+        if (body.y - 0.55 < sea) {   // the impact: the splash follows how hard he hit
+          phase = 'impact'; pt = 0; sea0 = sea; const sp = vel.length(), k = clamp(sp / 9, 0.45, 1.4), at = V(body.x, sea + 0.15, body.z);
+          g.audio.play('splash', at, 0.4 * k); c.shake(0.22 * k);
+          g.particles.emit({ pos: at, count: Math.round(50 + 60 * k), radius: 0.7, spread: 0.25, vel: V(0, 6.5 * k, 0), velSpread: 3.2 * k, life: [0.7, 1.4], size: [0.08, 0.26], color: 0xe6f6ff, alpha: [0.9, 0], sprite: 'drop', gravity: 13 });
+          g.particles.emit({ pos: at, count: Math.round(20 * k), radius: 0.4, radial: 5 * k, vel: V(0, 2.5, 0), life: [0.5, 1.0], size: [0.04, 0.1], color: 0xffffff, alpha: [0.8, 0], sprite: 'drop', gravity: 9 });
+          g.particles.emit({ pos: at.clone().setY(sea + 0.05), count: 2, life: [0.9, 1.5], size: [0.6, 3.2 * k], color: 0xdff4ff, intensity: 1, alpha: [0.55, 0], sprite: 'ring' });
+          g.particles.emit({ pos: at, count: 14, radius: 1.2, radial: 2.5, life: [1.0, 2.0], size: [0.8, 2.6], color: 0xf2f8ff, alpha: [0.45, 0], sprite: 'smoke', drag: 1.6 });
+          vel.multiplyScalar(0.22); wx *= 0.25; wz *= 0.25;
+        }
+        camTo(body.clone().addScaledVector(fw, -5.2).addScaledVector(sv, -3.8).add(V(0, 1.4, 0)), body, dt);
+        return;
+      }
+      // in the water: the momentum dies in the drag, the tumble settles, he comes upright and fights
+      vel.multiplyScalar(Math.exp(-dt * 3)); body.addScaledVector(vel, dt);
+      tx += wx * dt; tz += wz * dt; wx *= Math.exp(-dt * 2); wz *= Math.exp(-dt * 2);
+      const upright = 1 - Math.exp(-dt * 1.6); tx += (Math.round(tx / (Math.PI * 2)) * Math.PI * 2 + 0.12 - tx) * upright; tz += (0.05 * Math.sin(pt * 1.3) - tz) * upright;
+      if (phase === 'impact') {
+        body.y += ((sea0 - 1.15) - body.y) * Math.min(1, dt * 2.2); place();
+        // the lens follows him down through the surface
+        const k = clamp(pt / 1.5, 0, 1), e = k * k * (3 - 2 * k), lvl = under ? 0 : sea0;
+        const want = body.clone().addScaledVector(fw, -3.6 + 1.2 * e).addScaledVector(sv, -2.6 + 0.6 * e); want.y = lvl + 1.4 - 2.9 * e;
+        if (!under && want.y < sea0 + 0.12) {   // through the surface
+          under = true; saga.underwater(true); const ov = document.getElementById('uwOverlay'); if (ov) { ov.style.opacity = '0'; requestAnimationFrame(() => { ov.style.opacity = '1'; }); }
+          body.y -= sea0; camP && (camP.y -= sea0); camL && (camL.y -= sea0); place(); want.y = -1.5;
+          g.audio.play('bubbles', null, 1.2); bubbles(26, 1.4);
+        }
+        camTo(want, body.clone().add(V(0, 0.4, 0)), dt, 2.2, 4);
+        if (pt > 1.6 && under) { phase = 'struggle'; pt = 0; hero.char.pose = { kind: 'tread', k: 0, dur: 0.4, hold: true, speed: 1.15, tire: 0 }; }
+        return;
+      }
+      if (phase === 'struggle') {   // kicking for the light above, the strength running out, sinking in spite of it
+        const tire = clamp(pt / 6, 0, 1), P = hero.char.pose; if (P?.kind === 'tread') { P.tire = tire; P.speed = 1.15 - 0.45 * tire; }
+        const target = -1.05 - 1.9 * tire * tire + Math.sin(pt * (3.4 - 1.2 * tire)) * 0.28 * (1 - tire) + Math.sin(pt * 0.7) * 0.15;
+        body.y += (target - body.y) * Math.min(1, dt * 2.5); body.addScaledVector(sv, Math.sin(pt * 0.5) * 0.12 * dt);   // the current pulls at him
+        place();
+        bub -= dt; if (bub <= 0) { bub = rand(0.45, 1.1); bubbles(Math.round(rand(4, 9)), 1); if (Math.random() < 0.6) g.audio.play('bubbles', null, 0.7); }
+        camTo(body.clone().addScaledVector(sv, -2.4).addScaledVector(fw, 1.4).setY(body.y - 1.7), body.clone().add(V(0, 0.6, 0)), dt, 1.6, 3);
+      }
+    };
+    await c.wait(1.0);
+    for (let i = 0; i < 80 && phase !== 'struggle'; i++) await c.wait(0.1);
+    await c.wait(6.2);
+    // the strength gone: the arms drift up, the eyes close, he sinks
+    hero.char.pose = { kind: 'drown', k: 0, dur: 1.4, hold: true, current: 0.6 }; hero.char.eyesClosed = 1; bubbles(14, 1.3); g.audio.play('bubbles', null, 0.9);
     // ---- under the sea ----
     c.onUpdate = null; g.sky.flash = 0;
-    const U = b.pos.clone().setY(0), floor = g.terrain.heightAt(U.x, U.z), deep = Math.max(floor + 4, -16);
-    if (hero.mount) b.dismount(true);
-    hero.scripted = true; b.scripted = true;
-    saga.underwater(true);
+    HR.rotation.x = 0; HR.rotation.z = 0;
+    const U = hero.pos.clone().setY(0), floor = g.terrain.heightAt(U.x, U.z), deep = Math.max(floor + 4, -16);
+    if (!under) saga.underwater(true);
     // (the ice is made now, invisible, so nothing has to be built in the middle of the moment)
     const mid0 = U.clone().setY(deep + 3.5), S = saga.makeSphere(mid0, 8); S.outer.material.opacity = 0; S.inner.material.opacity = 0; S.light.intensity = 0; S.grp.scale.setScalar(0.05);
-    hero.pos.set(U.x - 1.2, -4.5, U.z); b.pos.set(U.x + 2.8, -5.6, U.z + 0.9); hero.yaw = yaw0; b.yaw = yaw0 + 0.6;
-    hero.char.play('crouch', 0.3); hero.char.eyesClosed = 1;
+    { const aw = V(Math.sin(hero.yaw + 2.2), 0, Math.cos(hero.yaw + 2.2)); b.pos.set(U.x + aw.x * 7, hero.pos.y - 2.8, U.z + aw.z * 7); b.yaw = hero.yaw + 0.6; }   // the bison sinking a little way off, in the gloom
+    const Av = g.avatar; if (Av) Av.bodyLight.distance = 16;   // under water the awakening light reaches out into the sea
     let sinkK = 0.5, spin = 1;
+    let st = 0;
     c.onUpdate = (dt) => {
+      st += dt; if (g.underwater) { const dk = clamp(-hero.pos.y / 14, 0, 1); g.underwater.density = 0.05 + 0.025 * dk; g.underwater.exposure = 1.05 - 0.28 * dk + 0.04 * Math.sin(st * 1.9); }
+      if (Math.random() < 0.25) g.particles.emit({ pos: hero.pos.clone().add(V(rand(-5, 5), rand(-1, 4), rand(-5, 5))), count: 1, vel: V(0.5, rand(-0.05, 0.1), 0.25), life: [2.5, 4], size: [0.02, 0.05], color: 0xbfe8f0, alpha: [0, 0.5], sprite: 'glow', add: true, exact: true });   // motes drifting in the current
       hero.pos.y = Math.max(deep + 1.2, hero.pos.y - dt * sinkK); b.pos.y = Math.max(deep - 0.4, b.pos.y - dt * sinkK * 0.85); hero.yaw += dt * 0.12 * spin; b.yaw -= dt * 0.06;
       if (Math.random() < 0.5) g.particles.emit({ pos: hero.pos.clone().add(V(rand(-0.2, 0.2), 1.5, rand(-0.2, 0.2))), count: 1, vel: V(rand(-0.2, 0.2), rand(1.2, 2.2), rand(-0.2, 0.2)), life: [1.5, 2.6], size: [0.05, 0.12], color: 0xe8fbff, alpha: [0.8, 0], sprite: 'glow', add: true, exact: true });
       if (Math.random() < 0.4) g.particles.emit({ pos: b.pos.clone().add(V(rand(-1.5, 1.5), 2.2, rand(-1, 1))), count: 1, vel: V(rand(-0.2, 0.2), rand(1, 2), rand(-0.2, 0.2)), life: [1.5, 2.6], size: [0.08, 0.2], color: 0xe8fbff, alpha: [0.8, 0], sprite: 'glow', add: true, exact: true });
     };
     c.mood('mystery');
-    c.shot(V(U.x - 7, -4, U.z + 6.5), hero.pos.clone(), { follow: hero, off: V(-6.5, 1.2, 6), dur: 30, fov: 50 }); c.shotK.look = V(0, 0.6, 0);
-    await c.fade(0, 1.4);
+    { const aw = hero.pos.clone().sub(b.pos).setY(0).normalize(), sideOff = (d, y) => V(aw.x * d, y, aw.z * d);   // from the far side of him: the bison sinks in the gloom beyond
+      c.shot(hero.pos.clone(), hero.pos.clone(), { follow: hero, off: sideOff(3.2, 0.4), dur: 30, fov: 48 }); c.shotK.look = V(0, -0.5, 0);
+      const sh = c.shotK; let pk = 0, base = c.onUpdate; c.onUpdate = (dt) => { base(dt); pk = Math.min(1, pk + dt * 0.1); if (c.shotK === sh) sh.off = sideOff(3.2 + 3.6 * pk, 0.4 + 1.6 * pk); }; }   // drawing slowly back and up as he sinks away from the light   // drawing slowly back as he sinks away
     g.audio._tone?.({ type: 'sine', f: 70, dur: 6, vol: 0.12, attack: 1.5 });
     await c.narrate('Down… down into the cold, dark water. Further and further from the light.', 'למטה… למטה אל המים הקרים והחשוכים. רחוק יותר ויותר מהאור.');
-    c.shot(V(U.x + 1, deep + 0.5, U.z + 3), V(U.x, 0, U.z - 1), { dur: 5, fov: 62 });
+    { const tb = b.pos.clone().sub(U).setY(0).normalize(); c.shot(V(U.x - tb.x * 3 + tb.z * 1.5, deep + 0.5, U.z - tb.z * 3 - tb.x * 1.5), V(U.x, 0, U.z), { dur: 5, fov: 62 }); }   // looking up from the deep at him against the light (the bison off to the side)
     await c.wait(3.4);
     // his eyes open
     sinkK = 0.12;
@@ -1214,8 +1277,14 @@ export const SCENES = {
     // his face: the eyes open, and they shine
     { const hy = hero.char.headPos.y - hero.pos.y; c.shot(hero.pos.clone(), hero.pos.clone(), { follow: hero, off: front(1.25, hy + 0.04), dur: 30, fov: 34 }); c.shotK.look = V(0, 0, 0); }
     await c.wait(1.0);
-    g.state.flags.avatarAwake = true; g.avatar?.begin(); g.audio.play('avatarOn', hero.pos); c.flash(0.5); hero.char.eyesClosed = 0;
-    await c.wait(1.6);
+    // the power wakes slowly: the eyes, the arrows, the blue light spreading through him and out into the water
+    g.state.flags.avatarAwake = true; hero.char.eyesClosed = 0.5;
+    if (g.avatar) { g.avatar.wake(3.4, true); } else g.audio.play('avatarOn', hero.pos);
+    { const hy = hero.char.headPos.y - hero.pos.y, sh = c.shotK; let pk = 0; const base = c.onUpdate;
+      c.onUpdate = (dt) => { base?.(dt); pk = Math.min(1, pk + dt / 3.4); hero.char.eyesClosed = Math.max(0, 0.5 - pk * 2); if (c.shotK === sh) sh.off = front(1.25 + 1.6 * pk * pk, hy + 0.04 - 0.5 * pk * pk); sh.look = V(0, -0.25 * pk * pk, 0);
+        if (Math.random() < 0.5 * pk) g.particles.emit({ pos: hero.pos.clone().add(V(rand(-0.6, 0.6), rand(0.3, 1.6), rand(-0.6, 0.6))), count: 1, vel: V(0, rand(0.6, 1.4), 0), life: [1, 1.8], size: [0.03, 0.08], color: 0xbfe8ff, intensity: 1.5, alpha: [0.8 * pk, 0], sprite: 'glow', add: true }); }; }
+    await c.wait(3.5); c.flash(0.3); hero.char.eyesClosed = 0;
+    await c.wait(1.2);
     c.shot(hero.pos.clone(), hero.pos.clone(), { follow: hero, off: front(3.4, 1.1), dur: 30, fov: 42 }); c.shotK.look = V(0, -0.35, 0);
     await c.narrate('And there, in the dark of the deep, the Master of the Four Elements awoke for the first time.', 'ושם, בחושך של המעמקים, מאסטר ארבעת היסודות התעורר בפעם הראשונה.');
     // the water obeys him: it turns to ice, closing around the boy and his bison
@@ -1236,7 +1305,7 @@ export const SCENES = {
     hero.char.pose = { kind: 'lotus', k: 1, dur: 1, hold: true, fist: 1 }; hero.char.eyesClosed = 0;
     S.grp.scale.setScalar(1); S.outer.material.opacity = ICE_OPA; S.inner.material.opacity = ICE_IN;
     const rest = Math.max(floor + 8 * 0.55, mid.y - 4), ho = hero.pos.clone().sub(mid), bo = b.pos.clone().sub(mid);
-    const keepAv = () => { const A = g.avatar; if (!A) return; if (!A.active && !A._closing) A.begin(); A.charge = 100; hero.char.eyesClosed = 0; };
+    const keepAv = () => { const A = g.avatar; if (!A) return; if (!A.active && !A._closing && !A.waking) A.begin(); A.charge = 100; hero.char.eyesClosed = 0; };
     c.onUpdate = (dt) => { keepAv(); const y = Math.max(rest, S.grp.position.y - dt * 0.6); S.grp.position.y = y; hero.pos.copy(S.grp.position).add(ho); b.pos.copy(S.grp.position).add(bo); S.light.intensity = Math.max(2, S.light.intensity - dt * 1.2); };
     c.shot(S.grp.position.clone().add(V(10, 3, 12)), S.grp.position.clone(), { follow: { pos: S.grp.position }, off: V(10, 3, 12), dur: 10, fov: 48 }); c.shotK.look = V(0, 0, 0);
     await c.fade(0, 1.4);
@@ -1260,7 +1329,7 @@ export const SCENES = {
     await c.fade(1, 2.5);
     saga.avatarQuiet();
 
-    c.onUpdate = null; saga.underwater(false); saga.clearSphere(); hero.char.pose = null; hero.char.play(null);
+    c.onUpdate = null; saga.underwater(false); saga.clearSphere(); hero.char.pose = null; hero.char.play(null); if (g.avatar) g.avatar.bodyLight.distance = 7; hero.char.root.rotation.x = 0; hero.char.root.rotation.z = 0;
     c.keepBlack = true; c.mood('mystery');
     await c.wait(1.5);
     await c.card('', '100 שנים לאחר מכן', '', 5);

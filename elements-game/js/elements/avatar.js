@@ -105,8 +105,40 @@ export class AvatarState {
       g.audio.play('nope'); return;
     }
     if (this.cool > 0 && !this.called) { g.hud?.toast(`מצב האווטאר יחזור בעוד ${Math.ceil(this.cool)} שניות`); g.audio.play('nope'); g.hud?.pulseAvatar?.(); return; }
-    if (g.dialogue?.active || this.player?.dead) return;
-    this.begin();
+    if (g.dialogue?.active || this.player?.dead || this.waking) return;
+    this.wake(2.6);
+  }
+  // the power wakes slowly (the button, and the scenes that ask for it): the eyes begin to shine, the arrows on the head
+  // and arms light up, blue energy gathers round the body and is drawn into it, the light spreads and grows, the wind
+  // rises - and only then the full state breaks out (the same state, powers and timer as always)
+  //   dur: seconds of real time; scripted: a scene's own awakening (no banner, no blast that hits, nothing for the quests
+  //   to count) - kept apart from the button so the player's own choice is never touched by a scene
+  wake(dur = 2.6, scripted = false) {
+    const g = this.game, p = this.player; if (this.active || this.waking || this._closing || !p) return;
+    this.waking = { t: 0, dur: Math.max(0.3, dur), scripted, n: 0 }; p.char.eyesClosed = 0;
+    g.audio.play('glide', p.pos); g.audio._tone?.({ type: 'sine', f: 82, f2: 164, dur: dur + 0.6, vol: 0.07, attack: dur * 0.8, pos: p.pos });
+  }
+  _wakeTick(rdt) {
+    const g = this.game, p = this.player, W = this.waking, now = performance.now();
+    W.t += Math.min(0.5, W.last ? (now - W.last) / 1000 : rdt); W.last = now;   // real time: the awakening keeps step with the scene even when frames are slow
+    const w = Math.min(1, W.t / W.dur), ss = (a, b) => { const x = clamp((w - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+    const eyesK = ss(0, 0.3), tatK = ss(0.15, 0.55), auraK = ss(0.32, 0.85), windK = ss(0.6, 1);
+    W.eyes = eyesK; W.tat = tatK;
+    if (p.dead) { this.waking = null; return; }
+    const P = g.particles, base = p.pos, mid = base.clone().add(_v.set(0, 1.05, 0));
+    // blue energy gathering from the air and drawn into the body
+    const nE = auraK * 3.2 * (W.scripted ? 1 : 0.8);
+    for (let i = 0; i < nE; i++) { if (Math.random() > nE - i) break;
+      const a = rand(0, Math.PI * 2), r = rand(1.1, 2.1), y = rand(-0.6, 0.9), at = mid.clone().add(_v.set(Math.cos(a) * r, y, Math.sin(a) * r));
+      const vel = mid.clone().sub(at).multiplyScalar(rand(1.1, 1.6));
+      P.emit({ pos: at, count: 1, vel, life: [0.55, 0.75], size: [0.03, 0.11], color: 0x7fc8ff, intensity: 2.2 + auraK, alpha: [0, 0.9 * auraK], sprite: 'glow', add: true, exact: true }); }
+    // the inner light: a soft pulse at the chest growing stronger
+    if (auraK > 0.05 && Math.random() < 0.35) P.emit({ pos: mid, count: 1, life: [0.25, 0.4], size: [0.35 * auraK, 0.9 * auraK], color: 0x9fd8ff, intensity: 1.2 + 1.5 * auraK, alpha: [0.35 * auraK, 0], sprite: 'glow', add: true, exact: true });
+    // the wind: pale streaks rising round the body, dust stirred at the feet
+    if (windK > 0.02 && Math.random() < 0.7) P.emit({ pos: base.clone().add(_v.set(0, 0.2, 0)), count: 2, radius: 0.9 + windK * 0.5, spread: 0.05, vel: new THREE.Vector3(0, 1.2 + 2.2 * windK, 0), life: [0.5, 0.9], size: [0.04, 0.45], color: 0xe8f4ff, alpha: [0.35 * windK, 0], sprite: 'streak', swirl: 6 + 6 * windK, swirlC: base.clone(), drag: 0.6 });
+    if (!W.scripted && windK > 0.3 && W.n++ % 20 === 0) { g.vegetation?.push?.(base.x, base.z, 3 + 4 * windK, 0.4 * windK); if (Math.random() < 0.5) P.emit({ pos: base.clone(), count: 6, radius: 0.5, radial: 3, life: [0.6, 1.1], size: [0.5, 1.6], color: 0xd8e4f0, alpha: [0.25 * windK, 0], sprite: 'dust', drag: 2.5 }); }
+    g.cam && (g.cam.shake = Math.max(g.cam.shake || 0, 0.04 * windK));
+    if (w >= 1) { this.waking = null; this._boom(W.scripted); }
   }
   // entering: the hero shuts his eyes for a moment (the world goes quiet), then - boom - they open blazing
   begin() {
@@ -115,8 +147,8 @@ export class AvatarState {
     g.particles.emit({ pos: p.pos.clone().add(_v.set(0, 1, 0)), count: 26, radius: 1.6, spread: 0.1, vel: new THREE.Vector3(0, 0.4, 0), life: [0.35, 0.45], size: [0.1, 0.02], color: 0x8fd0ff, intensity: 2, alpha: [0, 1], sprite: 'glow', add: true, swirl: -6, swirlC: p.pos.clone(), drag: 1 });
     g.audio.play('glide', p.pos);
   }
-  _boom() {
-    const g = this.game, p = this.player; this.active = true; this.intro = 1.6; this.t = 0; this.charge = 100; this.cool = 0; p.char.eyesClosed = 0;
+  _boom(scripted = false) {
+    const g = this.game, p = this.player; this.waking = null; this.active = true; this.intro = 1.6; this.t = 0; this.charge = 100; this.cool = 0; p.char.eyesClosed = 0;
     g.audio.play('avatarOn', p.pos);
     g.cam.shake = Math.max(g.cam.shake, 0.45); g.flash = Math.max(g.flash, 0.45); this.k = Math.max(this.k, 0.35); this.reveal = Math.max(this.reveal, 0.4);
     const P = g.particles, at = p.pos.clone().add(_v.set(0, 1, 0));
@@ -128,6 +160,7 @@ export class AvatarState {
     // a wind vortex rising round the body
     P.emit({ pos: p.pos.clone().add(_v.set(0, 0.3, 0)), count: 60, radius: 1.3, spread: 0.05, vel: new THREE.Vector3(0, 3.5, 0), life: [0.6, 1.1], size: [0.06, 0.7], color: 0xffffff, alpha: [0.6, 0], sprite: 'streak', swirl: 10, swirlC: p.pos.clone(), drag: 0.6 });
     g.vegetation.push(p.pos.x, p.pos.z, 9, 1); g.magic.shake(0.6, p.pos); g.audio.play('airBlast', p.pos);
+    if (scripted) { g.quests?.event('avatar'); g.hud?.spellsChanged?.(); return; }   // a scene's awakening: the picture and the sound, nothing that hits or announces
     for (const t of g.hittables('player')) { if (t.isMonolith) continue; const tp = t.center || t.pos; const d = tp.distanceTo(p.pos); if (d < 7) t.hit?.(10, 'air', tp.clone().sub(p.pos).setY(0).normalize(), 9, p, { lift: 3 }); }
     g.hud?.banner('מצב האווטאר', 'כל ארבעת היסודות עונים לך', 2.5);
     g.quests?.event('avatar');
@@ -148,18 +181,20 @@ export class AvatarState {
     if (this._slow > 0) { this._slow -= rdt; if (this._slow <= 0 && g.timeScale === 0.4) g.timeScale = 1; }
     this.t += dt; this.intro = Math.max(0, this.intro - dt);
     if (this._cine > 0) { this._cine -= rdt; const ch = p.char, hd = ch.bones.head.getWorldPosition(new THREE.Vector3()); if (g.cam.cine) g.cam.cine.look.copy(hd).add(_v.set(0, -0.1, 0)); if (this._cine <= 0 && g.cam.mode === 'cine' && !g.dialogue?.active) g.cam.endCine(); }
+    if (this.waking) this._wakeTick(rdt);
     if (this._closing > 0) { this._closing -= rdt; if (this._closing <= 0) { this._closing = 0; if (!p.dead) this._boom(); else p.char.eyesClosed = 0; } }
     if (this.active) { this.charge = Math.max(0, this.charge - dt * 100 / DUR); if (this.charge <= 0) this.end(); }
     else { this.cool = Math.max(0, this.cool - dt); this.charge = 100 * (1 - this.cool / COOL); }
-    this.k = damp(this.k, this.active ? 1 : 0, this.active ? 5 : 1.5, dt);
-    this.reveal = this.active ? Math.min(1, this.reveal + dt * 3) : Math.max(0, this.reveal - dt * 0.9);
+    const Wk = this.waking;
+    this.k = Wk ? damp(this.k, 0.62 * clamp((Wk.t / Wk.dur - 0.25) / 0.75, 0, 1), 4, rdt) : damp(this.k, this.active ? 1 : 0, this.active ? 5 : 1.5, dt);
+    this.reveal = Wk ? Math.max(this.reveal, Wk.tat || 0) : this.active ? Math.min(1, this.reveal + dt * 3) : Math.max(0, this.reveal - dt * 0.9);
     const k = this.k, ch = p.char;
     // the grade of the whole picture shifts cool while the state lasts
     const G = g.post?.grade?.uniforms; if (G?.uAvatar) G.uAvatar.value = k;
     g.audio.avatarDrone?.(k);
     const pulse = 0.85 + Math.sin(this.t * 6) * 0.15, inten = k * pulse;
-    this._arms(k, inten);   // the tattoos are always on the arms
-    if (k < 0.01 && this.reveal <= 0) { this._hide(); return; }
+    if (Wk) { const tk = Wk.tat || 0; this._arms(Math.max(k, tk * 0.9), Math.max(inten, tk * pulse * 0.8)); } else this._arms(k, inten);   // the tattoos are always on the arms
+    if (k < 0.01 && this.reveal <= 0 && !(Wk && Wk.eyes > 0.01)) { this._hide(); return; }
     const cam = g.camera.position, B = ch.bones, fp = g.cam.mode === 'fp';
     this.mat.opacity = Math.min(1, inten * 1.1); this.glowMat.opacity = 0.35 * inten;
     // ---- head: crown arrow down to the forehead ----
@@ -180,7 +215,7 @@ export class AvatarState {
     const face = clamp((_v.copy(cam).sub(eyes).normalize().dot(fwd) + 0.25) / 0.45, 0, 1);
     [eL, eR].forEach((e, i) => {
       const pe = e.clone().addScaledVector(fwd, 0.035);
-      this.eyes[i].position.copy(pe); this.eyes[i].scale.setScalar(0.045 * (0.8 + 0.2 * k) * (0.92 + 0.08 * pulse)); this.eyes[i].material.opacity = clamp(k, 0, 1) * 0.85 * face;   /* a clear blue glow in the eyes, not a blinding light */ this.eyes[i].visible = !fp && k > 0.02 && face > 0.01;
+      this.eyes[i].position.copy(pe); this.eyes[i].scale.setScalar(0.045 * (0.8 + 0.2 * k) * (0.92 + 0.08 * pulse)); this.eyes[i].material.opacity = clamp(Wk ? Math.max(k, Wk.eyes) : k, 0, 1) * 0.85 * face;   /* a clear blue glow in the eyes, not a blinding light */ this.eyes[i].visible = !fp && (k > 0.02 || (Wk && Wk.eyes > 0.02)) && face > 0.01;
       this.flares[i].position.copy(pe); this.flares[i].scale.set(0.075 * k, 0.014 * k, 1); this.flares[i].material.opacity = 0.35 * k * face; this.flares[i].visible = !fp && k > 0.02 && face > 0.01;
     });
     // ---- light on the face and body ----

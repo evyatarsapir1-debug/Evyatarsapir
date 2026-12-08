@@ -198,7 +198,7 @@ export class Regions {
     this.list = {}; this.banners = []; this.smokes = []; this.fires = []; this.boats = []; this.eraSwap = { present: [], past: [] };
     this.people = {}; this.spawned = {}; this.spawning = {}; this.garrison = []; this.past = false; this.seen = {};
     this._north(); this._glacier(); this._south(); this._earth(); this._fire(); this._volcano();
-    this._skyTemple('airN', 0.4); this._skyTemple('airW', 2.6);
+    // (the floating temples over the northern and western peaks are gone: only places you can really visit remain)
   }
   gy(x, z) { return this.T.heightAt(x, z); }
   // ---- building helpers (y = bottom) ----
@@ -630,7 +630,7 @@ export class Regions {
   update(dt, t) {
     const g = this.game, pl = g.player; if (!pl) return;
     updateClouds(dt, g.sky);
-    for (const k of ['airN', 'airW']) { const A = PLACES[k]; if (!g.flag('seen_' + k) && !g.cinema?.active && Math.hypot(pl.pos.x - A.x, pl.pos.z - A.z) < A.r + 20) { g.flag('seen_' + k, 1); g.hud.banner(A.short, A.en, 4); g.audio.play('gong', pl.pos, 0.4); } }
+    for (const k of []) { const A = PLACES[k]; if (!g.flag('seen_' + k) && !g.cinema?.active && Math.hypot(pl.pos.x - A.x, pl.pos.z - A.z) < A.r + 20) { g.flag('seen_' + k, 1); g.hud.banner(A.short, A.en, 4); g.audio.play('gong', pl.pos, 0.4); } }
     const p = pl.pos;
     // people appear as you approach (bodies load only then)
     if (!this.past) for (const k of ['north', 'south', 'earth', 'fire']) { const R = PLACES[k]; if (!this.spawned[k] && Math.hypot(p.x - R.x, p.z - R.z) < R.r + 150) this._spawnRegion(k); }

@@ -1000,6 +1000,34 @@ export class Character {
         reach(this.arm.R, _PT.copy(sR).addScaledVector(aim, 0.6), poleR, w);
         break;
       }
+      // ---- the fall into the sea ----
+      case 'fallSea': {  // thrown through the air: arms flung out and grabbing at nothing, legs bicycling, the body loose
+        const t = performance.now() * 0.001, hips = this.bones.hips.getWorldPosition(_PE), LL = this._legLen(), a = P.panic ?? 1;
+        reach(this.arm.R, T(sR, 0.12 + Math.sin(t * 5.1) * 0.12 * a, 0.28 + Math.sin(t * 3.7) * 0.2 * a, 0.42), poleR, w);
+        reach(this.arm.L, T(sL, 0.08 + Math.sin(t * 4.6 + 1.3) * 0.12 * a, 0.22 + Math.sin(t * 3.3 + 2) * 0.2 * a, -0.42), poleL, w);
+        reach(this.leg.R, _PT.copy(hips).addScaledVector(u, -LL * (0.78 + Math.sin(t * 6) * 0.1 * a)).addScaledVector(r, 0.14).addScaledVector(f, 0.16 + Math.cos(t * 6) * 0.18 * a), _PG.copy(f), w);
+        reach(this.leg.L, _PT.copy(hips).addScaledVector(u, -LL * (0.78 + Math.sin(t * 6 + Math.PI) * 0.1 * a)).addScaledVector(r, -0.14).addScaledVector(f, 0.16 + Math.cos(t * 6 + Math.PI) * 0.18 * a), _PG.copy(f), w);
+        break;
+      }
+      case 'tread': {    // fighting to stay up: the arms beat down on the water in turns and reach for the air, the legs kick
+        const t = performance.now() * 0.001, sp = 5.2 * (P.speed ?? 1), hips = this.bones.hips.getWorldPosition(_PE), LL = this._legLen(), tire = P.tire ?? 0;
+        const stroke = (ph, side) => { const c = Math.cos(t * sp + ph), sn = Math.sin(t * sp + ph); const reachUp = Math.max(0, sn) * (0.55 - 0.35 * tire); return T(side > 0 ? sR : sL, 0.22 + c * 0.16, -0.08 + reachUp + Math.min(0, sn) * 0.12, side * (0.38 + c * 0.1)); };
+        reach(this.arm.R, stroke(0, 1), _PR.copy(r).multiplyScalar(0.5).addScaledVector(u, -0.6).addScaledVector(f, -0.5), w);
+        reach(this.arm.L, stroke(Math.PI * 0.85, -1), _PL.copy(r).multiplyScalar(-0.5).addScaledVector(u, -0.6).addScaledVector(f, -0.5), w);
+        const kick = (ph, side) => _PT.copy(hips).addScaledVector(u, -LL * (0.86 + Math.sin(t * sp * 1.3 + ph) * 0.07)).addScaledVector(r, side * 0.13).addScaledVector(f, 0.05 + Math.cos(t * sp * 1.3 + ph) * 0.2);
+        reach(this.leg.R, kick(0, 1), _PG.copy(f), w); reach(this.leg.L, kick(Math.PI, -1), _PG.copy(f), w);
+        this.fingerCurl = 0.25;
+        break;
+      }
+      case 'drown': {    // the strength gone: sinking slowly, the arms drifting up over the head, legs hanging and swaying with the current
+        const t = performance.now() * 0.001, hips = this.bones.hips.getWorldPosition(_PE), LL = this._legLen(), cur = P.current ?? 0.5;
+        reach(this.arm.R, T(sR, 0.1 + Math.sin(t * 0.7) * 0.06 * cur, 0.32 + Math.sin(t * 0.9) * 0.05, 0.3 + Math.sin(t * 0.6 + 1) * 0.06 * cur), poleR, w);
+        reach(this.arm.L, T(sL, 0.06 + Math.sin(t * 0.8 + 2) * 0.06 * cur, 0.28 + Math.sin(t * 0.85 + 1) * 0.05, -0.3 - Math.sin(t * 0.55) * 0.06 * cur), poleL, w);
+        reach(this.leg.R, _PT.copy(hips).addScaledVector(u, -LL * 0.9).addScaledVector(r, 0.1).addScaledVector(f, -0.06 + Math.sin(t * 0.7) * 0.1 * cur), _PG.copy(f), w);
+        reach(this.leg.L, _PT.copy(hips).addScaledVector(u, -LL * 0.86).addScaledVector(r, -0.1).addScaledVector(f, 0.08 + Math.sin(t * 0.7 + 1.7) * 0.1 * cur), _PG.copy(f), w);
+        this.fingerCurl = 0.1;
+        break;
+      }
     }
   }
   _faceLayer(dt, cam) {

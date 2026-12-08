@@ -159,7 +159,7 @@ export class Audio {
       case 'gliderStrap': this._burst(B, { f: 260, dur: 0.15, vol: 0.3, pos }); this._tone({ type: 'triangle', f: 260, f2: 200, dur: 0.08, vol: 0.05, pos }); break;
       case 'gliderSwing': this._burst(P, { type: 'bandpass', f: 500, f2: 2600, q: 1.6, dur: 0.28, vol: 0.32, pos }); break;
       case 'glide': this._burst(P, { type: 'bandpass', f: 800, f2: 500, dur: 0.8, vol: 0.15, attack: 0.2, pos }); break;
-      case 'lightning': this._burst(W, { f: 6000, f2: 300, dur: 0.6, vol: 0.7, pos }); this._burst(B, { f: 200, f2: 40, dur: 1.8, vol: 0.8, pos, attack: 0.05 }); break;
+      case 'lightning': this._burst(W, { f: 6000, f2: 300, dur: 0.6, vol: 0.7 * k, pos }); this._burst(B, { f: 200, f2: 40, dur: 1.8, vol: 0.8 * k, pos, attack: 0.05 }); break;
       case 'hit': this._burst(B, { f: 900, f2: 120, dur: 0.25, vol: 0.5, pos }); break;
       case 'hurt': this._tone({ type: 'sawtooth', f: 180, f2: 90, dur: 0.25, vol: 0.12 }); break;
       case 'enemy': this._tone({ type: 'sawtooth', f: rand(70, 90), f2: 40, dur: 1.2, vol: 0.2, pos }); this._burst(W, { type: 'bandpass', f: 500, q: 6, dur: 1, vol: 0.15, pos, attack: 0.3 }); break;
@@ -170,13 +170,14 @@ export class Audio {
       case 'quest': [0, 7, 12, 16].forEach((s, i) => this._tone({ type: 'triangle', f: 392 * 2 ** (s / 12), dur: 1.2, vol: 0.09, delay: i * 0.12 })); break;
       case 'level': [0, 4, 7, 12, 16, 19].forEach((s, i) => this._tone({ type: 'triangle', f: 330 * 2 ** (s / 12), dur: 1.6, vol: 0.08, delay: i * 0.09 })); break;
       case 'nope': this._tone({ type: 'square', f: 160, dur: 0.12, vol: 0.05 }); break;
+      case 'bubbles': for (let i = 0; i < 4; i++) this._tone({ type: 'sine', f: 380 + Math.random() * 500, f2: 900 + Math.random() * 700, dur: 0.07 + Math.random() * 0.05, vol: 0.025 * k, delay: i * (0.05 + Math.random() * 0.12), pos }); break;
       case 'swimStroke': this._burst(W, { type: 'bandpass', f: 900, f2: 400, q: 1, dur: 0.4, vol: 0.13, pos }); break;
       case 'avatarOn': [0, 7, 12, 19, 24].forEach((st, i) => this._tone({ type: 'sawtooth', f: 55 * 2 ** (st / 12), dur: 3, vol: 0.08, attack: 0.6, delay: i * 0.08 })); this._burst(this.brown, { f: 80, f2: 900, dur: 1.6, vol: 0.9, attack: 0.5 }); this._burst(this.pink, { type: 'bandpass', f: 300, f2: 4000, q: 0.8, dur: 1.8, vol: 0.5, attack: 0.6 }); [0, 4, 7, 12].forEach((st, i) => this._tone({ type: 'triangle', f: 440 * 2 ** (st / 12), dur: 2.2, vol: 0.06, delay: 0.7 + i * 0.1 })); break;
       case 'avatarOff': this._burst(this.pink, { type: 'bandpass', f: 2000, f2: 200, q: 0.8, dur: 1.4, vol: 0.35, attack: 0.05 }); this._tone({ type: 'sine', f: 330, f2: 110, dur: 1.4, vol: 0.1 }); break;
       case 'gong': [1, 2.76, 5.4].forEach((m, i) => this._tone({ type: 'sine', f: 88 * m, f2: 86 * m, dur: 4.5 - i, vol: 0.32 / (i + 1), attack: 0.01, pos })); this._burst(B, { f: 400, f2: 80, dur: 0.5, vol: 0.4, pos }); break;
       case 'crack': this._burst(W, { type: 'bandpass', f: 3500, f2: 1200, q: 2, dur: 0.18, vol: 0.5, pos }); this._tone({ type: 'triangle', f: rand(2400, 3800), f2: 900, dur: 0.3, vol: 0.12, pos }); break;
       case 'shatter': for (let i = 0; i < 10; i++) this._tone({ type: 'triangle', f: rand(1600, 5200), f2: rand(600, 1400), dur: rand(0.3, 1.1), vol: 0.1, delay: i * 0.03, pos }); this._burst(W, { f: 5000, f2: 800, dur: 1.2, vol: 0.6, pos }); this._burst(B, { f: 300, f2: 60, dur: 0.8, vol: 0.6, pos }); break;
-      case 'thunder': this._burst(B, { f: 300, f2: 30, dur: 4, vol: 0.9, attack: 0.1 }); break;
+      case 'thunder': this._burst(B, { f: 300, f2: 30, dur: 4, vol: 0.9 * k, attack: 0.1 }); break;
     }
   }
   // a deep, slowly beating drone and an airy choir-like hiss while the Avatar State lasts (k = 0..1)
