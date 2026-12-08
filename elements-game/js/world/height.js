@@ -81,7 +81,7 @@ export function heightRaw(x, z) {
       // Cinderhold stands on the open lowland at the volcano's foot, not up on its flank: the cone rises only beyond the town
       const F = PLACES.fire; cone *= smoothstep(F.r + 10, F.r + 80, Math.hypot(x - F.x, z - F.z)); h = Math.max(h, cone); } }
   // Cinderhold: level ground at the height of the land around it (the lake shore to the west), streets and walls on the earth itself
-  { const F = PLACES.fire; h = flatten(h, F.h + N.fbm(x / 35, z / 35, 2) * 0.35, x, z, F.x, F.z, F.r + 4, 46); }
+  { const F = PLACES.fire; h = flatten(h, F.h + N.fbm(x / 35, z / 35, 2) * 0.35, x, z, F.x, F.z, F.r + 2, 55); }
   // paths: smoothed and slightly sunk
   for (const p of PATHS) { const [pd] = polyDist(x, z, p); if (pd < 5) h -= 0.22 * (1 - pd / 5); }
   if (r > 700) h = lerp(h, outerH(x, z), smoothstep(700, 1050, r));

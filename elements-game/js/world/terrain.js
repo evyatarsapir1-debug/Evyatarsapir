@@ -91,7 +91,7 @@ vec3 triRockN(vec3 p, vec3 n, float sc){ vec3 w = pow(abs(n), vec3(4.0)); w /= (
   nz = max(nz, 1.0 - smoothstep(uSnowZone2.z, uSnowZone2.z + uSnowZone2.w, length(vWPos.xz - uSnowZone2.xy) + (macro - 0.5) * 40.0 + (snPatch - 0.5) * 46.0));
   float nFar = 1.0 - smoothstep(0.0, 160.0, length(vWPos.xz - uSnowZone.xy) - uSnowZone.z);
   // ash: dark volcanic soil around Cinderhold and on Mount Ashfall (no snow there)
-  float ash = max(1.0 - smoothstep(40.0, 95.0, length(vWPos.xz - uAsh.xy) + (macro - 0.5) * 30.0), 1.0 - smoothstep(120.0, 200.0, length(vWPos.xz - uAsh.zw)));
+  float ash = max(1.0 - smoothstep(${(PLACES.fire.r * 0.95).toFixed(1)}, ${(PLACES.fire.r * 0.95 + 55).toFixed(1)}, length(vWPos.xz - uAsh.xy) + (macro - 0.5) * 30.0), 1.0 - smoothstep(120.0, 200.0, length(vWPos.xz - uAsh.zw)));
   ash = max(ash, smoothstep(uIsles - 160.0, uIsles + 40.0, vWPos.x + (macro - 0.5) * 120.0) * 0.85);   // the Fire Isles: dark volcanic soil
   // the far north: everything under snow; the Saffron Waste: sand and dunes
   nz = max(nz, 1.0 - smoothstep(-2150.0, -1500.0, vWPos.z + (macro - 0.5) * 160.0 + (snPatch - 0.5) * 90.0));
@@ -171,7 +171,7 @@ vec3 triRockN(vec3 p, vec3 n, float sc){ vec3 w = pow(abs(n), vec3(4.0)); w /= (
       let dens = smoothstep(0.78, 0.9, n.y) * smoothstep(1.4, 2.6, h) * (1 - smoothstep(55, 70, h)) * (1 - pathWeight(x, z) * 0.95);
       const P = [PLACES.circle, PLACES.north, PLACES.earth, PLACES.fire, PLACES.glacier]; for (const p of P) if (Math.hypot(x - p.x, z - p.z) < p.r - 4) dens = 0;
       dens *= 1 - smoothstep(0.08, 0.6, snowAt(x, z));   // grass thins out gradually into the snow
-      if (Math.hypot(x - PLACES.fire.x, z - PLACES.fire.z) < 80) dens *= 0.15;
+      if (Math.hypot(x - PLACES.fire.x, z - PLACES.fire.z) < PLACES.fire.r + 30) dens *= 0.15;
       data[k] = h; data[k + 1] = dens; data[k + 2] = N2.fbm(x / 50, z / 50, 2) * 0.5 + 0.5; data[k + 3] = 1;
     }
     const t = new THREE.DataTexture(data, S, S, THREE.RGBAFormat, THREE.FloatType);

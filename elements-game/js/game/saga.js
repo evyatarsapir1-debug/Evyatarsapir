@@ -1441,7 +1441,7 @@ export const SCENES = {
     c.black(); c.mood('mystery'); g.sky.time = 8.6; g.sky.envTimer = 0;
     const F = P.fire, E = P.earth, So = P.south, Vi = P.village, Vo = P.volcano, G = saga.beach || g.regions.glacierSpot, Lk = P.lake;
     // Cinderhold, under the smoke of Mount Ashfall
-    c.shot(V(F.x - 95, 26, F.z - 40), hp(g, F.x, F.z, 12), { to: V(F.x - 70, 30, F.z - 22), lookTo: V(Vo.x - 40, 95, Vo.z - 20), dur: 13, fov: 50 });
+    c.shot(V(F.x - 250, 60, F.z - 90), hp(g, F.x, F.z, 20), { to: V(F.x - 215, 66, F.z - 50), lookTo: V(Vo.x - 60, 110, Vo.z - 40), dur: 13, fov: 52 });
     await c.fade(0, 2.2);
     await c.narrate('A hundred years passed. The Cinder Throne raised its fortresses on the shores of the great lake, under the smoke of Mount Ashfall.', 'מאה שנים חלפו. כס הגחלת הקים את מצודותיו על חופי האגם הגדול, מתחת לעשן של הר האפר.');
     // Varo-Dun, red banners on the gate

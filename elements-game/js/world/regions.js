@@ -190,6 +190,7 @@ export class Regions {
       redRoof: std({ map: R.map, normalMap: R.normal, color: 0xc0423a, roughness: 0.65 }),
       blackIron: std({ color: 0x1c1a1a, metalness: 0.8, roughness: 0.45 }),
       redCloth: std({ color: 0x8e1a12, roughness: 0.9, side: THREE.DoubleSide }),
+      ochre: std({ map: P.map, normalMap: P.normal, color: 0x8e4a38, roughness: 0.92 }),
       ember: new THREE.MeshBasicMaterial({ color: 0xff7a26, toneMapped: false }),
       lava: new THREE.MeshBasicMaterial({ color: 0xff5a10, toneMapped: false }),
       glowWin: std({ color: 0x331a10, emissive: 0xff7a30, emissiveIntensity: 1.4 }),
@@ -425,49 +426,82 @@ export class Regions {
   _fire() {
     const C = PLACES.fire, M = this.M, g = this.group(), cx = C.x, cz = C.z, base = this.gy(cx, cz), rr = mulberry32(41);
     this.list.fire = { c: V(cx, base, cz), r: C.r };
-    // an octagonal basalt wall with spiked battlements, the gate to the west (toward the lake)
-    const R = 34, H = 9;
+    // Cinderhold is a great walled city of the Cinder Throne: an octagonal curtain of basalt 26 m high with spiked
+    // battlements and red-roofed towers, gates to the west (the lake road) and the east (the pass to the Fire lands),
+    // an avenue of braziers to the palace, forges, barracks, and a whole city of red-roofed houses inside
+    const R = C.r * 0.9, H = 26, TH = 4.5;
+    const gateA = [Math.PI, 0];   // west and east
+    const isGateSide = (a) => gateA.some((ga) => Math.abs(Math.atan2(Math.sin(a - ga), Math.cos(a - ga))) < 0.3);
     for (let i = 0; i < 8; i++) {
       const a0 = (i / 8) * Math.PI * 2 + Math.PI / 8, a1 = ((i + 1) / 8) * Math.PI * 2 + Math.PI / 8;
       const x0 = cx + Math.cos(a0) * R, z0 = cz + Math.sin(a0) * R, x1 = cx + Math.cos(a1) * R, z1 = cz + Math.sin(a1) * R;
-      const midA = (a0 + a1) / 2, isGate = Math.abs(Math.atan2(Math.sin(midA - Math.PI), Math.cos(midA - Math.PI))) < 0.3;
-      const len = Math.hypot(x1 - x0, z1 - z0), yaw = Math.atan2(x1 - x0, z1 - z0) + Math.PI / 2, n = 3;
+      const midA = (a0 + a1) / 2, gate = isGateSide(midA);
+      const len = Math.hypot(x1 - x0, z1 - z0), yaw = Math.atan2(x1 - x0, z1 - z0) + Math.PI / 2, n = 9;
       for (let k = 0; k < n; k++) {
-        if (isGate && k === 1) continue;
-        const t = (k + 0.5) / n, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t, y = this.gy(x, z) - 1.4, l = len / n + 0.3;
-        this.box(g, l, H + 1.4, 2.4, M.basalt, x, y, z, yaw, { solid: true, tag: 'firewall', tile: 2.5 });
-        for (let s = 0; s < 3; s++) { const o = -l / 2 + (s + 0.5) * l / 3; this.mesh(g, new THREE.ConeGeometry(0.55, 1.6, 4), M.basalt, x + Math.cos(yaw) * o, y + H + 2.2, z - Math.sin(yaw) * o, yaw + Math.PI / 4); }
+        if (gate && k === 4) continue;
+        const t = (k + 0.5) / n, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t, y = this.gy(x, z) - 2, l = len / n + 0.4;
+        this.box(g, l, H + 2, TH, M.basalt, x, y, z, yaw, { solid: true, tag: 'firewall', tile: 3 });
+        this.box(g, l, 1.2, TH + 1.2, M.basalt, x, y + H + 2, z, yaw, { tile: 2 });   // the parapet lip
+        for (let s2 = 0; s2 < 4; s2++) { const o = -l / 2 + (s2 + 0.5) * l / 4; this.mesh(g, new THREE.ConeGeometry(0.9, 3, 4), M.basalt, x + Math.cos(yaw) * o, y + H + 4.6, z - Math.sin(yaw) * o, yaw + Math.PI / 4); }
+        if (k % 3 === 1) { const ox = x - Math.sin(yaw) * (TH / 2 + 0.06), oz = z - Math.cos(yaw) * (TH / 2 + 0.06); this.box(g, 3.2, 9, 0.12, M.redCloth, ox, y + H - 9.5, oz, yaw, { shadow: false }); }   // long red banners hung down the outer face
       }
-      const tx = x0, tz = z0, ty = this.gy(tx, tz) - 1.5; this.cyl(g, 3, 3.4, H + 5, M.basalt, tx, ty, tz, 8, { solid: true, tile: 2.5 });
-      this.mesh(g, new THREE.ConeGeometry(3.8, 4.5, 8), M.redRoof, tx, ty + H + 5 + 2.25, tz); this.mesh(g, new THREE.ConeGeometry(0.25, 1.8, 5), M.gold, tx, ty + H + 10.2, tz);
-      this.banner(tx, tz, ty + H + 5, M.redCloth, 4.5, 1.1, 2.6, M.blackIron);
+      // the corner towers
+      const tx = x0, tz = z0, ty = this.gy(tx, tz) - 2; this.cyl(g, 8.5, 9.5, H + 14, M.basalt, tx, ty, tz, 10, { solid: true, tile: 3 });
+      this.cyl(g, 9.6, 9.6, 1.4, M.blackIron, tx, ty + H + 14, tz, 10);
+      this.mesh(g, new THREE.ConeGeometry(11, 12, 8), M.redRoof, tx, ty + H + 15.4 + 6, tz); this.mesh(g, new THREE.ConeGeometry(0.6, 5, 6), M.gold, tx, ty + H + 30, tz);
+      this.banner(tx, tz, ty + H + 15.4, M.redCloth, 9, 2.2, 5, M.blackIron);
+      // a tower in the middle of every side without a gate
+      if (!gate) { const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, my = this.gy(mx, mz) - 2; this.cyl(g, 6, 6.8, H + 8, M.basalt, mx, my, mz, 8, { solid: true, tile: 3 }); this.mesh(g, new THREE.ConeGeometry(7.8, 8, 8), M.redRoof, mx, my + H + 12, mz); }
     }
-    { const gx = cx - R * Math.cos(Math.PI / 8) + 0.5, y = this.gy(gx, cz) - 1.4;   // the gatehouse: iron doors flung open
-      for (const s of [-1, 1]) this.box(g, 4, H + 4, 4, M.basalt, gx, y, cz + s * 5.6, 0, { solid: true, tile: 2.5 });
-      this.box(g, 4, 2.6, 8, M.basalt, gx, y + H + 1.4, cz, 0, { tile: 2.5 });
-      for (const s of [-1, 1]) this.box(g, 0.4, 7.5, 3.6, M.blackIron, gx - 2.6, y + 1.4, cz + s * 4.6, s * 1.1, { tile: 1 });
-      for (const s of [-1, 1]) { const f = this._brazier(g, gx - 5, cz + s * 5); } }
-    // the keep: stepped basalt, red roofs with sharp upswept corners and a gold flame on top
-    { const kx = cx + 8, kz = cz, y0 = this.gy(kx, kz) - 0.4;
-      this.box(g, 22, 3, 22, M.basalt, kx, y0, kz, 0, { solid: true, tile: 2.5 });
-      for (let s = 0; s < 8; s++) this.box(g, 0.75, 0.38, 8, M.basalt, kx - 11.4 - (7 - s) * 0.75, y0 + s * 0.38, kz, 0, { tile: 1.5 });
-      const T = y0 + 3;
-      this.box(g, 13, 8, 13, M.basalt, kx, T, kz, 0, { solid: true, tile: 2.5 });
-      for (let k = 0; k < 4; k++) for (let j = 0; j < 3; j++) { const a = k * Math.PI / 2, o = -3.5 + j * 3.5; this.box(g, 1, 1.8, 0.1, M.glowWin, kx + Math.sin(a) * 6.56 + Math.cos(a) * o, T + 4.2, kz + Math.cos(a) * 6.56 - Math.sin(a) * o, a, { shadow: false }); }
-      const tier = (w, y, h) => { const r = this.mesh(g, new THREE.ConeGeometry(w * 0.78, h, 4), M.redRoof, kx, y + h / 2, kz, Math.PI / 4); for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + k * Math.PI / 2; const c = this.mesh(g, new THREE.ConeGeometry(0.35, 2.4, 4), M.redRoof, kx + Math.sin(a) * w * 0.55, y + 0.6, kz + Math.cos(a) * w * 0.55, 0, 0, 0); c.lookAt(kx + Math.sin(a) * w * 2, y + 3.5, kz + Math.cos(a) * w * 2); c.rotateX(Math.PI / 2); } };
-      tier(15, T + 8, 3.6); this.box(g, 8, 5, 8, M.basalt, kx, T + 10, kz, 0, { tile: 2.5 }); tier(10.5, T + 15, 3.2);
-      this.box(g, 4, 3, 4, M.basalt, kx, T + 17.5, kz, 0, { tile: 2 }); tier(6, T + 20.5, 3.8);
-      this.mesh(g, new THREE.ConeGeometry(0.5, 3, 6), M.gold, kx, T + 25.5, kz);
-      this.box(g, 0.3, 4, 3, M.blackIron, kx - 6.6, T, kz, 0);
-      for (const s of [-1, 1]) this.banner(kx - 9, kz + s * 4, T, M.redCloth, 7.5, 1.4, 4, M.blackIron);
-      this.keepDoor = V(kx - 9, T, kz); }
+    // the gatehouses: two great towers, a bridge of stone over the way, iron doors flung open, braziers
+    for (const ga of gateA) {
+      const dx = Math.cos(ga), dz = Math.sin(ga), gx = cx + dx * R * Math.cos(Math.PI / 8), gz = cz + dz * R * Math.cos(Math.PI / 8), y = this.gy(gx, gz) - 2, yaw = Math.atan2(dx, dz) + Math.PI / 2;
+      for (const sd of [-1, 1]) { const px = gx - dz * sd * 9.5, pz = gz + dx * sd * 9.5;
+        this.box(g, 9, H + 12, 9, M.basalt, px, y, pz, yaw, { solid: true, tile: 3 }); this.mesh(g, new THREE.ConeGeometry(8, 9, 4), M.redRoof, px, y + H + 16.5, pz, yaw + Math.PI / 4);
+        this.box(g, 0.5, 13, 5, M.blackIron, gx + dx * 3 - dz * sd * 4.2, y + 2, gz + dz * 3 + dx * sd * 4.2, yaw + sd * 1.0, { tile: 1 });
+        this._brazier(g, gx + dx * 9 - dz * sd * 7, gz + dz * 9 + dx * sd * 7); }
+      this.box(g, 10, 7, 28, M.basalt, gx, y + H - 3, gz, yaw + Math.PI / 2, { tile: 3 });
+      this.box(g, 6, 0.3, 4, M.gold, gx + dx * 5.2, y + H - 1, gz + dz * 5.2, yaw + Math.PI / 2, { shadow: false });
+    }
+    // the palace of the Throne: stepped basalt terraces, red roofs with sharp upswept corners, a gold flame on top
+    const S2 = 2.2, kx = cx + 34, kz = cz;
+    { const y0 = this.gy(kx, kz) - 0.4;
+      this.box(g, 22 * S2, 3 * S2, 22 * S2, M.basalt, kx, y0, kz, 0, { solid: true, tile: 3 });
+      for (let s2 = 0; s2 < 14; s2++) this.box(g, 0.9, 0.47, 16, M.basalt, kx - 11 * S2 - 0.45 - (13 - s2) * 0.9, y0 + s2 * 0.47, kz, 0, { tile: 1.5 });
+      const T = y0 + 3 * S2;
+      this.box(g, 13 * S2, 8 * S2, 13 * S2, M.basalt, kx, T, kz, 0, { solid: true, tile: 3 });
+      for (let k = 0; k < 4; k++) for (let j = 0; j < 5; j++) { const a = k * Math.PI / 2, o = (-2 + j) * 5; this.box(g, 1.6, 3.4, 0.1, M.glowWin, kx + Math.sin(a) * (6.5 * S2 + 0.06) + Math.cos(a) * o, T + 9, kz + Math.cos(a) * (6.5 * S2 + 0.06) - Math.sin(a) * o, a, { shadow: false }); }
+      const tier = (w, y, h) => { this.mesh(g, new THREE.ConeGeometry(w * 0.78, h, 4), M.redRoof, kx, y + h / 2, kz, Math.PI / 4); for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + k * Math.PI / 2; this.mesh(g, new THREE.ConeGeometry(0.7, 4.5, 4), M.redRoof, kx + Math.sin(a) * w * 0.55, y + 1.2, kz + Math.cos(a) * w * 0.55, 0, Math.cos(a) * 0.9, -Math.sin(a) * 0.9); } };
+      tier(15 * S2, T + 8 * S2, 3.6 * S2); this.box(g, 8 * S2, 5 * S2, 8 * S2, M.basalt, kx, T + 10 * S2, kz, 0, { tile: 3 }); tier(10.5 * S2, T + 15 * S2, 3.2 * S2);
+      this.box(g, 4 * S2, 3 * S2, 4 * S2, M.basalt, kx, T + 17.5 * S2, kz, 0, { tile: 2 }); tier(6 * S2, T + 20.5 * S2, 3.8 * S2);
+      this.mesh(g, new THREE.ConeGeometry(1.1, 6.5, 6), M.gold, kx, T + 25.5 * S2, kz);
+      this.box(g, 0.4, 8, 6, M.blackIron, kx - 6.5 * S2 - 0.2, T, kz, 0);
+      for (const sd of [-1, 1]) this.banner(kx - 6.5 * S2 - 4, kz + sd * 7, T, M.redCloth, 12, 2.4, 7, M.blackIron);
+      this.keepDoor = V(kx - 6.5 * S2 - 3, T, kz); }
+    // the avenue from the west gate to the palace: braziers and red banners on both sides
+    for (let x = cx - R + 16; x < kx - 11 * S2 - 16; x += 16) for (const sd of [-1, 1]) { this._brazier(g, x, cz + sd * 9); if ((x | 0) % 32 < 16) this.banner(x, cz + sd * 11, this.gy(x, cz + sd * 11), M.redCloth, 8, 1.6, 4, M.blackIron); }
+    for (let x = kx + 11 * S2 + 14; x < cx + R - 14; x += 16) for (const sd of [-1, 1]) this._brazier(g, x, cz + sd * 9);
     // forges with tall chimneys (smoke, glowing doors), barracks
-    for (const [lx, lz, yaw] of [[-6, -20, 0], [-6, 20, Math.PI], [16, -22, 0.3]]) { const [x, z] = [cx + lx, cz + lz], y = this.gy(x, z) - 0.3;
-      this.box(g, 9, 5, 7, M.basalt, x, y, z, yaw, { solid: true, tile: 2.5 }); const r = this.mesh(g, new THREE.ConeGeometry(6.6, 2.6, 4), M.redRoof, x, y + 6.3, z, yaw + Math.PI / 4); r.scale.set(1, 1, 0.8);
-      const [chx, chz] = loc(x, z, yaw, 3, -2); this.cyl(g, 0.9, 1.1, 15, M.basalt, chx, y, chz, 10, { solid: true, tile: 2 }); this.smokes.push(V(chx, y + 15.5, chz)); this.fires.push({ p: V(chx, y + 15.3, chz), small: true, chimney: true });
-      const [dx, dz] = loc(x, z, yaw, 0, 3.52); this.box(g, 2.4, 2.8, 0.1, M.glowWin, dx, y, dz, yaw, { shadow: false }); }
-    for (const [lx, lz] of [[-14, -6], [-14, 8]]) { const [x, z] = [cx + lx, cz + lz], y = this.gy(x, z) - 0.3; this.box(g, 5, 3.6, 10, M.basalt, x, y, z, 0, { solid: true, tile: 2.5 }); const r = this.mesh(g, new THREE.ConeGeometry(6.2, 2.2, 4), M.redRoof, x, y + 4.7, z, Math.PI / 4); r.scale.set(0.6, 1, 1.15); }
-    for (const [lx, lz] of [[-2, -8], [-2, 8], [2, 0], [-20, 0]]) this._brazier(g, cx + lx, cz + lz);
+    for (const [lx, lz, yaw] of [[-30, -55, 0], [-30, 55, Math.PI], [70, -70, 0.3], [-80, -40, 0], [-80, 40, Math.PI]]) { const [x, z] = [cx + lx, cz + lz], y = this.gy(x, z) - 0.3;
+      this.box(g, 13, 7, 10, M.basalt, x, y, z, yaw, { solid: true, tile: 2.5 }); const r = this.mesh(g, new THREE.ConeGeometry(9.5, 3.6, 4), M.redRoof, x, y + 8.8, z, yaw + Math.PI / 4); r.scale.set(1, 1, 0.8);
+      const [chx, chz] = loc(x, z, yaw, 4.5, -3); this.cyl(g, 1.2, 1.5, 22, M.basalt, chx, y, chz, 10, { solid: true, tile: 2 }); this.smokes.push(V(chx, y + 22.5, chz)); this.fires.push({ p: V(chx, y + 22.3, chz), small: true, chimney: true });
+      const [dx, dz] = loc(x, z, yaw, 0, 5.02); this.box(g, 3, 3.6, 0.1, M.glowWin, dx, y, dz, yaw, { shadow: false }); }
+    const occupied = [[kx, kz, 11 * S2 + 22], [cx - 30, cz - 55, 14], [cx - 30, cz + 55, 14], [cx + 70, cz - 70, 14], [cx - 80, cz - 40, 14], [cx - 80, cz + 40, 14]];
+    // the city: streets of red-roofed houses, some of two storeys with a second roof (pagoda style)
+    { let n = 0; const step = 15;
+      for (let gx = -R + 10; gx <= R - 10; gx += step) for (let gz = -R + 10; gz <= R - 10; gz += step) {
+        const x = cx + gx + (rr() - 0.5) * 3, z = cz + gz + (rr() - 0.5) * 3, d = Math.hypot(x - cx, z - cz);
+        if (d > R - 14 || Math.abs(z - cz) < 15 || rr() < 0.14) continue;                     // inside the walls, off the avenue
+        if (occupied.some(([ox, oz, rad]) => Math.hypot(x - ox, z - oz) < rad)) continue;
+        const yaw = (Math.abs(gx) > Math.abs(gz) ? 0 : Math.PI / 2) + (rr() < 0.5 ? 0 : Math.PI), w = 7 + rr() * 3, dd = 6 + rr() * 2.5, h = 4.5 + rr() * 2.5, y = this.gy(x, z) - 0.3;
+        this.box(g, w, h, dd, rr() < 0.55 ? M.ochre : M.basalt, x, y, z, yaw, { solid: true, tile: 2.5 });
+        const roof = this.mesh(g, new THREE.ConeGeometry(Math.max(w, dd) * 0.8, 2.6, 4), M.redRoof, x, y + h + 1.3, z, yaw + Math.PI / 4); roof.scale.set(w / Math.max(w, dd), 1, dd / Math.max(w, dd));
+        if (rr() < 0.3) { this.box(g, w * 0.6, 3, dd * 0.6, M.ochre, x, y + h + 1.2, z, yaw, { tile: 2 }); const r2 = this.mesh(g, new THREE.ConeGeometry(Math.max(w, dd) * 0.55, 2.2, 4), M.redRoof, x, y + h + 5.3, z, yaw + Math.PI / 4); r2.scale.copy(roof.scale); }
+        const [wx, wz] = loc(x, z, yaw, 0, dd / 2 + 0.06); this.box(g, 1.2, 1.4, 0.1, M.glowWin, wx, y + 1.6, wz, yaw, { shadow: false });
+        n++;
+      }
+      this.fireHouses = n; }
+    for (const [lx, lz] of [[-2, -8], [-2, 8], [-20, 0]]) this._brazier(g, cx + lx, cz + lz);
     this.done(g);
     // the war dock on the lake's east shore and the iron ship of the Throne
     { const Lk = PLACES.lake, dir = V(cx - Lk.x, 0, cz - Lk.z).normalize(); let shore = null;
@@ -487,7 +521,7 @@ export class Regions {
       ship.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
       ship.position.copy(shore).addScaledVector(dir, -14).addScaledVector(side, 6); ship.rotation.y = yaw; this.scene.add(ship);
       this.boats.push({ o: ship, y: 0.2, ph: 4, big: true }); this.smokes.push(ship.position.clone().add(V(0, 7.6, 0)).addScaledVector(dir, 3.6)); this.fireDock = shore.clone().addScaledVector(dir, 4); }
-    this.fireSpots = { gate: V(cx - R - 6, base, cz), court: V(cx - 6, base, cz), keep: this.keepDoor };
+    this.fireSpots = { gate: V(cx - R + 10, base, cz), court: V(kx - 11 * S2 - 22, base, cz), keep: this.keepDoor };
   }
   _brazier(g, x, z) { const y = this.gy(x, z), M = this.M; this.cyl(g, 0.12, 0.2, 1.2, M.blackIron, x, y, z, 6, { solid: true }); this.mesh(g, new THREE.CylinderGeometry(0.55, 0.3, 0.45, 10), M.blackIron, x, y + 1.4, z); this.mesh(g, new THREE.SphereGeometry(0.4, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), M.ember, x, y + 1.55, z, 0, 0, 0, false); this.fires.push({ p: V(x, y + 1.7, z) }); }
   // Mount Ashfall: the glow in the crater, a column of smoke
@@ -575,7 +609,7 @@ export class Regions {
   // the garrison of Cinderhold: soldiers by rank, an officer, and the commander at the keep
   async _garrison() {
     const g = this.game, S = this.fireSpots; if (this.past || this.garrison.some((s) => s.alive)) return;
-    const ranks = [['soldier', S.gate.clone().add(V(4, 0, -4))], ['soldier', S.gate.clone().add(V(4, 0, 4))], ['officer', S.court.clone().add(V(-4, 0, 0))], ['soldier', S.court.clone().add(V(0, 0, 8))], ['leader', S.keep.clone().add(V(-2, 0, 0))]];
+    const ranks = [['soldier', S.gate.clone().add(V(4, 0, -5))], ['soldier', S.gate.clone().add(V(4, 0, 5))], ['soldier', S.gate.clone().add(V(40, 0, -6))], ['soldier', S.gate.clone().add(V(40, 0, 6))], ['officer', S.court.clone().add(V(-4, 0, 0))], ['soldier', S.court.clone().add(V(0, 0, 8))], ['soldier', S.court.clone().add(V(0, 0, -8))], ['leader', S.keep.clone().add(V(-2, 0, 0))]];
     for (const [role, p] of ranks) {
       try {
         const s = await Soldier.create(g, p, { tag: 'garrison', hp: role === 'leader' ? 320 : role === 'officer' ? 150 : 80, dmg: role === 'leader' ? 14 : 9, yaw: -Math.PI / 2, cape: role === 'soldier' ? undefined : 0x140806, capeLen: 1.3 });
@@ -647,9 +681,9 @@ export class Regions {
       const d = Math.hypot(p.x - PLACES.fire.x, p.z - PLACES.fire.z);
       for (const s of this.garrison) {
         if (!s.alive && !s.paid) { s.paid = true; if (s.coins && s.hp <= 0) g.inv.add('coin', s.coins); }
-        if (s.alive && d > 90 && s.state === 'hunt') { s.state = 'idle'; s.aggro = false; s.goTo(s.home); }
+        if (s.alive && d > PLACES.fire.r + 60 && s.state === 'hunt') { s.state = 'idle'; s.aggro = false; s.goTo(s.home); }
       }
-      if (d > 200 && this.garrison.length && this.garrison.every((s) => !s.alive)) { for (const s of this.garrison) s.remove?.(); g.enemies = g.enemies.filter((e) => !this.garrison.includes(e)); this.garrison = []; this._garrison(); }
+      if (d > PLACES.fire.r + 200 && this.garrison.length && this.garrison.every((s) => !s.alive)) { for (const s of this.garrison) s.remove?.(); g.enemies = g.enemies.filter((e) => !this.garrison.includes(e)); this.garrison = []; this._garrison(); }
     }
     // banners, boats, fire, smoke, the volcano
     const wind = g.sky?.cur?.wind ?? 0.4;
