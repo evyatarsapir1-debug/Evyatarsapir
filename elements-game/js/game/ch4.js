@@ -262,21 +262,21 @@ export const CH4_SCENES = {
     const foes = g.enemies.filter((e) => e.alive); for (const e of foes) { e.passive = true; e.aggro = false; e.state = 'idle'; e.vel?.set(0, 0, 0); }
     for (const b of g.enemyProj) b.alive = false;
     if (hero.mount) hero.mount.dismount(true);
-    hero.hp = 1; hero.scripted = true; hero.vel.set(0, 0, 0);
+    hero.hp = hero.maxHp * 0.4; hero.scripted = true; hero.vel.set(0, 0, 0); hero.lastHurt = 99;   // (no red blood haze over the whole scene)
     const HR = hero.char.root; HR.rotation.order = 'YXZ';
     if (ad) hero.yaw = Math.atan2(ad.pos.x - hero.pos.x, ad.pos.z - hero.pos.z);
     const fw = V(Math.sin(hero.yaw), 0, Math.cos(hero.yaw)), sd = V(fw.z, 0, -fw.x);
     // down: he falls to his knees, head bowed, eyes shut
     c.mood('sad'); hero.char.play('crouch', 0.25); hero.char.eyesClosed = 1; hero.char.browUp = 1;
     let bow = 0, rise = 0, lev = 0; const gy = hero.pos.y;
-    c.onUpdate = (dt) => { bow = Math.min(1, bow + dt * 2.5); HR.rotation.x = 0.42 * bow * (1 - rise); hero.pos.y = gy + lev; };
+    c.onUpdate = (dt) => { bow = Math.min(1, bow + dt * 2.5); hero.pos.y = gy + lev; if (hero.hp < hero.maxHp * 0.4) hero.hp = hero.maxHp * 0.4; };
     g.particles.emit({ pos: hero.pos.clone().setY(gy + 0.2), count: 30, radius: 0.6, radial: 3, life: [0.6, 1.2], size: [0.5, 1.4], color: 0x8a8a8a, alpha: [0.4, 0], sprite: 'dust', drag: 2 });
     c.shot(hero.pos.clone().addScaledVector(fw, 6).addScaledVector(sd, 4).setY(gy + 2.6), hero.pos.clone().setY(gy + 0.8), { to: hero.pos.clone().addScaledVector(fw, 4.2).addScaledVector(sd, 2.6).setY(gy + 1.8), dur: 7, fov: 46 });
     c.shake(0.4); g.audio.play('stomp', hero.pos);
     await c.wait(1.4);
     if (ad) { c.shot(c.rel(ad, -0.6, 1.7, 2.6), c.head(ad), { fov: 38, dur: 5, to: c.rel(ad, -0.4, 1.6, 2.0) });
       await c.say(ADMIRAL, 'On your knees. That is where an Avatar belongs.', 'על הברכיים. שם המקום של אווטאר.', { anim: null }); }
-    if (R) { c.closeUp(R); await c.say(R, 'Arin! Get up! Please, get up!', 'ארין! קום! בבקשה, קום!', { face: 'concern', anim: null }); }
+    if (R) { c.shot(c.rel(R, 0.6, 1.55, 2.6), c.head(R), { fov: 38, dur: 4 }); await c.say(R, 'Arin! Get up! Please, get up!', 'ארין! קום! בבקשה, קום!', { face: 'concern', anim: null }); }
     // the quiet: the sound falls away, the camera comes slowly in to him
     g.audio._tone?.({ type: 'sine', f: 55, dur: 9, vol: 0.14, attack: 2 });
     c.shot(hero.pos.clone().addScaledVector(fw, 3.2).addScaledVector(sd, 1.4).setY(gy + 1.3), hero.char.headPos.clone(), { to: hero.pos.clone().addScaledVector(fw, 1.5).addScaledVector(sd, 0.5).setY(gy + 1.05), lookTo: hero.char.headPos.clone().setY(hero.char.headPos.y - 0.05), dur: 9, fov: 38 });
@@ -519,7 +519,7 @@ export class Ch4 {
   // the duel with the admiral: falling to him does not end the game - it wakes the Avatar State
   interceptDefeat() {
     const g = this.game; if (!g.quests.is('c4_harbor', 1) || g.flag('c4Awoke') || this._awaking || g.cinema.active) return false;
-    this._awaking = true; g.player.hp = 1; g.player.dead = false;
+    this._awaking = true; g.player.hp = g.player.maxHp * 0.4; g.player.dead = false;
     g.saga.scene('defeatAwaken').finally?.(() => { this._awaking = false; });
     setTimeout(() => { this._awaking = false; }, 60000);
     return true;
