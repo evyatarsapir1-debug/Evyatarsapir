@@ -405,7 +405,7 @@ export class Character {
       // a round skull: the dome as wide as the temples (no step where the cap meets the face), only a little taller than
       // it is wide (a taller dome came to a point seen from the front) and not much longer than wide (no egg at the back)
       smax = Math.min(smax * 0.98, 0.08 * sc);
-      hmax = c0 + Math.min((hmax - c0) * 0.82, 0.1 * sc, smax * 1.1);
+      hmax = c0 + Math.min((hmax - c0) * 0.8, 0.097 * sc, smax * 1.02);
       const rfh = Math.min((fmax - fmin) / 2 * 0.9, 0.09 * sc, smax * 1.22); fmin = fmax - 2 * rfh; }
     let skin = new THREE.Color(0xc89a7c);
     try { const img = skinMap?.image; if (img && skinUV) { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0); const L = []; for (const u of [skinUV, ...sUV.filter((u, k) => u && sBest[k] < 0.02)]) { const px = x.getImageData(Math.max(0, Math.floor(u[0] * (img.width - 1)) - 3), Math.max(0, Math.floor((skinMap.flipY ? 1 - u[1] : u[1]) * (img.height - 1)) - 3), 7, 7).data; for (let k = 0; k < 49; k++) L.push([px[k * 4], px[k * 4 + 1], px[k * 4 + 2]]); }
@@ -436,7 +436,7 @@ export class Character {
     // scalp texture: skin with fine pores; the tattoo (map) and its light (emissive map) share one drawing
     const TH = 2.25, K = 1.5 / TH;   // the cap spans 0..TH from the crown; K maps the old 0..1.5 layout onto it
     const W = 512, H = 256, cm = document.createElement('canvas'); cm.width = W; cm.height = H; const x = cm.getContext('2d');
-    x.fillStyle = `#${skin.clone().multiplyScalar(0.96).getHexString()}`; x.fillRect(0, 0, W, H);
+    x.fillStyle = `#${skin.clone().multiplyScalar(0.93).getHexString()}`; x.fillRect(0, 0, W, H);
     for (let i = 0; i < 2600; i++) { x.fillStyle = `rgba(${Math.random() < 0.5 ? '0,0,0' : '255,255,255'},${Math.random() * 0.04})`; x.fillRect(Math.random() * W, Math.random() * H, 2, 2); }
     const g2 = x.createLinearGradient(0, 0, 0, H); g2.addColorStop(0, 'rgba(255,255,255,0.05)'); g2.addColorStop(1, 'rgba(0,0,0,0.08)'); x.fillStyle = g2; x.fillRect(0, 0, W, H);
     const drawArrow = (ctx, col, glow) => {
@@ -465,7 +465,7 @@ export class Character {
       this._capN = new THREE.CanvasTexture(cn); this._capR = new THREE.CanvasTexture(cr);
       for (const t of [this._capN, this._capR]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 3); } } const tE = new THREE.CanvasTexture(ce); tE.colorSpace = THREE.SRGBColorSpace;
     // the cap's lower edge fades into the real skin so no seam shows around the head
-    const ca = document.createElement('canvas'); ca.width = 8; ca.height = 256; const xa = ca.getContext('2d'); const ga = xa.createLinearGradient(0, 0, 0, 256); ga.addColorStop(0, '#fff'); ga.addColorStop(0.965, "#fff"); ga.addColorStop(1, '#000'); xa.fillStyle = ga; xa.fillRect(0, 0, 8, 256);
+    const ca = document.createElement('canvas'); ca.width = 8; ca.height = 256; const xa = ca.getContext('2d'); const ga = xa.createLinearGradient(0, 0, 0, 256); ga.addColorStop(0, '#fff'); ga.addColorStop(0.9, "#fff"); ga.addColorStop(1, '#000'); xa.fillStyle = ga; xa.fillRect(0, 0, 8, 256);
     const tA = new THREE.CanvasTexture(ca);
     const mat = new THREE.MeshStandardMaterial({ alphaMap: tA, transparent: true, map: tMap, emissiveMap: tE, emissive: new THREE.Color(0.5, 1.7, 4), emissiveIntensity: 0, roughness: Math.max(0.62, [heads[0]?.material].flat()[0]?.roughness ?? 0.7), metalness: 0, normalMap: this._capN, normalScale: new THREE.Vector2(0.45, 0.45), roughnessMap: this._capR });
     // below the equator the cap only continues at the back, down over the skull to the nape
@@ -484,7 +484,7 @@ export class Character {
       const r = Math.hypot(cp.getX(i), cp.getZ(i)); if (r < 1e-5) continue;
       const fr = THREE.MathUtils.smoothstep(cp.getZ(i) / r, 0.15, 0.75), th = Math.atan2(r, y), th2 = th * (1 - 0.17 * fr), sk = 1 - 0.055 * fr * THREE.MathUtils.smoothstep(th / HP, 0.45, 1);   // ...and tucks in to the forehead (no ridge in profile)
       cp.setXYZ(i, cp.getX(i) / r * Math.sin(th2) * sk, Math.cos(th2) * sk, cp.getZ(i) / r * Math.sin(th2) * sk);
-      cAl[i * 4 + 3] = 1 - fr * THREE.MathUtils.smoothstep(th / HP, 0.8, 1);
+      cAl[i * 4 + 3] = 1 - fr * THREE.MathUtils.smoothstep(th / HP, 0.68, 1.02);   // a long, soft fade into the forehead: no line where the scalp meets the face
     }
     capG.setAttribute('color', new THREE.BufferAttribute(cAl, 4)); mat.vertexColors = true;
     capG.computeVertexNormals();

@@ -994,6 +994,11 @@ export const SCENES = {
     }
     g.sanctum.burn(1); c.flash(0.4); c.shake(0.6);
     await c.wait(1.0);
+    // in the smoke and the fire, the Elder looks for the boy
+    c.closeUp(sefa, null, 1);
+    await c.say(sefa, 'Arin! Where is Arin?! Arin, we need you!', 'ארין! איפה ארין?! ארין, אנחנו צריכים אותך!', { face: 'concern', anim: null });
+    c.closeUp(hero, null, -1);
+    await c.say(hero, 'I am here, Elder Sefa! I am here!', 'אני כאן, הזקנה ספה! אני כאן!');
     // alarm, voices: the monks take their places, the novices run
     g.audio.play('gong', V(S0.x, g.sanctum.top[2] + 6, S0.z));
     oren && (await c.say(oren, 'Pim! Novices! To the caves, now! Go, go, go!', 'פים! טירונים! למערות, עכשיו! קדימה, קדימה!', { anim: 'nervous' }));

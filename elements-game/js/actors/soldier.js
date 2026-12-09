@@ -128,18 +128,26 @@ export class Soldier {
 // a ball of fire thrown by the Host (also used by the scenes): flies straight, burns whoever it touches, bursts on walls
 export function fireBolt(g, from, dir, dmg, owner, speed = 17, opts = {}) {
   boltMat ||= new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 1.3, 0.35) });
-  const core = new THREE.Mesh(g.magic.sphere, boltMat); core.scale.setScalar(opts.big ? 0.55 : 0.24); g.scene.add(core);
+  // no ball: a living tongue of fire - a hot white-yellow heart, a plume of flame streaming behind it, and smoke
+  const core = new THREE.Mesh(g.magic.sphere, boltMat); core.scale.setScalar(opts.big ? 0.2 : 0.08); core.visible = false; g.scene.add(core);
   const b = { pos: from.clone(), vel: dir.clone().multiplyScalar(speed), t: 0, mesh: core, alive: true, fire: true };
   g.enemyProj.push(b); g.audio.play('fireCast', from, 0.6);
+  const big = !!opts.big, K = big ? 2 : 1, back = dir.clone().multiplyScalar(-speed * 0.22), prev = from.clone(), tmp = new THREE.Vector3();
+  // the burst from the hand: a short cone of flame thrown forward
+  g.particles.emit({ pos: from, count: 14 * K, radius: 0.15, vel: dir.clone().multiplyScalar(speed * 0.35), spread: 0.1, velSpread: speed * 0.09, life: [0.18, 0.4], size: [0.9 * K, 0.15], color: 0xfff0b0, color1: 0xe04010, intensity: 3.2, alpha: [1, 0], sprite: 'flame', add: true, drag: 2.5 });
   b.update = (dt) => {
-    b.t += dt; b.pos.addScaledVector(b.vel, dt); core.position.copy(b.pos);
-    g.particles.emit({ pos: b.pos, count: opts.big ? 5 : 2, radius: opts.big ? 0.4 : 0.1, life: [0.2, 0.45], size: [opts.big ? 1.6 : 0.6, 0.1], color: 0xffc060, color1: 0xd03008, intensity: 3, alpha: [1, 0], sprite: 'flame', add: true, exact: true });
+    b.t += dt; prev.copy(b.pos); b.pos.addScaledVector(b.vel, dt); core.position.copy(b.pos);
+    const grow = Math.min(1, b.t * 5 + 0.35);
+    for (let s2 = 0; s2 < 3; s2++) { tmp.copy(prev).lerp(b.pos, (s2 + 1) / 3);
+      g.particles.emit({ pos: tmp, count: big ? 4 : 2, radius: (big ? 0.55 : 0.22) * grow, vel: back, spread: 0.12, velSpread: 0.9, life: [0.22, 0.5], size: [(big ? 2.6 : 1.15) * grow, 0.2], color: 0xffc860, color1: 0xc8280a, intensity: 3, alpha: [0.95, 0], sprite: 'flame', add: true, exact: true });
+      g.particles.emit({ pos: tmp, count: 1, radius: 0.05, life: [0.08, 0.16], size: [(big ? 1.1 : 0.5) * grow, 0.1], color: 0xfff8e0, color1: 0xffc060, intensity: 4, alpha: [1, 0], sprite: 'glow', add: true, exact: true }); }
+    if (Math.random() < (big ? 0.7 : 0.35)) g.particles.emit({ pos: b.pos, count: 1, radius: 0.3 * K, vel: new THREE.Vector3(0, 1.2, 0), life: [0.6, 1.2], size: [0.4 * K, 1.6 * K], color: 0x2a2220, alpha: [0.35, 0], sprite: 'smoke', drag: 1 });
     let hit = null;
     if (!opts.scene) for (const t of [g.player, g.companion?.inParty ? g.companion : null, g.companion2?.inParty ? g.companion2 : null]) if (t && !t.seat && (t.center || t.pos).distanceTo(b.pos) < 0.8) hit = t;
     const gy = g.collision.groundAt(b.pos.x, b.pos.z, b.pos.y + 0.3);
     if (hit || b.t > (opts.life || 3) || b.pos.y < gy || (!opts.scene && g.magic._solidAt?.(b.pos, null)) || (opts.target && b.pos.distanceTo(opts.target) < 1.2)) {
       if (hit) hit.hurt(dmg, 'fire', b.vel.clone().setY(0).normalize());
-      const k = opts.big ? 2.2 : 1;
+      const k = opts.big ? 2.6 : 1.3;
       g.particles.emit({ pos: b.pos, count: 22 * k | 0, radius: 0.2, radial: 4 * k, life: [0.3, 0.7], size: [1.2 * k, 0.2], color: 0xffd080, color1: 0xc0300a, intensity: 3, alpha: [1, 0], sprite: 'flame', add: true, drag: 3 });
       g.particles.emit({ pos: b.pos, count: 8 * k | 0, radius: 0.4, radial: 1.2, vel: new THREE.Vector3(0, 1, 0), life: [1, 2], size: [1, 3 * k], color: 0x2a2018, alpha: [0.5, 0], sprite: 'smoke', drag: 1.2 });
       g.audio.play('fireBoom', b.pos, opts.big ? 1.2 : 0.7); if (opts.big) g.magic.shake?.(0.35, b.pos);
