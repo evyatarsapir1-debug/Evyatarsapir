@@ -260,7 +260,7 @@ export const CH4_SCENES = {
     saga.ch4.clearFoes();
     c.mood('epic');
     if (hero.mount) hero.mount.dismount(true);
-    const stand = ground(g, at(30, -222)); hero.place(stand.x, stand.z, Math.PI);
+    const stand = ground(g, at(55, -222)); hero.place(stand.x, stand.z, Math.PI);
     c.shot(c.rel(hero, 0.6, 1.2, 2.4), c.head(hero), { fov: 36, to: c.rel(hero, 0.4, 1.1, 1.7), dur: 5 });
     await c.say(hero, 'You came to burn a city of water. Then let the water answer.', 'באתם לשרוף עיר של מים. אז שהמים יענו.', { anim: null });
     hero.char.pose = { kind: 'raise', k: 0, dur: 1.2, hold: true };
@@ -270,7 +270,7 @@ export const CH4_SCENES = {
     const z0 = O.z - 300; W.position.set(O.x, 0, z0); W.scale.y = 0.1; g.scene.add(W);
     const sp0 = ships.map((s) => s.position.clone());
     let t = 0;
-    c.shot(h.clone().add(V(-14, 7, 34)), V(O.x, 12, O.z - 330), { to: h.clone().add(V(-24, 12, 52)), lookTo: V(O.x, 16, O.z - 400), dur: 12, fov: 58 });
+    c.shot(h.clone().add(V(-7, 9, 13)), V(O.x + 40, 10, O.z - 330), { to: h.clone().add(V(-9, 13, 17)), lookTo: V(O.x + 30, 16, O.z - 420), dur: 12, fov: 60 });
     c.onUpdate = (dt) => {
       t += dt; const up = Math.min(1, t / 2.5), go = Math.max(0, t - 2.2);
       W.scale.y = 1 + up * 26; W.position.y = W.scale.y / 2 - 4; W.position.z = z0 - go * go * 8;
@@ -285,7 +285,7 @@ export const CH4_SCENES = {
     saga.ch4.dropShips();
     g.sky.setWeather('clear'); g.sky.weatherTimer = 400; g.sky.time = 8; g.sky.envTimer = 0;
     await c.fade(1, 1);
-    const P = ground(g, C4.chief); hero.place(P.x - 3, P.z + 6, Math.PI);
+    const P = ground(g, C4.chief); hero.place(P.x - 3, P.z + 6, Math.PI); g.npcById.chief?.placeAt(P, 0); g.npcById.nala?.placeAt(P.clone().add(V(3, 0, 2)), -0.6);
     await c.fade(0, 1);
     await c.narrate('The wave carried the iron ships far beyond the fog. In Iskarra, for the first time in a hundred years, the people sang on the walls.', 'הגל נשא את ספינות הברזל הרחק אל מעבר לערפל. באיסקרה, בפעם הראשונה מזה מאה שנה, האנשים שרו על החומות.');
     c.mood('hope');
