@@ -268,19 +268,20 @@ export const CH4_SCENES = {
     // the wall of water
     const W = new THREE.Mesh(new THREE.BoxGeometry(420, 1, 10, 1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x2f86c8, roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.88, emissive: 0x16486e }));
     const z0 = O.z - 300; W.position.set(O.x + 40, 0, z0); W.scale.y = 0.1; g.scene.add(W);
+    const foam = new THREE.Mesh(new THREE.BoxGeometry(424, 1.6, 12), new THREE.MeshStandardMaterial({ color: 0xf4fbff, emissive: 0x8fb8d8, roughness: 0.9, transparent: true, opacity: 0.95 })); g.scene.add(foam);
     const sp0 = ships.map((s) => s.position.clone());
     const t0 = performance.now(); let t = 0;
     c.shot(h.clone().add(V(-7, 9, 13)), V(O.x + 40, 10, O.z - 330), { to: h.clone().add(V(-9, 13, 17)), lookTo: V(O.x + 30, 16, O.z - 420), dur: 12, fov: 60 });
     c.onUpdate = (dt) => {
       t = (performance.now() - t0) / 1000; const up = Math.min(1, t / 2.5), go = Math.max(0, t - 2.2);   // (real time: the wave keeps step with the scene)
-      W.scale.y = 1 + up * 26; W.position.y = W.scale.y / 2 - 4; W.position.z = z0 - go * go * 8;
+      W.scale.y = 1 + up * 26; W.position.y = W.scale.y / 2 - 4; W.position.z = z0 - go * go * 4.5; foam.position.set(W.position.x, W.position.y + W.scale.y / 2 + 0.3, W.position.z + 0.5); foam.scale.y = 0.4 + 0.6 * up;
       if (Math.random() < 0.9) g.particles.emit({ pos: V(O.x + 40 + rand(-200, 200), W.scale.y - 3, W.position.z + rand(-4, 4)), count: 6, radius: 3, vel: V(0, 4, -6), life: [0.8, 1.6], size: [1, 3], color: 0xf2f8ff, alpha: [0.8, 0], sprite: 'dust', drag: 0.6 });
       ships.forEach((s, i) => { const front = W.position.z - 14; if (front < sp0[i].z) { s.position.z = front; s.rotation.x = Math.min(0.3, (sp0[i].z - front) * 0.01); s.position.y = sp0[i].y + Math.min(8, (sp0[i].z - front) * 0.1); } });
       if (t > 1 && t < 4) c.shake(0.25);
     };
     g.audio.play('waterStream', h); await c.wait(1.2); g.audio.play('splash', h); await c.wait(2.4); g.audio.play('splash', h);
     await c.wait(4.4);
-    c.onUpdate = null; W.removeFromParent(); W.geometry.dispose();
+    c.onUpdate = null; W.removeFromParent(); W.geometry.dispose(); foam.removeFromParent(); foam.geometry.dispose();
     hero.char.pose = null; hero.char.setTattooGlow?.(0);
     saga.ch4.dropShips();
     g.sky.setWeather('clear'); g.sky.weatherTimer = 400; g.sky.time = 8; g.sky.envTimer = 0;
