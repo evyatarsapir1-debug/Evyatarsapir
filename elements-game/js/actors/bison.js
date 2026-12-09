@@ -650,22 +650,22 @@ export class Bison {
           if (!this.spot) this.spot = this.findSpot(this.pos, 0);
           if (this._flyTo(dt, this.spot, 12, true) < 2.5 && this.pos.y - this.spot.y < 1.5) { this.land(); this.spot = null; }
         } else {
-          // on foot: a good way off to the side (about 9 m), out of the camera's view of you, never pressing close.
+          // on foot: a good way off to the side (about 11 m), out of the camera's view of you, never pressing close.
           // The place is chosen once and kept while you stay around (no circling as you turn); a new one only when you
           // have walked on, when it got too near or too far, or when it stands between the camera and you.
           const cf = _v3; g.camera.getWorldDirection(cf); cf.y = 0; if (cf.lengthSq() < 1e-4) cf.set(fx, 0, fz); cf.normalize();
           const cr = { x: -cf.z, z: cf.x };   // the camera's right (on the ground)
           const blocking = this._blocksView();
           const A = this.fAnchor, moved = A ? Math.hypot(pp.x - A.p.x, pp.z - A.p.z) : 1e9;
-          if (!A || moved > 7 || pd < 5 || pd > 20 || blocking) {
+          if (!A || moved > 7 || pd < 8 || pd > 22 || blocking) {
             const curSide = Math.sign((this.pos.x - pp.x) * cr.x + (this.pos.z - pp.z) * cr.z) || side;
             const sd2 = blocking && A ? -A.side : curSide;
-            this.fAnchor = { p: pp.clone(), side: sd2, goal: new THREE.Vector3(pp.x + cr.x * 9 * sd2 + cf.x * 1.5, pp.y, pp.z + cr.z * 9 * sd2 + cf.z * 1.5) };
+            this.fAnchor = { p: pp.clone(), side: sd2, goal: new THREE.Vector3(pp.x + cr.x * 11 * sd2, pp.y, pp.z + cr.z * 11 * sd2) };
             this.followSide = sd2;
           }
           const goal = _v2.copy(this.fAnchor.goal);
           const gd = Math.hypot(goal.x - this.pos.x, goal.z - this.pos.z), ps = Math.hypot(pl.vel.x, pl.vel.z);
-          const speed = gd < 3 ? 0 : clamp(Math.max(ps * 1.05, gd > 12 ? 11 : gd > 6 ? 6 : 3.2), 0, 14);
+          const speed = gd < 1.8 ? 0 : clamp(Math.max(ps * 1.05, gd > 12 ? 11 : gd > 6 ? 6 : 3.2), 0, 14);
           this._walkTo(dt, goal, speed);
           if (this.stuck > 2.5) { this.stuck = 0; this.takeOff(9); this.spot = this.findSpot(pp, 7); }
         }
