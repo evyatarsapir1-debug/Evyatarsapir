@@ -1736,7 +1736,10 @@ export const SCENES = {
     hero.char.pose = null; hero.scripted = false; b.scripted = false;
     const G = saga.beach || saga.beachSpot(), inland = f.clone().negate(), yawIn = Math.atan2(f.x, f.z);
     // everyone on dry sand, above the reach of the waves: walk each spot inland until the ground is clear of the sea
-    const dry = (p, min = 1.0) => { const q = p.clone(); for (let i = 0; i < 80 && g.terrain.heightAt(q.x, q.z) < min; i++) q.addScaledVector(inland, 0.5); q.y = g.terrain.heightAt(q.x, q.z); return q; };
+    const open = (q) => { const t = g.terrain.heightAt(q.x, q.z); return Math.abs(g.collision.groundAt(q.x, q.z, t + 6) - t) < 0.35; };   // bare sand: no pier, deck or roof here
+    const dry = (p, min = 1.0) => { const q = p.clone(); for (let i = 0; i < 80 && g.terrain.heightAt(q.x, q.z) < min; i++) q.addScaledVector(inland, 0.5);
+      for (let i = 0; i < 24 && !open(q); i++) q.addScaledVector(i % 2 ? sd : inland, i % 2 ? (i % 4 === 1 ? 1.5 * i : -1.5 * i) : 0.6);   // step off any structure onto open ground
+      q.y = g.terrain.heightAt(q.x, q.z); return q; };
     const Gd = dry(G, 1.2);
     hero.place(Gd.x, Gd.z, yawIn); hero.char.play('crouch', 0.1); hero.char.eyesClosed = 0;
     saga.placeBison(dry(Gd.clone().addScaledVector(sd, 6).addScaledVector(inland, 1.5), 1.2), yawIn + 1.2);
