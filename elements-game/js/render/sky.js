@@ -144,6 +144,9 @@ export class SkySystem {
     this.hemi.intensity = lerp(0.62, 0.75, day) * lerp(1, 0.85, C.cover);
     this.hemi.color.setRGB(lerp(0.42, 0.7, day), lerp(0.52, 0.8, day), lerp(0.85, 1, day));
     this.hemi.groundColor.setRGB(lerp(0.12, 0.3, day), lerp(0.13, 0.26, day), lerp(0.18, 0.2, day));
+    // a burning place nearby: its orange light flickers on everything around (no extra lights: the sky light is tinted)
+    if (this.fireGlow > 0.01) { const fl = this.fireGlow * (0.85 + Math.sin(performance.now() * 0.013) * 0.08 + Math.sin(performance.now() * 0.031) * 0.07);
+      this.hemi.color.r += 0.55 * fl; this.hemi.color.g += 0.2 * fl; this.hemi.color.b -= 0.15 * fl; this.hemi.groundColor.r += 0.75 * fl; this.hemi.groundColor.g += 0.28 * fl; this.hemi.intensity += 0.25 * fl; }
     // fog colour follows the horizon
     const fogDay = _c.setRGB(0.68, 0.78, 0.88).lerp(_c2.setRGB(0.95, 0.62, 0.42), dusk * 0.7);
     fogDay.lerp(_c2.setRGB(0.5, 0.53, 0.56), C.cover * 0.6 * (1 - dusk * 0.5));

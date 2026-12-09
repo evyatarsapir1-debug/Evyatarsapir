@@ -287,7 +287,7 @@ export class Sanctum {
   burn(k) { this.burning = k; }
   update(dt, t) {
     const g = this.game, p = g.player?.pos; if (!p) return;
-    const near = Math.hypot(p.x - this.c.x, p.z - this.c.z) < 260; if (!near && !this.burning) return;
+    const near = Math.hypot(p.x - this.c.x, p.z - this.c.z) < 260; if (!near && !this.burning) { if (g.sky) g.sky.fireGlow = 0; return; }
     if (this.state === 'intact') {
       const w = g.sky?.cur?.wind || 0.3;
       for (let i = 0; i < this.banners.length; i++) { const b = this.banners[i]; b.rotation.x = Math.sin(t * 1.7 + i) * 0.12 * (0.5 + w); b.rotation.z = Math.sin(t * 1.1 + i * 2) * 0.05; }
@@ -298,8 +298,14 @@ export class Sanctum {
       }
     } else if (this.memorial.visible) { this.memorial.rotation.y += dt * 0.4; this.memorialMat.emissiveIntensity = 1.3 + Math.sin(t * 2) * 0.4; }
     for (const r of this.rings) if (r.m.visible) { r.m.rotation.y += dt * 0.6; r.m.material.opacity = 0.55 + Math.sin(t * 3 + r.i) * 0.2; }
+    if (g.sky) { const d = Math.hypot(p.x - this.c.x, p.z - this.c.z), want = this.burning * Math.max(0, Math.min(1, (160 - d) / 80)); g.sky.fireGlow = (g.sky.fireGlow || 0) + (want - (g.sky.fireGlow || 0)) * Math.min(1, dt * 1.5); }
     if (this.burning > 0) {
       const P = g.particles;
+      // the glow of each blaze (a soft halo of light over the flames) and embers swirling up in the heat
+      for (const f of this.fires) {
+        if (Math.random() < 0.25 * this.burning) P.emit({ pos: _v.copy(f).add(new THREE.Vector3(rand(-1, 1), rand(0, 1.2), rand(-1, 1))), count: 1, radius: 0.5, vel: new THREE.Vector3(0, 0.6, 0), life: [0.5, 0.9], size: [7, 9], color: 0xff7a28, intensity: 1.4, alpha: [0.22, 0], sprite: 'glow', add: true, exact: true });
+        if (Math.random() < 0.35 * this.burning) P.emit({ pos: _v.copy(f).add(new THREE.Vector3(rand(-2.5, 2.5), rand(0, 2), rand(-2.5, 2.5))), count: 3, radius: 1.5, vel: new THREE.Vector3(rand(-1.5, 1.5), 5.5, rand(-1.5, 1.5)), velSpread: 2.2, life: [1.2, 2.6], size: [0.09, 0.02], color: 0xffc050, color1: 0xff5010, intensity: 3.5, alpha: [1, 0], sprite: 'glow', add: true, drag: 0.4, gravity: -0.6 });
+      }
       for (const f of this.fires) {
         if (Math.random() < 0.8 * this.burning) P.emit({ pos: _v.copy(f).add(new THREE.Vector3(rand(-2, 2), rand(-1, 0.5), rand(-2, 2))), count: 2, radius: 1.2, spread: 0.3, vel: new THREE.Vector3(0, 3, 0), life: [0.5, 1.1], size: [1.8, 0.4], color: 0xffc070, color1: 0xc0300a, intensity: 3, alpha: [1, 0], sprite: 'flame', add: true, gravity: -2 });
         if (Math.random() < 0.35 * this.burning) P.emit({ pos: _v.copy(f).add(new THREE.Vector3(0, 1.5, 0)), count: 1, radius: 1.5, vel: new THREE.Vector3(rand(-0.5, 0.5), 2.2, rand(-0.5, 0.5)), life: [2.5, 4], size: [2.5, 7], color: 0x1c1410, color1: 0x403630, alpha: [0.55, 0], sprite: 'smoke', drag: 0.5, gravity: -0.4 });
