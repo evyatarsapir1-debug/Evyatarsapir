@@ -1831,16 +1831,22 @@ export const SCENES = {
     // it wakes by itself: no button, nobody asked it
     c.mood('epic'); hero.char.play(null, 0.4);
     if (A) A.wake(2.6, true); else g.audio.play('avatarOn', hero.pos);
-    { const hy = hero.char.headPos.y - hero.pos.y; c.shot(c.rel(hero, 0, hy + 0.02, 1.1), c.head(hero), { fov: 32, to: c.rel(hero, 0, hy, 0.85), dur: 3 }); }
+    { const f = V(Math.sin(hero.yaw), 0, Math.cos(hero.yaw)); c.shot(hero.pos.clone(), hero.pos.clone(), { follow: hero, off: f.clone().multiplyScalar(1.15).setY(1.5), dur: 30, fov: 32 }); c.shotK.look = V(0, -0.02, 0); }
     await c.say(hero, 'They took everything!', 'הם לקחו הכול!', { anim: null, hold: 0.1 });
     await c.wait(1.6);
     // he rises: a storm of wind round him, the light in his eyes and on his arrows
     hero.scripted = true; hero.char.pose = { kind: 'stomp', k: 0, dur: 1.2, hold: true }; hero.char.eyesClosed = 0;
     let lift = 0, top = 7, down = false; const ctr = V(M.x, gy, M.z + 2.7);
+    // a sphere of spinning air round him, lit from within
+    const orbM = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.75, 0.9, 1.25), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(1.6, 24, 16), orbM); g.scene.add(orb);
+    const orbL = new THREE.PointLight(0xbfe6ff, 0, 18, 1.4); g.scene.add(orbL);
     c.onUpdate = (dt) => {
       const A2 = g.avatar; if (A2 && !down) { if (!A2.active && !A2.waking && !A2._closing) A2.begin(); A2.charge = 100; }
       lift = down ? Math.max(0, lift - dt * 0.55) : Math.min(1, lift + dt * 0.32);
       const e = lift * lift * (3 - 2 * lift); hero.pos.set(ctr.x, gy + top * e + Math.sin(performance.now() / 600) * 0.08 * e, ctr.z); hero.vel?.set(0, 0, 0);
+      orb.position.copy(hero.pos).setY(hero.pos.y + 0.9); orb.rotation.y += dt * 4; orbM.opacity = 0.16 * e * (0.85 + 0.15 * Math.sin(performance.now() / 90)); orb.scale.setScalar(0.8 + 0.4 * e); orbL.position.copy(orb.position); orbL.intensity = 6 * e;
+      if (Math.random() < 0.9 * e) g.particles.emit({ pos: orb.position, count: 3, radius: 1.7 * orb.scale.x, spread: 0.02, life: [0.3, 0.6], size: [0.05, 0.5], color: 0xffffff, alpha: [0.6, 0], sprite: 'streak', swirl: 14, swirlC: orb.position.clone(), drag: 0.2 });
       if (!down || lift > 0.2) {
         g.particles.emit({ pos: ctr.clone().setY(gy + 0.3), count: 4, radius: 3 + 3 * e, spread: 0.1, vel: V(0, 3 + 5 * e, 0), life: [0.6, 1.2], size: [0.06, 0.9], color: 0xeef6ff, alpha: [0.5, 0], sprite: 'streak', swirl: 9, swirlC: ctr.clone(), drag: 0.4 });
         if (Math.random() < 0.5) g.particles.emit({ pos: ctr.clone().setY(gy + 0.1), count: 3, radius: 2 + 4 * e, radial: 4, life: [0.6, 1.2], size: [0.6, 1.8], color: 0xcfd8e0, alpha: [0.3, 0], sprite: 'dust', drag: 2 });
@@ -1851,28 +1857,30 @@ export const SCENES = {
     c.shot(ctr.clone().add(V(-5, 1.2, 7)), ctr.clone().setY(gy + 3), { to: ctr.clone().add(V(-7, 2, 10)), lookTo: ctr.clone().setY(gy + top + 1), dur: 6, fov: 48 });
     g.audio.play('airBlast', ctr); await c.wait(1.2); g.audio.play('thunder');
     await c.wait(2.2);
-    if (R) { c.shot(R.pos.clone().add(V(-1.2, 1.5, -1.8)), c.head(R), { fov: 40, dur: 4 }); await c.say(R, 'Arin?! What is happening to him?!', 'ארין?! מה קורה לו?!', { face: 'surprised', anim: null }); }
-    if (T) { c.shot(T.pos.clone().add(V(1.2, 1.5, -1.8)), c.head(T), { fov: 40, dur: 4 }); await c.say(T, 'His eyes… and the arrows… they are glowing! Is that a monk thing? Tell me that is a normal monk thing!', 'העיניים שלו… והחצים… הם זוהרים! זה משהו של נזירים? תגידי לי שזה משהו רגיל של נזירים!', { face: 'surprised', anim: null }); }
+    const ots = (n, d = 2.0) => { const toH = ctr.clone().sub(n.pos).setY(0).normalize(); n.yaw = Math.atan2(toH.x, toH.z); const side = V(toH.z, 0, -toH.x);
+      c.shot(n.pos.clone().addScaledVector(toH, -d).addScaledVector(side, 0.7).setY(n.pos.y + 1.2), hero.pos.clone().setY(hero.pos.y + 0.6), { fov: 50, dur: 5, to: n.pos.clone().addScaledVector(toH, -d * 0.85).addScaledVector(side, 0.6).setY(n.pos.y + 1.0) }); };
+    if (R) { ots(R); await c.wait(1.2); c.shot(c.rel(R, 0.4, 1.6, 1.6), c.head(R), { fov: 40, dur: 4 }); await c.say(R, 'Arin?! What is happening to him?!', 'ארין?! מה קורה לו?!', { face: 'surprised', anim: null }); }
+    if (T) { const toH = ctr.clone().sub(T.pos).setY(0).normalize(); T.yaw = Math.atan2(toH.x, toH.z); c.shot(c.rel(T, -0.4, 1.6, 1.6), c.head(T), { fov: 40, dur: 4 }); await c.say(T, 'His eyes… and the arrows… they are glowing! Is that a monk thing? Tell me that is a normal monk thing!', 'העיניים שלו… והחצים… הם זוהרים! זה משהו של נזירים? תגידי לי שזה משהו רגיל של נזירים!', { face: 'surprised', anim: null }); }
     if (R) { c.closeUp(R); await c.say(R, "I don't know! It's the Avatar… It must be the Avatar State. When the Avatar is in danger, or in pain…", 'אני לא יודעת! זה האווטאר… זה בטח מצב האווטאר. כשהאווטאר בסכנה, או כואב לו…', { face: 'concern', anim: null }); }
     // from below: the boy in the sky, in a storm of light
     c.shot(ctr.clone().add(V(3, 0.6, 5)), hero.pos.clone().setY(hero.pos.y + 1.2), { to: ctr.clone().add(V(4, 1.2, 7)), dur: 6, fov: 42 });
     await c.wait(2.4);
     // Mira walks into the wind
     if (R) { R.placeAt(ctr.clone().add(V(1.6, 0, 2.4)), Math.PI * 1.1);
-      c.shot(R.pos.clone().add(V(1.5, 1.4, 2.4)), hero.pos.clone().setY(hero.pos.y + 1), { fov: 46, dur: 6, to: R.pos.clone().add(V(1.2, 1.2, 2.0)) });
+      ots(R, 1.6);
       await c.say(R, 'Arin! Listen to me! I know you are hurting. Sefa was your family. She loved you.', 'ארין! תקשיב לי! אני יודעת שכואב לך. ספה הייתה המשפחה שלך. היא אהבה אותך.', { anim: null });
       await c.say(R, 'But you are not alone. You still have a family. Naor and me… we are your family now.', 'אבל אתה לא לבד. עדיין יש לך משפחה. נאור ואני… אנחנו המשפחה שלך עכשיו.', { anim: null }); }
     if (T) await c.say(T, 'Yeah! Even if I am the annoying part of the family. Every family has one!', 'כן! גם אם אני החלק המעצבן של המשפחה. בכל משפחה יש אחד!', { anim: null });
     // he hears them: the wind drops, the light fades, he sinks slowly back to the ground
     c.mood('sad'); down = true;
-    { const hy = hero.char.headPos.y - hero.pos.y; c.shot(hero.pos.clone(), hero.pos.clone(), { follow: hero, off: V(0, hy - 0.05, -1.4), dur: 9, fov: 36 }); c.shotK.look = V(0, -0.05, 0); }
+    { const f = V(Math.sin(hero.yaw), 0, Math.cos(hero.yaw)); c.shot(hero.pos.clone(), hero.pos.clone(), { follow: hero, off: f.clone().multiplyScalar(1.5).setY(1.45), dur: 9, fov: 36 }); c.shotK.look = V(0, -0.05, 0); }
     if (A) { A.charge = 100; }
     await c.wait(1.8);
     if (A?.active) { A.active = false; A.cool = 0; g.audio.play('avatarOff', hero.pos); }
     await c.wait(1.4);
     c.shot(ctr.clone().add(V(-4, 1.6, 6)), ctr.clone().setY(gy + 1.4), { to: ctr.clone().add(V(-3, 1.3, 4.5)), dur: 6, fov: 44 });
     await c.wait(2.6);
-    c.onUpdate = null; hero.pos.y = gy; hero.scripted = false; hero.char.pose = null; hero.char.browUp = 0;
+    c.onUpdate = null; hero.pos.y = gy; hero.scripted = false; hero.char.pose = null; hero.char.browUp = 0; orb.removeFromParent(); orb.geometry.dispose(); orbL.removeFromParent();
     hero.char.play('crouch', 0.3);
     if (T) { T.placeAt(ctr.clone().add(V(-1.6, 0, 2.2)), Math.PI * 0.85); }
     if (T) { c.closeUp(T, hero); await c.say(T, 'Arin… What was that?', 'ארין… מה זה היה?', { face: 'concern' }); }
