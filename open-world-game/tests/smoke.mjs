@@ -357,7 +357,7 @@ await sim(1);
 const ph = await g(() => ({ open: __game.phone.open, apps: document.querySelectorAll('#phone .papp').length }));
 check('phone opens from its button', ph.open && ph.apps === 12, `${ph.apps} apps`);
 await page.click('#phone .papp[data-go="map"]');
-await page.click('#phone .prow[data-place="0"]');
+{ const i = await g(() => __game.places().findIndex((p) => /נמל התעופה/.test(p.name))); await page.click(`#phone .prow[data-place="${i}"]`); }   // a far destination (the nearest place is now your rented studio)
 const gps = await g(() => ({ dest: __game.gps.dest?.name, pts: __game.gps.route?.points.length, len: Math.round(__game.gps.route?.length || 0) }));
 check('GPS: choose a destination, route follows the roads', !!gps.dest && gps.pts > 3 && gps.len > 500, JSON.stringify(gps));
 await shot('12-phone-map');
@@ -474,6 +474,7 @@ check('fight: guard drops back to normal ~3 s after the last punch', indoor.stan
 
 // ---------------------------------------------------------------- my villa, pool, wardrobe, clothes shop, map landmarks
 const home = await g(() => {
+  __game.life.s.owned.villa = 'own'; __game.life.s.home = 'villa'; __game.econ.money = Math.max(__game.econ.money, 20000); __game.landmarksDirty();   // the villa is bought now (new games start poor)
   const game = __game, step = (n) => { for (let i = 0; i < n; i++) { game.time += 1 / 30; game._playFrame(1 / 30); } };
   const L = game.landmarks().map((l) => l.short);
   game.teleport(850, 864, 0, 0.3); step(20);
