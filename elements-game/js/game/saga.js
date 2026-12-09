@@ -1183,7 +1183,7 @@ export const SCENES = {
       if (!under) {   // the wave crashes down on them: it tears Arin out of the saddle - he slips off the bison's side and falls
         fly(dt); b.pitch = -0.25;
         const wv = wave(b.pos.x, b.pos.z);
-        if (!fall && pt > 0.6) { b.dismount(true); hero.mount = null; b.rider = null; hero.scripted = true; hero.char.play(null, 0.3); fall = { v: sv.clone().multiplyScalar(-2.4).addScaledVector(fw, speed * 0.55).setY(1.4), rx: 0 };
+        if (!fall && pt > 0.6) { b.dismount(true); hero.mount = null; b.rider = null; hero.scripted = true; hero.char.play(null, 0.3); fall = { v: sv.clone().multiplyScalar(-4.2).addScaledVector(fw, speed * 0.4).setY(1.2), rx: 0 };
           hero.char.pose = { kind: 'drown', k: 0, dur: 0.7, hold: true, current: 0.5 }; g.audio.play('dash', hero.pos, 0.5); }
         if (fall) { fall.v.y -= 9.8 * dt; hero.pos.addScaledVector(fall.v, dt); fall.rx = Math.min(1, fall.rx + dt * 1.4);
           HR.position.copy(hero.pos); HR.rotation.y = hero.yaw; HR.rotation.x = -0.7 * fall.rx; HR.rotation.z = 0.25 * fall.rx; }
@@ -1203,7 +1203,7 @@ export const SCENES = {
       // under the water: still on his bison's back, limp, eyes shut - the two of them sink together into the dark
       sinkV += (0.32 - sinkV) * Math.min(1, dt * 0.8);
       b.pos.y -= dt * sinkV; b.pos.addScaledVector(fw, dt * Math.max(0, 2.2 - pt * 0.9)); b.pitch += (0.08 - (b.pitch || 0)) * Math.min(1, dt); b.roll = (b.roll || 0) * Math.exp(-dt) + Math.sin(pt * 0.4) * 0.04 * dt;
-      b.yaw += dt * 0.03; if (!hoff) seat(); else { hoff.lerp(sv.clone().multiplyScalar(-3.4).addScaledVector(fw, 0.8).setY(0.6), Math.min(1, dt * 0.5)); hero.pos.copy(b.pos).add(hoff); HR.position.copy(hero.pos); HR.rotation.x += (-1.15 - HR.rotation.x) * Math.min(1, dt * 1.2); HR.rotation.z += (0.3 - HR.rotation.z) * Math.min(1, dt); }   // limp beside his bison, drifting down on his back hero.char.eyesClosed = 1;
+      b.yaw += dt * 0.03; if (!hoff) seat(); else { hoff.lerp(sv.clone().multiplyScalar(-4.6).addScaledVector(fw, 0.8).setY(0.9), Math.min(1, dt * 1.1)); hero.pos.copy(b.pos).add(hoff); HR.position.copy(hero.pos); HR.rotation.x += (-1.15 - HR.rotation.x) * Math.min(1, dt * 1.2); HR.rotation.z += (0.3 - HR.rotation.z) * Math.min(1, dt); }   // limp beside his bison, drifting down on his back hero.char.eyesClosed = 1;
       bub -= dt; if (bub <= 0) { bub = rand(1.0, 2.0); bubbles(Math.round(rand(2, 5)), 0.9); }
       if (Math.random() < 0.4) g.particles.emit({ pos: b.pos.clone().add(V(rand(-1.5, 1.5), 1.8, rand(-1, 1))), count: 1, vel: V(rand(-0.2, 0.2), rand(1, 2), rand(-0.2, 0.2)), life: [1.5, 2.6], size: [0.08, 0.2], color: 0xe8fbff, alpha: [0.5, 0], sprite: 'glow' });
       const k = clamp(pt / 4, 0, 1);
@@ -1218,17 +1218,18 @@ export const SCENES = {
     // his hands slip from the saddle: he floats up off his bison's back, and the bison sinks on just below him
     if (hero.mount) { b.dismount(true); b.seatWorld(0, hero.pos); hero.yaw = b.yaw; } hero.scripted = true; b.scripted = true; hero.char.play(null, 0.6);
     hero.char.pose = { kind: 'drown', k: 0, dur: 1.6, hold: true, current: 0.5 }; hero.char.eyesClosed = 1;
-    HR.rotation.x = 0; HR.rotation.z = 0; HR.position.copy(hero.pos);
+    HR.position.copy(hero.pos); const rx0 = HR.rotation.x, rz0 = HR.rotation.z;   // he rights himself slowly in the water, no snap
     const U = hero.pos.clone().setY(0), floor = g.terrain.heightAt(U.x, U.z), deep = Math.max(floor + 4, -16);
     if (!under) saga.underwater(true);
     // (the ice is made now, invisible, so nothing has to be built in the middle of the moment)
     const mid0 = U.clone().setY(deep + 3.5), S = saga.makeSphere(mid0, 8); S.outer.material.opacity = 0; S.inner.material.opacity = 0; S.light.intensity = 0; S.grp.scale.setScalar(0.05);
-    { const aw = V(Math.sin(hero.yaw + 2.2), 0, Math.cos(hero.yaw + 2.2)); b.pos.addScaledVector(aw, 1.2); b.pos.y -= 0.6; b.pitch = 0; }   // the bison right there with him, just below - they go down together
+    { const aw = b.pos.clone().sub(hero.pos).setY(0); if (aw.lengthSq() < 0.01) aw.set(1, 0, 0); aw.normalize(); b.pos.set(hero.pos.x + aw.x * 4.4, Math.min(b.pos.y, hero.pos.y - 2.6), hero.pos.z + aw.z * 4.4); b.pitch = 0; }   // the bison beside him and a little below, not under him - they go down together, apart   // the bison right there with him, just below - they go down together
     const Av = g.avatar; if (Av) Av.bodyLight.distance = 16;   // under water the awakening light reaches out into the sea
     let sinkK = 0.5, spin = 1;
     let st = 0;
     c.onUpdate = (dt) => {
-      st += dt; if (g.underwater) { const dk = clamp(-hero.pos.y / 14, 0, 1); g.underwater.density = 0.05 + 0.025 * dk; g.underwater.exposure = 1.05 - 0.28 * dk + 0.04 * Math.sin(st * 1.9); }
+      st += dt; { const e = Math.exp(-st * 0.9); HR.rotation.x = rx0 * e; HR.rotation.z = rz0 * e; }
+      if (g.underwater) { const dk = clamp(-hero.pos.y / 14, 0, 1); g.underwater.density = 0.05 + 0.025 * dk; g.underwater.exposure = 1.05 - 0.28 * dk + 0.04 * Math.sin(st * 1.9); }
       if (Math.random() < 0.25) g.particles.emit({ pos: hero.pos.clone().add(V(rand(-5, 5), rand(-1, 4), rand(-5, 5))), count: 1, vel: V(0.5, rand(-0.05, 0.1), 0.25), life: [2.5, 4], size: [0.02, 0.05], color: 0xbfe8f0, alpha: [0, 0.5], sprite: 'glow', add: true, exact: true });   // motes drifting in the current
       hero.pos.y = Math.max(deep + 1.2, hero.pos.y - dt * sinkK); b.pos.y = Math.max(deep - 0.4, b.pos.y - dt * sinkK * 1.08); hero.yaw += dt * 0.12 * spin; b.yaw -= dt * 0.06;
       if (Math.random() < 0.5) g.particles.emit({ pos: hero.pos.clone().add(V(rand(-0.2, 0.2), 1.5, rand(-0.2, 0.2))), count: 1, vel: V(rand(-0.2, 0.2), rand(1.2, 2.2), rand(-0.2, 0.2)), life: [1.5, 2.6], size: [0.05, 0.12], color: 0xe8fbff, alpha: [0.8, 0], sprite: 'glow', add: true, exact: true });
