@@ -593,12 +593,14 @@ export class Bison {
     if (this.air) {
       this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt; this.pos.y += this.vy * dt;
       const gy = C.groundAt(this.pos.x, this.pos.z, 1e9), th = T.heightAt(this.pos.x, this.pos.z), wy = T.waterAt(this.pos.x, this.pos.z);
-      const roof = gy > th + 0.3, floor = Math.max(gy + (roof ? 1.6 : 0), wy !== null ? wy + 1.2 : -1e9);
+      // a wide built floor (the Sanctum's terraces, high on its floating rock) is somewhere to land, not a roof
+      const pad = gy > th + 0.3 && C.lastGround?.tag === 'sanctum' && C.lastGround.r > 6;
+      const roof = gy > th + 0.3 && !pad, floor = Math.max(gy + (roof ? 1.6 : 0), wy !== null && !pad ? wy + 1.2 : -1e9);
       if (this.pos.y < floor) { this.pos.y = floor; this.vy = Math.max(this.vy, 0); }
       // touching down: on open dry ground, descending, not asked to climb
       const ridden = !!this.rider, c = this._ctl;
-      if (ridden && this.pos.y - floor < 0.35 && !roof && wy === null && this.vy <= 0.2 && !(c && c.jumpHeld)) this.land();
-      if (!this.air) this.pos.y = th;
+      if (ridden && this.pos.y - floor < 0.35 && !roof && (wy === null || pad) && this.vy <= 0.2 && !(c && c.jumpHeld)) this.land();
+      if (!this.air) this.pos.y = pad ? gy : th;
     } else {
       this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt;
       C.removeDynamic(this.solid); C.resolve(this.pos, 1.9, 4, 0.9);

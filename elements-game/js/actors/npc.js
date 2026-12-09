@@ -235,14 +235,21 @@ export class Companion extends NPC {
       if (!this.fightBarked) { this.fightBarked = true; this.bark('combat'); }
     } else {
       this.fightBarked = false;
-      // follow the way the hero is walking (not the way he faces): turning on the spot does not send them running in
-      // circles; standing still, they keep their place unless they drift too far, and look around or at him
-      const pv = player.vel, ps = Math.hypot(pv.x, pv.z);
-      if (ps > 1.2) { this._fdir = (this._fdir || new THREE.Vector3()).set(pv.x / ps, 0, pv.z / ps); this._hold = null; }
-      const fd = this._fdir || behind.clone().negate();
-      const ideal = player.pos.clone().addScaledVector(fd, -2.6).addScaledVector(_v2.set(fd.z, 0, -fd.x), -(this.o.side ?? -1.6));
-      if (ps > 1.2) goal = ideal;
-      else { if (!this._hold || this._hold.distanceTo(player.pos) > 5.5 || this.pos.distanceTo(player.pos) > 6) this._hold = ideal.clone(); goal = this._hold; }
+      // a loose leash, like real friends walking with you: inside ~6 m they stay where they are (stepping back and
+      // forth does not send them running around you, and you can turn and talk to them); only when the hero gets
+      // farther do they walk after him, approaching from where they stand, and stop a few metres short, side by side
+      const pv = player.vel, ps = Math.hypot(pv.x, pv.z), pd0 = Math.hypot(player.pos.x - this.pos.x, player.pos.z - this.pos.z);
+      const sideOff = this.o.side ?? -1.6;
+      if (this._walk ? pd0 > 3.4 : pd0 > (ps > 4 ? 5 : 6.5)) {
+        this._walk = true; const toMe = _v2.set(this.pos.x - player.pos.x, 0, this.pos.z - player.pos.z).normalize();
+        goal = player.pos.clone().addScaledVector(toMe, 2.8).addScaledVector(_c.set(toMe.z, 0, -toMe.x), sideOff * 0.6);
+        this._hold = null;
+      } else {
+        this._walk = false;
+        // too close (the hero walked into them): step aside a little
+        if (pd0 < 1.1) { if (!this._hold) this._hold = this.pos.clone().add(_v2.set(this.pos.x - player.pos.x, 0, this.pos.z - player.pos.z).normalize().multiplyScalar(1.4)); goal = this._hold; }
+        else { this._hold = null; goal = this.pos.clone(); }
+      }
     }
     // a gentle reminder of what comes next, now and then, when nothing is happening (only the one who leads the talk)
     if (this === g.companion && !this.target && !g.dialogue.active && !g.cinema?.active && g.quests.tracked) {

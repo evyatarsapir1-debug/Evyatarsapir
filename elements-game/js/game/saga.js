@@ -1172,25 +1172,29 @@ export const SCENES = {
     const fly = c.onUpdate; yT = -7; speed = 7;
     const fy0 = yaw0 + yawOff, fw = V(Math.sin(fy0), 0, Math.cos(fy0)), sv = V(fw.z, 0, -fw.x);
     const HR = hero.char.root; HR.rotation.order = 'YXZ';
-    let pt = 0, camP = null, camL = null, under = false, bub = 0, sinkV = 0.6, phase = 'plunge';
+    let pt = 0, camP = null, camL = null, under = false, bub = 0, sinkV = 0.6, phase = 'plunge', fall = null, hoff = null;
     const camTo = (want, look, dt, kp = 2.6, kl = 5) => { camP = camP ? camP.lerp(want, 1 - Math.exp(-dt * kp)) : want.clone(); camL = camL ? camL.lerp(look, 1 - Math.exp(-dt * kl)) : look.clone(); c.shotK.from.copy(camP); c.shotK.look.copy(camL); };
     const bubbles = (n, sz = 1) => g.particles.emit({ pos: hero.char.headPos.clone().add(V(rand(-0.08, 0.08), 0.02, rand(-0.08, 0.08))), count: n, radius: 0.08, vel: V(0, 1.6, 0), velSpread: 0.5, life: [1.2, 2.2], size: [0.03 * sz, 0.09 * sz], color: 0xe8fbff, alpha: [0.85, 0], sprite: 'glow', add: true, swirl: 1.5, swirlC: hero.pos.clone() });
     const seat = () => { b.root.position.copy(b.pos); b.root.rotation.y = b.yaw; b.root.updateMatrixWorld(true); b.seatWorld(0, hero.pos); hero.yaw = b.yaw; HR.position.copy(hero.pos); HR.rotation.y = hero.yaw; };
     c.shot(b.pos.clone().addScaledVector(fw, -9).addScaledVector(sv, -5).add(V(0, 2.6, 0)), b.pos.clone(), { dur: 999, fov: 50 });
     c.onUpdate = (dt) => {
       pt += dt;
-      if (!under) {   // the wave crashes down on them: the bison goes under, nose first, with his rider
+      if (!under) {   // the wave crashes down on them: it tears Arin out of the saddle - he slips off the bison's side and falls
         fly(dt); b.pitch = -0.25;
         const wv = wave(b.pos.x, b.pos.z);
+        if (!fall && pt > 0.6) { b.dismount(true); hero.scripted = true; hero.char.play(null, 0.3); fall = { v: sv.clone().multiplyScalar(-2.4).addScaledVector(fw, speed * 0.55).setY(1.4), rx: 0 };
+          hero.char.pose = { kind: 'drown', k: 0, dur: 0.7, hold: true, current: 0.5 }; g.audio.play('dash', hero.pos, 0.5); }
+        if (fall) { fall.v.y -= 9.8 * dt; hero.pos.addScaledVector(fall.v, dt); fall.rx = Math.min(1, fall.rx + dt * 1.4);
+          HR.position.copy(hero.pos); HR.rotation.y = hero.yaw; HR.rotation.x = -0.7 * fall.rx; HR.rotation.z = 0.25 * fall.rx; }
         camTo(b.pos.clone().addScaledVector(fw, -8.5).addScaledVector(sv, -4.5).add(V(0, 2.2, 0)), b.pos.clone().add(V(0, 1, 0)), dt);
-        if (hero.char.headPos.y < wv - 0.2 || pt > 3.5) {
+        if ((fall && hero.char.headPos.y < wave(hero.pos.x, hero.pos.z) - 0.2) || pt > 3.5) {
           under = true; pt = 0; const at = V(b.pos.x, wv + 0.2, b.pos.z);
           g.audio.play('splash', at, 0.3); c.shake(0.3);
           g.particles.emit({ pos: at, count: 120, radius: 2.2, spread: 0.3, vel: V(0, 7, 0), velSpread: 4, life: [0.8, 1.5], size: [0.12, 0.36], color: 0xe6f6ff, alpha: [0.9, 0], sprite: 'drop', gravity: 13 });
           g.particles.emit({ pos: at, count: 18, radius: 2.6, radial: 3, life: [1.0, 2.0], size: [1.2, 3.4], color: 0xf2f8ff, alpha: [0.5, 0], sprite: 'smoke', drag: 1.6 });
           saga.underwater(true); hero.char.eyesClosed = 1;   /* the eyes shut as the sea closes over him, and stay shut */
           { const ov = document.getElementById('uwOverlay'); if (ov) { ov.style.opacity = '0'; requestAnimationFrame(() => { ov.style.opacity = '1'; }); } }
-          b.pos.y -= wv; camP && (camP.y -= wv); camL && (camL.y -= wv); seat();
+          b.pos.y -= wv; camP && (camP.y -= wv); camL && (camL.y -= wv); if (!fall) seat(); else { hero.pos.y -= wv; hoff = hero.pos.clone().sub(b.pos); HR.position.copy(hero.pos); }
           g.audio.play('bubbles', null, 0.35); bubbles(30, 1.4);
         }
         return;
@@ -1198,7 +1202,7 @@ export const SCENES = {
       // under the water: still on his bison's back, limp, eyes shut - the two of them sink together into the dark
       sinkV += (0.32 - sinkV) * Math.min(1, dt * 0.8);
       b.pos.y -= dt * sinkV; b.pos.addScaledVector(fw, dt * Math.max(0, 2.2 - pt * 0.9)); b.pitch += (0.08 - (b.pitch || 0)) * Math.min(1, dt); b.roll = (b.roll || 0) * Math.exp(-dt) + Math.sin(pt * 0.4) * 0.04 * dt;
-      b.yaw += dt * 0.03; seat(); hero.char.eyesClosed = 1;
+      b.yaw += dt * 0.03; if (!hoff) seat(); else { hoff.lerp(V(hoff.x, 2.2, hoff.z).setLength(Math.max(2.4, Math.min(hoff.length(), 4))), Math.min(1, dt * 0.6)); hero.pos.copy(b.pos).add(hoff); HR.position.copy(hero.pos); HR.rotation.x *= Math.exp(-dt * 0.8); HR.rotation.z *= Math.exp(-dt * 0.8); } hero.char.eyesClosed = 1;
       bub -= dt; if (bub <= 0) { bub = rand(1.0, 2.0); bubbles(Math.round(rand(2, 5)), 0.9); }
       if (Math.random() < 0.4) g.particles.emit({ pos: b.pos.clone().add(V(rand(-1.5, 1.5), 1.8, rand(-1, 1))), count: 1, vel: V(rand(-0.2, 0.2), rand(1, 2), rand(-0.2, 0.2)), life: [1.5, 2.6], size: [0.08, 0.2], color: 0xe8fbff, alpha: [0.5, 0], sprite: 'glow' });
       const k = clamp(pt / 4, 0, 1);
@@ -1211,7 +1215,7 @@ export const SCENES = {
     // ---- under the sea ----
     c.onUpdate = null; g.sky.flash = 0;
     // his hands slip from the saddle: he floats up off his bison's back, and the bison sinks on just below him
-    if (hero.mount) b.dismount(true); hero.scripted = true; b.scripted = true; hero.char.play(null, 0.6); b.seatWorld(0, hero.pos); hero.yaw = b.yaw;
+    if (hero.mount) { b.dismount(true); b.seatWorld(0, hero.pos); hero.yaw = b.yaw; } hero.scripted = true; b.scripted = true; hero.char.play(null, 0.6);
     hero.char.pose = { kind: 'drown', k: 0, dur: 1.6, hold: true, current: 0.5 }; hero.char.eyesClosed = 1;
     HR.rotation.x = 0; HR.rotation.z = 0; HR.position.copy(hero.pos);
     const U = hero.pos.clone().setY(0), floor = g.terrain.heightAt(U.x, U.z), deep = Math.max(floor + 4, -16);
@@ -1241,11 +1245,6 @@ export const SCENES = {
     sinkK = 0.12;
     c.shot(c.rel(hero, 0.35, 1.4, 1.25), c.head(hero), { follow: hero, off: V(Math.cos(hero.yaw) * 0.35 + Math.sin(hero.yaw) * 1.25, 1.4, -Math.sin(hero.yaw) * 0.35 + Math.cos(hero.yaw) * 1.25), dur: 30, fov: 34 }); c.shotK.look = V(0, -0.02, 0);
     await c.wait(1.2); hero.char.play(null, 0.6); await c.wait(1.2);   // (the eyes stay shut - they open only when the power has woken)
-    // the salute: right fist into the left palm
-    hero.char.pose = { kind: 'fists', k: 0, dur: 0.9, hold: true };
-    c.shot(hero.pos.clone(), hero.pos.clone(), { follow: hero, off: V(Math.sin(hero.yaw) * 2.3, 1.45, Math.cos(hero.yaw) * 2.3), dur: 30, fov: 42 }); c.shotK.look = V(0, -0.3, 0);
-    g.audio._tone?.({ type: 'sine', f: 196, dur: 2.5, vol: 0.08, attack: 0.2 });
-    await c.wait(2.0);
     // he sits in the water, legs crossed, facing us; eyes closed, the open hands resting on his knees
     spin = 0; sinkK = 0.04; hero.char.eyesClosed = 1; { const away = b.pos.clone().sub(hero.pos).setY(0).normalize(); b.pos.addScaledVector(away, 2.5); b.pos.y -= 1.2; hero.yaw = Math.atan2(-away.x, -away.z); }   // turned away from the bison, who floats a little further back
     hero.char.pose = { kind: 'lotus', k: 0, dur: 1.2, hold: true, fist: 0 };
@@ -1267,7 +1266,7 @@ export const SCENES = {
     { const hy = hero.char.headPos.y - hero.pos.y; c.shot(hero.pos.clone(), hero.pos.clone(), { follow: hero, off: front(1.25, hy + 0.04), dur: 30, fov: 34 }); c.shotK.look = V(0, 0, 0); }
     await c.wait(1.0);
     // the power wakes slowly: the eyes, the arrows, the blue light spreading through him and out into the water
-    g.state.flags.avatarAwake = true; hero.char.eyesClosed = 1;
+    g.state.flags.avatarAwake = true; hero.char.eyesClosed = 1; hero.char.browDown = 1;   // angry: the brows come down hard
     if (g.avatar) { g.avatar.wake(5.5, true); } else g.audio.play('avatarOn', hero.pos);
     { const hy = hero.char.headPos.y - hero.pos.y, sh = c.shotK; let pk = 0; const base = c.onUpdate;
       c.onUpdate = (dt) => { base?.(dt); pk = Math.min(1, pk + dt / 5.5); hero.char.eyesClosed = 1; if (c.shotK === sh) { sh.off = front(1.25 + 0.25 * pk, hy + 0.04); sh.look = V(0, 0, 0); }
@@ -1293,7 +1292,7 @@ export const SCENES = {
     await c.fade(1, 0.8);
     // ---- the ice sinks into the dark; inside it the Avatar State keeps burning ----
     c.onUpdate = null;
-    hero.char.pose = { kind: 'lotus', k: 1, dur: 1, hold: true, fist: 1 }; hero.char.eyesClosed = 0;
+    hero.char.pose = { kind: 'lotus', k: 1, dur: 1, hold: true, fist: 1 }; hero.char.eyesClosed = 0; hero.char.browDown = 0;
     S.grp.scale.setScalar(1); S.outer.material.opacity = ICE_OPA; S.inner.material.opacity = ICE_IN;
     const rest = Math.max(floor + 8 * 0.55, mid.y - 4), ho = hero.pos.clone().sub(mid), bo = b.pos.clone().sub(mid);
     const keepAv = () => { const A = g.avatar; if (!A) return; if (!A.active && !A._closing && !A.waking) A.begin(); A.charge = 100; hero.char.eyesClosed = 0; };
@@ -1543,7 +1542,7 @@ export const SCENES = {
     const prince = await mk('Male_Adult_08', 'Male_Adult_09', { height: 1.76, cape: 0x1a0c0a, capeLen: 1.1, name: 'הנסיך קאלן', nameEn: 'Prince Kaelan', voice: { g: 'm', pitch: 0.92, rate: 1.05, idx: 1 } },
       (c) => { c.makeBald(false); dress(c, null, null, { shirt: 0x6a1210, pants: 0x141010, boots: 0x0c0a09, acc: ['pauldrons', 'belt', 'topknot', 'scar', 'collar'], collar: 0x3a0c0a, metal: 0xc89a3a, armor: 0x2a1c18, belt: 0xc89a3a, hair: 0x120e0c }); });
     // his uncle: an old man, grey-bearded and broad, in no hurry at all
-    const uncle = await mk('Male_Adult_05', 'Male_Adult_10', { height: 1.7, name: 'הדוד בראם', nameEn: 'Uncle Bram', voice: { g: 'm', pitch: 0.62, rate: 0.84, idx: 3 } },
+    const uncle = await mk('Male_Adult_05', 'Male_Adult_05', { height: 1.7, name: 'הדוד בראם', nameEn: 'Uncle Bram', voice: { g: 'm', pitch: 0.62, rate: 0.84, idx: 3 } },
       (c) => { c.broaden?.(1.3); c.greyHair?.(0.8); dress(c, null, null, { shirt: 0x7a2a18, pants: 0x2a1e18, boots: 0x1e1610, acc: ['sash', 'belt'], beard: 0x8a8680, sash: 0xc89a3a, belt: 0x5a3a1a }); });
     // their faces are lit from within, so they never sink into the shadow of the deck
     const lift = (a, k) => a.char.root.traverse((m) => { if (!m.isMesh || !m.material) return; const L = (Array.isArray(m.material) ? m.material : [m.material]).map((x) => { const y = x.clone(); if (y.emissive) { y.emissive.copy(y.color || new THREE.Color(1, 1, 1)).multiplyScalar(k); if (y.map) y.emissiveMap = y.map; y.emissiveIntensity = 1; } return y; }); m.material = Array.isArray(m.material) ? L : L[0]; });
@@ -1846,7 +1845,17 @@ export const SCENES = {
     const orbM = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.75, 0.9, 1.25), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
     const orb = new THREE.Mesh(new THREE.SphereGeometry(1.6, 24, 16), orbM); g.scene.add(orb);
     const orbL = new THREE.PointLight(0xbfe6ff, 0, 18, 1.4); g.scene.add(orbL);
+    // and the column of wind he rises in, like a tornado: two layers of streaked air turning opposite ways, narrow at
+    // his feet and wide above him, with leaves and dust whirling up through it
+    const tw = (() => { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128; const x = cv.getContext('2d'); x.clearRect(0, 0, 256, 128);
+      for (let i = 0; i < 70; i++) { const y = Math.random() * 128, w = 30 + Math.random() * 120, x0 = Math.random() * 256, a = 0.15 + Math.random() * 0.5; x.strokeStyle = `rgba(235,245,255,${a})`; x.lineWidth = 1 + Math.random() * 3; x.beginPath(); x.moveTo(x0, y); x.quadraticCurveTo(x0 + w / 2, y - 8 - Math.random() * 10, x0 + w, y - 4); x.stroke(); }
+      const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })();
+    const funnel = [0, 1].map((i) => { const tex = tw.clone(); tex.needsUpdate = true; tex.repeat.set(3 + i, 2);
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(4.6 - i * 1.2, 1.4 - i * 0.4, top + 5, 40, 1, true), new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(0.85, 0.95, 1.2), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+      m.position.set(ctr.x, gy + (top + 5) / 2 - 0.2, ctr.z); g.scene.add(m); return m; });
     c.onUpdate = (dt) => {
+      { const ee = lift * lift * (3 - 2 * lift); funnel.forEach((m, i) => { m.rotation.y += dt * (i ? -5.5 : 3.6); m.material.map.offset.y += dt * (0.5 + i * 0.4); m.material.opacity = (i ? 0.32 : 0.42) * ee; m.scale.set(0.7 + 0.3 * ee, Math.max(0.05, ee), 0.7 + 0.3 * ee); m.position.y = gy + (top + 5) / 2 * Math.max(0.05, ee) - 0.2; });
+        if (Math.random() < 0.7 * ee) g.particles.emit({ pos: ctr.clone().setY(gy + 0.4), count: 2, radius: 1.6, vel: V(0, 4 + 3 * ee, 0), velSpread: 0.6, life: [1.2, 2.2], size: [0.12, 0.08], color: Math.random() < 0.5 ? 0x8a9a4a : 0xb08a50, alpha: [0.95, 0], sprite: 'leaf', swirl: 7, swirlC: ctr.clone(), drag: 0.2, rotV: 6 }); }
       const A2 = g.avatar; if (A2 && !down) { if (!A2.active && !A2.waking && !A2._closing) A2.begin(); A2.charge = 100; }
       lift = down ? Math.max(0, lift - dt * 0.55) : Math.min(1, lift + dt * 0.32);
       const e = lift * lift * (3 - 2 * lift); hero.pos.set(ctr.x, gy + top * e + Math.sin(performance.now() / 600) * 0.08 * e, ctr.z); hero.vel?.set(0, 0, 0);
@@ -1885,7 +1894,7 @@ export const SCENES = {
     await c.wait(1.4);
     c.shot(ctr.clone().add(V(-4, 1.6, 6)), ctr.clone().setY(gy + 1.4), { to: ctr.clone().add(V(-3, 1.3, 4.5)), dur: 6, fov: 44 });
     await c.wait(2.6);
-    c.onUpdate = null; hero.pos.y = gy; hero.scripted = false; hero.char.pose = null; hero.char.browUp = 0; orb.removeFromParent(); orb.geometry.dispose(); orbL.removeFromParent();
+    c.onUpdate = null; hero.pos.y = gy; hero.scripted = false; hero.char.pose = null; hero.char.browUp = 0; orb.removeFromParent(); orb.geometry.dispose(); orbL.removeFromParent(); for (const m of funnel) { m.removeFromParent(); m.geometry.dispose(); m.material.map.dispose(); m.material.dispose(); }
     hero.char.play('crouch', 0.3);
     if (T) { T.placeAt(ctr.clone().add(V(-1.6, 0, 2.2)), Math.PI * 0.85); }
     if (T) { c.closeUp(T, hero); await c.say(T, 'Arin… What was that?', 'ארין… מה זה היה?', { face: 'concern' }); }

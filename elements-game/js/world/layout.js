@@ -22,7 +22,7 @@ export const PLACES = {
   glacier:   { x: -60, z: -290, r: 14, name: 'קרחון הדממה', en: 'The Hushed Glacier' },
   south:     { x: 100, z: 238, r: 30, h: 2.3, faceSea: true, name: 'מפרץ קוֹרָן — שבט המים הדרומי', short: 'מפרץ קורן', en: 'Corran Bay, the Southern Tide-Clan', region: 'south' },
   earth:     { x: -258, z: -18, r: 46, name: 'וָארוֹ־דוּן — עיר ממלכת האדמה', short: 'וארו־דון', en: 'Varo-Dun, the Stone City', region: 'earth' },
-  fire:      { x: 410, z: 40, r: 150, h: 6, name: 'מצודת אומת האש', short: 'מצודת אומת האש', en: 'Cinderhold', region: 'fire' },
+  fire:      { x: 600, z: -60, r: 150, h: 6, name: 'מצודת אומת האש', short: 'מצודת אומת האש', en: 'Cinderhold', region: 'fire' },
   volcano:   { x: 580, z: 300, name: 'הר האפר', en: 'Mount Ashfall' },
 };
 // the snowfield of the north (snow on the ground, no grass, a lower snow line on the mountains behind)

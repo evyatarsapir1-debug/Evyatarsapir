@@ -474,13 +474,13 @@ class Game {
   }
   // what can be interacted with right now
   _interactables() {
-    const p = this.player.pos; let best = null, bd = 2.8;
+    const p = this.player.pos; let best = null, bd = 4.3;
     const B = this.bison;
     if (this.player.mount) return null;   // getting off is in the bison's menu (top left)
     const fw = this.cam.dir(new THREE.Vector3()).setY(0).normalize();
-    for (const n of this.npcs) { if (n.hidden || n.downed || n.seat) continue; const d = n.pos.distanceTo(p); if (d >= bd) continue;
+    for (const n of this.npcs) { if (n.hidden || n.downed || n.seat) continue; const d = n.pos.distanceTo(p), pal = (n === this.companion || n === this.companion2) && n.inParty; if (d >= bd || (!pal && d >= 2.8)) continue;
       // the companion walks beside you: only offer to talk when you look at her
-      if ((n === this.companion || n === this.companion2) && n.inParty && (d > 2.2 || fw.dot(n.pos.clone().sub(p).setY(0).normalize()) < 0.7)) continue;
+      if ((n === this.companion || n === this.companion2) && n.inParty && (d > 4.2 || fw.dot(n.pos.clone().sub(p).setY(0).normalize()) < 0.45)) continue;
       bd = d; best = { label: `דבר/י עם ${n.name}`, act: () => this._talk(n) }; }
     for (const f of this.petals) if (!f.taken && f.pos.distanceTo(p) < 2.2) { best = { label: 'קטוף/קטפי עלה ירח', act: () => { f.taken = true; this.scene.remove(f.g); this.inv.add('moonpetal'); this.state.flags['petal' + f.i] = 1; } }; }
     if (!best && this.saga?.on) best = this.saga.interact(p);

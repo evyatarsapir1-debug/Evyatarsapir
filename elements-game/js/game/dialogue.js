@@ -148,9 +148,11 @@ export class Voice {
 }
 
 export class Dialogue {
-  constructor(game) { this.game = game; this.active = false; this.el = document.getElementById('dialogue'); onTap(() => { if (this.active) this._skipRes?.(); }); }
+  constructor(game) { this.game = game; this.active = false; this.el = document.getElementById('dialogue'); onTap(() => { if (this.active && this.canSkip) this._skipRes?.(); }); }
   // tree: { start, nodes: { id: { who, en, he, next, choices:[{en,he,next,do,if}], anim, face, do, cam } } }; actors: { id: npc|player }
   async run(tree, actors) {
+    // story talks (several lines) are heard to the end; only a passing one-line chat can be tapped past
+    this.canSkip = Object.keys(tree.nodes || {}).length <= 1;
     const g = this.game; if (this.active) return; this.active = true; g.input.releaseLock();
     document.body.classList.add('cinematic'); g.cam.prevMode = g.cam.mode;
     const hero = g.player;

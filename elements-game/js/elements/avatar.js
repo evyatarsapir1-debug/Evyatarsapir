@@ -70,7 +70,7 @@ export class AvatarState {
     const tex = new THREE.CanvasTexture(c);
     // the eye itself: a flat, even light that fills the whole eye (no dark pupil left), soft at the rim - not a blinding star
     const c2 = document.createElement('canvas'); c2.width = c2.height = 64; const x2 = c2.getContext('2d'); const g2 = x2.createRadialGradient(32, 32, 0, 32, 32, 32);
-    g2.addColorStop(0, 'rgba(235,248,255,1)'); g2.addColorStop(0.5, 'rgba(200,232,255,1)'); g2.addColorStop(0.72, 'rgba(140,200,255,0.75)'); g2.addColorStop(1, 'rgba(80,150,255,0)'); x2.fillStyle = g2; x2.fillRect(0, 0, 64, 64);
+    g2.addColorStop(0, 'rgba(240,250,255,1)'); g2.addColorStop(0.55, 'rgba(205,236,255,1)'); g2.addColorStop(0.8, 'rgba(150,210,255,1)'); g2.addColorStop(1, 'rgba(90,160,255,0)'); x2.fillStyle = g2; x2.fillRect(0, 0, 64, 64);
     const eyeTex = new THREE.CanvasTexture(c2);
     this.eyes = [0, 1].map(() => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: eyeTex, color: new THREE.Color(0.92, 1.0, 1.08), depthWrite: false, depthTest: false, transparent: true })); sp.renderOrder = 10; s.add(sp); return sp; });
     this.flares = [0, 1].map(() => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: new THREE.Color(0.25, 0.7, 1.6), blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, opacity: 0.18 })); sp.renderOrder = 10; s.add(sp); return sp; });
@@ -220,9 +220,9 @@ export class AvatarState {
     // drawn over the face (never lost inside the eye sockets), fading out as the face turns away from the camera
     const face = clamp((_v.copy(cam).sub(eyes).normalize().dot(fwd) + 0.25) / 0.45, 0, 1);
     [eL, eR].forEach((e, i) => {
-      const pe = e.clone().addScaledVector(fwd, 0.035);
+      const pe = e.clone().addScaledVector(fwd, 0.04).addScaledVector(up, 0.004);
       this.eyes[i].position.copy(pe); const ek = clamp(Wk ? Wk.eyes : k, 0, 1), shut = (p.char.eyesClosed || 0) > 0.5;
-      this.eyes[i].scale.set(0.052 * (0.9 + 0.1 * ek), 0.034 * (0.9 + 0.1 * ek), 1); this.eyes[i].material.opacity = Math.min(1, ek * 1.3) * face;   /* the whole eye covered in a soft, even light */ this.eyes[i].visible = !fp && !shut && ek > 0.02 && face > 0.01;
+      this.eyes[i].scale.set(0.058 * (0.9 + 0.1 * ek), 0.04 * (0.9 + 0.1 * ek), 1); this.eyes[i].material.opacity = Math.min(1, ek * 1.6) * Math.min(1, face * 1.5);   /* the whole eye covered in a soft, even light */ this.eyes[i].visible = !fp && !shut && ek > 0.02 && face > 0.01;
       this.flares[i].position.copy(pe); this.flares[i].scale.set(0.11 * ek * (0.9 + 0.1 * pulse), 0.03 * ek, 1); this.flares[i].material.opacity = 0.5 * ek * face;   /* light pouring out of the eyes */ this.flares[i].visible = !fp && ek > 0.02 && face > 0.01 && (p.char.eyesClosed || 0) <= 0.5;
     });
     // ---- light on the face and body ----

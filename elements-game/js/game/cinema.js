@@ -16,7 +16,7 @@ export class Cinema {
     this.game = game; this.active = false; this.skipping = false; this.lock = false; this.wakers = new Set(); this.shotK = null;
     this.fadeEl = $('#cineFade'); this.cardEl = $('#titleCard'); this.skipEl = $('#skipCine'); this.subEl = $('#cineSub');
     // no skip button: a tap anywhere on the screen moves the scene on by one line (never the whole scene)
-    onTap(() => { if (this.active && !this.skipping && performance.now() - (this._lineT || 0) > 350) { this._lineT = performance.now(); this.skipLine(); } });
+    // (story scenes cannot be hurried at all: every line plays to its end)
     this.skipEl.onclick = (e) => { e.stopPropagation(); };
     addEventListener('keydown', (e) => { if (this.active && (e.code === 'Escape' || e.code === 'Backspace')) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
   }

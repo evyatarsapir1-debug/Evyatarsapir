@@ -55,7 +55,7 @@ export class Sanctum {
     const T1 = tiers[0][1], T3 = tiers[2][1];
 
     // ---- the tower of the winds ----
-    const TH = 20;
+    const TH = 20, TWX = 1.3, TWY = 1.75, n0i = intact.children.length, n0r = ruin.children.length;   // (built at the old size, then scaled up: a far mightier tower)
     add(intact, cylGeo(3.2, 3.6, TH, 20, 2.5), plaster, 0, T3 + TH / 2, 0);
     for (const h of [4.5, 9, 15]) add(intact, new THREE.TorusGeometry(3.45, 0.18, 6, 28), stone, 0, T3 + h, 0).rotation.x = Math.PI / 2;
     add(intact, cylGeo(4.7, 4.7, 0.35, 24, 2), stone, 0, T3 + 9.2, 0); add(intact, cylGeo(4.9, 4.9, 0.4, 24, 2), stone, 0, T3 + TH - 0.1, 0);
@@ -69,7 +69,10 @@ export class Sanctum {
       for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) p.setY(i, p.getY(i) + rr() * 2.4 - 0.4); g.computeVertexNormals();
       const m = add(ruin, g, oldPlaster, 0, T3 + 2.6, 0); m.material = oldPlaster; oldPlaster.side = THREE.DoubleSide; }
     add(ruin, boxGeo(1.6, 2.6, 0.4), dark, 0, T3 + 1.3, 3.45, 0, false);
-    col.addCircle(S.x, S.z, 3.55, T3 - 0.2, T3 + TH, 'sanctum');
+    { const regroup = (grp, n0, sy) => { const tw = new THREE.Group(); tw.position.y = T3; tw.scale.set(TWX, sy, TWX); for (const m of grp.children.slice(n0)) { m.position.y -= T3; tw.add(m); } grp.add(tw); };
+      regroup(intact, n0i, TWY); regroup(ruin, n0r, 2.1); }   // the ruin: a much taller broken stump
+    col.addCircle(S.x, S.z, 3.55 * TWX, T3 - 0.2, T3 + TH * TWY, 'sanctum');
+    this.towerTop = T3 + TH * TWY;
 
     // ---- four halls: kitchen, dormitory, library, meditation hall ----
     this.halls = [];
@@ -210,8 +213,49 @@ export class Sanctum {
       add(intact, cylGeo(0.08, 0.1, 9, 6, 1), wood, x, T0 + 4.5, z, 0, false);
       const b = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 4.2, 1, 6), saffron); b.geometry.translate(0.62, -2.2, 0); b.position.set(S.x + x, T0 + 8.9, S.z + z); b.rotation.y = a; b.castShadow = true; game.scene.add(b); this.banners.push(b); }
 
+    // ---- the great outer terrace: one step lower, out to 82 m - wide open lawns of stone where a bison can land, with
+    // great towers and long halls around the rim (so the Sanctum is a true city in the sky) ----
+    { const T00 = T0 - 0.45, R2 = 82;
+      add(common, cylGeo(R2, R2 - 2, 7, 64, 3), stone, 0, T00 - 3.5, 0, 0, false);
+      add(common, cylGeo(R2 + 0.05, R2 + 0.05, 0.12, 64, 3), oldStone, 0, T00 - 0.04, 0, 0, false);
+      floatingRock(game.scene, game.terrain.tx, S.x, S.z, T00 - 6.5, R2 - 1, 58, 5);
+      col.addCircle(S.x, S.z, R2 - 0.5, T00 - 40, T00, 'sanctum');
+      for (let i = 0; i < 96; i++) { const a = (i + 0.5) / 96 * Math.PI * 2; if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 0.1) continue;
+        add(common, boxGeo(5.2, 1.0, 0.6), stone, Math.sin(a) * (R2 - 0.5), T00 + 0.5, Math.cos(a) * (R2 - 0.5), a, false); }
+      for (let i = 0; i < 16; i++) {
+        const a = (i + 0.25) / 16 * Math.PI * 2, R = 74, x = Math.sin(a) * R, z = Math.cos(a) * R, yaw = Math.atan2(-x, -z);
+        if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 0.2) continue;   // the south stays open (the way up, and the view)
+        if (i % 2 === 0) {   // a great tower: tall white walls, rings of stone, a steep blue spire, a golden finial
+          const h = 20 + (i % 3) * 4, rw = 3.4;
+          add(common, cylGeo(rw + 0.9, rw + 1.1, 0.6, 20, 2), stone, x, T00 + 0.3, z);
+          add(intact, cylGeo(rw, rw + 0.4, h, 20, 2.5), plaster, x, T00 + 0.6 + h / 2, z);
+          for (const k of [0.3, 0.6, 0.9]) add(intact, new THREE.TorusGeometry(rw + 0.25, 0.18, 6, 24), stone, x, T00 + h * k, z).rotation.x = Math.PI / 2;
+          add(intact, cylGeo(rw + 1.1, rw + 1.1, 0.4, 20, 2), stone, x, T00 + 0.6 + h, z);
+          add(intact, new THREE.ConeGeometry(rw + 1.6, 9, 20), roof, x, T00 + 0.6 + h + 4.7, z);
+          add(intact, new THREE.SphereGeometry(0.4, 10, 8), gold, x, T00 + 0.6 + h + 9.6, z);
+          add(intact, boxGeo(1.5, 2.8, 0.3), dark, x + Math.sin(yaw) * (rw + 0.25), T00 + 2, z + Math.cos(yaw) * (rw + 0.25), yaw, false);
+          for (let w = 0; w < 4; w++) { const wa = yaw + (w - 1.5) * 0.7; add(intact, boxGeo(0.7, 1.3, 0.3), dark, x + Math.sin(wa) * (rw + 0.15), T00 + h * 0.72, z + Math.cos(wa) * (rw + 0.15), wa, false); }
+          { const g = cylGeo(rw, rw + 0.4, 6, 20, 2.5, true), pp = g.attributes.position, rr = mulberry32(90 + i); for (let q = 0; q < pp.count; q++) if (pp.getY(q) > 0) pp.setY(q, pp.getY(q) + rr() * 3 - 0.5); g.computeVertexNormals(); add(ruin, g, oldPlaster, x, T00 + 3.6, z); }
+          col.addCircle(S.x + x, S.z + z, rw + 0.4, T00, T00 + h, 'sanctum');
+          this.outer.push(new THREE.Vector3(S.x + x, T00 + h + 2, S.z + z));
+        } else {             // a long hall with a sweeping two-tier roof
+          const W = 14, D = 8, H1 = 5;
+          add(common, boxGeo(W + 1, 0.5, D + 1), stone, x, T00 + 0.25, z, yaw);
+          add(intact, boxGeo(W, H1, D), plaster, x, T00 + 0.5 + H1 / 2, z, yaw);
+          { const r1 = add(intact, new THREE.ConeGeometry(W * 0.78, 3.6, 4), roof, x, T00 + 0.5 + H1 + 1.6, z, yaw + Math.PI / 4); r1.scale.set(1, 1, D / W); }
+          add(intact, boxGeo(2, 3, 0.2), dark, x + Math.sin(yaw) * (D / 2 + 0.05), T00 + 2, z + Math.cos(yaw) * (D / 2 + 0.05), yaw, false);
+          for (const [lx, w, h] of [[-W / 2 + 0.3, 0.6, 2.4], [W / 2 - 0.3, 0.6, 3.2], [0, W * 0.6, 1.4]]) { const wx = x + lx * Math.cos(yaw), wz = z - lx * Math.sin(yaw); add(ruin, boxGeo(w, h, lx === 0 ? 0.6 : D), oldPlaster, wx, T00 + 0.5 + h / 2, wz, yaw); }
+          col.addBox(S.x + x, S.z + z, W / 2, D / 2, yaw, T00, T00 + 0.5 + H1 + 3, 'sanctum');
+          this.outer.push(new THREE.Vector3(S.x + x, T00 + H1 + 3, S.z + z));
+        }
+      }
+      // saffron banners on tall poles round the great terrace
+      for (let i = 0; i < 20; i++) { const a = (i + 0.5) / 20 * Math.PI * 2, x = Math.sin(a) * 60, z = Math.cos(a) * 60;
+        add(intact, cylGeo(0.1, 0.12, 11, 6, 1), wood, x, T00 + 5.5, z, 0, false);
+        const bn = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 5, 1, 6), saffron); bn.geometry.translate(0.72, -2.6, 0); bn.position.set(S.x + x, T00 + 10.9, S.z + z); bn.rotation.y = a; bn.castShadow = true; intact.add(bn); bn.position.sub(this.root.position); this.banners.push(bn); }
+    }
     // fire of the attack: points on roofs and the tower where flames rise
-    this.fires = [...this.halls.map((h) => new THREE.Vector3(S.x + h.x, h.roofY, S.z + h.z)), new THREE.Vector3(S.x, T3 + TH + 1, S.z), new THREE.Vector3(S.x - 19.5, T1 + 4, S.z), ...this.outer];
+    this.fires = [...this.halls.map((h) => new THREE.Vector3(S.x + h.x, h.roofY, S.z + h.z)), new THREE.Vector3(S.x, T3 + TH * TWY + 1, S.z), new THREE.Vector3(S.x - 19.5, T1 + 4, S.z), ...this.outer];
     this.burning = 0;
 
     for (const g of [common, intact, ruin]) mergeStatic(g);

@@ -345,6 +345,15 @@ export class Character {
       const sp = new THREE.Sprite(CATCH_MAT), at = w.clone().addScaledVector(fwd, r * 2.0).addScaledVector(upW, r * 0.32).addScaledVector(side, r * 0.25);
       bone.worldToLocal(at); sp.position.copy(at); const bs = bone.getWorldScale(new THREE.Vector3()).x || 1; sp.scale.setScalar(0.0042 * ipd / 0.063 / bs); sp.renderOrder = 3; sp.frustumCulled = false; bone.add(sp); this.catch.push(sp);
     }
+    // closed lids that truly cover the eye (held shut in a scene, eg. under the sea): a skin-coloured shell just over each
+    // eyeball, fixed to the head (not the eye, which turns), shown only while the eyes are held shut
+    this.lidCaps = [];
+    for (const w of [eL, eR]) {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshStandardMaterial({ color: 0xd9a27e, roughness: 0.62 }));
+      const at = w.clone().addScaledVector(fwd, r * 0.18); B.head.worldToLocal(at); m.position.copy(at);
+      const hs = B.head.getWorldScale(new THREE.Vector3()).x || 1; m.scale.set(r * 1.18 / hs, r * 1.0 / hs, r * 1.12 / hs);
+      m.visible = false; m.frustumCulled = false; B.head.add(m); this.lidCaps.push(m);
+    }
   }
   _swapHead(head) {
     const H = this.H.tpl.get(head);
@@ -983,7 +992,8 @@ export class Character {
         reach(this.leg.R, _PT.copy(hips).addScaledVector(u, -LL * 0.1).addScaledVector(r, -0.12).addScaledVector(f, LL * 0.3), _PF.copy(r).addScaledVector(f, 0.35).addScaledVector(u, -0.3), w);
         reach(this.leg.L, _PT.copy(hips).addScaledVector(u, -LL * 0.16).addScaledVector(r, 0.12).addScaledVector(f, LL * 0.34), _PG.copy(r).multiplyScalar(-1).addScaledVector(f, 0.35).addScaledVector(u, -0.3), w);
         // pose.fist (0..1): the open hands close into fists and are drawn in tight before the belly, trembling with power
-        const fk = this.pose.fist || 0, tr = fk > 0.5 ? Math.sin(performance.now() * 0.045) * 0.008 * fk : 0; this.fingerCurl = fk;
+        const fk = this.pose.fist || 0, tr = 0;   // (held perfectly still: no trembling)
+        this.fingerCurl = fk;
         // ...and as they close, the two fists come together before the chest and press knuckle to knuckle
         const fe = fk * fk * (3 - 2 * fk), gap = 0.115;   // wrist to the middle: the fists themselves meet there
         reach(this.arm.R, _PT.copy(hips).addScaledVector(u, -0.1 + 0.46 * fe + tr).addScaledVector(r, 0.34 - (0.34 - gap) * fe).addScaledVector(f, 0.36 - 0.04 * fe), poleR, w);
@@ -1057,7 +1067,8 @@ export class Character {
     this.blinkT -= dt; if (this.blinkT < 0) { this.blinkT = 2 + Math.random() * 4; this.blinkK = 1; }
     this.blinkK = Math.max(0, this.blinkK - dt * 9);
     const bk = Math.max(Math.sin(Math.min(1, this.blinkK) * Math.PI), this.eyesClosed || 0);
-    if (this.catch) { const vis = bk < 0.35 && this.root.visible; for (const c of this.catch) c.visible = vis; }   // eyesClosed: held shut (entering the Avatar State)
+    if (this.catch) { const vis = bk < 0.35 && this.root.visible; for (const c of this.catch) c.visible = vis; }
+    if (this.lidCaps) { const on = (this.eyesClosed || 0) > 0.5; if (on && !this._lidCol && this.skinColor) { this._lidCol = 1; for (const m of this.lidCaps) m.material.color.copy(this.skinColor).multiplyScalar(0.94); } for (const m of this.lidCaps) m.visible = on; }   // eyesClosed: held shut (entering the Avatar State)
     // the lids: the upper one comes down ~1.1 cm, the lower one up ~0.3 cm (scaled with the face) - measured once in the
     // lid bone's own parent space, so it shuts properly whatever the head is doing
     if (!this._lid) { this._lid = new Map(); const eL = B.eyeL?.getWorldPosition(new THREE.Vector3()), eR = B.eyeR?.getWorldPosition(new THREE.Vector3());
@@ -1077,7 +1088,7 @@ export class Character {
     if (B.jaw) { const R = this.faceRest.get(B.jaw); B.jaw.quaternion.copy(R.q).multiply(_q1.setFromAxisAngle(_AXZ, this.mouth * 0.22)); }
     if (B.lipB) { const R = this.faceRest.get(B.lipB); B.lipB.position.copy(R.p); B.lipB.position.x += this.mouth * 0.25; }
     for (const b of B.corners) if (b) { const R = this.faceRest.get(b); b.position.copy(R.p); b.position.y += (this.smile || 0) * 0.3; }
-    for (const b of B.brows) if (b) { const R = this.faceRest.get(b); b.position.copy(R.p); b.position.y += (this.browUp || 0) * 0.35; }
+    for (const b of B.brows) if (b) { const R = this.faceRest.get(b); b.position.copy(R.p); b.position.y += (this.browUp || 0) * 0.35 - (this.browDown || 0) * 0.3; }   // browDown: a hard, angry frown
   }
   // feet on uneven ground: lower the hips to the lower foot, then plant each foot with IK
   _footIK() {
