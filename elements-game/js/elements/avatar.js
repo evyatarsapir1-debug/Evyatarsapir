@@ -128,7 +128,7 @@ export class AvatarState {
     const w = Math.min(1, W.t / W.dur), ss = (a, b) => { const x = clamp((w - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
     // it starts at the head: the arrow on the head lights first, the light runs down into the arms, the blue energy
     // gathers, the wind rises - and only at the very end the eyes fill with light
-    const tatK = ss(0, 0.38), armK = ss(0.22, 0.6), auraK = ss(0.35, 0.85), windK = ss(0.55, 1), eyesK = ss(0.72, 0.97);
+    const tatK = ss(0, 0.3), armK = ss(0.15, 0.55), auraK = ss(0.3, 0.85), windK = ss(0.5, 1), eyesK = ss(0.16, 0.32);   // the eyes: about a second after the arrow
     W.eyes = eyesK; W.tat = tatK; W.arm = armK;
     if (p.dead) { this.waking = null; return; }
     const P = g.particles, base = p.pos, mid = base.clone().add(_v.set(0, 1.05, 0));
@@ -222,8 +222,8 @@ export class AvatarState {
     [eL, eR].forEach((e, i) => {
       const pe = e.clone().addScaledVector(fwd, 0.035);
       this.eyes[i].position.copy(pe); const ek = clamp(Wk ? Wk.eyes : k, 0, 1), shut = (p.char.eyesClosed || 0) > 0.5;
-      this.eyes[i].scale.set(0.04 * (0.9 + 0.1 * ek), 0.026 * (0.9 + 0.1 * ek), 1); this.eyes[i].material.opacity = Math.min(1, ek * 1.15) * (0.94 + 0.06 * pulse) * face;   /* the whole eye covered in a soft, even light */ this.eyes[i].visible = !fp && !shut && ek > 0.02 && face > 0.01;
-      this.flares[i].position.copy(pe); this.flares[i].scale.set(0.06 * ek, 0.012 * ek, 1); this.flares[i].material.opacity = 0.18 * ek * face; this.flares[i].visible = !fp && ek > 0.02 && face > 0.01 && (p.char.eyesClosed || 0) <= 0.5;
+      this.eyes[i].scale.set(0.052 * (0.9 + 0.1 * ek), 0.034 * (0.9 + 0.1 * ek), 1); this.eyes[i].material.opacity = Math.min(1, ek * 1.3) * face;   /* the whole eye covered in a soft, even light */ this.eyes[i].visible = !fp && !shut && ek > 0.02 && face > 0.01;
+      this.flares[i].position.copy(pe); this.flares[i].scale.set(0.11 * ek * (0.9 + 0.1 * pulse), 0.03 * ek, 1); this.flares[i].material.opacity = 0.5 * ek * face;   /* light pouring out of the eyes */ this.flares[i].visible = !fp && ek > 0.02 && face > 0.01 && (p.char.eyesClosed || 0) <= 0.5;
     });
     // ---- light on the face and body ----
     this.faceLight.position.copy(eyes).addScaledVector(fwd, 0.25); this.faceLight.intensity = 0.25 * inten;

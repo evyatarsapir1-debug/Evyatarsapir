@@ -112,9 +112,15 @@ export class Sanctum {
       for (let k = 0; k < 7; k++) { const a = rr() * 6.28, d = rr() * 20, m = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), scorch); m.rotation.x = -Math.PI / 2; m.position.set(Math.sin(a) * d, (d < 9.5 ? T3 : d < 16 ? tiers[1][1] : T1) + 0.03, Math.cos(a) * d); m.renderOrder = 1; this.root.add(m); (this.scorch ||= []).push(m); } }
     // the memorial: a stone at the tower door with the Elder's wind chime, softly glowing
     { const mx = 0, mz = 6.2;
-      add(ruin, boxGeo(0.9, 0.9, 0.6), oldStone, mx, T3 + 0.45, mz);
+      // Elder Sefa's grave: a rounded headstone with the wind sign, a low grassy mound before it, a ring of pebbles
+      add(ruin, boxGeo(1.0, 1.25, 0.24), oldStone, mx, T3 + 0.62, mz);
+      { const cg = new THREE.CylinderGeometry(0.5, 0.5, 0.24, 18, 1, false, 0, Math.PI); cg.rotateX(Math.PI / 2); cg.rotateZ(Math.PI / 2); add(ruin, cg, oldStone, mx, T3 + 1.245, mz); }
+      { const sign = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.025, 6, 24, Math.PI * 1.6), new THREE.MeshStandardMaterial({ color: 0x6fa8d8, emissive: 0x2a5a88, emissiveIntensity: 0.6, roughness: 0.6 })); sign.position.set(mx, T3 + 0.85, mz + 0.125); ruin.add(sign); }
+      const mound = add(ruin, new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), moss, mx, T3 - 0.02, mz + 1.15, 0, false); mound.scale.set(0.62, 0.32, 0.95);
+      { const peb = new THREE.DodecahedronGeometry(0.09, 0); for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; add(ruin, peb, k % 3 ? oldStone : stone, mx + Math.cos(a) * 0.78, T3 + 0.04, mz + 1.15 + Math.sin(a) * 1.1, a, false); } }
+      this.graveTop = T3 + 1.3;
       this.memorialMat = new THREE.MeshStandardMaterial({ color: 0xbfdfff, emissive: 0x6fb4ff, emissiveIntensity: 1.6, metalness: 0.6, roughness: 0.3 });
-      const ch = this.memorial = new THREE.Group(); ch.position.set(mx, T3 + 0.95, mz); this.root.add(ch);
+      const ch = this.memorial = new THREE.Group(); ch.position.set(mx, T3 + 1.62, mz + 0.05); this.root.add(ch);
       for (let k = 0; k < 4; k++) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.28 + k * 0.06, 6), this.memorialMat); t.position.set(-0.12 + k * 0.08, -0.05 - k * 0.03, 0); ch.add(t); }
       this.memorialPos = new THREE.Vector3(S.x + mx, T3, S.z + mz); }
 

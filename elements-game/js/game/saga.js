@@ -1267,10 +1267,10 @@ export const SCENES = {
     { const hy = hero.char.headPos.y - hero.pos.y, sh = c.shotK; let pk = 0; const base = c.onUpdate;
       c.onUpdate = (dt) => { base?.(dt); pk = Math.min(1, pk + dt / 5.5); hero.char.eyesClosed = 1; if (c.shotK === sh) { sh.off = front(1.25 + 0.25 * pk, hy + 0.04); sh.look = V(0, 0, 0); }
         if (Math.random() < 0.5 * pk) g.particles.emit({ pos: hero.pos.clone().add(V(rand(-0.6, 0.6), rand(0.3, 1.6), rand(-0.6, 0.6))), count: 1, vel: V(0, rand(0.6, 1.4), 0), life: [1, 1.8], size: [0.03, 0.08], color: 0xbfe8ff, intensity: 1.5, alpha: [0.8 * pk, 0], sprite: 'glow', add: true }); }; }
-    await c.wait(5.6);
+    await c.wait(1.0);
     // the eyes open - and they are already the Avatar's: white-blue light
     { const base = c.onUpdate; c.onUpdate = (dt) => { base?.(dt); hero.char.eyesClosed = 0; }; } hero.char.eyesClosed = 0; c.flash(0.25);
-    await c.wait(1.2);
+    await c.wait(5.2);
     c.shot(hero.pos.clone(), hero.pos.clone(), { follow: hero, off: front(3.4, 1.1), dur: 30, fov: 42 }); c.shotK.look = V(0, -0.35, 0);
     await c.narrate('And there, in the dark of the deep, the Master of the Four Elements awoke for the first time.', 'ושם, בחושך של המעמקים, מאסטר ארבעת היסודות התעורר בפעם הראשונה.');
     // the water obeys him: it turns to ice, closing around the boy and his bison
@@ -1540,6 +1540,9 @@ export const SCENES = {
     // his uncle: an old man, grey-bearded and broad, in no hurry at all
     const uncle = await mk('Male_Adult_05', 'Male_Adult_10', { height: 1.7, name: 'הדוד בראם', nameEn: 'Uncle Bram', voice: { g: 'm', pitch: 0.62, rate: 0.84, idx: 3 } },
       (c) => { c.broaden?.(1.3); c.greyHair?.(0.8); dress(c, null, null, { shirt: 0x7a2a18, pants: 0x2a1e18, boots: 0x1e1610, acc: ['sash', 'belt'], beard: 0x8a8680, sash: 0xc89a3a, belt: 0x5a3a1a }); });
+    // their faces are lit from within, so they never sink into the shadow of the deck
+    const lift = (a, k) => a.char.root.traverse((m) => { if (!m.isMesh || !m.material) return; const L = (Array.isArray(m.material) ? m.material : [m.material]).map((x) => { const y = x.clone(); if (y.emissive) { y.emissive.copy(y.color || new THREE.Color(1, 1, 1)).multiplyScalar(k); if (y.map) y.emissiveMap = y.map; y.emissiveIntensity = 1; } return y; }); m.material = Array.isArray(m.material) ? L : L[0]; });
+    lift(uncle, 0.55); lift(prince, 0.25);
     return [prince, uncle];
   },
   // the beam of light between the sky and the sea when the ice opens
@@ -1675,7 +1678,7 @@ export const SCENES = {
       const deck = (fw, sdw) => SP.clone().addScaledVector(toB, fw).addScaledVector(sside, sdw);
       kp.pos.copy(deck(U.prowZ - 1.2, 0.3)); kp.yaw = syaw; ub.pos.copy(deck(U.prowZ - 4.6, -1.6)); ub.yaw = syaw + 0.5;
       // a warm lantern glow on each face (at dawn, against the bright sky, the faces would otherwise go black)
-      const faceL = cast.map(() => { const l = new THREE.PointLight(0xffd2a0, 3.2, 3.2, 1.5); g.scene.add(l); return l; });
+      const faceL = cast.map(() => { const l = new THREE.PointLight(0xffe2c0, 6, 4.5, 1.2); g.scene.add(l); return l; });
       const prevU = c.onUpdate; let st = 0;
       c.onUpdate = (dt) => { prevU(dt); st += dt; const by = 0.2 + Math.sin(st * 0.8) * 0.18; ship.position.y = by; ship.rotation.z = Math.sin(st * 0.6) * 0.025;
         for (const a of cast) { a.pos.y = by + U.deckY; const ch = a.char; ch.root.position.copy(a.pos); ch.root.rotation.y = a.yaw; ch.speed = 0; ch.grounded = true; ch.vy = 0; ch.vel = a.vel; ch.update(dt, g.camera); }
@@ -1806,31 +1809,86 @@ export const SCENES = {
     for (const f of foes) { f.passive = false; f.aggro = true; }
     c.after(() => g.quests.start('c1_patrol'));
   },
-  // the memorial at the foot of the broken tower
+  // Elder Sefa's grave at the foot of the broken tower: grief turns to anger, and the Avatar State takes him by itself.
+  // He rises into the air in a storm of wind and light; Mira and Naor do not know what is happening to him; Mira talks
+  // him down; he sinks back to the ground, and he cannot tell them what it was
   async memory(c, g, saga) {
-    const hero = g.player, R = g.companion, T = g.companion2, M = g.sanctum.memorialPos;
+    const hero = g.player, R = g.companion, T = g.companion2, M = g.sanctum.memorialPos, A = g.avatar;
     c.mood('sad');
-    for (const n of [R, T]) if (n) { n.leave(); n.setOffstage(false); }
-    R?.placeAt(M.clone().add(V(2.2, 0, 2.6)), Math.PI * 1.2); T?.placeAt(M.clone().add(V(-2.4, 0, 2.8)), Math.PI * 0.8);
-    hero.place(M.x, M.z + 1.6, Math.PI);
+    if (hero.mount) hero.mount.dismount(true);
+    for (const n of [R, T]) if (n) { n.leave(); n.setOffstage(false); n.held = true; }
+    R?.placeAt(M.clone().add(V(2.6, 0, 4.6)), Math.PI * 1.15); T?.placeAt(M.clone().add(V(-2.8, 0, 4.8)), Math.PI * 0.85);
+    hero.place(M.x, M.z + 2.7, Math.PI);
+    const gy = hero.pos.y;
     c.orbit(M.clone().setY(M.y + 2), 14, 6, 0.3, 0.7, { dur: 10, fov: 46 });
     await c.wait(2);
     hero.char.play('crouch', 0.4);
     c.shot(c.rel(hero, 1.0, 0.9, 1.6), M.clone().setY(M.y + 0.9), { fov: 40, to: c.rel(hero, 0.7, 0.8, 1.2), dur: 7 });
-    await c.say(hero, 'Elder Sefa… You told me to go. And I left you.', 'הזקנה ספה… אמרת לי ללכת. ועזבתי אותך.');
+    await c.say(hero, 'A grave… "Elder Sefa, who gave the wind a home." Someone buried her here.', 'קבר… "הזקנה ספה, שנתנה לרוח בית." מישהו קבר אותה כאן.');
+    await c.say(hero, 'She told me to go. She stayed and held the door, so I could fly away. And I left her.', 'היא אמרה לי ללכת. היא נשארה והחזיקה את הדלת, כדי שאוכל לעוף. ואני עזבתי אותה.');
+    c.closeUp(hero, null, -1); hero.char.browUp = 1;
+    await c.say(hero, 'They did this. The Fire Nation. They burned my home, they killed my people, they took her…', 'הם עשו את זה. אומת האש. הם שרפו לי את הבית, הם הרגו את האנשים שלי, הם לקחו אותה…', { anim: null });
+    // it wakes by itself: no button, nobody asked it
+    c.mood('epic'); hero.char.play(null, 0.4);
+    if (A) A.wake(2.6, true); else g.audio.play('avatarOn', hero.pos);
+    { const hy = hero.char.headPos.y - hero.pos.y; c.shot(c.rel(hero, 0, hy + 0.02, 1.1), c.head(hero), { fov: 32, to: c.rel(hero, 0, hy, 0.85), dur: 3 }); }
+    await c.say(hero, 'They took everything!', 'הם לקחו הכול!', { anim: null, hold: 0.1 });
+    await c.wait(1.6);
+    // he rises: a storm of wind round him, the light in his eyes and on his arrows
+    hero.scripted = true; hero.char.pose = { kind: 'stomp', k: 0, dur: 1.2, hold: true }; hero.char.eyesClosed = 0;
+    let lift = 0, top = 7, down = false; const ctr = V(M.x, gy, M.z + 2.7);
+    c.onUpdate = (dt) => {
+      const A2 = g.avatar; if (A2 && !down) { if (!A2.active && !A2.waking && !A2._closing) A2.begin(); A2.charge = 100; }
+      lift = down ? Math.max(0, lift - dt * 0.55) : Math.min(1, lift + dt * 0.32);
+      const e = lift * lift * (3 - 2 * lift); hero.pos.set(ctr.x, gy + top * e + Math.sin(performance.now() / 600) * 0.08 * e, ctr.z); hero.vel?.set(0, 0, 0);
+      if (!down || lift > 0.2) {
+        g.particles.emit({ pos: ctr.clone().setY(gy + 0.3), count: 4, radius: 3 + 3 * e, spread: 0.1, vel: V(0, 3 + 5 * e, 0), life: [0.6, 1.2], size: [0.06, 0.9], color: 0xeef6ff, alpha: [0.5, 0], sprite: 'streak', swirl: 9, swirlC: ctr.clone(), drag: 0.4 });
+        if (Math.random() < 0.5) g.particles.emit({ pos: ctr.clone().setY(gy + 0.1), count: 3, radius: 2 + 4 * e, radial: 4, life: [0.6, 1.2], size: [0.6, 1.8], color: 0xcfd8e0, alpha: [0.3, 0], sprite: 'dust', drag: 2 });
+        if (Math.random() < 0.2) g.vegetation?.push?.(ctr.x, ctr.z, 10, 0.6);
+        c.shake(0.08 * e);
+      }
+    };
+    c.shot(ctr.clone().add(V(-5, 1.2, 7)), ctr.clone().setY(gy + 3), { to: ctr.clone().add(V(-7, 2, 10)), lookTo: ctr.clone().setY(gy + top + 1), dur: 6, fov: 48 });
+    g.audio.play('airBlast', ctr); await c.wait(1.2); g.audio.play('thunder');
+    await c.wait(2.2);
+    if (R) { c.shot(R.pos.clone().add(V(-1.2, 1.5, -1.8)), c.head(R), { fov: 40, dur: 4 }); await c.say(R, 'Arin?! What is happening to him?!', 'ארין?! מה קורה לו?!', { face: 'surprised', anim: null }); }
+    if (T) { c.shot(T.pos.clone().add(V(1.2, 1.5, -1.8)), c.head(T), { fov: 40, dur: 4 }); await c.say(T, 'His eyes… and the arrows… they are glowing! Is that a monk thing? Tell me that is a normal monk thing!', 'העיניים שלו… והחצים… הם זוהרים! זה משהו של נזירים? תגידי לי שזה משהו רגיל של נזירים!', { face: 'surprised', anim: null }); }
+    if (R) { c.closeUp(R); await c.say(R, "I don't know! It's the Avatar… It must be the Avatar State. When the Avatar is in danger, or in pain…", 'אני לא יודעת! זה האווטאר… זה בטח מצב האווטאר. כשהאווטאר בסכנה, או כואב לו…', { face: 'concern', anim: null }); }
+    // from below: the boy in the sky, in a storm of light
+    c.shot(ctr.clone().add(V(3, 0.6, 5)), hero.pos.clone().setY(hero.pos.y + 1.2), { to: ctr.clone().add(V(4, 1.2, 7)), dur: 6, fov: 42 });
+    await c.wait(2.4);
+    // Mira walks into the wind
+    if (R) { R.placeAt(ctr.clone().add(V(1.6, 0, 2.4)), Math.PI * 1.1);
+      c.shot(R.pos.clone().add(V(1.5, 1.4, 2.4)), hero.pos.clone().setY(hero.pos.y + 1), { fov: 46, dur: 6, to: R.pos.clone().add(V(1.2, 1.2, 2.0)) });
+      await c.say(R, 'Arin! Listen to me! I know you are hurting. Sefa was your family. She loved you.', 'ארין! תקשיב לי! אני יודעת שכואב לך. ספה הייתה המשפחה שלך. היא אהבה אותך.', { anim: null });
+      await c.say(R, 'But you are not alone. You still have a family. Naor and me… we are your family now.', 'אבל אתה לא לבד. עדיין יש לך משפחה. נאור ואני… אנחנו המשפחה שלך עכשיו.', { anim: null }); }
+    if (T) await c.say(T, 'Yeah! Even if I am the annoying part of the family. Every family has one!', 'כן! גם אם אני החלק המעצבן של המשפחה. בכל משפחה יש אחד!', { anim: null });
+    // he hears them: the wind drops, the light fades, he sinks slowly back to the ground
+    c.mood('sad'); down = true;
+    { const hy = hero.char.headPos.y - hero.pos.y; c.shot(hero.pos.clone(), hero.pos.clone(), { follow: hero, off: V(0, hy - 0.05, -1.4), dur: 9, fov: 36 }); c.shotK.look = V(0, -0.05, 0); }
+    if (A) { A.charge = 100; }
+    await c.wait(1.8);
+    if (A?.active) { A.active = false; A.cool = 0; g.audio.play('avatarOff', hero.pos); }
+    await c.wait(1.4);
+    c.shot(ctr.clone().add(V(-4, 1.6, 6)), ctr.clone().setY(gy + 1.4), { to: ctr.clone().add(V(-3, 1.3, 4.5)), dur: 6, fov: 44 });
+    await c.wait(2.6);
+    c.onUpdate = null; hero.pos.y = gy; hero.scripted = false; hero.char.pose = null; hero.char.browUp = 0;
+    hero.char.play('crouch', 0.3);
+    if (T) { T.placeAt(ctr.clone().add(V(-1.6, 0, 2.2)), Math.PI * 0.85); }
+    if (T) { c.closeUp(T, hero); await c.say(T, 'Arin… What was that?', 'ארין… מה זה היה?', { face: 'concern' }); }
+    c.closeUp(hero, null, 1);
+    await c.say(hero, "I don't know. It doesn't usually happen to me. I… I don't know what it is.", 'אני לא יודע. זה לא קורה לי בדרך כלל. אני… אני לא יודע מה זה.');
+    await c.say(hero, 'It was like the whole world was screaming inside me. And then I heard your voices.', 'זה היה כאילו כל העולם צועק בתוכי. ואז שמעתי את הקולות שלכם.');
+    if (R) { c.closeUp(R, hero); await c.say(R, 'We are here. We are not going anywhere.', 'אנחנו כאן. אנחנו לא הולכים לשום מקום.', { face: 'concern' }); }
+    hero.char.play(null, 0.5);
+    // her voice, in the wind; and her chime, still singing
     c.shot(c.rel(hero, -1.2, 2.2, -1.5), M.clone().setY(M.y + 1), { to: c.rel(hero, -0.8, 2.6, -1.0), dur: 8, fov: 50 });
-    c.flash(0.25); g.audio.play('level');
+    c.flash(0.25); g.audio.play('level'); c.mood('hope');
     await c.say({ name: 'ספה (זיכרון)', voice: { g: 'f', pitch: 0.8, rate: 0.8, idx: 1 } }, 'Remember this courtyard. Remember that you were loved here.', 'תזכור את החצר הזאת. תזכור שאהבו אותך כאן.');
-    c.closeUp(R);
-    await c.say(R, "She wanted you to live, Arin. She'd want you to keep going.", 'היא רצתה שתחיה, ארין. היא הייתה רוצה שתמשיך.', { face: 'concern' });
-    c.closeUp(T);
-    await c.say(T, "And you won't do it alone. Not anymore.", 'ואתה לא תעשה את זה לבד. לא יותר.', { face: 'concern' });
-    c.mood('hope');
     c.closeUp(hero);
     g.sanctum.memorial.visible = false; if (!g.inv.count('sefa_chime')) g.inv.add('sefa_chime');
     await c.say(hero, 'Her wind chime… It still sings.', 'פעמון הרוח שלה… הוא עדיין שר.');
-    hero.char.play(null, 0.5);
-    c.after(() => { R?.join(); T?.join(); });
+    c.after(() => { for (const n of [R, T]) if (n) { n.held = false; n.join(); } });
   },
   // the end of Chapter Two: north, to water
   async ch2End(c, g, saga) {
