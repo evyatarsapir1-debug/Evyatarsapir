@@ -25,7 +25,11 @@ export function setupTouch(game) {
     const k = b.dataset.b;
     b.addEventListener('pointerdown', (e) => {
       e.preventDefault(); e.stopPropagation(); game.audio.start();
-      if (k === 'jump') { T.jump = true; T.jumpPressed = true; }
+      // on the bison and gliding: sprint = UP, jump = DOWN
+      const pl = game.player, upDown = !!(pl?.mount || pl?.gliding);
+      if (k === 'jump' && upDown) T.flyDown = true;
+      else if (k === 'sprint' && upDown) T.flyUp = true;
+      else if (k === 'jump') { T.jump = true; T.jumpPressed = true; }
       else if (k.startsWith('cast')) T[k] = true;
       else if (k === 'sprint' && game.player?.flying) T.flyUp = true;   // flying: the sprint button is held to climb
       else if (k === 'sprint') { T.sprint = !T.sprint; b.style.background = T.sprint ? 'rgba(232,199,122,0.4)' : ''; }
@@ -33,7 +37,7 @@ export function setupTouch(game) {
       else if (k === 'mode') T.modePressed = true;
       else if (k === 'wheel') { if (game.hud.wheelOpen) game.hud.closeWheel(false); else game.hud.openWheel(); }
     });
-    const rel = () => { if (k === 'jump') T.jump = false; if (k === 'sprint') T.flyUp = false; };
+    const rel = () => { if (k === 'jump') { T.jump = false; T.flyDown = false; } if (k === 'sprint') T.flyUp = false; };
     b.addEventListener('pointerup', rel); b.addEventListener('pointercancel', rel); b.addEventListener('lostpointercapture', rel);
   });
   // tapping the "talk to..." prompt = E

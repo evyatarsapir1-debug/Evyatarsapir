@@ -523,7 +523,7 @@ export class Bison {
     g.collision.removeDynamic(this.solid); g.audio.play('bisonSnort', this.pos);
     const r = g.companion; if (r?.inParty && !r.seat && !r.downed && r.pos.distanceTo(this.pos) < 25) r.board?.(this, 1);
     const r2 = g.companion2; if (r2?.inParty && !r2.seat && !r2.downed && r2.pos.distanceTo(this.pos) < 25) r2.board?.(this, 2);
-    g.hud?.toast('🦬 קפיצה — המראה למעלה · ריצה — מהר יותר · ירידה בתפריט הביזון 🦬');
+    g.hud?.toast('🦬 ⬆ למעלה — המראה וטיפוס · ⬇ למטה — ירידה · ירידה בתפריט הביזון 🦬');
   }
   dismount(force = false) {
     const g = this.game, pl = this.rider; if (!pl) return;

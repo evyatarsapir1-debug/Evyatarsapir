@@ -108,6 +108,7 @@ export class Player {
       if (input.hit('Tab') || T.element) { if (P.cycle(1)) { g.hud?.elementChanged(); this.stanceT = 1.5; g.audio.play('ui'); this.combo = 0; } }
       if (!airB && (input.hit('KeyR') || T.cast4)) { if (this.glider?.inHand) this._gliderDodge(mx); else { const id = SPECIAL_OF[P.active]; this.castId(id, true); } }   // also in the Avatar State: the element's own special (air = flight)   // the special always answers: no cost, no lock
       if (input.hit('KeyT') || T.avatar) g.avatar?.press();
+      if ((input.hit('KeyV') || T.fly) && P.el.air?.learned) this.castId('flight', true);   // the flight button: any element
       // number keys pick a spell from the spell bar (1-9, 0 = tenth)
       // keys 1-4 pick the element (air, fire, earth, water), like the bar at the bottom
       ['air', 'fire', 'earth', 'water'].forEach((e, k) => { if (input.hit('Digit' + (k + 1))) g.hud?.pickElement?.(e); });
@@ -345,7 +346,8 @@ export class Player {
     }
     const jumpHeld = !locked && (input.down('Space') || T.jump), jumpPressed = !locked && (input.hit('Space') || T.jumpPressed);
     const boarding = this.boardT < 1;
-    B.drive(dt, { wish, mag: boarding ? 0 : mag, sprint: sprintHeld, jumpHeld: !boarding && jumpHeld, jumpPressed: !boarding && jumpPressed, down: !locked && (input.down('ControlLeft') || input.down('KeyZ')), camPitch: g.cam.pitch });
+    const tUp = !locked && !!input.touch.flyUp, tUpP = tUp && !this._tUpPrev; this._tUpPrev = tUp;   // touch: sprint = up, jump = down
+    B.drive(dt, { wish, mag: boarding ? 0 : mag, sprint: sprintHeld && !input.touch.flyUp, jumpHeld: !boarding && (jumpHeld || tUp), jumpPressed: !boarding && (jumpPressed || tUpP), down: !locked && (input.down('ControlLeft') || input.down('KeyZ') || input.touch.flyDown), camPitch: g.cam.pitch });
     // climbing up: a hop up the flank onto the seat, then sitting down
     const seat = B.seatWorld(0, _v2);
     B.seats[0].getWorldQuaternion(_q0);
@@ -402,7 +404,8 @@ export class Player {
   _glide(dt, input, locked, wish, mag, sprintHeld, jumpHeld) {
     const g = this.game, av = !!g.avatar?.active;
     if (!locked && mag > 0.2) { const want = Math.atan2(wish.x, wish.z), d = Math.atan2(Math.sin(want - this.gHead), Math.cos(want - this.gHead)); this.gHead += clamp(d, -1, 1) * Math.min(1, dt * 2.6); }
-    const diveKey = !locked && (input.down('ControlLeft') || input.down('KeyZ'));
+    const diveKey = !locked && (input.down('ControlLeft') || input.down('KeyZ') || input.touch.flyDown);
+    if (input.touch.flyUp) jumpHeld = true;   // touch: sprint = up (an updraft)
     let gt = clamp(-(g.cam.pitch - 0.28) * 0.95, -0.8, 0.32) - (diveKey ? 0.5 : 0);
     if (this.dive) { this.dive.t += dt; gt = -1.1; }
     if (this.gSpeed < 7.5) gt = Math.min(gt, -0.4);   // too slow: the nose drops (no stalling in mid-air)

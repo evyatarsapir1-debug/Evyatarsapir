@@ -437,3 +437,8 @@ body.cine #dialogue { display: none; }
 .act.gl.ab { --c: #cfe8ff; }
 /* the great wave sits just left of Jump */
 body.touch #btnAir4 { position: fixed; margin: 0 !important; right: calc(max(18px, env(safe-area-inset-right, 0px)) + 73px); bottom: calc(max(16px, env(safe-area-inset-bottom, 0px)) + 82px); }
+/* flight: its own button above the glider slot (every element) */
+.act.sp2.fy { --c: #cfe8ff; }
+body.touch #btnFly { position: fixed; margin: 0 !important; right: calc(max(18px, env(safe-area-inset-right, 0px)) + 152px); bottom: calc(max(16px, env(safe-area-inset-bottom, 0px)) + 82px); }
+/* the element bar sits left, just past the joystick, leaving room on its right for the Avatar and Sphere buttons */
+body.touch #elBar { left: calc(max(24px, env(safe-area-inset-left, 0px)) + 150px); transform: none; }

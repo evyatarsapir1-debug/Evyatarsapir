@@ -116,7 +116,7 @@ export class HUD {
   _bar() {
     const P = this.game.progress, pl = this.game.player, av = this.game.avatar;
     const SP = { air_blast: '🌬', wind_dash: '»', air_orb: '◯', flight: '🕊', wind_shield: '◍', cyclone: '🌪', water_whip: '〰', water_shield: '◍', ice_spear: '❄', mend: '✚', tide_step: '»', ice_wall: '▥', healing_tide: '✚', heal_zone: '◌', ice_path: '❅', tidal_wave: '🌊', bloodbend: '✋', fireball: '🔥', flame_dash: '»', fire_wave: '◥', heat_shield: '◍', lightning: 'ϟ', fire_wall: '▥', flame_ring: '◎', thunderstrike: '⚡', storm_call: '⛈', rock_throw: '🪨', stone_wall: '▥', rock_wave: '⛰', earth_step: '»', earth_pillar: '▲', metal_shards: '⟋', stone_armor: '◍', metal_pull: '🧲', quake: '◎', metal_shield: '🛡', metal_forge: '▦', lava_burst: '🌋' };
-    if (!this._actInit) { this._actInit = true; const T = this.game.input.touch; const hold = (el, k) => el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.game.audio.start(); T[k] = true; }); hold($('#btnPower'), 'cast0'); { const pb = $('#btnPower'), dn = () => { T.cast0Held = true; }, up = () => { T.cast0Held = false; }; pb.addEventListener('pointerdown', dn); for (const ev of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture']) pb.addEventListener(ev, up); } hold($('#btnSpecial'), 'cast4'); hold($('#btnAir4'), 'cast3'); hold($('#btnAirB'), 'cast5'); hold($('#btnAvatar'), 'avatar'); hold($('#btnSphere'), 'sphere'); hold($('#btnElement'), 'element'); this._gliderSwitch(T);
+    if (!this._actInit) { this._actInit = true; const T = this.game.input.touch; const hold = (el, k) => el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.game.audio.start(); T[k] = true; }); hold($('#btnPower'), 'cast0'); { const pb = $('#btnPower'), dn = () => { T.cast0Held = true; }, up = () => { T.cast0Held = false; }; pb.addEventListener('pointerdown', dn); for (const ev of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture']) pb.addEventListener(ev, up); } hold($('#btnSpecial'), 'cast4'); hold($('#btnAir4'), 'cast3'); hold($('#btnAirB'), 'cast5'); hold($('#btnFly'), 'fly'); hold($('#btnAvatar'), 'avatar'); hold($('#btnSphere'), 'sphere'); hold($('#btnElement'), 'element'); this._gliderSwitch(T);
       // the shield stays up while its button is held
       const sb = $('#btnShield'); sb.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.game.audio.start(); T.shield = true; try { sb.setPointerCapture(e.pointerId); } catch (_) {} });
       for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) sb.addEventListener(ev, () => { T.shield = false; }); }
@@ -136,6 +136,9 @@ export class HUD {
         const b4 = $('#btnAir4'), bb = $('#btnAirB'), gl = $('#btnGlider'); if (b4) b4.style.display = airC ? '' : 'none'; if (bb) bb.style.display = airC ? '' : 'none'; if (gl) gl.style.display = airC ? 'none' : '';
         if (airC) { setBtn($('#btnPower'), 'air_push'); setBtn($('#btnSpecial'), 'air_vortex'); if (b4) setBtn(b4, 'air_wave'); if (bb) setBtn(bb, 'wind_blades');
           $('#btnPower .ai').textContent = '💨'; $('#btnPower .al').textContent = 'הדיפה'; $('#btnSpecial .ai').textContent = '🌪'; $('#btnSpecial .al').textContent = 'מערבולת'; if (b4) b4.querySelector('.ai').textContent = '🌊'; if (bb) bb.querySelector('.ai').textContent = '〰'; } }
+      { // flight on its own button above the glider slot, for every element (in air's normal mode it is the Special button)
+        const fb = $('#btnFly'), show = !!P.el.air?.learned && (P.active !== 'air' || airC || (pl.flying && P.activeMode === 'special'));
+        if (fb) { fb.style.display = show ? '' : 'none'; if (show) { setBtn(fb, 'flight'); fb.querySelector('.ai').textContent = pl.flying ? '⬇' : '🕊'; fb.querySelector('.al').textContent = pl.flying ? 'נחיתה' : 'תעופה'; } } }
       const gs = pl.glider?.state, gOpen = gs === 'open' || gs === 'draw' || gs === 'staff' || gs === 'unfold';
       if (gOpen) { $('#btnPower').style.setProperty('--c', '#e8b45a'); $('#btnPower .ai').textContent = '🪁'; $('#btnSpecial').style.setProperty('--c', '#e8b45a'); $('#btnSpecial .ai').textContent = '↻'; $('#btnSpecial .al').textContent = 'התחמקות'; $('#btnSpecial').classList.remove('locked'); }
       const gb = $('#btnGlider'); if (gb) { gb.classList.toggle('on', gOpen); const gm = pl.glider?.mode || 'back'; if (!gb.classList.contains('drag')) gb.querySelector('.al').textContent = gm === 'staff' ? 'מקל' : gm === 'open' ? 'פתוח' : 'דאון'; gb.querySelectorAll('.sw i').forEach((d) => d.classList.toggle('on', d.dataset.m === gm)); }
@@ -288,12 +291,13 @@ export class HUD {
   update(dt) {
     // on the bison the jump button flies it up
     // the touch buttons change job: on the bison jump = up; flying, sprint = UP and jump = DOWN
-    { const pl = this.game.player, md = pl?.mount ? 'ride' : pl?.flying ? 'fly' : 'ground';
+    { const pl = this.game.player, md = pl?.mount || pl?.gliding ? 'ride' : pl?.flying ? 'fly' : 'ground';
       if (md !== this._jumpUp) {
         this._jumpUp = md; const jb = document.querySelector('#tbtns [data-b=jump]'), sb = document.querySelector('#tbtns [data-b=sprint]');
-        if (jb) jb.innerHTML = md === 'ride' ? '⬆<small>למעלה</small>' : md === 'fly' ? '⬇<small>למטה</small>' : '⤒<small>קפיצה</small>';
-        if (sb) { sb.innerHTML = md === 'fly' ? '⬆<small>למעלה</small>' : '⇧<small>ריצה</small>'; sb.style.background = md !== 'fly' && this.game.input.touch.sprint ? 'rgba(232,199,122,0.4)' : ''; }
-        if (md !== 'fly') this.game.input.touch.flyUp = false;
+        // on the bison, gliding and flying: sprint = UP, jump = DOWN
+        if (jb) jb.innerHTML = md !== 'ground' ? '⬇<small>למטה</small>' : '⤒<small>קפיצה</small>';
+        if (sb) { sb.innerHTML = md !== 'ground' ? '⬆<small>למעלה</small>' : '⇧<small>ריצה</small>'; sb.style.background = md === 'ground' && this.game.input.touch.sprint ? 'rgba(232,199,122,0.4)' : ''; }
+        const T0 = this.game.input.touch; T0.flyUp = false; T0.flyDown = false;
       } }
     this.t += dt; const g = this.game, pl = g.player;
     if (!this._elsDone) { this._els(); this._elsDone = true; }
