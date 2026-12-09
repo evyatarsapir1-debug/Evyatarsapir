@@ -358,5 +358,5 @@ AP_SCENES.ch3End = async (c, g) => {
   await c.narrate('The light had a teacher now, and the boy had a choice. Far to the east, in a palace of black stone, the Sovereign heard that a mountain had risen in a single night.', 'עכשיו היה לאור מורה, ולילד הייתה בחירה. רחוק במזרח, בארמון של אבן שחורה, הריבון שמע שהר קם בלילה אחד.');
   await c.fade(1, 1.2);
   await c.card('סוף פרק 3', 'מצב האווטאר נשלט', 'מעכשיו הוא יתעורר כשהסכנה באמת גדולה', 5);
-  c.after(() => { g.hud.banner('פרק 4 — בקרוב', 'בינתיים: חקור/י את העולם הגדול, הערים והכפרים', 6); g.save.auto(); });
+  c.after(() => { g.save.auto(); setTimeout(() => g.saga.ch4.toCh4(), 2500); });
 };
