@@ -40,6 +40,7 @@ import { INTRO } from './game/intro.js';
 import { Saga, SAGA_DIALOGUES, SAGA_QUESTS } from './game/saga.js';
 import { Sanctum } from './world/sanctum.js';
 import { Regions, REGION_DIALOGUES, REGION_QUESTS } from './world/regions.js';
+import { Snowfall } from './world/snowfall.js';
 import { HUD, CAPE_COLORS } from './ui/hud.js';
 import { setupTouch } from './ui/touch.js';
 import { clamp, rand, pick, damp } from './core/util.js';
@@ -113,6 +114,7 @@ class Game {
     this.terrain.outer.setVegetation(this.vegetation, this.collision);
     this.sanctum = new Sanctum(this);
     this.regions = new Regions(this);
+    try { this.snowfall = new Snowfall(this); } catch (e) { console.warn('snowfall', e); }
     this.cities = new Cities(this);
     this.ships = new Ships(this);   // the great cities and villages of the wide world (built when you come near)   // the four peoples: Ilvaris, Corran Bay, Varo-Dun, Cinderhold
     await this.step(70, 'מערכת היסודות…');
@@ -590,6 +592,7 @@ class Game {
     this.sky.update(dt, focus);
     this.renderer.toneMappingExposure = damp(this.renderer.toneMappingExposure, this.sky.exposure || 0.55, 2, Math.max(dt, 0.016));
     this.water.update(dt);
+    this.snowfall?.update(dt);
     if (playing && dt > 0) {
       if (!this.dialogue.active && !this.uiBlocking && !this.cinema.active) {
         this.interactable = this._interactables();

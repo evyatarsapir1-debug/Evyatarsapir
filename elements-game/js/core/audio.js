@@ -188,6 +188,10 @@ export class Audio {
       case 'quake': this._burst(B, { f: 90, f2: 35, dur: 2.6, vol: 1.0 * k, attack: 0.15, pos }); this._burst(B, { f: 260, f2: 70, dur: 1.2, vol: 0.6 * k, attack: 0.02, pos }); this._stones(pos, 16, 1.8, 0.16); break;   // the ground shaking: a deep long rumble
       case 'tide': this._burst(B, { f: 180, f2: 70, dur: 2.2, vol: 0.8 * k, attack: 0.5, pos }); this._burst(P, { type: 'bandpass', f: 400, f2: 1600, q: 0.6, dur: 2.0, vol: 0.4 * k, attack: 0.6, pos }); this._burst(W, { type: 'bandpass', f: 2600, f2: 700, q: 0.7, dur: 1.2, vol: 0.35 * k, attack: 0.05, delay: 1.0, pos }); break;   // a deep wave rising and breaking
       case 'waterSoft': this._burst(W, { type: 'bandpass', f: 1400, f2: 700, q: 1.4, dur: 0.3, vol: 0.16, attack: 0.02, pos }); this._bubbles(pos, 2, 0.02); break;   // a small water attack: a soft slap
+      case 'gateOpen':   // heavy timber doors: a long low wooden groan and the rattle of the iron straps
+        this._tone({ type: 'sawtooth', f: 62, f2: 48, dur: 2.0, vol: 0.07, attack: 0.3, pos }); this._burst(B, { type: 'bandpass', f: 180, f2: 120, q: 3, dur: 2.2, vol: 0.45, attack: 0.4, pos }); this._burst(P, { type: 'bandpass', f: 700, f2: 420, q: 6, dur: 1.4, vol: 0.12, attack: 0.5, delay: 0.3, pos }); this._stones(pos, 4, 1.6, 0.06); break;
+      case 'gateClose': this._burst(B, { type: 'bandpass', f: 150, f2: 110, q: 3, dur: 1.8, vol: 0.4, attack: 0.3, pos }); this._burst(P, { type: 'bandpass', f: 620, f2: 380, q: 6, dur: 1.2, vol: 0.1, attack: 0.4, pos }); break;
+      case 'gateThud': this._burst(B, { f: 260, f2: 50, dur: 0.9, vol: 0.9, attack: 0.005, pos }); this._burst(W, { type: 'bandpass', f: 900, q: 2, dur: 0.12, vol: 0.2, pos }); break;
       case 'airJump': this._burst(P, { type: 'bandpass', f: 500, f2: 2000, q: 0.8, dur: 0.4, vol: 0.4, pos }); break;
       case 'bisonWhistle': this._tone({ type: 'sine', f: 1500, f2: 2300, dur: 0.22, vol: 0.12, pos }); this._tone({ type: 'sine', f: 1700, f2: 2600, dur: 0.3, vol: 0.12, pos, delay: 0.3 }); break;
       case 'bisonRoar': this._bellow(pos, k); break;

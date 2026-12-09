@@ -56,6 +56,11 @@ export const REGION_CAST = [
   { id: 'wenna', region: 'south', name: 'וֶנָּה, מנהלת הנמל', nameEn: 'Harbourmistress Wenna', head: 'Female_Adult_12', body: 'Female_Adult_12', height: 1.7, attire: ['south', 'leader'], lx: 0, lz: -16, yaw: Math.PI, voice: { g: 'f', pitch: 0.92, rate: 1.0, idx: 2 } },
   { id: 'dov', region: 'south', name: 'דוֹב הדייג', nameEn: 'Dov the Fisher', head: 'Male_Adult_08', body: 'Male_Adult_08', height: 1.76, attire: ['south', 'citizen'], lx: -8, lz: -6, yaw: 2.6, voice: { g: 'm', pitch: 0.95, rate: 1.0, idx: 3 } },
   { id: 'kai', region: 'south', name: 'קאי, בונה הסירות', nameEn: 'Kai the Shipwright', head: 'Male_Adult_01', body: 'Male_Adult_01', height: 1.72, attire: ['south', 'warrior'], lx: 10, lz: -9, yaw: -2.4, voice: { g: 'm', pitch: 0.8, rate: 0.92, idx: 4 } },
+  { id: 'sguard1', region: 'south', name: 'טָרוֹ, שומר השער', nameEn: 'Taro the Gate-Guard', head: 'Security_Male_01', body: 'Security_Male_01', height: 1.84, attire: ['south', 'hunter'], lx: 4.4, lz: 33.5, yaw: Math.PI, voice: { g: 'm', pitch: 0.88, rate: 1.0, idx: 2 }, guard: true },
+  { id: 'sguard2', region: 'south', name: 'אִילָה, שומרת השער', nameEn: 'Ila the Gate-Guard', head: 'Female_Adult_09', body: 'Female_Adult_09', height: 1.72, attire: ['south', 'warrior'], lx: -4.4, lz: 33.5, yaw: Math.PI, voice: { g: 'f', pitch: 0.95, rate: 1.0, idx: 1 }, guard: true },
+  { id: 'nesa', region: 'south', name: 'סבתא נֶסָה', nameEn: 'Granny Nesa', head: 'Female_Adult_03', body: 'Female_Adult_03', height: 1.58, attire: ['south', 'teacher'], lx: 6, lz: 2, yaw: 2.2, voice: { g: 'f', pitch: 0.8, rate: 0.85, idx: 3 }, wander: 4 },
+  { id: 'tiko', region: 'south', name: 'טִיקוֹ', nameEn: 'Tiko', head: 'Male_Adult_04', body: 'Male_Adult_04', height: 1.25, young: 1.2, attire: ['south', 'child'], lx: -4, lz: 4, yaw: 0.6, voice: { g: 'm', pitch: 1.55, rate: 1.15, idx: 5 }, wander: 7 },
+  { id: 'arno', region: 'south', name: 'אַרְנוֹ הצייד', nameEn: 'Arno the Hunter', head: 'Male_Adult_10', body: 'Male_Adult_10', height: 1.8, attire: ['south', 'hunter'], lx: -14, lz: -2, yaw: -1.2, voice: { g: 'm', pitch: 0.8, rate: 0.95, idx: 4 }, wander: 5 },
   // Varo-Dun
   { id: 'haldren', region: 'earth', name: 'הלורד הַלְדְּרֶן אוֹסְטְרֵל', nameEn: 'Lord Haldren Ostrel', head: 'Male_Adult_14', body: 'Male_Adult_14', height: 1.8, attire: ['earth', 'leader'], lx: -22, lz: 0, yaw: Math.PI / 2, voice: { g: 'm', pitch: 0.78, rate: 0.88, idx: 6 } },
   { id: 'borga', region: 'earth', name: 'בּוֹרְגָה, לוחם האבן', nameEn: 'Borga the Stonefist', head: 'Military_Male_01', body: 'Military_Male_01', height: 1.9, broaden: 1.25, attire: ['earth', 'teacher'], lx: 10, lz: -22, yaw: 0.4, voice: { g: 'm', pitch: 0.7, rate: 0.95, idx: 1 } },
@@ -115,6 +120,18 @@ export const REGION_DIALOGUES = {
   } },
   kai_hello: { start: 'a', focus: 'kai', nodes: {
     a: L('kai', 'I build boats that outrun ash-ships. Well. Boats that will outrun them. Someday.', 'אני בונה סירות שבורחות מספינות של אומת האש. טוב. סירות שיברחו מהן. מתישהו.', 'end'),
+  } },
+  sguard_hello: { start: 'a', focus: 'sguard1', nodes: {
+    a: L('sguard1', 'The gate stays shut at night and whenever the ash-sails show on the sea. Inside the wall you are among friends.', 'השער נסגר בלילה ובכל פעם שמפרשי האפר נראים בים. בתוך החומה אתה בין חברים.', 'end'),
+  } },
+  nesa_hello: { start: 'a', focus: 'nesa', nodes: {
+    a: L('nesa', 'I was a girl when the last airbender came through our bay. You have his kind of eyes, child.', 'הייתי ילדה כשכשפן האוויר האחרון עבר במפרץ שלנו. יש לך את העיניים שלו, ילד.', 'end', { face: 'smile' }),
+  } },
+  tiko_hello: { start: 'a', focus: 'tiko', nodes: {
+    a: L('tiko', 'Is that a real sky bison? Can I touch it? Just once? Please?', 'זה ביזון שמיים אמיתי? אפשר לגעת בו? רק פעם אחת? בבקשה?', 'end', { face: 'surprised' }),
+  } },
+  arno_hello: { start: 'a', focus: 'arno', nodes: {
+    a: L('arno', 'Seal tracks out on the ice this morning, and ash on the wind. Something is coming from the east.', 'עקבות כלבי ים על הקרח הבוקר, ואפר ברוח. משהו מגיע מהמזרח.', 'end'),
   } },
   haldren_hello: { start: 'a', focus: 'haldren', nodes: {
     a: L('haldren', 'Varo-Dun has stood for nine hundred years. Its walls have never fallen. Its lords, however…', 'וארו־דון עומדת כבר תשע מאות שנה. החומות שלה מעולם לא נפלו. האדונים שלה, לעומת זאת…', 'b'),
@@ -362,8 +379,41 @@ export class Regions {
     for (const [lx, lz] of [[-9, -2], [9, -3]]) { const [x, z] = loc(cx, cz, faceLake + Math.PI, lx, lz), y = this.gy(x, z); for (const s of [-1, 1]) this.box(g, 0.12, 2, 0.12, M.beam, x + side.x * s * 1.5, y, z + side.z * s * 1.5); this.box(g, 3.2, 0.08, 0.08, M.beam, x, y + 1.95, z, faceLake + Math.PI / 2); for (let k = 0; k < 5; k++) { const o = -1.2 + k * 0.6; const f = this.mesh(g, new THREE.SphereGeometry(0.12, 6, 5), M.iron, x + side.x * o, y + 1.6, z + side.z * o); f.scale.set(0.5, 2.2, 0.4); } }
     { const [x, z] = loc(cx, cz, faceLake + Math.PI, 0, -4), y = this.gy(x, z); const net = this.mesh(g, new THREE.PlaneGeometry(3, 2, 6, 4), M.sail, x, y + 1.1, z, faceLake, -0.3, 0); net.material = M.sail; }
     { const [x, z] = loc(cx, cz, faceLake + Math.PI, 26, -6), y = this.gy(x, z); for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) this.box(g, 0.2, 7, 0.2, M.beam, x + sx * 1.2, y, z + sz * 1.2); this.box(g, 3.2, 0.2, 3.2, M.wood, x, y + 7, z, 0, { solid: false }); this.mesh(g, new THREE.ConeGeometry(2.4, 1.8, 4), M.seaCloth, x, y + 8.3, z, Math.PI / 4); this.col.addBox(x, z, 1.3, 1.3, 0, y - 1, y + 7.2, 'tower'); this.banner(x + 1.4, z, y + 7.2, M.seaCloth, 3.5, 0.9, 1.8); }
+    // the wall: packed snow-and-ice blocks in a great arc around the landward side, round towers, and a timber gate
+    // facing inland (toward the beach and the glacier) whose two heavy doors swing open as people come near
+    { const inl = toLake.clone().negate(), RW = 38, GA = 3.4 / RW, segs = 46, A0 = 1.85, H = 5.4;
+      for (let i = 0; i < segs; i++) {
+        const a0 = -A0 + (i / segs) * 2 * A0, a1 = -A0 + ((i + 1) / segs) * 2 * A0, am = (a0 + a1) / 2;
+        if (Math.abs(am) < GA + 0.005) continue;   // the gateway
+        const dir = (a) => V(inl.x * Math.cos(a) - inl.z * Math.sin(a), 0, inl.z * Math.cos(a) + inl.x * Math.sin(a));
+        const d0 = dir(Math.max(a0, am < 0 ? a0 : GA)), d1 = dir(Math.min(a1, am < 0 ? -GA : a1)), m = d0.clone().add(d1).multiplyScalar(0.5);
+        const x = cx + m.x * RW, z = cz + m.z * RW, y = this.gy(x, z); if (y < 0.45) continue;   // not out into the water
+        const len = d0.distanceTo(d1) * RW + 0.25, yaw = Math.atan2(d1.x - d0.x, d1.z - d0.z) + Math.PI / 2;
+        this.box(g, len, H + 1.5, 1.9, M.iceBlock, x, y - 1.5, z, yaw, { solid: true, tag: 'southwall', tile: 1.6 });
+        this.box(g, len + 0.1, 0.4, 2.2, M.snow, x, y + H, z, yaw, { tile: 2 });
+        for (const k of [-0.25, 0.25]) { const [bx, bz] = [x + Math.cos(yaw) * k * len, z - Math.sin(yaw) * k * len]; this.box(g, 0.9, 0.7, 2.0, M.iceBlock, bx, y + H + 0.3, bz, yaw, { tile: 1.6 }); }   // battlements
+        if (i % 9 === 4) { this.cyl(g, 2.2, 2.5, H + 2.6, M.iceBlock, x, y - 1, z, 14, { solid: true, tile: 1.6 }); this.mesh(g, new THREE.ConeGeometry(2.7, 2.2, 14), M.snow, x, y + H + 2.7, z); }
+      }
+      // the gatehouse: two ice towers, a timber frame, the clan's blue banner over the way in
+      const gx = cx + inl.x * RW, gz = cz + inl.z * RW, gy = this.gy(gx, gz), gyaw = Math.atan2(inl.x, inl.z), sd = V(Math.cos(gyaw), 0, -Math.sin(gyaw));
+      for (const s of [-1, 1]) { const tx = gx + sd.x * s * 4.6, tz = gz + sd.z * s * 4.6; this.cyl(g, 2.0, 2.3, H + 3.4, M.iceBlock, tx, gy - 1, tz, 14, { solid: true, tile: 1.6 }); this.mesh(g, new THREE.ConeGeometry(2.5, 2.6, 14), M.snow, tx, gy + H + 3.7, tz);
+        this.box(g, 0.5, H + 0.4, 0.6, M.beam, gx + sd.x * s * 3.35, gy - 0.4, gz + sd.z * s * 3.35, gyaw); }
+      this.box(g, 7.6, 0.6, 0.8, M.beam, gx, gy + H - 0.2, gz, gyaw); this.box(g, 7.2, 0.25, 1.0, M.snow, gx, gy + H + 0.4, gz, gyaw);
+      this.box(g, 2.2, 2.0, 0.08, M.blueCloth, gx + inl.x * 0.45, gy + H - 2.2, gz + inl.z * 0.45, gyaw);
+      // the doors: each a leaf of planks on iron straps, hinged at the posts (not merged: they move)
+      const doorMat = M.wood, strap = new THREE.MeshStandardMaterial({ color: 0x3a3c40, roughness: 0.5, metalness: 0.6 });
+      const leaves = [-1, 1].map((s) => {
+        const piv = new THREE.Group(); piv.position.set(gx + sd.x * s * 3.15, gy, gz + sd.z * s * 3.15); piv.rotation.y = gyaw; this.scene.add(piv);
+        const leaf = new THREE.Mesh(boxGeo(3.1, H - 0.4, 0.28, 1.2), doorMat); leaf.position.set(-s * 1.55, (H - 0.4) / 2, 0); leaf.castShadow = leaf.receiveShadow = true; piv.add(leaf);
+        for (const hy of [0.8, (H - 0.4) / 2, H - 1.3]) { const st = new THREE.Mesh(boxGeo(3.0, 0.16, 0.34, 1), strap); st.position.set(-s * 1.55, hy, 0); piv.add(st); }
+        const solid = { type: 'b', x: gx + sd.x * s * 1.6, z: gz + sd.z * s * 1.6, hx: 1.6, hz: 0.3, yaw: gyaw, y0: gy - 1, y1: gy + H, tag: 'southgate' };
+        return { piv, s, solid };
+      });
+      this.southGate = { leaves, pos: V(gx, gy, gz), out: inl.clone(), yaw: gyaw, k: 0, want: 0, solidOn: false };
+      this._gateSolid(true);
+    }
     this.done(g);
-    this.southSpots = { square: V(cx, this.gy(cx, cz), cz), shore: shore.clone() };
+    this.southSpots = { square: V(cx, this.gy(cx, cz), cz), shore: shore.clone(), gate: this.southGate ? this.southGate.pos.clone() : null };
     this.southShore = { shore, toLake, side };
   }
 
@@ -634,7 +684,8 @@ export class Regions {
     if (id === 'ulla') { if (Q.is('n_drifts', 1)) return g.talkTo('ulla', 'ulla_drifts_done', () => Q.advance('n_drifts')), true; return g.talkTo('ulla', 'ulla_shop'), true; }
     if (id === 'wenna') { if (Q.is('s_crates', 1)) return g.talkTo('wenna', 'wenna_crates_done', () => Q.advance('s_crates')), true; return g.talkTo('wenna', 'wenna_hello'), true; }
     if (id === 'hesk') return g.talkTo('hesk', 'hesk_shop'), true;
-    const map = { tovan: 'tovan_hello', nala: 'nala_hello', kesh: 'kesh_hello', piko: 'piko_hello', dov: 'dov_shop', kai: 'kai_hello', haldren: 'haldren_hello', borga: 'borga_hello', sera: 'sera_hello', eguard1: 'guard_hello', eguard2: 'guard_hello' };
+    const map = { tovan: 'tovan_hello', nala: 'nala_hello', kesh: 'kesh_hello', piko: 'piko_hello', dov: 'dov_shop', kai: 'kai_hello', haldren: 'haldren_hello', borga: 'borga_hello', sera: 'sera_hello', sguard1: 'guard_hello_s', sguard2: 'guard_hello_s', nesa: 'nesa_hello', tiko: 'tiko_hello', arno: 'arno_hello', eguard1: 'guard_hello', eguard2: 'guard_hello' };
+    if (map[id] === 'guard_hello_s') { g.talkTo(id, { ...REGION_DIALOGUES.sguard_hello, focus: id, nodes: { a: { ...REGION_DIALOGUES.sguard_hello.nodes.a, who: id } } }); return true; }
     if (map[id]) { const d = map[id] === 'guard_hello' ? { ...REGION_DIALOGUES.guard_hello, focus: id, nodes: { a: { ...REGION_DIALOGUES.guard_hello.nodes.a, who: id } } } : map[id]; g.talkTo(id, d); return true; }
     return false;
   }
@@ -671,8 +722,24 @@ export class Regions {
   // which region the player is in (for the music and the "you enter…" banner)
   regionAt(p) { for (const k of ['north', 'south', 'earth', 'fire']) { const R = PLACES[k]; if (Math.hypot(p.x - R.x, p.z - R.z) < R.r + 22) return k; } return null; }
   // ---------------- every frame ----------------
+  _gateSolid(on) { const G = this.southGate; if (!G || G.solidOn === on) return; G.solidOn = on; for (const L of G.leaves) on ? this.col.addDynamic(L.solid) : this.col.removeDynamic(L.solid); }
+  // the south gate: opens when the hero (or the siblings, or a scene) comes near, closes again behind them
+  _gate(dt) {
+    const G = this.southGate, g = this.game; if (!G) return;
+    const near = (q) => q && Math.hypot(q.x - G.pos.x, q.z - G.pos.z) < 15;
+    const want = near(g.player?.pos) || near(g.companion?.pos) || near(g.companion2?.pos) || !!g.cinema?.active && near(g.camera.position) || this.gateHeld ? 1 : 0;
+    if (want !== G.want) { G.want = want; G.hold = want ? 0 : 1.2; if (Math.hypot(g.player.pos.x - G.pos.x, g.player.pos.z - G.pos.z) < 80) g.audio.play(want ? 'gateOpen' : 'gateClose', G.pos); }
+    if (!want && (G.hold -= dt) > 0) return;
+    const sp = want ? 0.45 : 0.55, prev = G.k; G.k = Math.max(0, Math.min(1, G.k + (want ? dt : -dt) * sp));
+    if (G.k === prev) return;
+    const e = G.k * G.k * (3 - 2 * G.k);
+    for (const L of G.leaves) L.piv.rotation.y = G.yaw - L.s * e * 1.75;   // swinging inward
+    this._gateSolid(G.k < 0.25);
+    if (!want && G.k === 0 && prev > 0) { g.audio.play('gateThud', G.pos); g.cam && Math.hypot(g.player.pos.x - G.pos.x, g.player.pos.z - G.pos.z) < 20 && (g.cam.shake = Math.max(g.cam.shake, 0.12)); }
+  }
   update(dt, t) {
     const g = this.game, pl = g.player; if (!pl) return;
+    this._gate(dt);
     updateClouds(dt, g.sky);
     for (const k of []) { const A = PLACES[k]; if (!g.flag('seen_' + k) && !g.cinema?.active && Math.hypot(pl.pos.x - A.x, pl.pos.z - A.z) < A.r + 20) { g.flag('seen_' + k, 1); g.hud.banner(A.short, A.en, 4); g.audio.play('gong', pl.pos, 0.4); } }
     const p = pl.pos;
