@@ -1183,7 +1183,7 @@ export const SCENES = {
       if (!under) {   // the wave crashes down on them: it tears Arin out of the saddle - he slips off the bison's side and falls
         fly(dt); b.pitch = -0.25;
         const wv = wave(b.pos.x, b.pos.z);
-        if (!fall && pt > 0.6) { b.dismount(true); hero.scripted = true; hero.char.play(null, 0.3); fall = { v: sv.clone().multiplyScalar(-2.4).addScaledVector(fw, speed * 0.55).setY(1.4), rx: 0 };
+        if (!fall && pt > 0.6) { b.dismount(true); hero.mount = null; b.rider = null; hero.scripted = true; hero.char.play(null, 0.3); fall = { v: sv.clone().multiplyScalar(-2.4).addScaledVector(fw, speed * 0.55).setY(1.4), rx: 0 };
           hero.char.pose = { kind: 'drown', k: 0, dur: 0.7, hold: true, current: 0.5 }; g.audio.play('dash', hero.pos, 0.5); }
         if (fall) { fall.v.y -= 9.8 * dt; hero.pos.addScaledVector(fall.v, dt); fall.rx = Math.min(1, fall.rx + dt * 1.4);
           HR.position.copy(hero.pos); HR.rotation.y = hero.yaw; HR.rotation.x = -0.7 * fall.rx; HR.rotation.z = 0.25 * fall.rx; }
