@@ -35,7 +35,7 @@ export class Soldier {
   goTo(p, run = false) { this.goal = p.clone(); this.run = run; }
   hit(dmg, el, dir, knock = 0, src, opts = {}) {
     if (!this.alive || this.invuln) return;
-    const d = dmg; this.hp -= d; this.aggro = true; if (src && !this.passive) this.state = 'hunt';
+    const d = dmg * (this.armor ?? 1); this.hp -= d; this.aggro = true;   // armor: a boss no ordinary blow can bring down if (src && !this.passive) this.state = 'hunt';
     const k = el === 'air' ? Math.max(knock, 6) : knock;
     if (k) { this.vel.addScaledVector(dir, k * 0.9); if (k > 5) { this.vy = Math.min(7, 2 + k * 0.35); this.stun = Math.max(this.stun, 0.9); } }
     if (opts.stun || opts.shock) this.stun = Math.max(this.stun, opts.stun || 0.8);

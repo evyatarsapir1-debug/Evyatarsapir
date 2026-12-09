@@ -58,6 +58,7 @@ export class Player {
   }
   heal(n) { this.hp = Math.min(this.maxHp, this.hp + n); }
   die() {
+    if (this.game.saga?.interceptDefeat?.()) return;   // a defeat the story turns into something else (the Avatar State wakes)
     if (this.mount) this.mount.dismount();
     this.dead = true; this.hp = 0; const sp = this.game.saga?.respawnPoint?.(); this.game.hud?.banner('איבדת את ההכרה…', sp ? 'The monks carry you back to the courtyard' : 'Rhea and the Keeper bring you back to Lumenreach'); this.game.audio.play('hurt');
     setTimeout(() => { const s = sp || this.game.village.spots.well; this.place(s.x + (sp ? 0 : 3), s.z + 3, 0); this.hp = this.maxHp; this.energy = this.maxEnergy; this.dead = false; this.game.companion?.inParty && this.game.companion.teleportNear(); this.game.companion2?.inParty && this.game.companion2.teleportNear(); }, 3000);

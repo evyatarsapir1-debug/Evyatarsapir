@@ -17,18 +17,19 @@ export const PLACES = {
   //  there; the entries stay so the mountain valleys carved under them keep their shape)
   airN:      { x: 40, z: -402, r: 24, top: 168, removed: true, sky: true },
   airW:      { x: -176, z: 362, r: 24, top: 160, removed: true, sky: true },
-  // the four peoples (regions with their own architecture, people, clothes and music)
-  north:     { x: -128, z: -252, r: 40, name: 'אִילְוָרִיס — שבט המים הצפוני', short: 'אילווריס', en: 'Ilvaris, the Northern Tide-Clan', region: 'north' },
-  glacier:   { x: -60, z: -290, r: 14, name: 'קרחון הדממה', en: 'The Hushed Glacier' },
-  south:     { x: 100, z: 238, r: 30, h: 2.3, faceSea: true, name: 'מפרץ קוֹרָן — שבט המים הדרומי', short: 'מפרץ קורן', en: 'Corran Bay, the Southern Tide-Clan', region: 'south' },
-  earth:     { x: -258, z: -18, r: 46, name: 'וָארוֹ־דוּן — עיר ממלכת האדמה', short: 'וארו־דון', en: 'Varo-Dun, the Stone City', region: 'earth' },
-  fire:      { x: 600, z: -60, r: 150, h: 6, name: 'מצודת אומת האש', short: 'מצודת אומת האש', en: 'Cinderhold', region: 'fire' },
+  // the four peoples (regions with their own architecture, people, clothes and music): each in its own country beyond
+  // the ring of mountains, out through the passes - a real journey from one to the next (650-950 m from Lumenreach)
+  north:     { x: -110, z: -820, r: 40, name: 'אִילְוָרִיס — שבט המים הצפוני', short: 'אילווריס', en: 'Ilvaris, the Northern Tide-Clan', region: 'north' },
+  glacier:   { x: -40, z: -862, r: 14, name: 'קרחון הדממה', en: 'The Hushed Glacier' },
+  south:     { x: -560, z: 457, r: 30, h: 2.3, faceSea: true, name: 'מפרץ קוֹרָן — שבט המים הדרומי', short: 'מפרץ קורן', en: 'Corran Bay, the Southern Tide-Clan', region: 'south' },
+  earth:     { x: -850, z: -150, r: 46, name: 'וָארוֹ־דוּן — עיר ממלכת האדמה', short: 'וארו־דון', en: 'Varo-Dun, the Stone City', region: 'earth' },
+  fire:      { x: 880, z: 150, r: 150, h: 6, name: 'מצודת אומת האש', short: 'מצודת אומת האש', en: 'Cinderhold', region: 'fire' },
   volcano:   { x: 580, z: 300, name: 'הר האפר', en: 'Mount Ashfall' },
 };
 // the snowfield of the north (snow on the ground, no grass, a lower snow line on the mountains behind)
-export const SNOW = { x: -95, z: -268, r: 72, blend: 46 };
+export const SNOW = { x: -77, z: -836, r: 72, blend: 46 };
 // the snowy south coast around Corran Bay (the southern Tide-Clan lives on the ice by the great sea)
-export const SNOW_S = { x: 100, z: 300, r: 80, blend: 80 };
+export const SNOW_S = { x: -560, z: 519, r: 80, blend: 80 };
 // the great southern sea: the coast runs east-west south of the lake and bends away south at both ends; beyond it,
 // open water to the horizon
 export const SEA = { z0: 266, curve: 0.0007 };

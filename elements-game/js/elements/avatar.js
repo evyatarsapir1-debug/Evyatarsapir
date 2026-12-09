@@ -99,7 +99,7 @@ export class AvatarState {
   get mastered() { return !!this.game.state.flags.avatarMaster; }
   get called() { const g = this.game; if (g.avatarCall) return true; const Q = g.quests; return !!Q?.active.some((id) => { const st = Q.stageOf(id); return st?.type === 'avatar' || st?.avatarOK; }); }
   danger() { const g = this.game, p = this.player?.pos; if (!p) return false; let n = 0, near = 0; for (const e of g.enemies) if (e.alive && !e.passive) { const d = e.pos.distanceTo(p); if (d < 26) n++; if (d < 18) near++; } return n >= 4 || (near >= 2 && this.player.hp < this.player.maxHp * 0.35); }
-  get available() { return this.active || this.called || (this.mastered && this.danger()); }
+  get available() { return this.active || this.called || this.mastered; }   // once mastered: your own choice, any time (the cooldown still applies)
   // the button: start it, or (while active) leave it
   press() {
     const g = this.game;

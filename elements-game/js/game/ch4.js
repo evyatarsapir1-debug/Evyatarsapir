@@ -254,6 +254,74 @@ export const CH4_SCENES = {
     await c.say(ADMIRAL, 'Iskarra will burn by noon, Avatar. And you will watch it in chains.', 'איסקרה תבער עד הצהריים, אווטאר. ואתה תצפה בזה באזיקים.');
     c.after(() => { ad.passive = false; ad.aggro = true; });
   },
+  // beaten: the admiral's fire throws Arin down and he cannot get up. The world goes quiet - and the power wakes in him,
+  // slowly, by itself: the eyes, the arrows, the light running through his body, the wind; then he stands in the Avatar
+  // State and the fight is his to play
+  async defeatAwaken(c, g, saga) {
+    const hero = g.player, A = g.avatar, ad = g.enemies.find((e) => e.alive && e.tag === 'admiral'), R = g.companion?.inParty ? g.companion : null, T = g.companion2?.inParty ? g.companion2 : null;
+    const foes = g.enemies.filter((e) => e.alive); for (const e of foes) { e.passive = true; e.aggro = false; e.state = 'idle'; e.vel?.set(0, 0, 0); }
+    for (const b of g.enemyProj) b.alive = false;
+    if (hero.mount) hero.mount.dismount(true);
+    hero.hp = 1; hero.scripted = true; hero.vel.set(0, 0, 0);
+    const HR = hero.char.root; HR.rotation.order = 'YXZ';
+    if (ad) hero.yaw = Math.atan2(ad.pos.x - hero.pos.x, ad.pos.z - hero.pos.z);
+    const fw = V(Math.sin(hero.yaw), 0, Math.cos(hero.yaw)), sd = V(fw.z, 0, -fw.x);
+    // down: he falls to his knees, head bowed, eyes shut
+    c.mood('sad'); hero.char.play('crouch', 0.25); hero.char.eyesClosed = 1; hero.char.browUp = 1;
+    let bow = 0, rise = 0, lev = 0; const gy = hero.pos.y;
+    c.onUpdate = (dt) => { bow = Math.min(1, bow + dt * 2.5); HR.rotation.x = 0.42 * bow * (1 - rise); hero.pos.y = gy + lev; };
+    g.particles.emit({ pos: hero.pos.clone().setY(gy + 0.2), count: 30, radius: 0.6, radial: 3, life: [0.6, 1.2], size: [0.5, 1.4], color: 0x8a8a8a, alpha: [0.4, 0], sprite: 'dust', drag: 2 });
+    c.shot(hero.pos.clone().addScaledVector(fw, 6).addScaledVector(sd, 4).setY(gy + 2.6), hero.pos.clone().setY(gy + 0.8), { to: hero.pos.clone().addScaledVector(fw, 4.2).addScaledVector(sd, 2.6).setY(gy + 1.8), dur: 7, fov: 46 });
+    c.shake(0.4); g.audio.play('stomp', hero.pos);
+    await c.wait(1.4);
+    if (ad) { c.shot(c.rel(ad, -0.6, 1.7, 2.6), c.head(ad), { fov: 38, dur: 5, to: c.rel(ad, -0.4, 1.6, 2.0) });
+      await c.say(ADMIRAL, 'On your knees. That is where an Avatar belongs.', 'על הברכיים. שם המקום של אווטאר.', { anim: null }); }
+    if (R) { c.closeUp(R); await c.say(R, 'Arin! Get up! Please, get up!', 'ארין! קום! בבקשה, קום!', { face: 'concern', anim: null }); }
+    // the quiet: the sound falls away, the camera comes slowly in to him
+    g.audio._tone?.({ type: 'sine', f: 55, dur: 9, vol: 0.14, attack: 2 });
+    c.shot(hero.pos.clone().addScaledVector(fw, 3.2).addScaledVector(sd, 1.4).setY(gy + 1.3), hero.char.headPos.clone(), { to: hero.pos.clone().addScaledVector(fw, 1.5).addScaledVector(sd, 0.5).setY(gy + 1.05), lookTo: hero.char.headPos.clone().setY(hero.char.headPos.y - 0.05), dur: 9, fov: 38 });
+    await c.narrate('Everything went quiet. And deep inside him, something very old opened its eyes.', 'הכול נעשה שקט. ועמוק בתוכו, משהו עתיק מאוד פקח את עיניו.');
+    // the energy gathers: motes of blue light drifting in to him from all around
+    let mk = 0; const base = c.onUpdate;
+    c.onUpdate = (dt) => { base(dt); mk = Math.min(1, mk + dt * 0.25);
+      if (Math.random() < 0.8 * mk) { const a = Math.random() * 6.28, r = 3 + Math.random() * 3; g.particles.emit({ pos: hero.pos.clone().add(V(Math.cos(a) * r, 0.3 + Math.random() * 2, Math.sin(a) * r)), count: 1, vel: V(-Math.cos(a) * r * 0.5, 0.4, -Math.sin(a) * r * 0.5), life: [1.6, 2.2], size: [0.06, 0.02], color: 0x9fdcff, intensity: 2.5, alpha: [0, 1], sprite: 'glow', add: true, drag: 0.2 }); } };
+    await c.wait(2.2);
+    // it wakes: the arrows on his head and arms light up, the light spreads through him, the wind rises - his eyes still shut
+    hero.char.browUp = 0; hero.char.browDown = 1;
+    { const f = fw.clone(); c.shot(hero.pos.clone(), hero.pos.clone(), { follow: hero, off: f.clone().multiplyScalar(1.05).setY(1.05 + lev), dur: 30, fov: 34 }); c.shotK.look = V(0, -0.05, 0); }
+    if (A) A.wake(6, true); else g.audio.play('avatarOn', hero.pos);
+    { const b2 = c.onUpdate; c.onUpdate = (dt) => { b2(dt); hero.char.eyesClosed = 1;
+        if (Math.random() < 0.6) g.particles.emit({ pos: hero.pos.clone().setY(gy + 0.2), count: 2, radius: 1.2 + 1.8 * mk, vel: V(0, 2.5, 0), life: [0.6, 1.1], size: [0.05, 0.6], color: 0xeef6ff, alpha: [0.5, 0], sprite: 'streak', swirl: 8, swirlC: hero.pos.clone(), drag: 0.3 }); }; }
+    await c.wait(2.6);
+    // he lifts his head; the camera on his face
+    { const b3 = c.onUpdate; let rk = 0; c.onUpdate = (dt) => { b3(dt); rk = Math.min(1, rk + dt * 0.8); rise = rk; }; }
+    { const hy = hero.char.headPos.y - hero.pos.y; c.shot(hero.pos.clone(), hero.pos.clone(), { follow: hero, off: fw.clone().multiplyScalar(1.0).setY(hy + 0.02), dur: 30, fov: 32 }); c.shotK.look = V(0, hy - 0.02, 0); c.shotK.look = V(0, 0, 0); }
+    await c.wait(2.6);
+    // the eyes open - and they are the Avatar's
+    { const b4 = c.onUpdate; c.onUpdate = (dt) => { b4(dt); hero.char.eyesClosed = 0; }; } hero.char.eyesClosed = 0; c.flash(0.3); g.audio.play('airBlast', hero.pos);
+    await c.wait(1.6);
+    // he rises to his feet, lifted a little off the ground by the wind - and the power breaks out of him
+    hero.char.play(null, 0.4); hero.char.pose = { kind: 'spread', k: 0, dur: 0.8, hold: true };
+    { const b5 = c.onUpdate; c.onUpdate = (dt) => { b5(dt); lev = Math.min(0.6, lev + dt * 0.5); if (A && !A.active && !A.waking && !A._closing) A.begin(); if (A) A.charge = 100; }; }
+    c.shot(hero.pos.clone().addScaledVector(fw, 6.5).addScaledVector(sd, -3).setY(gy + 1.2), hero.pos.clone().setY(gy + 1.6), { to: hero.pos.clone().addScaledVector(fw, 8).addScaledVector(sd, -4).setY(gy + 2), dur: 4, fov: 50 });
+    await c.wait(1.4);
+    c.flash(0.8); c.shake(0.9); g.audio.play('avatarOn', hero.pos); g.audio.play('thunder');
+    const at = hero.pos.clone().setY(gy + 1);
+    g.particles.emit({ pos: at, count: 140, radius: 0.5, radial: 16, life: [0.5, 1.1], size: [0.4, 0.05], color: 0xbfe8ff, intensity: 3, alpha: [1, 0], sprite: 'glow', add: true, drag: 1.5 });
+    g.particles.emit({ pos: hero.pos.clone().setY(gy + 0.2), count: 40, radius: 1, radial: 12, life: [0.8, 1.6], size: [1, 3.5], color: 0xdfe8f0, alpha: [0.5, 0], sprite: 'smoke', drag: 1.6 });
+    for (const e of foes) if (e.alive && e.pos.distanceTo(hero.pos) < 18) { const d = e.pos.clone().sub(hero.pos).setY(0).normalize(); e.hit?.(e.tag === 'admiral' ? 0 : 40, 'air', d, 12, null, { quiet: true }); }
+    await c.wait(1.6);
+    if (ad) { c.closeUp(ad, null, 1); await c.say(ADMIRAL, 'What… what is this?!', 'מה… מה זה?!', { face: 'surprised', anim: null }); }
+    if (T) { c.closeUp(T); await c.say(T, 'Oh, he is UP. He is very, very up!', 'אוי, הוא קם. הוא מאוד, מאוד קם!', { face: 'surprised', anim: null }); }
+    c.after(() => {
+      c.onUpdate = null; HR.rotation.x = 0; hero.pos.y = gy; hero.scripted = false; hero.char.pose = null; hero.char.browDown = 0; hero.char.eyesClosed = 0;
+      hero.hp = hero.maxHp; hero.energy = hero.maxEnergy; hero.dead = false;
+      if (A) { if (!A.active) A.begin(); A.charge = 100; A.cool = 0; }
+      g.flag('c4Awoke', 1); saga.ch4.duelT = 0;
+      for (const e of g.enemies) if (e.alive) { e.passive = false; if (e.tag === 'admiral') { e.armor = 1.7; if (e.o) e.o.dmg = 13; e.aggro = true; e.state = 'hunt'; } }
+      g.hud?.banner('מצב האווטאר', 'עכשיו — הבס/י את האדמירל!'); g.save?.auto();
+    });
+  },
   // the admiral falls: Arin lifts the harbour into one great wave and the fleet runs
   async wave(c, g, saga) {
     const hero = g.player, h = ground(g, C4.harbor), ships = saga.ch4.ships();
@@ -413,9 +481,10 @@ export class Ch4 {
     const g = this.game; const ex = g.enemies.find((e) => e.alive && e.tag === 'admiral'); if (ex) return ex;
     const p = C4.harbor.clone().add(V(0, 0, -4));
     try {
-      const s = await Soldier.create(g, p, { tag: 'admiral', hp: LITE ? 320 : 420, dmg: 13, yaw: 0, cape: 0x120806, capeLen: 1.5, height: 1.9, passive });
+      const s = await Soldier.create(g, p, { tag: 'admiral', hp: LITE ? 320 : 420, dmg: g.flag('c4Awoke') ? 13 : 19, yaw: 0, cape: 0x120806, capeLen: 1.5, height: 1.9, passive });
       try { dress(s.char, 'fire', 'officer'); } catch (e) { /* */ }
       s.name = ADMIRAL.name; s.nameEn = ADMIRAL.nameEn; s.boss = true; if (!passive) s.aggro = true;
+      s.armor = g.flag('c4Awoke') ? 1.7 : 0.15;   // before the Avatar wakes, nothing Arin has can truly hurt him
       g.enemies.push(s); this.saga.soldiers.push(s);
       g.particles.emit({ pos: p.clone().setY(g.terrain.heightAt(p.x, p.z) + 1), count: 60, radius: 1.2, radial: 5, life: [0.5, 1.2], size: [0.3, 1.2], color: 0xff7a30, intensity: 2, alpha: [1, 0], sprite: 'glow', add: true });
       g.audio.play('fireBoom', p);
@@ -430,6 +499,13 @@ export class Ch4 {
     for (const t of this.iceT) { t.cd -= dt; if (t.wob > 0) { t.wob = Math.max(0, t.wob - dt * 3); t.grp.rotation.z = Math.sin(t.wob * 20) * 0.06 * t.wob; } }
     if (this.fleetShips) { const tt = performance.now() / 1000; this.fleetShips.forEach((s, i) => { if (!g.cinema.active || !Q.done('c4_harbor')) { s.rotation.z = Math.sin(tt * 0.6 + i) * 0.02; } }); }
     const fighting = (Q.is('c4_harbor', 0) || Q.is('c4_harbor', 1)) && !g.cinema.active;
+    if (Q.is('c4_harbor', 1) && !g.flag('c4Awoke') && !g.cinema.active && !pl.dead) {
+      this.duelT = (this.duelT || 0) + dt;
+      const ad = g.enemies.find((e) => e.alive && e.tag === 'admiral');
+      if (ad && this.duelT > 60 && pl.pos.distanceTo(ad.pos) < 30) { this.duelT = 45; fireBolt(g, ad.pos.clone().setY(ad.pos.y + 1.4), pl.center ? pl.center.clone().sub(ad.pos).setY(0).normalize() : V(0, 0, 1), 0, null, 24, { scene: true, big: true, target: pl.pos.clone().setY(pl.pos.y + 1), life: 3 }); setTimeout(() => { if (!g.flag('c4Awoke')) pl.hurt(9999, 'fire', null); }, 700); }
+    }
+    // in the Avatar State against the admiral, the power holds while he stands
+    if (Q.is('c4_harbor', 1) && g.flag('c4Awoke') && g.avatar?.active && g.enemies.some((e) => e.alive && e.tag === 'admiral')) g.avatar.charge = Math.max(g.avatar.charge, 35);
     if (fighting) {
       if (Q.is('c4_harbor', 0) && this._alive('fleet') < 2) this._wave();
       // the ships shell the quays while the Avatar is near
@@ -439,6 +515,14 @@ export class Ch4 {
         fireBolt(g, from, pl.pos.clone().add(V(rand(-4, 4), 1, rand(-4, 4))).sub(from).normalize(), 6, null, 30, { life: 8, big: true });
       }
     }
+  }
+  // the duel with the admiral: falling to him does not end the game - it wakes the Avatar State
+  interceptDefeat() {
+    const g = this.game; if (!g.quests.is('c4_harbor', 1) || g.flag('c4Awoke') || this._awaking || g.cinema.active) return false;
+    this._awaking = true; g.player.hp = 1; g.player.dead = false;
+    g.saga.scene('defeatAwaken').finally?.(() => { this._awaking = false; });
+    setTimeout(() => { this._awaking = false; }, 60000);
+    return true;
   }
   finale() {
     const g = this.game; g.flag('ch4Done', 1); this.dropShips(); this.clearIce();

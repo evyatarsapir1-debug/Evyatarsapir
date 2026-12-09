@@ -2,9 +2,9 @@
 // where its trees stand), or the coarse far landscape out to the horizon.
 import { heightAnalytic, roadWeight, climate } from './height.js';
 import { Simplex } from '../core/noise.js';
-import { OUTER, WORLD_HALF } from './layout.js';
+import { OUTER, WORLD_HALF, PLACES } from './layout.js';
 const NZ = new Simplex(77);
-const SITES = Object.values(OUTER).filter((o) => o.r && o.kind !== 'zone' && o.kind !== 'lake');
+const SITES = [...Object.values(OUTER).filter((o) => o.r && o.kind !== 'zone' && o.kind !== 'lake'), ...['north', 'earth', 'south', 'fire', 'glacier'].map((k) => PLACES[k])];
 function rnd32(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 function grid(x0, z0, size, seg, withRoads) {
   const n = seg + 1, cs = size / seg, H = new Float32Array((n + 2) * (n + 2));

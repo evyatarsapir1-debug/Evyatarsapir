@@ -711,6 +711,7 @@ export class Saga {
     if (Q.is('c1_maps', 0)) for (const q of this._pages || []) if (q.m.visible && q.pos.distanceTo(p) < 2.4) return { label: 'אסוף/אספי דף מפה', act: () => { g.flag('map' + q.i, 1); q.m.visible = false; g.audio.play('pickup'); Q.event('interact', { id: 'mappage' }); } };
     return null;
   }
+  interceptDefeat() { return !!this.ch4?.interceptDefeat?.(); }
   // who says what when you talk to them outside a quest
   talk(npc) {
     const g = this.game, Q = g.quests, id = npc.id;

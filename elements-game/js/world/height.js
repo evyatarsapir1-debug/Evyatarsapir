@@ -23,6 +23,14 @@ function spire(h, x, z, cx, cz, top, r, blend) {
   const kk = Math.pow(k, 0.55), step = Math.floor(kk * 6) / 6, ks = lerp(kk, step, 0.35);
   return Math.max(h, lerp(h, top, ks));
 }
+// the peoples' towns lie out beyond the ring of mountains: around each one the mountains fall back to open country
+const TOWNS = ['north', 'earth', 'south', 'fire'];
+function townOpen(x, z) { let k = 1; for (const t of TOWNS) { const R = PLACES[t], d = Math.hypot(x - R.x, z - R.z); if (d < R.r + 260) k = Math.min(k, smoothstep(R.r + 30, R.r + 260, d)); } return k; }
+function flattenTowns(h, x, z) {
+  for (const k of ['north', 'earth', 'glacier']) { const R = PLACES[k]; h = flatten(h, regionH(R) + N.fbm(x / 35, z / 35, 2) * 0.35, x, z, R.x, R.z, R.r, 60); }
+  { const F = PLACES.fire; h = flatten(h, F.h + N.fbm(x / 35, z / 35, 2) * 0.35, x, z, F.x, F.z, F.r + 2, 70); }
+  return h;
+}
 // distance to a polyline
 export function polyDist(x, z, pts) {
   let best = 1e9, bt = 0;
@@ -44,7 +52,7 @@ export function heightRaw(x, z) {
   if (r > 1050) return outerH(x, z);
   // the ring of mountains, with passes out to the wide world
   let mr = smoothstep(PLAY_RADIUS - 30, 470, r) * (1 - smoothstep(640, 980, r));
-  if (mr > 0) { mr *= 1 - passK(x, z, r) * 0.93; h += mr * (55 + N.ridged(x / 170, z / 170, 6) * 150 + N2.fbm(x / 600, z / 600, 3) * 40); }
+  if (mr > 0) { mr *= 1 - passK(x, z, r) * 0.93; mr *= townOpen(x, z); h += mr * (55 + N.ridged(x / 170, z / 170, 6) * 150 + N2.fbm(x / 600, z / 600, 3) * 40); }
   // Windmere Heights plateau: a sharp cliff on the lake side (the waterfall), a long ramp from the west
   const H = PLACES.highland, dx = x - H.x, dz = z - H.z, d = Math.hypot(dx, dz) || 1;
   const steep = smoothstep(0.1, 0.6, dz / d) * smoothstep(-70, -25, dx);
@@ -67,7 +75,6 @@ export function heightRaw(x, z) {
   const S = PLACES.shrine; h = flatten(h, S.h, x, z, S.x, S.z, S.r, 55);
   const G = PLACES.grove; h = flatten(h, 6 + N.fbm(x / 30, z / 30, 2) * 1.5, x, z, G.x, G.z, G.r, 40);
   // the four peoples' towns, the glacier, and Mount Ashfall (a volcano with a crater, beyond the eastern ridge)
-  for (const k of ['north', 'earth', 'glacier']) { const R = PLACES[k]; h = flatten(h, regionH(R) + N.fbm(x / 35, z / 35, 2) * 0.35, x, z, R.x, R.z, R.r, 40); }
   { const R = PLACES.south; h = flatten(h, R.h + N.fbm(x / 30, z / 30, 2) * 0.3, x, z, R.x, R.z, R.r, 22); }
   // the great southern sea: a sandy beach, then the sea floor falling away to the deep (the mountains end at the coast,
   // so the south lies open to the horizon); the western Sky Sanctum stands on a stack out in the water
@@ -81,7 +88,7 @@ export function heightRaw(x, z) {
       // Cinderhold stands on the open lowland at the volcano's foot, not up on its flank: the cone rises only beyond the town
       const F = PLACES.fire; cone *= smoothstep(F.r + 10, F.r + 80, Math.hypot(x - F.x, z - F.z)); h = Math.max(h, cone); } }
   // Cinderhold: level ground at the height of the land around it (the lake shore to the west), streets and walls on the earth itself
-  { const F = PLACES.fire; h = flatten(h, F.h + N.fbm(x / 35, z / 35, 2) * 0.35, x, z, F.x, F.z, F.r + 2, 55); }
+  h = flattenTowns(h, x, z);
   // paths: smoothed and slightly sunk
   for (const p of PATHS) { const [pd] = polyDist(x, z, p); if (pd < 5) h -= 0.22 * (1 - pd / 5); }
   if (r > 700) h = lerp(h, outerH(x, z), smoothstep(700, 1050, r));
@@ -150,6 +157,8 @@ export function outerH(x, z) {
   for (const Rv of RIVERS) { const [d] = polyDist(x, z, Rv); if (d < 70) { const w = 13 + N.noise(x / 200, z / 200) * 4; h = lerp(h, Math.min(h, -2.6), 1 - smoothstep(w, w + 45, d)); } }
   // towns and villages on level ground
   for (const o of VILL) h = flatten(h, siteH(o) + N.fbm(x / 40, z / 40, 2) * 0.4, x, z, o.x, o.z, o.r, o.r > 150 ? 90 : 45);
+  // the four peoples' towns out beyond the valley's mountains (the south's Corran Bay is levelled by the valley's own coast)
+  h = flattenTowns(h, x, z);
   // Iskarra's canals: a cross of canals and a ring canal, cut down to the sea's level
   { const o = OUTER.ncity, dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz), R = o.r * 0.9;
     if (d < R + 30) { const c = Math.min(dz < 0 ? Math.abs(dx) : 99, Math.abs(dz), Math.abs(d - R * 0.55)); /* the southern avenue from the gate stays dry */ if (c < 13) h = lerp(h, -2.4, (1 - smoothstep(6.5, 10.5, c)) * (1 - smoothstep(R - 2, R + 30, d))); } }
