@@ -1,5 +1,6 @@
 import { fetchRetry } from '../core/net.js';
 import { onTap } from '../ui/tap.js';
+const LITE_V = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;   // phones keep fewer voice banks in memory
 // Conversations as scenes: English voice acting with Hebrew subtitles and English names (the browser's speech synthesis, a different voice / pitch / pace for
 // each character), subtitles (English + Hebrew translation), lips and jaw moving with the words, expressions and
 // gestures, cinematic over-the-shoulder camera shots that cut between speakers, letterbox bars, and answer choices that
@@ -60,7 +61,7 @@ export class Voice {
     if (!p) {
       p = fetchRetry(`assets/voice/dlg_${b}.json`, { as: 'json', tries: 8, timeout: 30000 }); p.catch(() => this._banks.delete(b));
       this._banks.set(b, p);
-      if (this._banks.size > 5) { const old = this._banks.keys().next().value; if (old !== b) { this._banks.get(old)?.then((B) => { for (const v of Object.values(B)) if (v.url) URL.revokeObjectURL(v.url); }, () => {}); this._banks.delete(old); } }
+      if (this._banks.size > (LITE_V ? 2 : 4)) { const old = this._banks.keys().next().value; if (old !== b) { this._banks.get(old)?.then((B) => { for (const v of Object.values(B)) if (v.url) URL.revokeObjectURL(v.url); }, () => {}); this._banks.delete(old); } }
     } else { this._banks.delete(b); this._banks.set(b, p); }
     return p;
   }
@@ -74,7 +75,7 @@ export class Voice {
     if (id !== this._seq || B === 'stop') { if (ch) ch.speaking = false; return; }   // another line started meanwhile
     const E = B?.[k];
     if (!E) { if (ch) ch.speaking = false; return this._speakTTS(actor, line, opts); }
-    if (!E.url) { const bin = atob(E[0]), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); E.url = URL.createObjectURL(new Blob([u8], { type: 'audio/mpeg' })); }
+    if (!E.url) { const bin = atob(E[0]), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); E.url = URL.createObjectURL(new Blob([u8], { type: 'audio/mpeg' })); E[0] = ''; }   // (the text copy is let go once the sound exists)
     return this._playSrc(E.url, E[1], E[2], actor, line, opts);
   }
   // plays a recording on the shared audio element; the speaker's lips follow the loudness of the voice
