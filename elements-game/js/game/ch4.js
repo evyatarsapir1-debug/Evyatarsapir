@@ -194,6 +194,8 @@ export const CH4_SCENES = {
     if (!kp) return;
     const toH = hero.pos.clone().sub(kp.pos).setY(0).normalize(); kp.yaw = Math.atan2(toH.x, toH.z);
     hero.yaw = kp.yaw + Math.PI;
+    { const sd = V(toH.z, 0, -toH.x); [[g.companion, 1.4], [g.companion2, -1.4]].forEach(([n, k]) => { if (!n) return; n.leave?.(); n.placeAt(hero.pos.clone().addScaledVector(toH, 2.6).addScaledVector(sd, k), kp.yaw + Math.PI); }); }
+    c.after(() => { g.companion?.join?.(); g.companion2?.join?.(); });
     c.closeUp(kp, hero);
     await c.say(kp, 'Avatar. You saved me the trouble of climbing into the palace.', 'אווטאר. חסכת לי את הטיפוס לתוך הארמון.');
     c.closeUp(hero, kp);
