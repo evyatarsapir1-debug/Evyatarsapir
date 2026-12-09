@@ -871,6 +871,134 @@ export class Magic {
       });
     });
   }
+  // ================= AIRBENDING: the four combat powers (one per power button) =================
+  // a short-lived mesh that plays out over `dur` seconds and is then freed (geometry and material)
+  _fxMesh(mesh, dur, step) {
+    const self = this; this.game.scene.add(mesh); let t = 0;
+    this.add({ update(dt) { t += dt; const e = Math.min(1, t / dur); step(e, dt, t); if (e >= 1) { self.game.scene.remove(mesh); mesh.traverse((m) => { if (m.isMesh) { m.geometry.dispose(); m.material.dispose(); } }); return false; } return true; } });
+    return mesh;
+  }
+  _hands(c) { return this._from(c).lerp(this._from(c, 'L'), 0.5); }
+  _flatAim(c, aim) { const f = aim.dir.clone(); f.y = clamp(f.y, -0.15, 0.25); if (f.lengthSq() < 1e-4) f.set(Math.sin(c.yaw), 0, Math.cos(c.yaw)); return f.normalize(); }
+  // targets in front of `from` along `f`, within range and the half-angle (cos)
+  _inCone(c, from, f, range, cosA) {
+    const out = [];
+    for (const t of this.targets(c.team)) { const tp = t.center || t.pos, d = _v.copy(tp).sub(from); if (Math.abs(d.y) > 3.2) continue; d.y = 0; const L = d.length(); if (L > range + (t.radius || 0.5)) continue;
+      const ff = _v2.copy(f).setY(0).normalize(); if (L > 0.8 && d.normalize().dot(ff) < cosA) continue; out.push({ t, L, dir: L > 0.01 ? d.clone() : ff.clone() }); }
+    return out;
+  }
+  // POWER 1 - the push: both palms thrust out and a hard current of air rolls forward, raising dust and leaves
+  _air_push(c, A, aim) {
+    this.later(0.14, () => {
+      const self = this, from = this._hands(c), f = this._flatAim(c, aim), k = c.fxK || 1, R = 9.5;
+      this.audio.play('airBlast', from); this.shake(0.22, from);
+      // the current itself: three soft funnels of moving air one after another, widening as they travel
+      for (let i = 0; i < 3; i++) this.later(i * 0.05, () => {
+        const m = new THREE.Mesh(new THREE.ConeGeometry(0.55, 2.4, 28, 1, true), this._swirlMat(new THREE.Color(0.96, 0.98, 1), 0.42 - i * 0.08)); m.material.uniforms.uSpeed.value = 9;
+        const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), f); m.quaternion.copy(q);
+        this._fxMesh(m, 0.5, (e) => { m.position.copy(from).addScaledVector(f, 0.8 + e * R * 0.95); const s = 0.7 + e * 2.6 * k; m.scale.set(s, 1 + e * 1.4, s); m.material.uniforms.uOpacity.value = (0.42 - i * 0.08) * (1 - e * e); });
+      });
+      // streaks running with the wind, dust lifted off the ground along the path, leaves torn loose
+      this.P.emit({ pos: from, vel: f.clone().multiplyScalar(16), velSpread: 2.5, count: 26, spread: 0.35, life: [0.25, 0.5], size: [0.06, 0.7], color: 0xffffff, alpha: [0.6, 0], sprite: 'streak', drag: 2.5 });
+      for (let d = 1.5; d < R; d += 1.6) { const p = from.clone().addScaledVector(f, d); p.y = this.ground(p.x, p.z) + 0.15; if (p.y < from.y - 3.5) continue;
+        this.later(d / 22, () => { self.P.emit({ pos: p, vel: f.clone().multiplyScalar(5).setY(0.8), count: 3, spread: 0.6, life: [0.6, 1.1], size: [0.6, 1.8], color: 0xd6cfc0, alpha: [0.32, 0], sprite: 'dust', drag: 1.8, exact: true });
+          self.P.emit({ pos: p.clone().setY(p.y + 0.3), vel: f.clone().multiplyScalar(7).setY(2), count: 2, spread: 0.5, life: [0.7, 1.3], size: [0.12, 0.09], color: 0x5a7a30, alpha: [1, 0], sprite: 'leaf', rotV: 9, drag: 1.2, gravity: 2, exact: true });
+          self.game.vegetation.push(p.x, p.z, 2.5, 0.9); }); }
+      // the blow: everything in the current is shoved back, the nearest hardest
+      const hits = this._inCone(c, from, f, R, 0.8);
+      for (const h of hits) { const fall = clamp(1 - h.L / (R + 3), 0.35, 1); this.later(h.L / 26, () => { h.t.hit?.(A.dmg * c.power * fall, 'air', h.dir.clone().lerp(f, 0.5).setY(0).normalize(), 13 * fall + 4, c, { lift: 1.6 }); self.P.emit({ pos: (h.t.center || h.t.pos).clone(), count: 14, spread: 0.3, radial: 3, life: [0.3, 0.6], size: [0.08, 0.6], color: 0xffffff, alpha: [0.55, 0], sprite: 'streak', drag: 3 }); }); }
+      if (hits.length && c.isPlayer) this.game.progress.trial('air.combat', hits.length);
+    });
+  }
+  // POWER 2 - the vortex: the hands circle and a low, wide whirl of wind spins up where you aim; it throws
+  // whoever stands in it off balance and out to the sides (a whirl of wind, not a towering tornado)
+  _air_vortex(c, A, aim) {
+    this.later(0.42, () => {
+      const self = this, p = aim.point.clone(), o = c.pos.clone(), dd = _v.copy(p).sub(o).setY(0), L = dd.length();
+      if (L > 14) p.copy(o).addScaledVector(dd.normalize(), 14); else if (L < 3) p.copy(o).addScaledVector(this._flatAim(c, aim).setY(0).normalize(), 5);
+      p.y = this.ground(p.x, p.z);
+      const grp = new THREE.Group(); grp.position.copy(p);
+      const g1 = new THREE.CylinderGeometry(3.1, 1.5, 2.4, 40, 4, true); g1.translate(0, 1.2, 0);
+      const m1 = new THREE.Mesh(g1, this._swirlMat(new THREE.Color(0.93, 0.95, 0.98), 0.5)); m1.material.uniforms.uSpeed.value = 7;
+      const g2 = new THREE.CylinderGeometry(2.2, 1.0, 1.8, 36, 3, true); g2.translate(0, 0.9, 0);
+      const m2 = new THREE.Mesh(g2, this._swirlMat(new THREE.Color(0.82, 0.79, 0.72), 0.32)); m2.material.uniforms.uSpeed.value = 10;
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(3.2, 0.14, 6, 48), this._swirlMat(new THREE.Color(1, 1, 1), 0.4)); ring.rotation.x = Math.PI / 2; ring.position.y = 0.15;
+      grp.add(m1, m2, ring);
+      const z = { el: 'air', kind: 'storm', pos: p.clone().setY(p.y + 1.2), radius: 3, owner: c, tags: { air: true } }; this.zones.push(z);
+      this.audio.play('airBlast', p); this.audio.play('glide', p);
+      let tick = 0; const DUR = 3.6, R = 3.6;
+      this._fxMesh(grp, DUR, (e, dt, t) => {
+        const k = Math.min(1, t * 2.5) * (t > DUR - 0.5 ? Math.max(0, (DUR - t) / 0.5) : 1);
+        grp.scale.set(k, 0.4 + 0.6 * k, k); m1.rotation.y += dt * 5; m2.rotation.y -= dt * 7; ring.rotation.z += dt * 3;
+        self.P.emit({ pos: p.clone().setY(p.y + 0.4), count: 2, radius: 2.6, spread: 0.3, vel: new THREE.Vector3(0, 1.4, 0), life: [0.8, 1.4], size: [0.12, 0.09], color: 0x5a7a30, alpha: [1, 0], sprite: 'leaf', swirl: 9, swirlC: p, rotV: 8, drag: 0.6, gravity: -0.4, exact: true });
+        if (Math.random() < 0.6) self.P.emit({ pos: p.clone().setY(p.y + 0.3), count: 2, radius: 2.4, spread: 0.4, vel: new THREE.Vector3(0, 0.8, 0), life: [0.8, 1.4], size: [0.8, 2.2], color: 0xd2cabb, alpha: [0.3, 0], sprite: 'dust', swirl: 7, swirlC: p, drag: 1, exact: true });
+        tick -= dt;
+        if (tick <= 0 && k > 0.4) { tick = 0.3;
+          for (const tg of self.targets(c.team)) { const tp = tg.center || tg.pos, rx = tp.x - p.x, rz = tp.z - p.z, d = Math.hypot(rx, rz); if (d > R + (tg.radius || 0.5)) continue;
+            // round and out: the whirl carries them sideways and flings them off its edge, staggering
+            const out = _v2.set(rx, 0, rz); if (d < 0.2) out.set(1, 0, 0); out.normalize(); const tan = new THREE.Vector3(-out.z, 0, out.x), dir = tan.multiplyScalar(0.8).add(out).normalize();
+            tg.hit?.(A.dmg * c.power, 'air', dir, 6.5, c, { lift: 1.1, stun: 0.6, quiet: d > R * 0.8 }); }
+          self.game.vegetation.push(p.x, p.z, 4.5, 0.8); }
+        z.pos.copy(p).setY(p.y + 1.2);
+        if (e >= 1) self.unzone(z);
+      });
+    });
+  }
+  // POWER 3 - wind blades: three quick, thin crescents of compressed air, flicked from alternating hands
+  _wind_blades(c, A, aim) {
+    const self = this, f0 = this._flatAim(c, aim), side = new THREE.Vector3(f0.z, 0, -f0.x);
+    [0, 1, 2].forEach((i) => this.later(0.1 + i * 0.13, () => {
+      if (c.char) c.char.pose = { kind: i === 1 ? 'push' : 'throw', k: 0.25, dur: 0.3, aim: f0.clone() };
+      const hand = this._from(c, i % 2 ? 'L' : 'R'), aimNow = c.aim ? c.aim() : aim, spread = (i - 1) * 0.07;
+      const dir = this._dirTo(hand, aimNow).addScaledVector(side, spread).normalize();
+      const m = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.045, 5, 30, Math.PI * 0.85), this._swirlMat(new THREE.Color(1, 1, 1), 0.85)); m.material.uniforms.uSpeed.value = 14; m.scale.set(1, 1, 0.25);
+      const roll = (i - 1) * 0.5;
+      this.audio.play('airJump', hand);
+      this.projectile(c, { el: 'air', from: hand, dir, speed: 44, dmg: A.dmg * c.power, radius: 0.55, mesh: m, life: 0.9, target: aimNow.target, homing: 3.5, tags: { air: true },
+        animate: (mm, dt, p) => { mm.lookAt(_v.copy(p.pos).add(p.vel)); mm.rotateX(Math.PI / 2); mm.rotateY(roll); mm.scale.set(1 + p.t * 0.8, 1 + p.t * 0.8, 0.25); mm.material.uniforms.uOpacity.value = 0.85 * (1 - p.t / 0.9); },
+        trail: (pos, vel) => { self.P.emit({ pos, vel: vel.clone().multiplyScalar(0.12), count: 2, spread: 0.12, life: [0.12, 0.28], size: [0.04, 0.45], color: 0xffffff, alpha: [0.45, 0], sprite: 'streak', drag: 5, exact: true });
+          if (pos.y - self.ground(pos.x, pos.z) < 1.6 && Math.random() < 0.5) self.P.emit({ pos: _v.copy(pos).setY(self.ground(pos.x, pos.z) + 0.1), count: 1, spread: 0.3, life: [0.5, 0.9], size: [0.4, 1.1], color: 0xd6cfc0, alpha: [0.25, 0], sprite: 'dust', drag: 2, exact: true }); },
+        onHit: (where, t) => { if (t) t.hit?.(A.dmg * c.power, 'air', dir.clone().setY(0).normalize(), 5, c, { lift: 0.6 });
+          self.P.emit({ pos: where, count: 14, spread: 0.2, radial: 4, life: [0.2, 0.45], size: [0.05, 0.5], color: 0xffffff, alpha: [0.6, 0], sprite: 'streak', drag: 4 });
+          self.P.emit({ pos: where, count: 6, spread: 0.3, radial: 2.5, life: [0.6, 1], size: [0.12, 0.09], color: 0x5a7a30, alpha: [1, 0], sprite: 'leaf', rotV: 10, drag: 1.4, gravity: 2 }); },
+      });
+    }));
+  }
+  // POWER 4 - the great wave: the air is drawn in around the body, the arms gather it, then it is released in a
+  // wide, heavy wall of wind that sweeps everything in front away to the front and the sides
+  _air_wave(c, A, aim) {
+    const self = this, GATHER = 0.8;
+    this.audio.play('glide', c.pos); this.audio._tone?.({ type: 'sine', f: 70, f2: 140, dur: GATHER + 0.3, vol: 0.06, attack: GATHER * 0.9, pos: c.pos });
+    // gathering: streaks and dust are pulled in from all around toward the hands, the ground stirs
+    let gt = 0; this.add({ update(dt) { gt += dt; const h = self._hands(c);
+      for (let i = 0; i < 3; i++) { const a = rand(0, Math.PI * 2), r = rand(2.2, 3.6), at = h.clone().add(_v.set(Math.cos(a) * r, rand(-1, 1), Math.sin(a) * r));
+        self.P.emit({ pos: at, vel: h.clone().sub(at).multiplyScalar(2.6), count: 1, life: [0.3, 0.42], size: [0.05, 0.5], color: 0xffffff, alpha: [0, 0.6], sprite: 'streak', exact: true }); }
+      if (Math.random() < 0.5) self.P.emit({ pos: c.pos.clone().setY(self.ground(c.pos.x, c.pos.z) + 0.2), count: 2, radius: 2.4, spread: 0.2, vel: new THREE.Vector3(0, 0.6, 0), life: [0.6, 1], size: [0.6, 1.8], color: 0xd6cfc0, alpha: [0.25, 0], sprite: 'dust', swirl: -6, swirlC: c.pos.clone(), drag: 1.2, exact: true });
+      return gt < GATHER; } });
+    this.later(GATHER, () => {
+      const a2 = c.aim ? c.aim() : aim; if (c.char) c.char.pose = { kind: 'push', k: 0, dur: 0.55, aim: this._flatAim(c, a2) };
+      const f = this._flatAim(c, a2).setY(0).normalize(), from = c.pos.clone().setY(c.pos.y + 1.0), R = 15, k = c.fxK || 1;
+      this.audio.play('airBlast', from); this.audio.play('airBlast', from); this.shake(0.6, from); this.game.flash = Math.max(this.game.flash || 0, 0.12);
+      // the wall of wind: a wide arc that rolls forward and grows, with a second, lower arc of dust at its foot
+      const yaw = Math.atan2(f.x, f.z);
+      const mk = (op, col, h) => { const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.42, 8, 56, Math.PI * 0.8), this._swirlMat(col, op)); m.material.uniforms.uSpeed.value = 8; m.rotation.set(Math.PI / 2, 0, Math.PI * 0.1); m.scale.z = h; return m; };   // the arc lies flat, its middle pointing along local +z
+      const wall = mk(0.55, new THREE.Color(0.96, 0.98, 1), 2.4), foot = mk(0.35, new THREE.Color(0.84, 0.8, 0.72), 1.2);
+      const grp = new THREE.Group(); grp.add(wall, foot); grp.position.copy(from);
+      grp.rotation.y = yaw; foot.position.y = -0.7;   // the group turns the arc to face the aim (an arc of 144 degrees)
+      this._fxMesh(grp, 0.75, (e) => { const r = 1 + e * R; wall.scale.set(r, r, 2.6 * (1 - 0.3 * e) * k); foot.scale.set(r * 0.98, r * 0.98, 1.3); wall.material.uniforms.uOpacity.value = 0.55 * (1 - e * e); foot.material.uniforms.uOpacity.value = 0.35 * (1 - e);
+        grp.position.y = self.ground(from.x + f.x * r, from.z + f.z * r) + 1.0; });
+      // dust and leaves thrown up along the whole front as it passes
+      for (let d = 1.5; d < R; d += 1.5) for (let s = -1; s <= 1; s += 0.5) { const ang = s * 1.1, dir = new THREE.Vector3(Math.sin(yaw + ang), 0, Math.cos(yaw + ang)), p = from.clone().addScaledVector(dir, d); p.y = this.ground(p.x, p.z) + 0.2;
+        this.later(d / R * 0.75, () => { self.P.emit({ pos: p, vel: dir.clone().multiplyScalar(7).setY(1.2), count: 2, spread: 0.6, life: [0.7, 1.3], size: [0.8, 2.4], color: 0xd6cfc0, alpha: [0.32, 0], sprite: 'dust', drag: 1.6, exact: true });
+          if (Math.random() < 0.6) self.P.emit({ pos: p.clone().setY(p.y + 0.4), vel: dir.clone().multiplyScalar(9).setY(3), count: 2, spread: 0.5, life: [0.8, 1.4], size: [0.12, 0.09], color: 0x5a7a30, alpha: [1, 0], sprite: 'leaf', rotV: 10, drag: 1, gravity: 2.5, exact: true });
+          self.game.vegetation.push(p.x, p.z, 3, 1); }); }
+      this.P.emit({ pos: from, count: 40, spread: 0.3, radial: 9, life: [0.3, 0.6], size: [0.08, 1], color: 0xffffff, alpha: [0.6, 0], sprite: 'streak', drag: 2 });
+      // everything in front (a wide 130 degree arc) is swept away along the wave - forward and out to the sides
+      const hits = this._inCone(c, from, f, R, Math.cos(1.15));
+      for (const h of hits) { const fall = clamp(1 - h.L / (R + 4), 0.4, 1); this.later(h.L / R * 0.75, () => { h.t.hit?.(A.dmg * c.power * fall, 'air', h.dir.clone().setY(0).normalize(), 17 * fall + 4, c, { lift: 2.6 }); }); }
+      if (hits.length && c.isPlayer) this.game.progress.trial('air.combat', hits.length);
+    });
+  }
   _flight(c) {
     if (!c.takeOff) return;
     c.takeOff(); this.audio.play('airJump', c.pos); this.audio.play('glide', c.pos);

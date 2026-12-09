@@ -144,14 +144,8 @@ export class Player {
         this.jumpBuffer = 0; this.vy = (JUMP + (this.grounded && hv.length() > 6 ? 0.6 : 0)) * (g.avatar?.active ? 1.25 : 1); this.grounded = false; this.coyote = 0; this.jumpsUsed = 0; this.state = 'air'; this.jumpFrom = this.pos.y; this.jumpHold = 0; this.boosting = false;
         g.audio.play('jump', this.pos); this.char.landK = 0;
         if (this.glider?.isOpen) { this.vy = 9.5 * (g.avatar?.active ? 1.25 : 1); this.liftOff = 0.25; g.audio.play('airJump', this.pos); g.particles.emit({ pos: this.pos.clone(), count: 26, radius: 0.6, spread: 0.1, radial: 4, vel: new THREE.Vector3(0, -1, 0), life: [0.3, 0.6], size: [0.1, 0.8], color: 0xffffff, alpha: [0.55, 0], sprite: 'streak', drag: 3 }); g.vegetation.push(this.pos.x, this.pos.z, 3, 0.8); }
-      } else if (this.jumpBuffer > 0 && !this.grounded && this.jumpsUsed < 2 && this.state !== 'glide' && !this.glider?.isOpen) {
-        // tap again in the air = a second jump, a third tap = a bigger third jump
-        this.jumpBuffer = 0; this.jumpsUsed++; this.vy = JUMP * (this.jumpsUsed === 2 ? 1.35 : 1.08) * (g.avatar?.active ? 1.25 : 1); this.jumpHold = 0; this.jumpFrom = this.pos.y; if (P.has('air_jump')) P.useAbility('air');
-        if (this.jumpsUsed === 2) { this.char.pose = { kind: 'slam', k: 0.25, dur: 0.45 }; g.vegetation.push(this.pos.x, this.pos.z, 4, 0.8); }
-        g.audio.play('airJump', this.pos);
-        g.particles.emit({ pos: this.pos.clone(), count: 24, radius: 0.5, spread: 0.1, radial: 3, vel: new THREE.Vector3(0, -1, 0), life: [0.3, 0.6], size: [0.1, 0.7], color: 0xffffff, alpha: [0.6, 0], sprite: 'streak', drag: 3 });
-        g.particles.emit({ pos: this.pos.clone(), count: 10, radius: 0.3, radial: 2, life: [0.5, 1], size: [0.5, 1.6], color: 0xe8ecf0, alpha: [0.35, 0], sprite: 'swirl', drag: 2 });
       }
+      // (no second or third jump in mid-air any more: a jump is just a jump. Airbending is only ever the power buttons)
       // (holding jump no longer floats or launches flight: jumps are just jumps - flight is the Special button)
       if (this.state === 'glide') this.state = this.grounded ? 'ground' : 'air';
       { if (this.boosting && !jumpHeld) this.boosting = false; this.vy -= GRAV * dt * (this.vy < 0 ? 1.25 : jumpHeld ? 1 : 1.4); }   // snappier fall, variable jump height

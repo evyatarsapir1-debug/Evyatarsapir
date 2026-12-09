@@ -4,7 +4,7 @@ export const ELEMENTS = {
   water: { he: 'מים', en: 'Water', color: '#3fa9ff', glyph: '💧', style: 'זורם וגמיש: שליטה, הגנה וריפוי. חזק ליד מקורות מים.', perk: 'ריפוי עצמי עדין ושחייה מהירה' },
   fire:  { he: 'אש', en: 'Fire', color: '#ff6a1f', glyph: '🔥', style: 'התקפי ונועז: נזק גבוה, פיצוצים ותנועה מהירה.', perk: 'נזק מוגבר לכשפות התקפה' },
   earth: { he: 'אדמה', en: 'Earth', color: '#9bd14a', glyph: '⛰️', style: 'יציב וכבד: מחסומים, הגנה וכוח הדף אדיר.', perk: 'עמידות גבוהה לנזק' },
-  air:   { he: 'אוויר', en: 'Air', color: '#dfeeff', glyph: '🌪️', style: 'קליל ומהיר: תנועה, קפיצות כפולות, גלישה והדיפה.', perk: 'קפיצה כפולה וגלישה' },
+  air:   { he: 'אוויר', en: 'Air', color: '#dfeeff', glyph: '🌪️', style: 'קליל ומהיר: הדיפה, מערבולת, להבי רוח וגל אוויר.', perk: 'ארבעה כוחות לחימה של רוח' },
 };
 export const ORDER = ['water', 'fire', 'earth', 'air'];
 
@@ -66,6 +66,13 @@ Object.assign(ABILITIES, {
   air_orb:      { el: 'air', he: 'כדור אוויר', en: 'Air Orb', lvl: 1, cost: 14, cd: 2.5, dmg: 18, kind: 'projectile', pose: 'orb', dur: 0.55, desc: 'כדור רוח דחוס שמתפוצץ למערבולת קטנה ומעיף את כל מה שסביבו.' },
   // air - flight mode
   flight:       { el: 'air', he: 'תעופה', en: 'Flight', lvl: 1, cost: 8, cd: 0.8, kind: 'toggle', pose: 'raise', dur: 0.5, desc: 'להמריא ולעוף בחופשיות: WASD כיוון (לפי המצלמה), רווח עלייה, Ctrl ירידה, Shift מהירות. לחיצה נוספת לנחיתה.' },
+});
+// ---- airbending: the four combat powers, one on each power button (Power, Shield, Special, Element-hold not used) ----
+Object.assign(ABILITIES, {
+  air_push:    { el: 'air', he: 'הדיפת אוויר', en: 'Air Push', lvl: 1, cost: 0, cd: 0.55, dmg: 12, kind: 'cone', pose: 'push', dur: 0.45, desc: 'שתי כפות הידיים נדחפות קדימה וזרם אוויר חזק הודף לאחור את כל מי שמולך, עם אבק ועלים.' },
+  air_vortex:  { el: 'air', he: 'מערבולת אוויר', en: 'Air Vortex', lvl: 1, cost: 0, cd: 6, dmg: 4, kind: 'storm', pose: 'sweep', dur: 0.8, desc: 'הידיים מסובבות את האוויר ומערבולת נמוכה ורחבה נוצרת במקום שכיוונת: היא מערערת את שיווי המשקל של האויבים ומעיפה אותם הצידה.' },
+  wind_blades: { el: 'air', he: 'להבי רוח', en: 'Wind Blades', lvl: 1, cost: 0, cd: 1.3, dmg: 11, kind: 'projectile', pose: 'throw', dur: 0.5, desc: 'שלושה להבי אוויר דקים ומהירים שנזרקים מהידיים לסירוגין ופוגעים מרחוק.' },
+  air_wave:    { el: 'air', he: 'גל אוויר', en: 'Great Air Wave', lvl: 1, cost: 0, cd: 9, dmg: 26, kind: 'cone', pose: 'raise', dur: 1.2, desc: 'הדמות אוספת את האוויר סביבה ומשחררת גל רחב ועוצמתי שסוחף את כל האויבים שלפניה קדימה ולצדדים.' },
 });
 // which mode each ability belongs to
 export const MODES = {
