@@ -1203,11 +1203,11 @@ export const SCENES = {
       // under the water: still on his bison's back, limp, eyes shut - the two of them sink together into the dark
       sinkV += (0.32 - sinkV) * Math.min(1, dt * 0.8);
       b.pos.y -= dt * sinkV; b.pos.addScaledVector(fw, dt * Math.max(0, 2.2 - pt * 0.9)); b.pitch += (0.08 - (b.pitch || 0)) * Math.min(1, dt); b.roll = (b.roll || 0) * Math.exp(-dt) + Math.sin(pt * 0.4) * 0.04 * dt;
-      b.yaw += dt * 0.03; if (!hoff) seat(); else { hoff.lerp(V(hoff.x, 2.2, hoff.z).setLength(Math.max(2.4, Math.min(hoff.length(), 4))), Math.min(1, dt * 0.6)); hero.pos.copy(b.pos).add(hoff); HR.position.copy(hero.pos); HR.rotation.x *= Math.exp(-dt * 0.8); HR.rotation.z *= Math.exp(-dt * 0.8); } hero.char.eyesClosed = 1;
+      b.yaw += dt * 0.03; if (!hoff) seat(); else { hoff.lerp(sv.clone().multiplyScalar(-3.4).addScaledVector(fw, 0.8).setY(0.6), Math.min(1, dt * 0.5)); hero.pos.copy(b.pos).add(hoff); HR.position.copy(hero.pos); HR.rotation.x += (-1.15 - HR.rotation.x) * Math.min(1, dt * 1.2); HR.rotation.z += (0.3 - HR.rotation.z) * Math.min(1, dt); }   // limp beside his bison, drifting down on his back hero.char.eyesClosed = 1;
       bub -= dt; if (bub <= 0) { bub = rand(1.0, 2.0); bubbles(Math.round(rand(2, 5)), 0.9); }
       if (Math.random() < 0.4) g.particles.emit({ pos: b.pos.clone().add(V(rand(-1.5, 1.5), 1.8, rand(-1, 1))), count: 1, vel: V(rand(-0.2, 0.2), rand(1, 2), rand(-0.2, 0.2)), life: [1.5, 2.6], size: [0.08, 0.2], color: 0xe8fbff, alpha: [0.5, 0], sprite: 'glow' });
       const k = clamp(pt / 4, 0, 1);
-      camTo(b.pos.clone().addScaledVector(sv, -(6 + 3 * k)).addScaledVector(fw, 2 - 3 * k).setY(b.pos.y + 1.6 - 1.2 * k), b.pos.clone().add(V(0, 1.2, 0)), dt, 1.4, 3);
+      camTo(b.pos.clone().addScaledVector(sv, -(7 + 3 * k)).addScaledVector(fw, 2 - 3 * k).setY(b.pos.y + 1.6 - 1.2 * k), b.pos.clone().add(V(0, 1.0, 0)).addScaledVector(sv, hoff ? -1.8 : 0), dt, 1.4, 3);
       if (pt > 1.2) phase = 'sink';
     };
     await c.wait(1.0);
