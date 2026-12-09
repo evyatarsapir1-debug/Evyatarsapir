@@ -596,7 +596,7 @@ export class Bison {
         if (this.air) { const d = this._flyTo(dt, this.spot, pd > 120 ? 34 : 22, true); if (d < 2.5 && this.pos.y - this.spot.y < 1.5) { this.land(); } }
         else { const d = this._walkTo(dt, this.spot, pd > 14 ? 11 : 5); if (d < 1.5) { this.vel.set(0, 0, 0); this.gSpeed = 0; } }
         if (!this.air && this.mode === 'arrive') { this.mode = 'follow'; g.audio.play('bisonCall', this.pos); g.hud?.toast('🦬 הביזון הגיע — אפשר לעלות עליו (E)'); }
-        else if (!this.air && this.mode === 'come' && Math.hypot(this.spot.x - this.pos.x, this.spot.z - this.pos.z) < 2) { this.mode = 'follow'; this.spot = null; this.fAnchor = null; }   // arrived: it stays with you
+        else if (!this.air && this.mode === 'come' && (Math.hypot(this.spot.x - this.pos.x, this.spot.z - this.pos.z) < 2 || pd < 8 || this.stuck > 1.5)) { this.mode = 'follow'; this.spot = null; this.fAnchor = null; }   // arrived: it stays with you
         if (this.mode === 'arrive' && pd < 70 && this.callT < 0) { this.callT = 99; g.audio.play('bisonCall', this.pos); }
         break;
       }
