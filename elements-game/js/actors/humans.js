@@ -1058,8 +1058,14 @@ export class Character {
     this.blinkK = Math.max(0, this.blinkK - dt * 9);
     const bk = Math.max(Math.sin(Math.min(1, this.blinkK) * Math.PI), this.eyesClosed || 0);
     if (this.catch) { const vis = bk < 0.35 && this.root.visible; for (const c of this.catch) c.visible = vis; }   // eyesClosed: held shut (entering the Avatar State)
-    for (const b of B.blink) if (b) { const R = this.faceRest.get(b); b.position.copy(R.p); b.position.y -= bk * 0.55; }
-    for (const b of B.blinkB) if (b) { const R = this.faceRest.get(b); b.position.copy(R.p); b.position.y += bk * 0.15; }
+    // the lids: the upper one comes down ~1.1 cm, the lower one up ~0.3 cm (scaled with the face) - measured once in the
+    // lid bone's own parent space, so it shuts properly whatever the head is doing
+    if (!this._lid) { this._lid = new Map(); const eL = B.eyeL?.getWorldPosition(new THREE.Vector3()), eR = B.eyeR?.getWorldPosition(new THREE.Vector3());
+      const fk = eL && eR ? THREE.MathUtils.clamp(eL.distanceTo(eR) / 0.06, 0.75, 1.3) : 1;
+      for (const [list, amt] of [[B.blink, -0.011], [B.blinkB, 0.003]]) for (const lb of list) if (lb?.parent) {
+        lb.parent.updateMatrixWorld(true); const m3 = new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().copy(lb.parent.matrixWorld).invert());
+        this._lid.set(lb, new THREE.Vector3(0, amt * fk, 0).applyMatrix3(m3)); } }
+    for (const lb of [...B.blink, ...B.blinkB]) if (lb) { const R = this.faceRest.get(lb); lb.position.copy(R.p); const d = this._lid.get(lb); if (d) lb.position.addScaledVector(d, bk); }
     // fists: every finger joint bends in (the thumb less), over whatever the animation does
     const fc = this.fingerCurl || 0;
     if (fc > 0.01 || this._fcOn) { this._fcOn = fc > 0.01;
