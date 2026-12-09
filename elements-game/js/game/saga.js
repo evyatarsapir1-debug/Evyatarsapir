@@ -1735,9 +1735,14 @@ export const SCENES = {
     for (const n of [M, N]) { n.held = false; n.faceYaw = undefined; }
     hero.char.pose = null; hero.scripted = false; b.scripted = false;
     const G = saga.beach || saga.beachSpot(), inland = f.clone().negate(), yawIn = Math.atan2(f.x, f.z);
-    hero.place(G.x, G.z, yawIn); hero.char.play('crouch', 0.1); hero.char.eyesClosed = 0;
-    saga.placeBison(G.clone().addScaledVector(sd, 6).addScaledVector(inland, 1.5), yawIn + 1.2);
-    M.placeAt(G.clone().addScaledVector(f, 2.2).addScaledVector(sd, -0.8), yawIn + Math.PI); N.placeAt(G.clone().addScaledVector(f, 2.4).addScaledVector(sd, 1.6), yawIn + Math.PI - 0.4);
+    // everyone on dry sand, above the reach of the waves: walk each spot inland until the ground is clear of the sea
+    const dry = (p, min = 1.0) => { const q = p.clone(); for (let i = 0; i < 80 && g.terrain.heightAt(q.x, q.z) < min; i++) q.addScaledVector(inland, 0.5); q.y = g.terrain.heightAt(q.x, q.z); return q; };
+    const Gd = dry(G, 1.2);
+    hero.place(Gd.x, Gd.z, yawIn); hero.char.play('crouch', 0.1); hero.char.eyesClosed = 0;
+    saga.placeBison(dry(Gd.clone().addScaledVector(sd, 6).addScaledVector(inland, 1.5), 1.2), yawIn + 1.2);
+    // the siblings kneel beside him on the land side, looking down at him (not out in the surf)
+    { const at = (q) => Math.atan2(Gd.x - q.x, Gd.z - q.z), pm = dry(Gd.clone().addScaledVector(inland, 1.6).addScaledVector(sd, -1.4)), pn = dry(Gd.clone().addScaledVector(inland, 2.4).addScaledVector(sd, 1.5));
+      M.placeAt(pm, at(pm)); N.placeAt(pn, at(pn)); hero.yaw = Math.atan2(inland.x, inland.z); hero.char.root.rotation.y = hero.yaw; }   // he comes to facing them, the sea at his back
     c.shot(c.rel(hero, -1.6, 0.8, 2.8), c.head(hero, -0.4), { to: c.rel(hero, -1.0, 0.9, 2.0), dur: 5, fov: 40 });
     await c.fade(0, 1.4);
     await c.wait(1.2);
