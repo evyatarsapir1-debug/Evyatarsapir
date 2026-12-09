@@ -100,7 +100,7 @@ await page.evaluate(() => __game.life.close());
 
 // save + reload keeps everything
 r = await page.evaluate(() => { const g = __game; g.save(); const s = JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => /save/i.test(k)))); return { life: !!s.life, home: s.life?.home, biz: Object.keys(s.life?.biz || {}) }; });
-check('saved with the game', r.life && r.home === 'flat' && r.biz.includes('cafe'), JSON.stringify(r));
+check('saved with the game', r.life && r.home === 'house' && r.biz.includes('cafe'), JSON.stringify(r));
 
 // mobile layout: nothing overlaps badly
 await page.setViewportSize({ width: 740, height: 360 }); await page.evaluate(() => { __game.resize?.(); __step(0.3); });
