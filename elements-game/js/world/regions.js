@@ -19,6 +19,8 @@ import { Soldier } from '../actors/soldier.js';
 import { dress, ATTIRE } from '../actors/attire.js';
 import { ITEMS } from '../game/quests.js';
 import { cloudBank, updateClouds } from './clouds.js';
+import { hullGeometry, deckGeometry, railGeometry, shipTexture } from './shipkit.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 function cylGeo(rt, rb, h, seg, tile = 2, open = false) {
   const g = cylRaw(rt, rb, h, seg, tile, open), uv = g.attributes.uv, n = g.attributes.normal, p = g.attributes.position;
@@ -339,9 +341,15 @@ export class Regions {
     this.southPier = shore.clone().addScaledVector(toLake, PL - 2).setY(1.05);
     const side = V(Math.cos(faceLake), 0, -Math.sin(faceLake));
     // boats (floating, animated)
-    const canoe = (len, w, mat, trim) => { const b = new THREE.Group(); const h = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat); h.scale.set(w, 0.55, len); h.castShadow = true; h.receiveShadow = true; b.add(h); const r = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, 4, 24), trim); r.rotation.x = Math.PI / 2; r.scale.set(w, len, 1); b.add(r); return b; };
+    const canoe = (len, w, mat, trim, pointed = true) => { const b = new THREE.Group();   // a lofted plank hull, gunwale at y = 0
+      const hg = hullGeometry({ L: len * 2, B: w * 2, D: 0.62, draft: 0.62, sheer: 0.22, canoe: pointed, stern: 0.65, flare: 0.12, round: 0.6, bilge: 2.4, ring: 8, stations: 22 });
+      const h = new THREE.Mesh(hg, new THREE.MeshStandardMaterial({ map: shipTexture(pointed ? 'canoe' : 'planks'), roughness: 0.85, side: THREE.DoubleSide })); h.castShadow = true; h.receiveShadow = true; b.add(h);
+      const U = hg.userData; for (const sd of [-1, 1]) { const pts = []; for (let q = 0; q <= 20; q++) { const t = 0.02 + 0.96 * q / 20; pts.push(new THREE.Vector3(sd * U.half(t) * 1.05, U.top(t) - 0.62 * 0 , -U.L / 2 + t * U.L)); }
+        b.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 30, 0.035 * Math.max(1, w), 5), trim)); }
+      for (const t of [0.32, 0.55, 0.75]) { const sb = new THREE.Mesh(new THREE.BoxGeometry(U.half(t) * 2, 0.05, 0.18 * Math.max(1, w)), mat); sb.position.set(0, -0.08, -U.L / 2 + t * U.L); b.add(sb); }
+      return b; };
     for (const [k, s] of [[6, 1], [12, -1], [18, 1]]) { const b = canoe(2.4, 0.55, M.wood, M.blueCloth); b.position.copy(shore).addScaledVector(toLake, k).addScaledVector(side, s * 2.6); b.rotation.y = faceLake + 0.2 * s; this.scene.add(b); this.boats.push({ o: b, y: 0.12, ph: k }); }
-    { const ship = new THREE.Group(), hull = canoe(7.5, 2.2, M.wood, M.beam); hull.scale.y = 1.4; ship.add(hull);
+    { const ship = new THREE.Group(), hull = canoe(7.5, 2.2, M.wood, M.beam, false); hull.scale.y = 1.4; ship.add(hull);
       const deck = new THREE.Mesh(boxGeo(3.6, 0.15, 11, 1), M.wood); deck.position.y = 0.1; ship.add(deck);
       const mast = new THREE.Mesh(cylGeo(0.13, 0.16, 9, 8, 1), M.beam); mast.position.set(0, 4.6, 0.6); ship.add(mast);
       const yard = new THREE.Mesh(cylGeo(0.07, 0.07, 5, 6, 1), M.beam); yard.rotation.z = Math.PI / 2; yard.position.set(0, 8.3, 0.6); ship.add(yard);
@@ -512,9 +520,11 @@ export class Regions {
       this.col.addBox(shore.x - dir.x * 9, shore.z - dir.z * 9, 1.7, 14, yaw, -3, 1.1, 'pier');
       this.done(g2);
       const ship = new THREE.Group(), side = V(Math.cos(yaw), 0, -Math.sin(yaw));
-      const hull = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 1.6, 15, 6, 1), M.blackIron); hull.rotation.x = Math.PI / 2; hull.scale.set(1, 1, 0.55); hull.position.y = 0.4; ship.add(hull);
-      const prow = new THREE.Mesh(new THREE.ConeGeometry(1.6, 4, 6), M.blackIron); prow.rotation.x = Math.PI / 2; prow.scale.set(1, 1, 0.55); prow.position.set(0, 0.4, 9.4); ship.add(prow);
-      const deck = new THREE.Mesh(boxGeo(4, 0.25, 14, 1), M.basalt); deck.position.y = 1.5; ship.add(deck);
+      const hg = hullGeometry({ L: 33, B: 5.4, D: 3.1, draft: 1.4, sheer: 0.7, stern: 0.72, flare: 0.1, round: 0.5, bilge: 2.6, ring: 12, stations: 30, boot: new THREE.Color(0x7a1a12), above: new THREE.Color(0xffffff), below: new THREE.Color(0x5a3a2a), bootY: 0.1, bootH: 0.3 });
+      hg.translate(0, 0, 2.5);
+      const hull = new THREE.Mesh(hg, new THREE.MeshStandardMaterial({ map: shipTexture('iron'), roughness: 0.6, metalness: 0.45, vertexColors: true, side: THREE.DoubleSide })); ship.add(hull);
+      const deck = new THREE.Mesh(deckGeometry(hg, 0, 0.01, 0.975, 1.55), new THREE.MeshStandardMaterial({ map: shipTexture('iDeck'), roughness: 0.85, metalness: 0.3 })); deck.position.z = 2.5; ship.add(deck);
+      { const rl = new THREE.Mesh(mergeGeometries(railGeometry(hg, 0.9, 0.04, 0.8, 18, 0.05)), M.blackIron); rl.position.set(0, 0, 2.5); ship.add(rl); }
       const house = new THREE.Mesh(boxGeo(3, 2.4, 4, 1), M.blackIron); house.position.set(0, 2.8, -3); ship.add(house);
       const stack = new THREE.Mesh(cylGeo(0.55, 0.65, 4.5, 10, 1), M.blackIron); stack.position.set(0, 5.2, -3.6); ship.add(stack);
       const band = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.1, 6, 16), M.redCloth); band.rotation.x = Math.PI / 2; band.position.set(0, 6.4, -3.6); ship.add(band);

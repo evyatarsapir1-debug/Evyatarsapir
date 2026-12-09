@@ -13,7 +13,7 @@ export const NARRATOR = { name: '', narrator: true, voice: { g: 'm', pitch: 0.72
 
 export class Cinema {
   constructor(game) {
-    this.game = game; this.active = false; this.skipping = false; this.wakers = new Set(); this.shotK = null;
+    this.game = game; this.active = false; this.skipping = false; this.lock = false; this.wakers = new Set(); this.shotK = null;
     this.fadeEl = $('#cineFade'); this.cardEl = $('#titleCard'); this.skipEl = $('#skipCine'); this.subEl = $('#cineSub');
     // no skip button: a tap anywhere on the screen moves the scene on by one line (never the whole scene)
     onTap(() => { if (this.active && !this.skipping && performance.now() - (this._lineT || 0) > 350) { this._lineT = performance.now(); this.skipLine(); } });
@@ -23,7 +23,7 @@ export class Cinema {
   // run a scene; resolves when it is over (or skipped)
   async play(script) {
     const g = this.game; if (this.active) { await this.idle(); }
-    this.active = true; this.skipping = false; this.keepBlack = false; g.input.releaseLock();
+    this.active = true; this.skipping = false; this.keepBlack = false; this.lock = false; g.input.releaseLock();
     document.body.classList.add('cinematic', 'cine');
     g.cam.prevMode = 'follow'; const wasHud = g.hud;
     try { await script(this); }
@@ -42,9 +42,10 @@ export class Cinema {
     }
   }
   idle() { return new Promise((res) => { const w = setInterval(() => { if (!this.active) { clearInterval(w); res(); } }, 100); }); }
-  skip() { if (!this.active || this.skipping) return; this.skipping = true; this.game.voice.stop(); for (const w of this.wakers) w(); this.wakers.clear(); this.game.audio.play('ui'); }
+  skip() { if (!this.active || this.skipping || this.lock) return;   // lock: lines that must be seen (the opening)
+  this.skipping = true; this.game.voice.stop(); for (const w of this.wakers) w(); this.wakers.clear(); this.game.audio.play('ui'); }
   // skip just the current line / pause: the scene goes on from the next moment
-  skipLine() { if (!this.active || this.skipping) return; this.game.voice.stop(); const W = [...this.wakers]; this.wakers.clear(); for (const w of W) w(); this.game.audio.play('ui'); }
+  skipLine() { if (!this.active || this.skipping || this.lock) return; this.game.voice.stop(); const W = [...this.wakers]; this.wakers.clear(); for (const w of W) w(); this.game.audio.play('ui'); }
   // ---- timing ----
   wait(sec) {
     if (this.skipping || sec <= 0) return Promise.resolve();

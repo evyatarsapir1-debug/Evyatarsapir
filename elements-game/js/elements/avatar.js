@@ -68,8 +68,12 @@ export class AvatarState {
     const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
     gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(160,220,255,0.9)'); gr.addColorStop(1, 'rgba(40,120,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
     const tex = new THREE.CanvasTexture(c);
-    this.eyes = [0, 1].map(() => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: new THREE.Color(1.15, 1.75, 2.5), blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true })); sp.renderOrder = 10; s.add(sp); return sp; });
-    this.flares = [0, 1].map(() => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: new THREE.Color(0.25, 0.7, 1.6), blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, opacity: 0.35 })); sp.renderOrder = 10; s.add(sp); return sp; });
+    // the eye itself: a flat, even light that fills the whole eye (no dark pupil left), soft at the rim - not a blinding star
+    const c2 = document.createElement('canvas'); c2.width = c2.height = 64; const x2 = c2.getContext('2d'); const g2 = x2.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g2.addColorStop(0, 'rgba(235,248,255,1)'); g2.addColorStop(0.5, 'rgba(200,232,255,1)'); g2.addColorStop(0.72, 'rgba(140,200,255,0.75)'); g2.addColorStop(1, 'rgba(80,150,255,0)'); x2.fillStyle = g2; x2.fillRect(0, 0, 64, 64);
+    const eyeTex = new THREE.CanvasTexture(c2);
+    this.eyes = [0, 1].map(() => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: eyeTex, color: new THREE.Color(0.92, 1.0, 1.08), depthWrite: false, depthTest: false, transparent: true })); sp.renderOrder = 10; s.add(sp); return sp; });
+    this.flares = [0, 1].map(() => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: new THREE.Color(0.25, 0.7, 1.6), blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, opacity: 0.18 })); sp.renderOrder = 10; s.add(sp); return sp; });
     // lights exist from the start (no shader recompiles when the state begins): face and body
     this.faceLight = new THREE.PointLight(0x5ab8ff, 0, 2.2, 2); if (!matchMedia('(pointer: coarse)').matches) s.add(this.faceLight);   // phones: the body light is enough
     this.bodyLight = new THREE.PointLight(0x3a8cff, 0, 7, 2); s.add(this.bodyLight);
@@ -106,16 +110,16 @@ export class AvatarState {
     }
     if (this.cool > 0 && !this.called) { g.hud?.toast(`מצב האווטאר יחזור בעוד ${Math.ceil(this.cool)} שניות`); g.audio.play('nope'); g.hud?.pulseAvatar?.(); return; }
     if (g.dialogue?.active || this.player?.dead || this.waking) return;
-    this.wake(2.6);
+    this.wake(4.2);
   }
   // the power wakes slowly (the button, and the scenes that ask for it): the eyes begin to shine, the arrows on the head
   // and arms light up, blue energy gathers round the body and is drawn into it, the light spreads and grows, the wind
   // rises - and only then the full state breaks out (the same state, powers and timer as always)
   //   dur: seconds of real time; scripted: a scene's own awakening (no banner, no blast that hits, nothing for the quests
   //   to count) - kept apart from the button so the player's own choice is never touched by a scene
-  wake(dur = 2.6, scripted = false) {
+  wake(dur = 4.2, scripted = false) {
     const g = this.game, p = this.player; if (this.active || this.waking || this._closing || !p) return;
-    this.waking = { t: 0, dur: Math.max(0.3, dur), scripted, n: 0 }; p.char.eyesClosed = 0;
+    this.waking = { t: 0, dur: Math.max(0.3, dur), scripted, n: 0 }; if (!scripted) p.char.eyesClosed = 0;
     g.audio.play('glide', p.pos); g.audio._tone?.({ type: 'sine', f: 82, f2: 164, dur: dur + 0.6, vol: 0.07, attack: dur * 0.8, pos: p.pos });
   }
   _wakeTick(rdt) {
@@ -215,8 +219,9 @@ export class AvatarState {
     const face = clamp((_v.copy(cam).sub(eyes).normalize().dot(fwd) + 0.25) / 0.45, 0, 1);
     [eL, eR].forEach((e, i) => {
       const pe = e.clone().addScaledVector(fwd, 0.035);
-      this.eyes[i].position.copy(pe); this.eyes[i].scale.setScalar(0.045 * (0.8 + 0.2 * k) * (0.92 + 0.08 * pulse)); this.eyes[i].material.opacity = clamp(Wk ? Math.max(k, Wk.eyes) : k, 0, 1) * 0.85 * face;   /* a clear blue glow in the eyes, not a blinding light */ this.eyes[i].visible = !fp && (k > 0.02 || (Wk && Wk.eyes > 0.02)) && face > 0.01;
-      this.flares[i].position.copy(pe); this.flares[i].scale.set(0.075 * k, 0.014 * k, 1); this.flares[i].material.opacity = 0.35 * k * face; this.flares[i].visible = !fp && k > 0.02 && face > 0.01;
+      this.eyes[i].position.copy(pe); const ek = clamp(Wk ? Math.max(k, Wk.eyes) : k, 0, 1), shut = (p.char.eyesClosed || 0) > 0.5;
+      this.eyes[i].scale.set(0.034 * (0.9 + 0.1 * ek), 0.022 * (0.9 + 0.1 * ek), 1); this.eyes[i].material.opacity = Math.min(1, ek * 1.15) * (0.94 + 0.06 * pulse) * face;   /* the whole eye covered in a soft, even light */ this.eyes[i].visible = !fp && !shut && ek > 0.02 && face > 0.01;
+      this.flares[i].position.copy(pe); this.flares[i].scale.set(0.06 * k, 0.012 * k, 1); this.flares[i].material.opacity = 0.18 * k * face; this.flares[i].visible = !fp && k > 0.02 && face > 0.01 && (p.char.eyesClosed || 0) <= 0.5;
     });
     // ---- light on the face and body ----
     this.faceLight.position.copy(eyes).addScaledVector(fwd, 0.25); this.faceLight.intensity = 0.25 * inten;

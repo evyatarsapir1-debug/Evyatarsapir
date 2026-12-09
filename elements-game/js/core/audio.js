@@ -70,7 +70,8 @@ export class Audio {
       if (L.positionX) { L.positionX.setTargetAtTime(p.x, now, 0.05); L.positionY.setTargetAtTime(p.y, now, 0.05); L.positionZ.setTargetAtTime(p.z, now, 0.05); L.forwardX.setTargetAtTime(f.x, now, 0.05); L.forwardY.setTargetAtTime(f.y, now, 0.05); L.forwardZ.setTargetAtTime(f.z, now, 0.05); L.upX.value = 0; L.upY.value = 1; L.upZ.value = 0; }
       else { L.setPosition(p.x, p.y, p.z); L.setOrientation(f.x, f.y, f.z, 0, 1, 0); }
     }
-    const set = (n, v, tc = 0.4) => n.g.gain.setTargetAtTime(v, now, tc);
+    const mu = this.muffle ? 0.12 : 1;   // under water: the storm above is only a far murmur
+    const set = (n, v, tc = 0.4) => n.g.gain.setTargetAtTime(v * mu, now, tc);
     const gust = 0.5 + 0.5 * Math.sin(this.t * 0.31) * Math.sin(this.t * 0.17 + 1);
     set(this.windA, (0.05 + env.wind * 0.18 + env.altitude * 0.004) * (0.6 + gust * 0.6));
     this.windB.flt.frequency.setTargetAtTime(900 + gust * 900 + env.speed * 40, now, 0.3);
@@ -126,6 +127,27 @@ export class Audio {
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
     o.connect(g); g.connect(this._at(pos)); o.start(t); o.stop(t + dur + 0.05);
   }
+  // a great bison's bellow: a deep, rough, chesty moan (two voices a fifth apart, the pitch climbing then sagging),
+  // the throat "growl" from a fast tremble of the volume, the mouth shaping it through two formants, and breath behind it
+  _bellow(pos, k = 1, dur = 2.4) {
+    const c = this.ctx, t = c.currentTime, out = c.createGain(); out.gain.value = 1; out.connect(this._at(pos));
+    const env = c.createGain(); env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(0.32 * k, t + 0.35); env.gain.setValueAtTime(0.32 * k, t + dur * 0.55); env.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    const growl = c.createGain(); growl.gain.value = 0.65; const lfo = c.createOscillator(), lfoG = c.createGain(); lfo.frequency.setValueAtTime(19, t); lfo.frequency.linearRampToValueAtTime(26, t + dur); lfoG.gain.value = 0.35; lfo.connect(lfoG); lfoG.connect(growl.gain);
+    const f1 = c.createBiquadFilter(); f1.type = 'bandpass'; f1.frequency.setValueAtTime(320, t); f1.frequency.linearRampToValueAtTime(520, t + dur * 0.4); f1.frequency.linearRampToValueAtTime(300, t + dur); f1.Q.value = 2.2;
+    const f2 = c.createBiquadFilter(); f2.type = 'bandpass'; f2.frequency.setValueAtTime(900, t); f2.frequency.linearRampToValueAtTime(1150, t + dur * 0.4); f2.frequency.linearRampToValueAtTime(800, t + dur); f2.Q.value = 3;
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1800;
+    const mix = c.createGain(); mix.gain.value = 1;
+    for (const [mul, type, vol] of [[1, 'sawtooth', 0.9], [1.5, 'sawtooth', 0.35], [0.5, 'triangle', 0.7]]) {
+      const o = c.createOscillator(), g = c.createGain(); o.type = type; g.gain.value = vol;
+      o.frequency.setValueAtTime(62 * mul, t); o.frequency.exponentialRampToValueAtTime(96 * mul, t + dur * 0.35); o.frequency.exponentialRampToValueAtTime(70 * mul, t + dur * 0.8); o.frequency.exponentialRampToValueAtTime(52 * mul, t + dur);
+      const vib = c.createOscillator(), vg = c.createGain(); vib.frequency.value = 5.5; vg.gain.value = 2.2 * mul; vib.connect(vg); vg.connect(o.frequency); vib.start(t); vib.stop(t + dur + 0.1);
+      o.connect(g); g.connect(mix); o.start(t); o.stop(t + dur + 0.1);
+    }
+    mix.connect(growl); growl.connect(f1); growl.connect(f2); const body = c.createGain(); body.gain.value = 0.55; growl.connect(body);
+    f1.connect(lp); f2.connect(lp); body.connect(lp); lp.connect(env); env.connect(out); lfo.start(t); lfo.stop(t + dur + 0.1);
+    this._burst(this.pink, { type: 'bandpass', f: 520, f2: 260, q: 0.8, dur: dur * 0.95, vol: 0.12 * k, attack: 0.3, pos });   // the breath
+    this._burst(this.brown, { f: 180, dur: dur, vol: 0.18 * k, attack: 0.25, pos });                                          // the chest
+  }
   play(name, pos = null, k = 1) {
     if (!this.ready) return;
     const W = this.white, P = this.pink, B = this.brown;
@@ -148,6 +170,7 @@ export class Audio {
       case 'airBlast': this._burst(P, { type: 'bandpass', f: 300, f2: 3000, q: 0.7, dur: 0.6, vol: 0.55, attack: 0.03, pos }); break;
       case 'airJump': this._burst(P, { type: 'bandpass', f: 500, f2: 2000, q: 0.8, dur: 0.4, vol: 0.4, pos }); break;
       case 'bisonWhistle': this._tone({ type: 'sine', f: 1500, f2: 2300, dur: 0.22, vol: 0.12, pos }); this._tone({ type: 'sine', f: 1700, f2: 2600, dur: 0.3, vol: 0.12, pos, delay: 0.3 }); break;
+      case 'bisonRoar': this._bellow(pos, k); break;
       case 'bisonCall': this._tone({ type: 'sawtooth', f: 95, f2: 140, dur: 0.9 * Math.sqrt(k), vol: 0.22 * k, attack: 0.25, pos }); this._tone({ type: 'sawtooth', f: 140, f2: 82, dur: 1.4 * Math.sqrt(k), vol: 0.2 * k, attack: 0.2, pos, delay: 0.8 }); this._burst(B, { f: 260, dur: 2.0, vol: 0.18 * k, attack: 0.4, pos }); break;
       case 'bisonSnort': this._burst(P, { type: 'bandpass', f: 700, f2: 300, q: 1.2, dur: 0.45, vol: 0.35, attack: 0.02, pos }); this._tone({ type: 'sawtooth', f: 80, f2: 60, dur: 0.3, vol: 0.08, pos }); break;
       case 'bisonFlap': this._burst(B, { f: 320, f2: 140, dur: 0.55, vol: 0.45 * k, attack: 0.12, pos }); this._burst(P, { type: 'bandpass', f: 900, f2: 400, q: 0.7, dur: 0.4, vol: 0.12 * k, attack: 0.1, pos }); break;

@@ -208,9 +208,27 @@ const PIECES = {
     const c = hips.clone().lerp(neck, 0.5); c.addScaledVector(fwd, 0.01 * s);
     const d = new THREE.Vector3(0, 1, 0).addScaledVector(side, -0.62).normalize();   // up over the right shoulder, down to the left hip
     const n = new THREE.Vector3().crossVectors(d, fwd).normalize();
-    const a = Math.hypot(neck.y - hips.y, 0.2) * 0.62, bb = 0.135 * s, W = 0.07 * s, N = 40, pos = [], idx = [];
+    const a = Math.hypot(neck.y - hips.y, 0.2) * 0.62, bb = 0.135 * s, W = 0.07 * s, N = 48, pos = [], idx = [];
+    // the band is laid ON the body: every point of it (and both its edges) is pressed onto the real skin/clothes surface
+    // just under it, found by a ray from outside, so it hugs chest, back and shoulder instead of floating round them
+    char.model.updateMatrixWorld(true); const skins = []; char.model.traverse((o) => { if (o.isSkinnedMesh && o.visible) skins.push(o); });
+    // the skinned body is read ONCE (every vertex near the torso, in the root's space); each point of the band is then
+    // pushed out along its ray to the outermost body vertex lying close to that ray - fast (no mesh ray-casts)
+    const R = char.root, inv = new THREE.Matrix4().copy(R.matrixWorld).invert(), v = new THREE.Vector3(), near = [], lim = (a + 0.12 * s) ** 2;
+    for (const m of skins) { const P = m.geometry.attributes.position; for (let k = 0; k < P.count; k += 1) { m.getVertexPosition(k, v); v.applyMatrix4(m.matrixWorld).applyMatrix4(inv); if (v.distanceToSquared(c) < lim) near.push(v.x, v.y, v.z); } }
+    const lift = 0.01 * s, tol = 0.022 * s, surf = (q) => {
+      const dir = q.clone().sub(c); const L = dir.length(); if (L < 1e-4 || !near.length) return q; dir.divideScalar(L);
+      let best = -1; for (let k = 0; k < near.length; k += 3) { const x = near[k] - c.x, y = near[k + 1] - c.y, z = near[k + 2] - c.z, t = x * dir.x + y * dir.y + z * dir.z;
+        if (t <= 0 || t > L * 1.5) continue; const px = x - dir.x * t, py = y - dir.y * t, pz = z - dir.z * t; if (px * px + py * py + pz * pz < tol * tol && t > best) best = t; }
+      return best > 0 ? c.clone().addScaledVector(dir, best + lift) : q; };
+    const rows = [];
     for (let i = 0; i <= N; i++) { const t = i / N * Math.PI * 2, p = c.clone().addScaledVector(d, Math.cos(t) * a).addScaledVector(fwd, Math.sin(t) * bb * (1 + 0.12 * Math.sin(t)));
-      for (const w of [-1, 1]) { const q = p.clone().addScaledVector(n, w * W); pos.push(q.x - c.x, q.y - c.y, q.z - c.z); } }
+      rows.push([-1, 1].map((w) => surf(p.clone().addScaledVector(n, w * W)))); }
+    // a light smoothing along the band (no little kinks where a fold of the shirt caught a ray)
+    for (let pass = 0; pass < 2; pass++) for (let e = 0; e < 2; e++) { const src = rows.map((r) => r[e].clone());
+      for (let i = 0; i <= N; i++) { const pr = src[(i + N - 1) % N], nx = src[(i + 1) % N]; rows[i][e].copy(src[i]).multiplyScalar(0.5).addScaledVector(pr, 0.25).addScaledVector(nx, 0.25); } }
+    rows[N] = rows[0];
+    for (const r of rows) for (const q of r) pos.push(q.x - c.x, q.y - c.y, q.z - c.z);
     for (let i = 0; i < N; i++) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
     const m = new THREE.Mesh(g, mat(A.drape ?? 0xd8681a)); m.material.side = THREE.DoubleSide;
@@ -259,14 +277,18 @@ const PIECES = {
     const t = new THREE.Mesh(geo('tlTail', () => { const g = new THREE.CylinderGeometry(0.022, 0.006, 0.15, 8, 4); g.translate(0, -0.075, 0); const P = g.attributes.position; for (let i = 0; i < P.count; i++) { const y = P.getY(i); P.setZ(i, P.getZ(i) - 0.8 * y * y); } g.computeVertexNormals(); return g; }), hm);
     attach(char, B.head, sc(t, s), p.clone().add(new THREE.Vector3(0, 0.01, -0.02 * s)), new THREE.Euler(0.9, 0, 0));
   },
-  beard(char, A) {      // a full grey beard and long side whiskers
-    const B = char.bones, s = S(char); if (!B.head || !B.eyeL) return; const bm = mat(A.beard ?? 0x8a8680, 'fur');
-    const eL = bonePos(char, B.eyeL), eR = B.eyeR ? bonePos(char, B.eyeR) : eL.clone(), hd = bonePos(char, B.head), mid = eL.clone().add(eR).multiplyScalar(0.5);
-    const fwd = mid.clone().sub(hd); fwd.y = 0; fwd.normalize(); const side = eL.clone().sub(eR).setY(0).normalize();
-    const chin = mid.clone().addScaledVector(fwd, -0.03); chin.y -= 0.125 * s;
-    attach(char, B.head, sc(new THREE.Mesh(geo('beard', () => { const g = new THREE.SphereGeometry(1, 14, 10); g.scale(0.048, 0.075, 0.034); g.translate(0, -0.03, 0); return g; }), bm), s), chin);
-    for (const sd of [-1, 1]) { const q = mid.clone().addScaledVector(side, sd * 0.05 * s).addScaledVector(fwd, -0.025); q.y -= 0.095 * s;
-      attach(char, B.head, sc(new THREE.Mesh(geo('whisk', () => { const g = new THREE.SphereGeometry(1, 10, 8); g.scale(0.014, 0.045, 0.02); return g; }), bm), s), q, new THREE.Euler(0, 0, sd * 0.25)); }
+  beard(char, A) {      // a neat, full grey beard that follows the jaw, a short point at the chin, a soft moustache
+    const B = char.bones, s = S(char); if (!B.head || !B.eyeL) return; const bm = mat(A.beard ?? 0x9a968e, 'fur'); bm.side = THREE.DoubleSide;
+    const eL = bonePos(char, B.eyeL), eR = B.eyeR ? bonePos(char, B.eyeR) : eL.clone(), mid = eL.clone().add(eR).multiplyScalar(0.5), hd = bonePos(char, B.head);
+    const fwd = mid.clone().sub(hd); fwd.y = 0; fwd.normalize(); const yaw = Math.atan2(fwd.x, fwd.z);
+    // (the head model has its own beard, washed grey with the hair) - only a short, neat point under the chin, close to the skin
+    const c = mid.clone().addScaledVector(fwd, 0.0 * s); c.y -= 0.135 * s;
+    attach(char, B.head, sc(new THREE.Mesh(geo('beardPt', () => { const g = new THREE.SphereGeometry(1, 14, 10); const P = g.attributes.position;
+      for (let k = 0; k < P.count; k++) { const y = P.getY(k); if (y < 0) { const t = -y; P.setX(k, P.getX(k) * (1 - 0.55 * t)); P.setZ(k, P.getZ(k) * (1 - 0.4 * t)); } }
+      g.scale(0.03, 0.04, 0.022); g.computeVertexNormals(); return g; }), bm), s), c, new THREE.Euler(0.15, yaw, 0));
+    // the moustache: a soft arc over the mouth, drooping into the beard at both ends
+    const mo = mid.clone().addScaledVector(fwd, 0.004 * s); mo.y -= 0.07 * s;
+    attach(char, B.head, sc(new THREE.Mesh(geo('mous', () => { const g = new THREE.TorusGeometry(0.022, 0.005, 6, 14, Math.PI); g.scale(1.1, 0.7, 0.8); return g; }), bm), s), mo, new THREE.Euler(0, yaw, 0));
   },
   collar(char, A) {     // a high stiff collar edged in gold
     const B = char.bones, s = S(char); if (!B.neck) return;

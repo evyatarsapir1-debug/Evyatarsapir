@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { OUTER, ISLES, ESEA_X } from './layout.js';
 import { heightAnalytic } from './height.js';
+import { hullGeometry, sailGeometry, shipTexture } from './shipkit.js';
 
 const COURSES = [
   { kind: 'iron', speed: 7, pts: [[2150, -300], [2400, 900], [3000, 1150], [3700, 700], [3800, -400], [3100, -700], [2400, -600]] },
@@ -15,16 +16,14 @@ const COURSES = [
   { kind: 'fish', speed: 4, pts: [[-400, -3480], [100, -3600], [500, -3520], [200, -3450], [-200, -3430]] },
   { kind: 'fish', speed: 3.5, pts: [[-700, -3500], [-1100, -3650], [-1500, -3550], [-1000, -3460]] },
 ];
-function hullGeo(L, W, H) {
-  const g = new THREE.CylinderGeometry(W, W * 0.6, L, 8, 1); g.rotateX(Math.PI / 2); g.scale(1, H / W, 1);
-  const p = new THREE.ConeGeometry(W * 0.6, L * 0.25, 8); p.rotateX(Math.PI / 2); p.scale(1, H / W, 1); p.translate(0, 0, L * 0.62);
-  return [g, p];
+function hullGeo(L, W, H) {   // a real lofted hull (bow toward +z), its gunwale at y = H, keel at y = -H
+  return [hullGeometry({ L: L * 1.15, B: W * 2, D: H * 2, draft: H, sheer: H * 0.35, stern: 0.7, flare: 0.08, round: 0.5, bilge: 2.4, ring: 8, stations: 20 })];
 }
 export class Ships {
   constructor(game) {
     this.game = game; this.list = [];
-    const iron = new THREE.MeshStandardMaterial({ color: 0x2f2a28, roughness: 0.55, metalness: 0.5 }), red = new THREE.MeshStandardMaterial({ color: 0x8a1410, roughness: 0.85, side: THREE.DoubleSide });
-    const wood = new THREE.MeshStandardMaterial({ color: 0x7a5a3a, roughness: 0.9 }), sail = new THREE.MeshStandardMaterial({ color: 0xe8e2d0, roughness: 0.9, side: THREE.DoubleSide });
+    const iron = new THREE.MeshStandardMaterial({ map: shipTexture('iron'), roughness: 0.6, metalness: 0.45, side: THREE.DoubleSide }), red = new THREE.MeshStandardMaterial({ color: 0x8a1410, roughness: 0.85, side: THREE.DoubleSide });
+    const wood = new THREE.MeshStandardMaterial({ map: shipTexture('planks'), roughness: 0.88, side: THREE.DoubleSide }), sail = new THREE.MeshStandardMaterial({ map: shipTexture('sail'), roughness: 0.9, side: THREE.DoubleSide });
     const box = (w, h, d, x, y, z) => { const b = new THREE.BoxGeometry(w, h, d); b.translate(x, y, z); return b; };
     const cyl = (r, h, x, y, z) => { const c = new THREE.CylinderGeometry(r, r * 1.1, h, 8); c.translate(x, y, z); return c; };
     // iron warship (~35 m): hull, deck house, bridge, smoke stack
@@ -32,9 +31,9 @@ export class Ships {
       iron: [[mergeGeometries([...hullGeo(32, 5.5, 3.2), box(8, 0.5, 30, 0, 3.1, 0), box(6, 5, 8, 0, 5.6, -6), box(4.6, 3, 5, 0, 9.6, -7), cyl(1.2, 9, 0, 9.5, -11)]), iron],
         [mergeGeometries([(() => { const f = new THREE.PlaneGeometry(3.6, 2); f.translate(1.8, 14.5, -7); return f; })(), box(0.05, 3, 2.6, 3.06, 6, -6), box(0.05, 3, 2.6, -3.06, 6, -6)]), red]],
       sail: [[mergeGeometries([...hullGeo(14, 2.6, 1.6), box(0.25, 12, 0.25, 0, 7, 0.5), box(0.15, 0.15, 6, 0, 4, -1.5)]), wood],
-        [(() => { const s = new THREE.PlaneGeometry(5.4, 9, 1, 4); s.rotateY(Math.PI / 2); s.translate(0, 8, -1.2); return s; })(), sail]],
+        [(() => { const s = sailGeometry(5.4, 9, 0.12); s.rotateY(Math.PI / 2); s.translate(0, 8, -1.2); return s; })(), sail]],
       fish: [[mergeGeometries([...hullGeo(8, 1.6, 1.1), box(0.15, 6, 0.15, 0, 3.6, 0.3)]), wood],
-        [(() => { const s = new THREE.PlaneGeometry(3, 4.5, 1, 2); s.rotateY(Math.PI / 2); s.translate(0, 4, -0.6); return s; })(), sail]],
+        [(() => { const s = sailGeometry(3, 4.5, 0.12); s.rotateY(Math.PI / 2); s.translate(0, 4, -0.6); return s; })(), sail]],
     };
     for (const c of COURSES) {
       const grp = new THREE.Group();

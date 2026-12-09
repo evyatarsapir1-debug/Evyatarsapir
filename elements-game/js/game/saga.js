@@ -10,6 +10,8 @@ import { NPC, Companion } from '../actors/npc.js';
 import { Soldier, fireBolt } from '../actors/soldier.js';
 import { CHAPTERS } from './chapters.js';
 import { dress } from '../actors/attire.js';
+import { hullGeometry, deckGeometry, railGeometry, shipTexture, sailGeometry, wakeFoam } from '../world/shipkit.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ITEMS } from './quests.js';
 import { rand, pick, clamp } from '../core/util.js';
 import { SAGE, AP_DIALOGUES, AP_QUESTS, AP_SCENES, AvatarPath } from './avatarpath.js';
@@ -851,6 +853,7 @@ export class Saga {
   // under the lake: blue-green murk, the surface glittering above, shafts of light, a dark backdrop past the fog
   underwater(on) {
     const g = this.game;
+    g.audio.muffle = !!on;
     if (!on) {
       g.underwater = null; this._uw?.grp.removeFromParent(); this._uw?.el.remove(); this._uw = null; return;
     }
@@ -908,7 +911,7 @@ export const SCENES = {
   // the world before: the valley, the Sky Orders, the boy and his bison
   async opening(c, g, saga) {
     const L = P.lake, F = P.falls, B = g.sanctum.base, T3 = g.sanctum.top[2], b = g.bison, hero = g.player;
-    c.black(); c.mood('mystery');
+    c.black(); c.mood('mystery'); c.lock = true;   // the first three texts of the game cannot be skipped
     saga.placeBison(V(S0.x + 40, 0, S0.z), 0, 'script'); b.takeOff(9); b.pos.y = B + 28;
     let ang = 0; c.onUpdate = (dt) => { ang += dt * 0.28; b.script = { goal: V(S0.x + Math.sin(ang) * 34, B + 24, S0.z + Math.cos(ang) * 34), speed: 12 }; };
     await c.wait(0.8);
@@ -918,7 +921,7 @@ export const SCENES = {
     await c.narrate('Long ago, the four peoples of Elyndra lived in balance.', 'לפני זמן רב, ארבעת העמים של אלינדרה חיו באיזון.');
     await c.narrate('The Tide-Clans of the frozen north. The Stonehold kingdoms of the mountains. The proud people of the Ember Coast.', 'שבטי הגאות של הצפון הקפוא. ממלכות האבן שבהרים. בני חוף הגחלים הגאים.');
     c.shot(V(F.x - 60, 20, F.z + 60), V(F.x, 12, F.z), { to: V(F.x - 40, B - 6, F.z + 40), lookTo: V(S0.x, B + 10, S0.z), dur: 11 });
-    await c.narrate('And high above the clouds, in the Air Temple, the Sky Orders kept the winds.', 'ובגובה, מעל העננים, במקדש האוויר, מסדרי השמיים שמרו על הרוחות.');
+    await c.narrate('And high above the clouds, in the Air Temple, the Sky Orders kept the winds.', 'ובגובה, מעל העננים, במקדש האוויר, מסדרי השמיים שמרו על הרוחות.'); c.lock = false;
     c.mood('sanctum');
     c.orbit(V(S0.x, T3 + 7, S0.z), 58, 16, 2.4, 0.9, { dur: 14, fov: 46 });
     await c.wait(1.2);
@@ -1120,7 +1123,7 @@ export const SCENES = {
       { const K = c.shotK; if (K?.relB) { const fy = yaw0 + yawOff, fw = V(Math.sin(fy), 0, Math.cos(fy)), sv = V(fw.z, 0, -fw.x); K.off = sv.multiplyScalar(K.relB[0]).addScaledVector(fw, K.relB[1]).add(V(0, K.relB[2], 0)); } }
       // touching the waves: spray and the slap of the water
       spray -= dt;
-      if (y - 0.6 < wv && spray <= 0) { spray = 0.6; const at = V(x, wv + 0.3, z); g.audio.play('splash', at, 0.45);
+      if (y - 0.6 < wv && spray <= 0) { spray = 0.6; const at = V(x, wv + 0.3, z); g.audio.play('splash', at, 0.22);
         g.particles.emit({ pos: at, count: 50, radius: 2.5, spread: 0.4, vel: V(0, 5, 0), velSpread: 4, life: [0.6, 1.2], size: [0.15, 0.4], color: 0xdff4ff, alpha: [0.85, 0], sprite: 'drop', gravity: 12 });
         g.particles.emit({ pos: at, count: 14, radius: 3, radial: 4, life: [0.8, 1.5], size: [1, 3], color: 0xffffff, alpha: [0.6, 0], sprite: 'smoke', drag: 1.5 }); }
       if (Math.random() < 0.6) g.particles.emit({ pos: V(x + rand(-12, 12), y + rand(2, 8), z + rand(-12, 12)), count: 1, vel: V(rand(-3, 3), -2, rand(-3, 3)), life: [0.6, 1], size: [0.6, 1.6], color: 0xc8d4e0, alpha: [0.25, 0], sprite: 'smoke', drag: 0.5 });
@@ -1153,7 +1156,7 @@ export const SCENES = {
     fshot(b, 7, -15, 0.8, 54, V(0, 1, 0));
     yT = -1; speed = 6; await c.wait(1.2); g.sky.flash = 0.8; g.audio.play('thunder', null, 0.45);
     // the bison bellows once, long and afraid, before the sea takes them
-    fshot(b, 4, 9, 1.6, 48, V(0, 2.2, 0)); g.audio.play('bisonCall', b.pos, 1.6); c.shake(0.25);
+    fshot(b, 4, 9, 1.6, 48, V(0, 2.2, 0)); g.audio.play('bisonRoar', null, 1.7); c.shake(0.25);
     await c.wait(1.9);
     fshot(b, 7, -15, 0.8, 54, V(0, 1, 0));
     await c.say(hero, 'No— NO!', 'לא— לא!', { anim: null });
@@ -1163,7 +1166,7 @@ export const SCENES = {
     if (hero.mount) b.dismount(true);
     hero.scripted = true; b.scripted = true; hero.char.play(null, 0.2); hero.yaw = fy0;
     const HR = hero.char.root; HR.rotation.order = 'YXZ';
-    hero.char.pose = { kind: 'fallSea', k: 0, dur: 0.25, hold: true, panic: 1 };
+    hero.char.pose = { kind: 'fallSea', k: 0, dur: 0.25, hold: true, panic: 0.45 };
     const body = hero.pos.clone().add(V(0, 1, 0)), vel = fw.clone().multiplyScalar(speed * 0.85).addScaledVector(sv, 1.4).add(V(0, 4.6, 0));
     let tx = 0, tz = 0, wx = 2.1, wz = 0.55, phase = 'air', pt = 0, camP = null, camL = null, under = false, bub = 0, sea0 = 0;
     const _eu = new THREE.Euler();
@@ -1180,7 +1183,7 @@ export const SCENES = {
         const sea = wave(body.x, body.z);
         if (body.y - 0.55 < sea) {   // the impact: the splash follows how hard he hit
           phase = 'impact'; pt = 0; sea0 = sea; const sp = vel.length(), k = clamp(sp / 9, 0.45, 1.4), at = V(body.x, sea + 0.15, body.z);
-          g.audio.play('splash', at, 0.4 * k); c.shake(0.22 * k);
+          g.audio.play('splash', at, 0.22 * k); c.shake(0.22 * k);
           g.particles.emit({ pos: at, count: Math.round(50 + 60 * k), radius: 0.7, spread: 0.25, vel: V(0, 6.5 * k, 0), velSpread: 3.2 * k, life: [0.7, 1.4], size: [0.08, 0.26], color: 0xe6f6ff, alpha: [0.9, 0], sprite: 'drop', gravity: 13 });
           g.particles.emit({ pos: at, count: Math.round(20 * k), radius: 0.4, radial: 5 * k, vel: V(0, 2.5, 0), life: [0.5, 1.0], size: [0.04, 0.1], color: 0xffffff, alpha: [0.8, 0], sprite: 'drop', gravity: 9 });
           g.particles.emit({ pos: at.clone().setY(sea + 0.05), count: 2, life: [0.9, 1.5], size: [0.6, 3.2 * k], color: 0xdff4ff, intensity: 1, alpha: [0.55, 0], sprite: 'ring' });
@@ -1202,10 +1205,16 @@ export const SCENES = {
         if (!under && want.y < sea0 + 0.12) {   // through the surface
           under = true; saga.underwater(true); const ov = document.getElementById('uwOverlay'); if (ov) { ov.style.opacity = '0'; requestAnimationFrame(() => { ov.style.opacity = '1'; }); }
           body.y -= sea0; camP && (camP.y -= sea0); camL && (camL.y -= sea0); place(); want.y = -1.5;
-          g.audio.play('bubbles', null, 1.2); bubbles(26, 1.4);
+          g.audio.play('bubbles', null, 0.4); bubbles(26, 1.4);
         }
         camTo(want, body.clone().add(V(0, 0.4, 0)), dt, 2.2, 4);
-        if (pt > 1.6 && under) { phase = 'struggle'; pt = 0; hero.char.pose = { kind: 'tread', k: 0, dur: 0.4, hold: true, speed: 1.15, tire: 0 }; }
+        if (pt > 1.6 && under) { phase = 'sink'; pt = 0; hero.char.pose = { kind: 'drown', k: 0, dur: 1.6, hold: true, current: 0.5 }; hero.char.eyesClosed = 1; }
+        return;
+      }
+      if (phase === 'sink') {   // no fight: the body simply goes down, turning a little in the current
+        body.y -= dt * 0.35; body.addScaledVector(sv, Math.sin(pt * 0.5) * 0.08 * dt); place();
+        bub -= dt; if (bub <= 0) { bub = rand(1.2, 2.2); bubbles(Math.round(rand(2, 4)), 0.8); }
+        camTo(body.clone().addScaledVector(sv, -2.6).addScaledVector(fw, 1.2).setY(body.y + 0.2), body.clone().add(V(0, 0.5, 0)), dt, 1.4, 3);
         return;
       }
       if (phase === 'struggle') {   // kicking for the light above, the strength running out, sinking in spite of it
@@ -1218,10 +1227,10 @@ export const SCENES = {
       }
     };
     await c.wait(1.0);
-    for (let i = 0; i < 80 && phase !== 'struggle'; i++) await c.wait(0.1);
-    await c.wait(6.2);
+    for (let i = 0; i < 80 && phase !== 'sink'; i++) await c.wait(0.1);
+    await c.wait(3.0);
     // the strength gone: the arms drift up, the eyes close, he sinks
-    hero.char.pose = { kind: 'drown', k: 0, dur: 1.4, hold: true, current: 0.6 }; hero.char.eyesClosed = 1; bubbles(14, 1.3); g.audio.play('bubbles', null, 0.9);
+    hero.char.eyesClosed = 1; bubbles(8, 1.1);
     // ---- under the sea ----
     c.onUpdate = null; g.sky.flash = 0;
     HR.rotation.x = 0; HR.rotation.z = 0;
@@ -1251,7 +1260,7 @@ export const SCENES = {
     // his eyes open
     sinkK = 0.12;
     c.shot(c.rel(hero, 0.35, 1.4, 1.25), c.head(hero), { follow: hero, off: V(Math.cos(hero.yaw) * 0.35 + Math.sin(hero.yaw) * 1.25, 1.4, -Math.sin(hero.yaw) * 0.35 + Math.cos(hero.yaw) * 1.25), dur: 30, fov: 34 }); c.shotK.look = V(0, -0.02, 0);
-    await c.wait(1.2); hero.char.eyesClosed = 0; hero.char.play(null, 0.6); await c.wait(1.2);
+    await c.wait(1.2); hero.char.play(null, 0.6); await c.wait(1.2);   // (the eyes stay shut - they open only when the power has woken)
     // the salute: right fist into the left palm
     hero.char.pose = { kind: 'fists', k: 0, dur: 0.9, hold: true };
     c.shot(hero.pos.clone(), hero.pos.clone(), { follow: hero, off: V(Math.sin(hero.yaw) * 2.3, 1.45, Math.cos(hero.yaw) * 2.3), dur: 30, fov: 42 }); c.shotK.look = V(0, -0.3, 0);
@@ -1278,12 +1287,14 @@ export const SCENES = {
     { const hy = hero.char.headPos.y - hero.pos.y; c.shot(hero.pos.clone(), hero.pos.clone(), { follow: hero, off: front(1.25, hy + 0.04), dur: 30, fov: 34 }); c.shotK.look = V(0, 0, 0); }
     await c.wait(1.0);
     // the power wakes slowly: the eyes, the arrows, the blue light spreading through him and out into the water
-    g.state.flags.avatarAwake = true; hero.char.eyesClosed = 0.5;
-    if (g.avatar) { g.avatar.wake(3.4, true); } else g.audio.play('avatarOn', hero.pos);
+    g.state.flags.avatarAwake = true; hero.char.eyesClosed = 1;
+    if (g.avatar) { g.avatar.wake(4.2, true); } else g.audio.play('avatarOn', hero.pos);
     { const hy = hero.char.headPos.y - hero.pos.y, sh = c.shotK; let pk = 0; const base = c.onUpdate;
-      c.onUpdate = (dt) => { base?.(dt); pk = Math.min(1, pk + dt / 3.4); hero.char.eyesClosed = Math.max(0, 0.5 - pk * 2); if (c.shotK === sh) sh.off = front(1.25 + 1.6 * pk * pk, hy + 0.04 - 0.5 * pk * pk); sh.look = V(0, -0.25 * pk * pk, 0);
+      c.onUpdate = (dt) => { base?.(dt); pk = Math.min(1, pk + dt / 4.2); hero.char.eyesClosed = 1; if (c.shotK === sh) { sh.off = front(1.25 + 0.25 * pk, hy + 0.04); sh.look = V(0, 0, 0); }
         if (Math.random() < 0.5 * pk) g.particles.emit({ pos: hero.pos.clone().add(V(rand(-0.6, 0.6), rand(0.3, 1.6), rand(-0.6, 0.6))), count: 1, vel: V(0, rand(0.6, 1.4), 0), life: [1, 1.8], size: [0.03, 0.08], color: 0xbfe8ff, intensity: 1.5, alpha: [0.8 * pk, 0], sprite: 'glow', add: true }); }; }
-    await c.wait(3.5); c.flash(0.3); hero.char.eyesClosed = 0;
+    await c.wait(4.3);
+    // the eyes open - and they are already the Avatar's: white-blue light
+    { const base = c.onUpdate; c.onUpdate = (dt) => { base?.(dt); hero.char.eyesClosed = 0; }; } hero.char.eyesClosed = 0; c.flash(0.25);
     await c.wait(1.2);
     c.shot(hero.pos.clone(), hero.pos.clone(), { follow: hero, off: front(3.4, 1.1), dur: 30, fov: 42 }); c.shotK.look = V(0, -0.35, 0);
     await c.narrate('And there, in the dark of the deep, the Master of the Four Elements awoke for the first time.', 'ושם, בחושך של המעמקים, מאסטר ארבעת היסודות התעורר בפעם הראשונה.');
@@ -1468,38 +1479,80 @@ export const SCENES = {
     await c.fade(1, 1.6); c.keepBlack = true;
   },
   // a little canoe (the bay's own kind) for the siblings
-  makeBoat() {
-    const g = this.game, b = new THREE.Group(), wood = new THREE.MeshStandardMaterial({ color: 0x7a5434, roughness: 0.85 }), trim = new THREE.MeshStandardMaterial({ color: 0x2f6f9f, roughness: 0.7 });
-    const h = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), wood); h.scale.set(0.95, 0.6, 3.1); h.castShadow = true; b.add(h);
-    const r = new THREE.Mesh(new THREE.TorusGeometry(1, 0.06, 5, 28), trim); r.rotation.x = Math.PI / 2; r.scale.set(0.95, 3.1, 1); b.add(r);
-    const d = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.06, 4.4), wood); d.position.y = -0.12; b.add(d);
-    for (const z of [-1.2, 1.2]) { const s2 = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.08, 0.3), wood); s2.position.set(0, 0.02, z); b.add(s2); }
-    const oar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.4, 6), wood); oar.position.set(0.9, 0.1, -1.1); oar.rotation.z = 1.1; b.add(oar);
+  makeBoat() {   // a Tide-Clan canoe: a real lofted hull, painted plank strakes, thwarts and paddles
+    const g = this.game, b = new THREE.Group();
+    const hg = hullGeometry({ L: 5.4, B: 1.3, D: 0.62, draft: 0.32, sheer: 0.32, canoe: true, flare: 0.12, round: 0.6, bilge: 2.4, ring: 9, stations: 30 });
+    hg.translate(0, -(0.62 - 0.32), 0);   // gunwale at the group's y=0 (as before)
+    const tex = shipTexture('canoe').clone(); tex.needsUpdate = true; tex.repeat.set(1, 1.6);
+    const hull = new THREE.Mesh(hg, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.82, side: THREE.DoubleSide })); hull.castShadow = true; hull.receiveShadow = true; b.add(hull);
+    const wood = new THREE.MeshStandardMaterial({ map: shipTexture('deck'), roughness: 0.85 }), dark = new THREE.MeshStandardMaterial({ color: 0x3a2818, roughness: 0.8 });
+    const U = hg.userData, at = (t) => -U.L / 2 + t * U.L;
+    // gunwale caps (a dark rail along the top edge)
+    for (const sd of [-1, 1]) { const pts = []; for (let i = 0; i <= 24; i++) { const t = 0.02 + 0.96 * i / 24; pts.push(new THREE.Vector3(sd * U.half(t) * 1.06, U.top(t) - 0.3, at(t))); }
+      const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.035, 5), dark); m.castShadow = true; b.add(m); }
+    // floor boards and thwarts (seats)
+    { const f = new THREE.Mesh(deckGeometry(hg, 0, 0.18, 0.82, -0.12 - 0.0), wood); b.add(f); }
+    for (const t of [0.3, 0.52, 0.72]) { const w = U.half(t) * 2.05; const s2 = new THREE.Mesh(new THREE.BoxGeometry(w, 0.05, 0.22), wood); s2.position.set(0, -0.06, at(t)); s2.castShadow = true; b.add(s2); }
+    // carved bow and stern posts, a little curl at each end
+    for (const [t, d] of [[0.995, 1], [0.005, -1]]) { const c = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.03, 5, 10, Math.PI * 1.2), dark); c.position.set(0, U.top(t) - 0.24, at(t) - d * 0.06); c.rotation.set(0, Math.PI / 2, d > 0 ? -0.6 : Math.PI + 0.6); b.add(c); }
+    // two paddles: one laid along the side, one in the water
+    const paddle = () => { const p = new THREE.Group(); const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.5, 6), dark); p.add(sh);
+      const bl = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 6), wood); bl.scale.set(0.09, 0.26, 0.02); bl.position.y = -0.85; p.add(bl); return p; };
+    const p1 = paddle(); p1.position.set(0.45, -0.02, at(0.4)); p1.rotation.set(Math.PI / 2, 0, 0.08); b.add(p1);
+    const p2 = paddle(); p2.position.set(-0.75, -0.25, at(0.25)); p2.rotation.set(0.5, 0, -0.55); b.add(p2);
+    // furs and a net bundle in the bottom
+    { const fur = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 6), new THREE.MeshStandardMaterial({ color: 0xd8d0c0, roughness: 1 })); fur.scale.set(0.38, 0.1, 0.5); fur.position.set(0, -0.08, at(0.15)); b.add(fur);
+      const net = new THREE.Mesh(new THREE.TorusKnotGeometry(0.12, 0.05, 30, 5), new THREE.MeshStandardMaterial({ color: 0x8a7a5a, roughness: 1 })); net.position.set(0.2, -0.05, at(0.86)); net.scale.y = 0.5; b.add(net); }
     g.scene.add(b); return b;
   },
-  // a war-ship of the Cinder Throne: black iron, a tower, a smoking stack, red banners
+  // a war-ship of the Cinder Throne: a long riveted iron hull with a raked bow, red boot-top, iron deck, a stepped
+  // bridge with lit ports, a tall banded stack, rails, anchors and red banners
   makeWarship() {
-    const g = this.game, ship = new THREE.Group(), K = 2.2;
-    const iron = new THREE.MeshStandardMaterial({ color: 0x2b2725, roughness: 0.55, metalness: 0.55 }), deckM = new THREE.MeshStandardMaterial({ color: 0x3a3330, roughness: 0.8 });
-    const red = new THREE.MeshStandardMaterial({ color: 0x8a1410, roughness: 0.8, side: THREE.DoubleSide }), gold = new THREE.MeshStandardMaterial({ color: 0xc89a3a, roughness: 0.4, metalness: 0.8 });
-    const add = (geo, m, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Mesh(geo, m); o.position.set(x * K, y * K, z * K); o.rotation.set(rx, ry, rz); o.scale.set(sx * K, sy * K, sz * K); o.castShadow = true; o.receiveShadow = true; ship.add(o); return o; };
-    add(new THREE.CylinderGeometry(2.6, 1.6, 15, 6, 1), iron, 0, 0.4, 0, Math.PI / 2, 0, 0, 1, 1, 0.55);
-    add(new THREE.ConeGeometry(1.6, 4, 6), iron, 0, 0.4, 9.4, Math.PI / 2, 0, 0, 1, 1, 0.55);
-    add(new THREE.BoxGeometry(4, 0.25, 14), deckM, 0, 1.5, 0);
-    add(new THREE.BoxGeometry(3, 2.4, 4), iron, 0, 2.8, -3);
-    add(new THREE.BoxGeometry(2.2, 1.4, 2.4), iron, 0, 4.7, -3.4);
-    add(new THREE.CylinderGeometry(0.55, 0.65, 4.5, 10), iron, 0, 5.6, -5.2);
-    add(new THREE.TorusGeometry(0.62, 0.1, 6, 16), gold, 0, 7.0, -5.2, Math.PI / 2);
-    for (const x of [-1.95, 1.95]) add(new THREE.BoxGeometry(0.08, 0.5, 13), iron, x, 1.85, 0.4);
-    add(new THREE.CylinderGeometry(0.06, 0.06, 6, 6), iron, 0, 8.4, -3.4);
-    const flag = add(new THREE.PlaneGeometry(1.8, 1.0), red, 0.9, 10.6, -3.4); flag.userData.flag = true;
-    add(new THREE.PlaneGeometry(1.2, 1.6), red, 1.52, 3.0, -3, 0, Math.PI / 2, 0); add(new THREE.PlaneGeometry(1.2, 1.6), red, -1.52, 3.0, -3, 0, -Math.PI / 2, 0);
+    const g = this.game, ship = new THREE.Group(), C = (h) => new THREE.Color(h);
+    const L = 42, B = 9.6, D = 6.6, draft = 2.8;
+    const hg = hullGeometry({ L, B, D, draft, sheer: 1.0, stern: 0.72, flare: 0.1, round: 0.5, bilge: 2.6, ring: 14, stations: 36, boot: C(0x7a1a12), above: C(0xffffff), below: C(0x5a3a2a), bootY: 0.1, bootH: 0.4 });
+    const ironTex = shipTexture('iron').clone(); ironTex.needsUpdate = true; ironTex.repeat.set(1.2, 1.2);
+    const iron = new THREE.MeshStandardMaterial({ map: ironTex, roughness: 0.6, metalness: 0.45, vertexColors: true, side: THREE.DoubleSide });
+    const plate = new THREE.MeshStandardMaterial({ map: shipTexture('iron'), roughness: 0.6, metalness: 0.45 });
+    const win = new THREE.MeshStandardMaterial({ map: shipTexture('windows'), roughness: 0.5, metalness: 0.4, emissive: 0xffffff, emissiveMap: shipTexture('windows'), emissiveIntensity: 0.25 });
+    const deckM = new THREE.MeshStandardMaterial({ map: shipTexture('iDeck'), roughness: 0.85, metalness: 0.3 });
+    const red = new THREE.MeshStandardMaterial({ color: 0x8a1410, roughness: 0.85, side: THREE.DoubleSide }), gold = new THREE.MeshStandardMaterial({ color: 0xc89a3a, roughness: 0.4, metalness: 0.8 });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x1c1918, roughness: 0.6, metalness: 0.6 });
+    const add = (geo, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.castShadow = true; o.receiveShadow = true; ship.add(o); return o; };
+    add(hg, iron, 0, 0, 0);
+    const U = hg.userData, deckY = D - draft - 0.35;
+    add(deckGeometry(hg, 0, 0.01, 0.975, deckY), deckM, 0, 0, 0);
+    { const rails = railGeometry(hg, 1.0, 0.04, 0.8, 22, 0.06); add(mergeGeometries(rails), dark, 0, 0, 0); }
+    // the bridge: a stepped iron castle aft, ports lit from within
+    const bx = (w, h, d, x, y, z, m = win) => { const bg = new THREE.BoxGeometry(w, h, d); return add(bg, m, x, y + h / 2, z); };
+    bx(7.2, 3.4, 11, 0, deckY, -8.5); bx(5.6, 2.6, 7.5, 0, deckY + 3.4, -9.5); bx(4.4, 2.0, 4.2, 0, deckY + 6.0, -10.2);
+    bx(7.8, 0.25, 11.6, 0, deckY + 3.4, -8.5, plate); bx(6.2, 0.22, 8.1, 0, deckY + 6.0, -9.5, plate); bx(5.0, 0.3, 4.8, 0, deckY + 8.0, -10.2, plate);
+    // the stack: tall, slightly raked, banded in red and gold, black at the lip
+    const st = add(new THREE.CylinderGeometry(1.15, 1.35, 9, 16), plate, 0, deckY + 9.5, -13.5, -0.08);
+    add(new THREE.CylinderGeometry(1.2, 1.2, 0.9, 16), red, 0, deckY + 11.2, -13.66, -0.08); add(new THREE.TorusGeometry(1.2, 0.1, 6, 20), gold, 0, deckY + 11.7, -13.7, Math.PI / 2 - 0.08);
+    add(new THREE.CylinderGeometry(1.18, 1.16, 0.6, 16), dark, 0, deckY + 13.8, -13.85, -0.08); st.userData.stack = true;
+    // mast with yard and banner
+    add(new THREE.CylinderGeometry(0.12, 0.16, 12, 8), dark, 0, deckY + 14, -9.6); add(new THREE.CylinderGeometry(0.07, 0.07, 5, 6), dark, 0, deckY + 17, -9.6, 0, 0, Math.PI / 2);
+    const flag = add(sailGeometry(2.6, 1.5, 0.05), red, 1.35, deckY + 19, -9.6); flag.userData.flag = true;
+    // red banners hanging on the bridge sides with a gold flame mark
+    for (const s of [-1, 1]) { const bn = add(new THREE.PlaneGeometry(2.2, 3.0), red, s * 3.62, deckY + 1.8, -6.5, 0, s * Math.PI / 2, 0);
+      add(new THREE.CircleGeometry(0.45, 3), gold, s * 3.64, deckY + 2.2, -6.5, 0, s * Math.PI / 2, 0); }
+    // forward: a low armoured deckhouse, bollards, anchor chain to the hawse pipes, anchors on the bow
+    bx(4.2, 1.4, 5, 0, deckY, 4, plate);
+    for (const z of [8, 11, 14]) for (const s of [-1, 1]) add(new THREE.CylinderGeometry(0.22, 0.26, 0.5, 8), dark, s * U.half((z + L / 2) / L) * 0.7, deckY + 0.25, z);
+    for (const s of [-1, 1]) { const t = 0.86, z = -L / 2 + t * L, x = s * U.half(t) * 1.02;
+      const an = new THREE.Group(); an.position.set(x, deckY - 0.8, z); an.rotation.y = s * 0.25; ship.add(an);
+      const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 1.8, 6), dark); an.add(sh); const fl = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.1, 5, 10, Math.PI), dark); fl.rotation.z = Math.PI; fl.position.y = -0.7; an.add(fl); }
+    // the stern: a gold flame plate on the transom
+    add(new THREE.CircleGeometry(0.9, 3), gold, 0, deckY - 1.0, -L / 2 - 0.05, 0, Math.PI, Math.PI / 2);
     // deck lanterns and a soft key light, so the faces on the prow read clearly at dawn
-    const lampM = new THREE.MeshBasicMaterial({ color: 0xffc070 });
-    for (const [x, z] of [[1.7, 5.2], [-1.7, 3.6], [1.7, 1.0]]) { add(new THREE.SphereGeometry(0.13, 8, 6), lampM, x, 2.25, z); const L = new THREE.PointLight(0xffb060, 26, 14 * K / 2.2 * 1.2, 1.6); L.position.set(x * K, 2.4 * K, z * K); ship.add(L); }
-    { const key = new THREE.SpotLight(0xffe2c0, 60, 30, 0.7, 0.6, 1.2); key.position.set(2.5 * K, 6.5 * K, 9.5 * K); key.target.position.set(0, 2.2 * K, 3.0 * K); ship.add(key, key.target);
-      const fill = new THREE.PointLight(0x9fc0ff, 10, 20, 1.4); fill.position.set(-2.5 * K, 4 * K, 7 * K); ship.add(fill); }
-    ship.userData = { deckY: 1.63 * K, prowZ: 6.2 * K, stack: new THREE.Vector3(0, 8.0 * K, -5.2 * K), flag };
+    const lampM = new THREE.MeshBasicMaterial({ color: 0xffc070 }), prowZ = 13.2;
+    for (const [x, z] of [[2.6, prowZ - 1.5], [-2.6, prowZ - 5], [2.8, prowZ - 9]]) { add(new THREE.SphereGeometry(0.16, 8, 6), lampM, x, deckY + 1.1, z); const Lp = new THREE.PointLight(0xffb060, 26, 17, 1.6); Lp.position.set(x, deckY + 1.3, z); ship.add(Lp); }
+    { const key = new THREE.SpotLight(0xffe2c0, 60, 30, 0.7, 0.6, 1.2); key.position.set(5.5, deckY + 11, prowZ + 6); key.target.position.set(0, deckY + 1.2, prowZ - 2); ship.add(key, key.target);
+      const fill = new THREE.PointLight(0x9fc0ff, 10, 20, 1.4); fill.position.set(-5.5, deckY + 5, prowZ + 2); ship.add(fill); }
+    // the bow wave and wake foam where the hull meets the sea
+    const foam = wakeFoam(L, B); foam.position.y = 0.05; ship.add(foam);
+    ship.userData = { deckY: deckY + 0.02, prowZ, stack: new THREE.Vector3(0, deckY + 14.2, -13.9), flag };
     g.scene.add(ship); return ship;
   },
   // the exiled prince of the Cinder Throne and his uncle (made while the screen is still dark)
@@ -1511,7 +1564,7 @@ export const SCENES = {
       (c) => { c.makeBald(false); dress(c, null, null, { shirt: 0x6a1210, pants: 0x141010, boots: 0x0c0a09, acc: ['pauldrons', 'belt', 'topknot', 'scar', 'collar'], collar: 0x3a0c0a, metal: 0xc89a3a, armor: 0x2a1c18, belt: 0xc89a3a, hair: 0x120e0c }); });
     // his uncle: an old man, grey-bearded and broad, in no hurry at all
     const uncle = await mk('Male_Adult_05', 'Male_Adult_10', { height: 1.7, name: 'הדוד בראם', nameEn: 'Uncle Bram', voice: { g: 'm', pitch: 0.62, rate: 0.84, idx: 3 } },
-      (c) => { c.broaden?.(1.3); c.greyHair?.(0.9); dress(c, null, null, { shirt: 0x7a2a18, pants: 0x2a1e18, boots: 0x1e1610, acc: ['sash', 'belt', 'beard'], beard: 0x8a8680, sash: 0xc89a3a, belt: 0x5a3a1a }); });
+      (c) => { c.broaden?.(1.3); c.greyHair?.(0.8); dress(c, null, null, { shirt: 0x7a2a18, pants: 0x2a1e18, boots: 0x1e1610, acc: ['sash', 'belt'], beard: 0x8a8680, sash: 0xc89a3a, belt: 0x5a3a1a }); });
     return [prince, uncle];
   },
   // the beam of light between the sky and the sea when the ice opens
@@ -1634,10 +1687,10 @@ export const SCENES = {
       if (bt < 0.6) g.particles.emit({ pos: B0.clone().setY(0.4), count: 30, radius: 2, radial: 22, life: [0.6, 1.2], size: [1, 3.5], color: 0xffffff, alpha: [0.7, 0], sprite: 'smoke', drag: 1.2 });
     };
     c.shot(B0.clone().addScaledVector(f, -40).addScaledVector(sd, -30).setY(6), B0.clone().setY(30), { to: B0.clone().addScaledVector(f, -46).addScaledVector(sd, -36).setY(5), dur: 4, fov: 58 });
-    await c.wait(2.6);
+    await c.wait(2.4);
     // seen from the village on the shore: a blue light from the sky to the sea
     { const So = P.south, cp = V(So.x - 18, 0, So.z - 4); cp.y = g.terrain.heightAt(cp.x, cp.z) + 9; c.shot(cp, B0.clone().setY(30), { to: cp.clone().add(V(2, 1, 0)), dur: 4, fov: 56 }); }
-    await c.wait(3.4);
+    await c.wait(2.6);   // the light holds the screen five seconds in all - then straight to the ship
     // far out at sea, on a black iron ship, someone else sees the light
     const cast = await castP;
     if (cast && !c.skipping) {
@@ -1646,9 +1699,12 @@ export const SCENES = {
       ship.position.copy(SP); ship.rotation.y = syaw;
       const deck = (fw, sdw) => SP.clone().addScaledVector(toB, fw).addScaledVector(sside, sdw);
       kp.pos.copy(deck(U.prowZ - 1.2, 0.3)); kp.yaw = syaw; ub.pos.copy(deck(U.prowZ - 4.6, -1.6)); ub.yaw = syaw + 0.5;
+      // a warm lantern glow on each face (at dawn, against the bright sky, the faces would otherwise go black)
+      const faceL = cast.map(() => { const l = new THREE.PointLight(0xffd2a0, 3.2, 3.2, 1.5); g.scene.add(l); return l; });
       const prevU = c.onUpdate; let st = 0;
       c.onUpdate = (dt) => { prevU(dt); st += dt; const by = 0.2 + Math.sin(st * 0.8) * 0.18; ship.position.y = by; ship.rotation.z = Math.sin(st * 0.6) * 0.025;
         for (const a of cast) { a.pos.y = by + U.deckY; const ch = a.char; ch.root.position.copy(a.pos); ch.root.rotation.y = a.yaw; ch.speed = 0; ch.grounded = true; ch.vy = 0; ch.vel = a.vel; ch.update(dt, g.camera); }
+        cast.forEach((a, i) => { const hp = a.char.headPos || a.pos.clone().setY(a.pos.y + 1.6); faceL[i].position.set(hp.x + Math.sin(a.yaw) * 0.7, hp.y + 0.15, hp.z + Math.cos(a.yaw) * 0.7); });
         U.flag.rotation.y = Math.sin(st * 3) * 0.25;
         if (Math.random() < 0.5) { const sp = U.stack.clone().applyMatrix4(ship.matrixWorld); g.particles.emit({ pos: sp, count: 1, vel: V(rand(-0.5, 0.5), 3, rand(-0.5, 0.5)).addScaledVector(toB, -1.5), life: [2, 3.5], size: [1.2, 4], color: 0x2a2624, alpha: [0.55, 0], sprite: 'smoke', drag: 0.3 }); } };
       c.onUpdate(0);
@@ -1681,19 +1737,15 @@ export const SCENES = {
       await c.say(ub, '…And I was hoping for a quiet morning.', '…ואני קיוויתי לבוקר שקט.', { anim: null });
       await c.wait(0.6);
       await c.fade(1, 0.8);
-      c.onUpdate = prevU; ship.removeFromParent(); for (const a of cast) a.char.removeFrom(g.scene);
-      c.mood('epic');
-      c.shot(c.rel(hero, 0.3, 1.45, 5), c.head(hero), { follow: hero, off: V(Math.sin(hero.yaw) * 5.5, 1.6, Math.cos(hero.yaw) * 5.5), dur: 30, fov: 30 }); c.shotK.look = V(0, -0.05, 0);
-      await c.fade(0, 0.8);
+      c.onUpdate = prevU; ship.removeFromParent(); for (const a of cast) a.char.removeFrom(g.scene); for (const l of faceL) l.removeFromParent();
+      c.mood('epic'); beamOut = 2;   // (from the ship we go straight on to the beach: the light is not seen again)
     } else {
       if (cast) for (const a of cast) a.char.removeFrom(g.scene);
       c.shot(c.rel(hero, 0.3, 1.45, 5), c.head(hero), { follow: hero, off: V(Math.sin(hero.yaw) * 5.5, 1.6, Math.cos(hero.yaw) * 5.5), dur: 30, fov: 30 }); c.shotK.look = V(0, -0.05, 0);
     }
-    await c.wait(2.2);
-    beamOut = 0.01;
-    await c.wait(1.6);
+    if (!beamOut) { await c.wait(2.2); beamOut = 0.01; await c.wait(1.6); }
     saga.avatarQuiet(); hero.char.eyesClosed = 1;
-    await c.fade(1, 1.4);
+    if (!c.black?.on) await c.fade(1, beamOut > 1.9 ? 0.01 : 1.4);
     // on the beach: the siblings pulled him ashore
     c.onUpdate = null; beam.remove(); boat.removeFromParent();
     for (const n of [M, N]) { n.held = false; n.faceYaw = undefined; }

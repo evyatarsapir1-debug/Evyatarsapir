@@ -611,7 +611,7 @@ export class Character {
     this.model.traverse((o) => { if (!o.isMesh) return; for (const m of [o.material].flat()) { if (!/_opacity/.test(m.name || '') || !m.map?.image || m.userData.grey) continue;
       try { const img = m.map.image, c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0);
         const d = x.getImageData(0, 0, c.width, c.height), a = d.data;
-        for (let i = 0; i < a.length; i += 4) { const l = (a[i] * 0.3 + a[i + 1] * 0.59 + a[i + 2] * 0.11) / 255, gv = (0.55 + 0.4 * l) * 255; a[i] += (gv - a[i]) * k; a[i + 1] += (gv - a[i + 1]) * k; a[i + 2] += (gv * 1.02 - a[i + 2]) * k; }
+        for (let i = 0; i < a.length; i += 4) { const l = (a[i] * 0.3 + a[i + 1] * 0.59 + a[i + 2] * 0.11) / 255, gv = (0.42 + 0.36 * l) * 255; a[i] += (gv - a[i]) * k; a[i + 1] += (gv - a[i + 1]) * k; a[i + 2] += (gv * 1.02 - a[i + 2]) * k; }
         x.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = m.map.colorSpace; t.flipY = m.map.flipY; t.wrapS = m.map.wrapS; t.wrapT = m.map.wrapT;
         const nm = m.clone(); nm.map = t; nm.userData.grey = 1; if (Array.isArray(o.material)) o.material = o.material.map((q) => q === m ? nm : q); else o.material = nm; } catch (e) { /* keep the colour */ } } });
   }
