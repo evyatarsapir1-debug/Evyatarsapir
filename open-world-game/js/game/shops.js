@@ -3,6 +3,7 @@
 import { WEAPONS, WEAPON_ORDER } from './weapons.js';
 import { fmt, FOODS, VESTS } from './economy.js';
 import { OUTFITS } from '../npc/realPeople.js';
+import { carLevel, outfitLevel } from './life.js';
 import { TOP_STYLES, TOP_NAMES, BOTTOM_STYLES, BOTTOM_NAMES, HAIR_STYLES, HAIR_NAMES, HAIR_COLORS, CLOTH_COLORS, SHOE_COLORS } from '../character/characterModel.js';
 
 const KINDS = [
@@ -58,8 +59,8 @@ function catalogue(kind, ctx) {
         const id = ctx.game.chars?.active || 'miguel', cur = econ.outfits?.[id];
         out.push({ id: 'of-own', name: 'הבגדים שלי (המקוריים)', desc: cur ? '' : 'לבוש עכשיו', price: 0, label: cur ? 'ללבוש' : 'לבוש', outfit: '', disabled: !cur, buy: () => { delete econ.outfits[id]; return 'חזרת לבגדים שלך'; } });
         for (const [av, nm, price] of OUTFITS) {
-          const owned = (econ.outfitsOwned || []).includes(av), on = cur === av;
-          out.push({ id: 'of-' + av, name: nm, desc: on ? 'לבוש עכשיו' : owned ? 'בבעלותך — גם בארון בבית' : 'הקש למדידה', price: owned ? 0 : price, label: on ? 'לבוש' : owned ? 'ללבוש' : undefined, disabled: on, outfit: av,
+          const owned = (econ.outfitsOwned || []).includes(av), on = cur === av, need = outfitLevel(price), locked = !owned && (game.life?.level() || 5) < need;
+          out.push({ id: 'of-' + av, name: nm, desc: on ? 'לבוש עכשיו' : owned ? 'בבעלותך — גם בארון בבית' : locked ? `🔒 נפתח ברמה ${need}` : 'הקש למדידה', price: owned ? 0 : price, label: on ? 'לבוש' : owned ? 'ללבוש' : undefined, disabled: on || locked, outfit: av,
             buy: () => { (econ.outfitsOwned ||= []).includes(av) || econ.outfitsOwned.push(av); (econ.outfits ||= {})[id] = av; return `👕 קנית ולבשת: ${nm}`; } });
         }
         break;
@@ -145,10 +146,11 @@ function catalogue(kind, ctx) {
       break;
     case 'dealer': {
       // buy a vehicle: it is delivered next to the dealership and stays yours (saved; in the phone's "my cars")
-      const LIST = [['pitz', 14000], ['volta', 95000], ['sela', 52000], ['atlas', 160000], ['retro', 75000], ['pulsar', 650000], ['cruiser', 24000], ['dirt', 11000], ['hatch', 12000], ['sedan', 18000], ['taxi', 22000], ['van', 30000], ['pickup', 36000], ['coupe', 38000], ['suv', 45000], ['convertible', 60000], ['muscle', 70000], ['luxury', 85000], ['sports', 140000], ['moto', 15000], ['bicycle', 600], ['hyper', 900000], ['heli', 400000]];
+      const LIST = [['pitz', 14000], ['volta', 95000], ['sela', 52000], ['atlas', 160000], ['retro', 75000], ['pulsar', 650000], ['cruiser', 24000], ['dirt', 11000], ['hatch', 12000], ['sedan', 18000], ['taxi', 22000], ['van', 30000], ['pickup', 36000], ['coupe', 38000], ['suv', 45000], ['convertible', 60000], ['muscle', 70000], ['luxury', 85000], ['sports', 140000], ['moto', 15000], ['bicycle', 600], ['hyper', 900000], ['heli', 400000], ['limo', 450000]];
       for (const [type, price] of LIST) {
         const T = game.vehicleTypes[type], have = econ.ownedCars.filter((c) => c.type === type).length;
-        out.push({ id: `car-${type}`, name: T.name, desc: have ? `יש לך ${have}` : `מהירות עד ${Math.round(T.maxSpeed * 3.6)} קמ״ש`, swatch: T.colors[0], price, buy: () => game.buyVehicle(type) });
+        const need = carLevel(price), lv = game.life?.level() || 5;
+        out.push({ id: `car-${type}`, name: T.name, desc: lv < need ? `🔒 נפתח ברמה ${need}` : have ? `יש לך ${have}` : `מהירות עד ${Math.round(T.maxSpeed * 3.6)} קמ״ש`, swatch: T.colors[0], price, disabled: lv < need, buy: () => game.buyVehicle(type) });
       }
       break;
     }

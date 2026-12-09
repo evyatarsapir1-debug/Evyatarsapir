@@ -17,9 +17,9 @@ export class Services {
     let s = null;
     for (let k = 0; k < 24 && !s; k++) { const a = Math.random() * Math.PI * 2, d = 110 + Math.random() * 60; s = g.roadsideSpot(pos.x + Math.cos(a) * d, pos.z + Math.sin(a) * d); }
     if (!s) return 'אין כרגע רכב פנוי באזור, נסה שוב בעוד רגע.';
-    const type = kind === 'police' ? 'police' : kind === 'ambulance' ? 'ambulance' : 'taxi';
-    const v = new Vehicle(type, undefined, s.x, s.z, s.heading);
-    v.driver = 'service'; v.siren = kind !== 'taxi'; v.service = kind; v.fuel = 1;
+    const type = kind === 'police' ? 'police' : kind === 'ambulance' ? 'ambulance' : kind === 'limo' ? 'limo' : 'taxi';
+    const v = new Vehicle(type, kind === 'limo' ? 0x0b0b0c : undefined, s.x, s.z, s.heading);
+    v.driver = 'service'; v.siren = kind !== 'taxi' && kind !== 'limo'; v.service = kind; v.fuel = 1;
     g.scene.add(v.object); g.vehicles.adopt(v); v.sync();
     const drv = g.peds.addDriver?.(v); if (drv) drv.keep = true;
     this.calls.push({ kind, v, stage: 'come', t: 0, crew: [], route: null });
@@ -82,12 +82,12 @@ export class Services {
       if (P.vehicle !== v) v.driver = 'service';
       if (C.stage === 'come') {
         // drive to you; give up (and leave) after 2.5 minutes stuck somewhere
-        const d = this._drive(v, pos.x, pos.z, dt, C.kind === 'taxi' ? 15 : 20, all);
+        const d = this._drive(v, pos.x, pos.z, dt, C.kind === 'taxi' || C.kind === 'limo' ? 15 : 20, all);
         if (d < 17 && Math.abs(v.speed) < 0.5) { C.stage = 'here'; C.t = 0; v.siren = false; this._arrived(C); }
         else if (C.t > 150) { C.stage = 'leave'; C.t = 0; }
       } else if (C.stage === 'here') {
         v.update(dt, { throttle: 0, steer: 0, handbrake: true }, g.statics, all);
-        if (C.kind === 'taxi') {
+        if (C.kind === 'taxi' || C.kind === 'limo') {
           if (P.vehicle === v && P.state === 'driving') { C.stage = 'ride'; C.t = 0; C.dest = null; }
           else if (C.t > 90) { C.stage = 'leave'; C.t = 0; g.toast('המונית לא חיכתה יותר ונסעה', 2.5); }
         } else this._crewTick(C, dt, pos);
@@ -105,7 +105,7 @@ export class Services {
         if (P.vehicle !== v) this._pay(C);   // you got out on the way
       } else if (C.stage === 'drop') {
         v.update(dt, { throttle: 0, steer: 0, handbrake: true }, g.statics, all);
-        if (!C.told) { C.told = true; g.toast(`הגענו! ₪${FARE} — אפשר לצאת (F)`, 3); }
+        if (!C.told) { C.told = true; g.toast(C.kind === 'limo' ? 'הנהג: ״הגענו, אדוני.״ — אפשר לצאת (F)' : `הגענו! ₪${FARE} — אפשר לצאת (F)`, 3); }
         if (P.vehicle !== v) this._pay(C);
       } else if (C.stage === 'leave') {
         // drive away down the street and disappear out of sight
@@ -118,7 +118,7 @@ export class Services {
 
   _arrived(C) {
     const g = this.g, v = C.v;
-    if (C.kind === 'taxi') { v.autoRide = true; g.toast('🚕 המונית הגיעה — היכנס (F)', 3); return; }
+    if (C.kind === 'taxi' || C.kind === 'limo') { v.autoRide = true; g.toast(C.kind === 'limo' ? '🚘 הנהג שלך הגיע עם הלימוזינה — היכנס (F) וסמן יעד במפה' : '🚕 המונית הגיעה — היכנס (F)', 3.5); return; }
     // the crew gets out: police look around, a paramedic walks up to you
     const n = 2;
     for (let i = 0; i < n; i++) {
@@ -165,7 +165,7 @@ export class Services {
     if (C.paid) return;
     C.paid = true;
     const g = this.g;
-    if (C.dest || C.stage === 'drop') { g.econ.pay(Math.min(FARE, g.econ.money), 'מונית'); }
+    if (C.kind !== 'limo' && (C.dest || C.stage === 'drop')) { g.econ.pay(Math.min(FARE, g.econ.money), 'מונית'); }
     C.v.autoRide = false; C.stage = 'leave'; C.t = 0;
   }
   // you left the taxi (F): pay and let it go

@@ -305,10 +305,10 @@ export class Player {
       if (k >= 1) s.phase = 'idle';
       if (s.phase === 'idle') {
         if (this.sleepBusy) { /* asleep: the screen is dark */ }
-        else if (lying && this.sleepOffer && !s.slept) {
-          // your own bed: E sleeps through the night (jump still gets you up)
-          this.prompt = { key: 'interact', text: '😴 לישון עד הבוקר' };
-          if (input.wasPressed('interact')) { s.slept = true; this.onSleep?.(); }
+        else if (this.sleepOffer && !s.slept) {
+          // your own bed (or a park bench while you have no home): E sleeps (jump still gets you up)
+          this.prompt = { key: 'interact', text: this.sleepOffer === 'bench' ? '🥶 לישון על הספסל' : '😴 לישון עד הבוקר' };
+          if (input.wasPressed('interact')) { s.slept = true; this.onSleep?.(this.sleepOffer); }
           else if (input.wasPressed('jump')) { s.phase = 'up'; s.t = 0; s.fromX = this.x; s.fromZ = this.z; s.fromY = this.y; }
         } else {
         this.prompt = { key: 'interact', text: 'לקום' };

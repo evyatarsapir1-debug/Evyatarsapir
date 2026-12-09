@@ -8,7 +8,8 @@ import { heightAt, surfaces } from './world/terrain.js';
 import { Pedestrians } from './npc/pedestrians.js';
 import { RealPeople } from './npc/realPeople.js';
 import { Jobs } from './game/jobs.js';
-import { Life } from './game/life.js';
+import { Story } from './game/story.js';
+import { Life, START_OUTFIT } from './game/life.js';
 import { InteriorManager } from './world/interiorManager.js';
 import { Economy, fmt, FOODS, VESTS } from './game/economy.js';
 import { PostFX } from './render/postfx.js';
@@ -138,7 +139,8 @@ class Game {
     this.econ = new Economy();
     this.life = new Life(this);               // needs, homes, businesses, bank: working your way up
     this.econ.onEat = (id, F) => this.life.onEat(id, F);
-    this.player.onSleep = () => this.life.sleep();
+    this.story = new Story(this);
+    this.player.onSleep = (k) => { this.story.s.sleptDay = this.life.s.day; this.life.sleep(k); };
     this.weapons = new WeaponSystem(this.scene, this.statics);
     this.weapons.game = this;                 // (throws leave from the real body's hand)
     this.weapons.audio = this.audio;
@@ -305,9 +307,10 @@ class Game {
     this.rig.yaw = START.facing; this.rig.pitch = 0.25; this.rig.first = true;
     this.playTime = 0;
     this.econ.reset(); this.econ.money = this.chars.data.miguel.money; this.equip(null); this.player.model.setVest(null);
-    this.life.reset(true); this.life.s.lastHour = this.env.hour; this.landmarksDirty();
-    { const d = this.life.homeDoor(); this.player.setPosition(d.x, d.z, START.facing); }
+    this.life.reset(); this.life.s.lastHour = this.env.hour; this.landmarksDirty();
+    this.econ.money = 1000; this.econ.outfits = { miguel: START_OUTFIT, tavor: START_OUTFIT, jason: START_OUTFIT }; this.econ.outfitsOwned = [START_OUTFIT];   // the street: ₪1,000 and plain clothes
     this.missions.load(null); this.gps.clear();
+    this.story.reset(); this.story.s.intro = false;
     this.save();
     this.startPlaying();
   }
@@ -324,7 +327,7 @@ class Game {
     this.player.state = 'foot';
     this.playTime = s.playTime || 0;
     this.econ.load(s.econ); this.equip(this.econ.equipped);
-    this.life.load(s.life, true); this.landmarksDirty();
+    this.life.load(s.life, true); this.story.load(s.story); this.landmarksDirty();
     this.player.model.setVest(this.econ.vest ? VESTS[this.econ.vest.type].color : null);
     this.chars.load(s.chars, START);
     if (s.world) { this.env.hour = s.world.hour ?? 10; this.env.setWeather(s.world.weather || 'clear'); }
@@ -361,6 +364,7 @@ class Game {
     const door = (b) => b && { x: b.door.x + (b.door.x - b.x) * 0.15, z: b.door.z + (b.door.z - b.z) * 0.15 };
     const list = [
       ...this.life.landmarks(),
+      ...this.story.landmarks(),
       { short: 'נמל תעופה', name: 'נמל התעופה לוס אנטוס — טרמינל', icon: '✈', color: '#1f5fa8', x: -300, z: 514 },
       { short: 'מרינה', name: 'מרינה מזרח', icon: '⚓', color: '#0e7c86', x: 2500, z: 510 },
       { short: 'משטרה', name: 'תחנת משטרה', icon: '🚓', color: '#1f3d7a', x: 750, z: 114 },
@@ -867,6 +871,7 @@ class Game {
         playTime: this.playTime || 0,
         econ: this.econ.toJSON(),
         life: this.life.toJSON(),
+        story: this.story.toJSON(),
         world: { hour: this.env.hour, weather: this.env.weather },
         missions: this.missions.toJSON(),
         chars: this.chars.toJSON(),
@@ -892,6 +897,7 @@ class Game {
     else if (this.state === 'playing') this._playFrame(dt);
     else if (this.state === 'tuning') this.tuning.frame(dt);
     else if (this.state === 'switching') { this.chars.frame(dt); this.realPeople.update(dt); }   // the switch shot shows the real people too
+    else if (this.state === 'story') { this.story.frame(dt); this.realPeople.update(dt); }
     else if (this.state === 'charwheel') this.chars.wheelFrame(dt);
     this._lights();
     this.clouds?.update(this.camera, this.env);
@@ -1065,7 +1071,7 @@ class Game {
     }
     // homes and businesses for sale: their doors
     if (!p.prompt && p.state === 'foot') {
-      const lp = this.life.promptFor(p);
+      const lp = this.story.promptFor(p) || this.story.sidePrompt(p) || this.life.promptFor(p);
       if (lp) { p.prompt = { key: 'interact', text: lp.text }; if (input.wasPressed('interact')) { lp.action(); input.endFrame(); return; } }
     }
     // the wardrobe in the villa: change into any clothes you own
@@ -1177,6 +1183,7 @@ class Game {
     if (!wantRadio && this.radio.station >= 0) this.radio.stop();
     if (p.state === 'sitting' && p.seq?.seat.kind === 'sleep' && p.seq.phase === 'idle') this.econ.heal(dt * 3);
     this.life.update(dt);
+    this.story.update(dt);
     this.combat.update(dt, {
       player: p, input, econ: this.econ, pedSys: this.peds, vehicles: all,
       onShake: (k) => { this.rig.shake = Math.max(this.rig.shake, k); },

@@ -16,14 +16,15 @@ await page.goto(URL);
 await page.waitForFunction(() => window.__game && window.__game.state === 'menu', null, { timeout: 120000 });
 await page.click('#btnNew'); await page.waitForTimeout(400);
 if (await page.isVisible('#cStart')) await page.click('#cStart');
-await page.waitForFunction(() => window.__game.state === 'playing');
+await page.waitForFunction(() => ['playing', 'story'].includes(window.__game.state));
+await page.evaluate(() => { const S = __game.story; if (S.talk) S._endTalk(); });
 await page.evaluate(() => { __game.slowMo = 0; window.__step = (sec, o = {}) => { const g = __game, inp = g.input; (o.keys || []).forEach((k) => inp.keys.add(k)); const n = Math.round(sec * 30); for (let i = 0; i < n; i++) { if (i === 0) (o.press || []).forEach((b) => inp.pressed.add(b)); g.clock.getDelta = () => 1 / 30; g.frame(); } (o.keys || []).forEach((k) => inp.keys.delete(k)); }; });
 
-let r = await page.evaluate(() => { const g = __game, L = g.life, d = L.homeDoor(); return { money: g.econ.money, home: L.s.home, owned: L.s.owned, d: Math.hypot(g.player.x - d.x, g.player.z - d.z), villa: L.ownsVilla(), homes: L.homes.length, biz: L.biz.length }; });
-check('new game: little money, rented studio, standing at its door, villa not yours', r.money === 1500 && r.home === 'studio' && r.owned.studio === 'rent' && r.d < 3 && !r.villa && r.homes === 6 && r.biz >= 9, JSON.stringify(r));
+let r = await page.evaluate(() => { const g = __game, L = g.life; return { money: g.econ.money, home: L.s.home, lvl: L.level(), villa: L.ownsVilla(), homes: L.homes.length, biz: L.biz.length }; });
+check('new game: ₪1,000, homeless, level 1, villa not yours', r.money === 1000 && !r.home && r.lvl === 1 && !r.villa && r.homes === 6 && r.biz >= 9, JSON.stringify(r));
 await page.screenshot({ path: `${OUT}/life-01-start.png` });
 
-r = await page.evaluate(() => { const g = __game; __step(1.5); return { prompt: g.player.prompt?.text || '', hud: !!document.getElementById('needH'), btn: !!document.getElementById('lifeBtn') }; });
+r = await page.evaluate(() => { const g = __game, d = g.life.home('studio').door; g.teleport(d.x, d.z, 0); __step(1.5); return { prompt: g.player.prompt?.text || '', hud: !!document.getElementById('needH'), btn: !!document.getElementById('lifeBtn') }; });
 check('door prompt of your studio + needs HUD + side button', /שכור/.test(r.prompt) && r.hud && r.btn, JSON.stringify(r));
 
 // needs drop with the clock
@@ -34,6 +35,9 @@ check('eating fills you up', r > 80, String(r));
 r = await page.evaluate(() => { const g = __game; g.life.s.energy = 3; __step(0.1); return g.player.tired; });
 check('no energy: tired (cannot run)', r === true);
 
+// renting the studio needs pay slips
+r = await page.evaluate(() => { const g = __game, L = g.life; const no = L.rentStudio(); L.s.jobTasks.test = 6; const ok = L.rentStudio(); return { no, ok, home: L.s.home, money: g.econ.money }; });
+check('the studio: refused without pay slips, rented after 6 work tasks (deposit ₪450)', /תלושי/.test(r.no) && r.home === 'studio' && r.money === 550, JSON.stringify(r));
 // sleep in your own bed in the studio
 r = await page.evaluate(async () => {
   const g = __game, L = g.life, H = L.home();
@@ -59,11 +63,11 @@ r = await page.evaluate(() => {
   g.player.useSeat && (g.player.state = 'foot', g.player.seq = null);
   g.teleport(B.door.x, B.door.z, 0); __step(1);
   const prompt = g.player.prompt?.text || '';
-  const poor = L.buyBiz('cafe');
+  const locked = L.buyBiz('cafe'); L.s.level = 3; const poor = L.buyBiz('cafe');
   g.econ.money = 30000; const ok = L.buyBiz('cafe');
-  return { prompt, poor, ok, own: !!L.s.biz.cafe, money: g.econ.money };
+  return { prompt, locked, poor, ok, own: !!L.s.biz.cafe, money: g.econ.money };
 });
-check('business door prompt; cannot buy without money; buying works', /לקנות את העסק/.test(r.prompt) && /חסר/.test(r.poor) && r.own && r.money === 12000, JSON.stringify(r));
+check('business door prompt; cannot buy without money; buying works', /עסק למכירה/.test(r.prompt) && /רמה 3/.test(r.locked) && /חסר/.test(r.poor) && r.own && r.money === 12000, JSON.stringify(r));
 r = await page.evaluate(() => { const g = __game, L = g.life, m0 = g.econ.money; const d = L.settle(); return { inc: d.inc, cost: d.cost, delta: g.econ.money - m0 }; });
 check('a new day pays the business profit and takes the rent', r.inc > 500 && r.cost === 90 && r.delta === r.inc - r.cost, JSON.stringify(r));
 

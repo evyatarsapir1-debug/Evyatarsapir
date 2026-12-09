@@ -22,7 +22,8 @@ await page.screenshot({ path: `${OUT}/01-menu.png` });
 await page.click('#btnNew');
 await page.waitForTimeout(500);
 if (await page.isVisible('#cStart')) await page.click('#cStart');
-await page.waitForFunction(() => window.__game.state === 'playing');
+await page.waitForFunction(() => ['playing', 'story'].includes(window.__game.state));
+await page.evaluate(() => { const S = __game.story; if (S?.talk) S._endTalk(); });
 check('new game starts', true);
 // the game opens in slow motion (no instruction texts), then the rest of the suite runs at normal speed
 { const so = await page.evaluate(() => { const g = __game, x0 = g.player.x, z0 = g.player.z; const sm = g.slowMo; const t0 = g.time; return { sm, toast: document.querySelector('#toast')?.textContent || '', hint: getComputedStyle(document.getElementById('joyHint')).display }; });
@@ -251,6 +252,7 @@ await shot('10-apartment-corridor');
 const shopRes = await g(() => {
   const game = __game, step = (n) => { for (let i = 0; i < n; i++) { game.time += 1 / 30; game._playFrame(1 / 30); } };
   const out = {};
+  game.econ.money = Math.max(game.econ.money, 5000);
   for (const [cell, sign] of [[[7, 5], 'חנות בגדים'], [[2, 5], 'חנות נשקים'], [[7, 6], 'פלאפל הכיכר']]) {
     const b = __wg.cellData(cell[0], cell[1]).buildings.find((q) => q.sign === sign);
     const c = __wg.specOf(b).counter;
@@ -260,7 +262,7 @@ const shopRes = await g(() => {
     game.input.pressed.add('interact'); step(1);
     out[sign].open = game.state === 'shop';
     const before = game.econ.money, top = game.player.model.app.top, color = game.player.model.app.topColor, outfit0 = JSON.stringify(game.econ.outfits || {});
-    const btn = [...document.querySelectorAll('#shopPanel .sbuy')].find((x) => !x.disabled);
+    const btn = [...document.querySelectorAll('#shopPanel .sbuy')].find((x) => !x.disabled && !/לבוש/.test(x.textContent));   // not the clothes you already wear
     btn.click();
     out[sign].paid = before - game.econ.money;
     out[sign].changedClothes = game.player.model.app.top !== top || game.player.model.app.topColor !== color || JSON.stringify(game.econ.outfits || {}) !== outfit0;   // real outfits are saved per character
@@ -483,6 +485,7 @@ const home = await g(() => {
   const V = game.interiors.places().find((l) => l.spec.wardrobe);
   let wardrobe = null;
   if (V) { const w = V.spec.wardrobe; game.teleport(w.pt[0], w.pt[1], 0, w.y + 0.3); step(10); wardrobe = game.player.prompt?.text; }
+  game.life.s.level = Math.max(game.life.s.level, 3);   // suits are sold from level 3
   const m0 = game.econ.money;
   game.openShop('clothes', 'חנות בגדים');
   const prices = [...document.querySelectorAll('#shopPanel .srow')].map((r) => [r.querySelector('b').textContent, r.querySelector('.sbuy').textContent]);
@@ -772,7 +775,7 @@ const pol = await g(() => {
   // dealership: buy a car, it appears next to the shop and is saved
   const d = W.cellData(8, 3).buildings.find((b) => b.sign === 'סוכנות רכב');
   game.teleport(d.door.x, d.door.z, 0, 0.3); step(10);
-  game.econ.money = 200000; game.openShop('dealer', 'סוכנות רכב');
+  game.econ.money = 200000; game.life.s.level = Math.max(game.life.s.level, 4); game.openShop('dealer', 'סוכנות רכב');
   const rows = document.querySelectorAll('#shopPanel .srow').length;
   [...document.querySelectorAll('#shopPanel .srow')].find((r) => r.textContent.includes('רכב ספורט'))?.querySelector('.sbuy')?.click();
   game.shop.close();
@@ -1399,7 +1402,7 @@ const life = await g(async () => {
   let ko = 0; const _ko = game.knockedOut.bind(game); game.knockedOut = (w) => { ko++; return _ko(w); };
   game.shotHit('בדיקה'); const after7 = ko; game.knockedOut = _ko; step(30 * 12); game.police.clear();
   // health comes back by itself after a few seconds
-  game.econ.health = 50; game.hurt(1, 'x'); step(30 * 3); const h3 = game.econ.health; step(30 * 7); const h10 = game.econ.health;
+  game.life.s.hunger = 100; game.life.s.energy = 100; game.econ.health = 50; game.hurt(1, 'x'); step(30 * 3); const h3 = game.econ.health; step(30 * 7); const h10 = game.econ.health;
   // eating: food in the hand, up to the mouth, smaller after each bite
   for (let k = 0; k < 60 && !(R.me && R.me.root.visible); k++) { step(3); await new Promise((r) => setTimeout(r, 300)); }
   game.econ.addFood('falafel'); const F = game.econ.eat('falafel'); P.eating = F; P.eatT = 4.5; step(18);
@@ -1483,7 +1486,7 @@ const fix2 = await g(async () => {
   // you: as tall as before, a sprint clip when running fast, real during the character switch
   for (let k = 0; k < 60 && !(R.me && R.me.root.visible); k++) { step(3); await new Promise((r) => setTimeout(r, 250)); }
   out.scale = R.me?.root.scale.x;
-  P.sprint = true; step(40, () => { game.input.joyY = 1; game.input.held.add('run'); }); out.runClip = R.me?.cur === 'loco' ? (R.me.loco.w.sprint > 0.5 ? 'sprint' : 'loco') : R.me?.cur;   // blended locomotion: the sprint gait carries the weight out.runSp = +Math.hypot(P.vx, P.vz).toFixed(1); game.input.joyY = 0; game.input.held.delete('run'); P.sprint = false; step(20);
+  game.life.s.energy = 100; game.life.s.hunger = 100; P.sprint = true; step(40, () => { game.input.joyY = 1; game.input.held.add('run'); }); out.runClip = R.me?.cur === 'loco' ? (R.me.loco.w.sprint > 0.5 ? 'sprint' : 'loco') : R.me?.cur;   // blended locomotion: the sprint gait carries the weight out.runSp = +Math.hypot(P.vx, P.vz).toFixed(1); game.input.joyY = 0; game.input.held.delete('run'); P.sprint = false; step(20);
   for (let k = 0; k < 40 && ['Male_Adult_04', 'Male_Adult_05'].some((n) => !R.tpl.has(n)); k++) { step(3); await new Promise((r) => setTimeout(r, 250)); }
   out.preloaded = ['Male_Adult_04', 'Male_Adult_05', 'Male_Adult_06'].every((n) => R.tpl.has(n));
   game.chars.switchTo?.('tavor'); let oldSeen = 0; for (let i = 0; i < 30 * 8 && game.state === 'switching'; i++) { game.chars.frame(1 / 30); game.realPeople.update(1 / 30); if (P.object.visible && P.model.body.visible && !R.me?.root.visible) oldSeen++; } step(5);
@@ -1491,7 +1494,7 @@ const fix2 = await g(async () => {
   return out;
 });
 check('grenades bounce off walls (never through); the sticky bomb sticks to the person it hits; no purple marker in the bank; people keep their distance', fix2.grenadeOutside && fix2.stuckPed && fix2.moved && !fix2.bankMarker && fix2.clumped === 0, JSON.stringify(fix2));
-check('you: the same height as everyone (camera framed for it), a sprint when running fast, characters preloaded, no old figure during the character switch', fix2.scale === 1 && fix2.runClip === 'sprint' && fix2.preloaded && fix2.switchOld === 0 && fix2.after === 'Male_Adult_05', JSON.stringify(fix2));
+check('you: the same height as everyone (camera framed for it), a sprint when running fast, characters preloaded, no old figure during the character switch', fix2.scale === 1 && fix2.runClip === 'sprint' && fix2.preloaded && fix2.switchOld === 0 && /^Male_Adult_05/.test(fix2.after || ''), JSON.stringify(fix2));
 const carIn = await g(async () => {
   const game = __game, P = game.player, R = game.realPeople, THREE = await import('three'), step = (n) => { for (let i = 0; i < n; i++) { game.time += 1 / 30; game._playFrame(1 / 30); game.econ.health = 100; } };
   if (P.state !== 'foot') { game.input.pressed.add('vehicle'); step(60); }
@@ -1593,7 +1596,7 @@ check('skydiving: "open parachute" opens the canopy, you glide down and land saf
   check('entry: GTA-style loading screen with pictures from the game (no caption / bar - only the percentage)', mid.shown && mid.slides >= 6 && end.imgs.every((w) => w > 0) && !end.extras, JSON.stringify({ ...mid, imgs: end.imgs, extras: end.extras }));
   check('entry: 10% every 3 seconds up to 90%', ['10%', '20%', '30%', '40%', '50%', '60%', '70%', '80%', '90%'].every((p) => pcts.includes(p)) && gaps.every((g) => g > 2.6 && g < 3.4) && !pcts.includes('100%'), JSON.stringify(end.log.map((e) => [e[0], +e[1].toFixed(1)])));
   check('entry: after 90% it waits 3 + 5 seconds and goes into the game with the character-switch shot (from the sky down onto you)', swoop && swoopAt - t90 > 7.3 && swoopAt - t90 < 10.5, `90% at ${t90.toFixed(1)}s, entry shot at ${swoopAt.toFixed(1)}s, playing at ${end.at.toFixed(1)}s`);
-  check('no pause button / pause menu in the game (Escape does not stop it)', !end.pauseBtn && !end.pauseScreen && escState === 'playing', JSON.stringify({ pauseBtn: end.pauseBtn, pauseScreen: end.pauseScreen, escState }));
+  check('no pause button / pause menu in the game (Escape does not stop it)', !end.pauseBtn && !end.pauseScreen && ['playing', 'story'].includes(escState), JSON.stringify({ pauseBtn: end.pauseBtn, pauseScreen: end.pauseScreen, escState }));
   await ip.close();
 }
 
