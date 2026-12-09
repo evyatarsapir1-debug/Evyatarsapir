@@ -421,6 +421,54 @@ export class Bison {
     else if (c === 'leave') { this.mode = 'leave'; this.t = 0; for (const n of [g.companion, g.companion2]) if (n?.seat?.b === this) n.unseat?.(); if (!this.air) this.takeOff(9); H?.toast('🦬 הביזון עף משם — קרא/י לו כשתצטרך/י'); g.audio.play('bisonCall', this.pos); }
     this.mouthT = 0.9; g.save?.auto();
   }
+  // standing between the camera and you (or right on top of you)?
+  _blocksView() {
+    const g = this.game, cam = g.camera.position, p = g.player.pos, b = this.pos;
+    const ax = p.x - cam.x, az = p.z - cam.z, L2 = ax * ax + az * az || 1, t = ((b.x - cam.x) * ax + (b.z - cam.z) * az) / L2;
+    if (t < -0.1 || t > 1.15) return Math.hypot(b.x - p.x, b.z - p.z) < 5;
+    const qx = cam.x + ax * t - b.x, qz = cam.z + az * t - b.z; return Math.hypot(qx, qz) < 4.2;
+  }
+  // a talk or a scene is on and the bison is not in it (a scene that uses it moves it itself: by hand, by a script,
+  // by its own controls, or it has a rider). In a scene it only steps aside while it is just tagging along.
+  _busy() {
+    const g = this.game; if (this.rider || this.scripted || this.autoCtl || this.inScene || this.noMount) return false;
+    if (g.cinema?.active) return this.mode === 'follow' || this.mode === 'come' || this._hid;
+    if (g.dialogue?.active) return ['follow', 'come', 'wait'].includes(this.mode) || this._hid;
+    return false;
+  }
+  // out of the picture: a quiet place on the ground behind the camera, out of sight; while it might still be seen it is
+  // simply not drawn (the cut into the conversation hides the change), and it stands there grazing until it is over
+  _offstage(dt) {
+    const g = this.game, C = g.collision, pl = g.player;
+    if (!this._hid) { this._hid = { mode: this.mode, pos: this.pos.clone(), yaw: this.yaw }; this.spot = null; }
+    const seen = (p) => { const d = p.distanceTo(g.camera.position); return d < 140 && this._seenAt(p); };
+    if (!this._hidSpot || seen(this._hidSpot)) {
+      const f = new THREE.Vector3(); g.camera.getWorldDirection(f); f.y = 0; if (f.lengthSq() < 1e-4) f.set(0, 0, 1); f.normalize();
+      let best = null;
+      for (const [back, sideK] of [[32, 0], [32, 14], [32, -14], [45, 0], [26, 22], [26, -22], [60, 0]]) {
+        const q = g.camera.position.clone().addScaledVector(f, -back).add(new THREE.Vector3(f.z, 0, -f.x).multiplyScalar(sideK)); q.y = 0;
+        const sp = this.findSpot(q, 0); if (!seen(sp)) { best = sp; break; }
+      }
+      this._hidSpot = best;
+    }
+    if (this._hidSpot && (this.pos.distanceTo(this._hidSpot) > 2 || this.air)) {
+      if (!this.root.visible || !seen(this.pos)) {   // moved only while nobody can see it happen
+        this.pos.copy(this._hidSpot); this.air = false; this.airK = 0; this.vel.set(0, 0, 0); this.vy = 0; this.gSpeed = 0;
+        this.yaw = Math.atan2(pl.pos.x - this.pos.x, pl.pos.z - this.pos.z);
+      }
+    }
+    this.root.visible = !seen(this.pos);
+    C.removeDynamic(this.solid); this.vel.set(0, 0, 0); this.gSpeed = 0;
+    this._anim(dt);
+  }
+  _seenAt(p) { const g = this.game, cam = g.camera; cam.updateMatrixWorld(); _m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); const fr = this._fr ||= new THREE.Frustum(); fr.setFromProjectionMatrix(_m); const sp = this._sph ||= new THREE.Sphere(new THREE.Vector3(), 5); sp.center.copy(p); sp.center.y += 2; return fr.intersectsSphere(sp); }
+  // the talk or the scene is over: back to what it was doing (waiting where you left it; following from where it is)
+  _return() {
+    const H = this._hid; this._hid = null; this._hidSpot = null; this.root.visible = true;
+    if (H.mode === 'wait') { this.pos.copy(H.pos); this.yaw = H.yaw; this.mode = 'wait'; }
+    else this.mode = 'follow';
+    this.fAnchor = null;
+  }
   // is there a fight near you? then where the bison waits it out (kept until the fight moves away from it)
   _combatSpot(pp) {
     const g = this.game; let n = 0, cx = 0, cz = 0, near = 1e9;
@@ -535,6 +583,8 @@ export class Bison {
     if (this.scripted) { this.root.position.copy(this.pos); this.root.rotation.y = this.yaw; this.animate?.(dt); return; }   // a scene moves it by hand
     const pp = pl.pos, pd = Math.hypot(pp.x - this.pos.x, pp.z - this.pos.z);
     this.callT -= dt;
+    // a conversation or a story scene it has no part in: it keeps out of the picture (see _offstage)
+    if (this._busy()) { this._offstage(dt); return; } else if (this._hid) this._return();
     switch (this.mode) {
       case 'ride': {
         if (!this.rider) { this.mode = 'follow'; break; }
@@ -546,7 +596,7 @@ export class Bison {
         if (this.air) { const d = this._flyTo(dt, this.spot, pd > 120 ? 34 : 22, true); if (d < 2.5 && this.pos.y - this.spot.y < 1.5) { this.land(); } }
         else { const d = this._walkTo(dt, this.spot, pd > 14 ? 11 : 5); if (d < 1.5) { this.vel.set(0, 0, 0); this.gSpeed = 0; } }
         if (!this.air && this.mode === 'arrive') { this.mode = 'follow'; g.audio.play('bisonCall', this.pos); g.hud?.toast('🦬 הביזון הגיע — אפשר לעלות עליו (E)'); }
-        else if (!this.air && this.mode === 'come' && Math.hypot(this.spot.x - this.pos.x, this.spot.z - this.pos.z) < 2) { this.mode = 'wait'; this.spot = null; }
+        else if (!this.air && this.mode === 'come' && Math.hypot(this.spot.x - this.pos.x, this.spot.z - this.pos.z) < 2) { this.mode = 'follow'; this.spot = null; this.fAnchor = null; }   // arrived: it stays with you
         if (this.mode === 'arrive' && pd < 70 && this.callT < 0) { this.callT = 99; g.audio.play('bisonCall', this.pos); }
         break;
       }
@@ -600,10 +650,22 @@ export class Bison {
           if (!this.spot) this.spot = this.findSpot(this.pos, 0);
           if (this._flyTo(dt, this.spot, 12, true) < 2.5 && this.pos.y - this.spot.y < 1.5) { this.land(); this.spot = null; }
         } else {
-          // on foot: keep a few strides behind, to the side; match your pace; stand still with you
-          const goal = _v2.set(pp.x - fx * 5 + fz * 4.5 * side, pp.y, pp.z - fz * 5 - fx * 4.5 * side);
+          // on foot: a good way off to the side (about 9 m), out of the camera's view of you, never pressing close.
+          // The place is chosen once and kept while you stay around (no circling as you turn); a new one only when you
+          // have walked on, when it got too near or too far, or when it stands between the camera and you.
+          const cf = _v3; g.camera.getWorldDirection(cf); cf.y = 0; if (cf.lengthSq() < 1e-4) cf.set(fx, 0, fz); cf.normalize();
+          const cr = { x: -cf.z, z: cf.x };   // the camera's right (on the ground)
+          const blocking = this._blocksView();
+          const A = this.fAnchor, moved = A ? Math.hypot(pp.x - A.p.x, pp.z - A.p.z) : 1e9;
+          if (!A || moved > 7 || pd < 5 || pd > 20 || blocking) {
+            const curSide = Math.sign((this.pos.x - pp.x) * cr.x + (this.pos.z - pp.z) * cr.z) || side;
+            const sd2 = blocking && A ? -A.side : curSide;
+            this.fAnchor = { p: pp.clone(), side: sd2, goal: new THREE.Vector3(pp.x + cr.x * 9 * sd2 + cf.x * 1.5, pp.y, pp.z + cr.z * 9 * sd2 + cf.z * 1.5) };
+            this.followSide = sd2;
+          }
+          const goal = _v2.copy(this.fAnchor.goal);
           const gd = Math.hypot(goal.x - this.pos.x, goal.z - this.pos.z), ps = Math.hypot(pl.vel.x, pl.vel.z);
-          const speed = gd < 2.5 && ps < 1 ? 0 : clamp(Math.max(ps * 1.1, gd > 10 ? 12 : gd > 5 ? 6.5 : 3.5), 0, 14);
+          const speed = gd < 3 ? 0 : clamp(Math.max(ps * 1.05, gd > 12 ? 11 : gd > 6 ? 6 : 3.2), 0, 14);
           this._walkTo(dt, goal, speed);
           if (this.stuck > 2.5) { this.stuck = 0; this.takeOff(9); this.spot = this.findSpot(pp, 7); }
         }
