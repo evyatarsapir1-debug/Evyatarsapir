@@ -237,6 +237,10 @@ export const CH4_SCENES = {
     for (let i = 0; i < 3; i++) { const s = ships[i], from = s.position.clone().add(V(0, 9, 14)); fireBolt(g, from, h.clone().setY(h.y + 2).add(V(rand(-14, 14), 0, rand(-6, 6))).sub(from).normalize(), 0, null, 40, { life: 6, big: true }); await c.wait(0.5); }
     c.shake(0.5);
     const Ch = g.npcById.chief;
+    // the Avatar and his friends on the harbour wall, facing the sea
+    { const hero = g.player, P = ground(g, C4.harbor).add(V(0, 0, 16)); if (hero.mount) hero.mount.dismount(true); hero.place(P.x, P.z, Math.PI);
+      for (const [n, k] of [[g.companion, 1.6], [g.companion2, -1.6]]) n?.placeAt(P.clone().add(V(k, 0, 1.8)), Math.PI);
+      const Ch0 = g.npcById.chief; Ch0?.placeAt(P.clone().add(V(-4, 0, 4)), Math.PI); }
     if (Ch) { c.closeUp(Ch); await c.say(Ch, 'Wielders of Iskarra! Hold the quays! Not one of them sets foot in our city!', 'כשפי איסקרה! להחזיק את הרציפים! אף אחד מהם לא דורך בעיר שלנו!', { anim: null }); }
   },
   // the admiral comes ashore himself
