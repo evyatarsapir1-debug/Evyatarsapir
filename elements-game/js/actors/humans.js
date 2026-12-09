@@ -1019,10 +1019,11 @@ export class Character {
         this.fingerCurl = 0.25;
         break;
       }
-      case 'drown': {    // the strength gone: sinking slowly, the arms drifting up over the head, legs hanging and swaying with the current
+      case 'drown': {    // the strength gone: sinking slowly, the arms floating loose, legs hanging and swaying with the current
         const t = performance.now() * 0.001, hips = this.bones.hips.getWorldPosition(_PE), LL = this._legLen(), cur = P.current ?? 0.5;
-        reach(this.arm.R, T(sR, 0.1 + Math.sin(t * 0.7) * 0.06 * cur, 0.32 + Math.sin(t * 0.9) * 0.05, 0.3 + Math.sin(t * 0.6 + 1) * 0.06 * cur), poleR, w);
-        reach(this.arm.L, T(sL, 0.06 + Math.sin(t * 0.8 + 2) * 0.06 * cur, 0.28 + Math.sin(t * 0.85 + 1) * 0.05, -0.3 - Math.sin(t * 0.55) * 0.06 * cur), poleL, w);
+        // the arms simply float, loose and a little forward of the body, below the shoulders - no reaching, no fighting
+        reach(this.arm.R, T(sR, 0.16 + Math.sin(t * 0.5) * 0.04 * cur, -0.2 + Math.sin(t * 0.6) * 0.04 * cur, 0.24 + Math.sin(t * 0.45 + 1) * 0.04 * cur), poleR, w);
+        reach(this.arm.L, T(sL, 0.13 + Math.sin(t * 0.55 + 2) * 0.04 * cur, -0.24 + Math.sin(t * 0.5 + 1) * 0.04 * cur, -0.22 - Math.sin(t * 0.4) * 0.04 * cur), poleL, w);
         reach(this.leg.R, _PT.copy(hips).addScaledVector(u, -LL * 0.9).addScaledVector(r, 0.1).addScaledVector(f, -0.06 + Math.sin(t * 0.7) * 0.1 * cur), _PG.copy(f), w);
         reach(this.leg.L, _PT.copy(hips).addScaledVector(u, -LL * 0.86).addScaledVector(r, -0.1).addScaledVector(f, 0.08 + Math.sin(t * 0.7 + 1.7) * 0.1 * cur), _PG.copy(f), w);
         this.fingerCurl = 0.1;
