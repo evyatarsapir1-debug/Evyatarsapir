@@ -1743,7 +1743,8 @@ export const SCENES = {
     // the siblings kneel beside him on the land side, looking down at him (not out in the surf)
     { const at = (q) => Math.atan2(Gd.x - q.x, Gd.z - q.z), pm = dry(Gd.clone().addScaledVector(inland, 1.6).addScaledVector(sd, -1.4)), pn = dry(Gd.clone().addScaledVector(inland, 2.4).addScaledVector(sd, 1.5));
       M.placeAt(pm, at(pm)); N.placeAt(pn, at(pn));
-      for (const n of [M, N]) { n.setOffstage?.(false); n.join(); n.faceYaw = n.yaw; }   // from here on they stay with him (a loose leash): they never wander back to the boat or the village hero.yaw = Math.atan2(inland.x, inland.z); hero.char.root.rotation.y = hero.yaw; }   // he comes to facing them, the sea at his back
+      for (const n of [M, N]) { n.setOffstage?.(false); n.join(); n.faceYaw = n.yaw; }   // from here on they stay with him (a loose leash): they never wander back to the boat or the village
+      hero.yaw = Math.atan2(inland.x, inland.z); hero.char.root.rotation.y = hero.yaw; }   // he comes to facing them, the sea at his back
     c.shot(c.rel(hero, -1.6, 0.8, 2.8), c.head(hero, -0.4), { to: c.rel(hero, -1.0, 0.9, 2.0), dur: 5, fov: 40 });
     await c.fade(0, 1.4);
     await c.wait(1.2);
