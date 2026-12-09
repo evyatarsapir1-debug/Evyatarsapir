@@ -241,14 +241,23 @@ export class Companion extends NPC {
       const pv = player.vel, ps = Math.hypot(pv.x, pv.z), pd0 = Math.hypot(player.pos.x - this.pos.x, player.pos.z - this.pos.z);
       const sideOff = this.o.side ?? -1.6;
       if (this._walk ? pd0 > 3.4 : pd0 > (ps > 4 ? 5 : 6.5)) {
-        this._walk = true; const toMe = _v2.set(this.pos.x - player.pos.x, 0, this.pos.z - player.pos.z).normalize();
+        this._walk = true; this._stroll = false; this._idleT = 0; const toMe = _v2.set(this.pos.x - player.pos.x, 0, this.pos.z - player.pos.z).normalize();
         goal = player.pos.clone().addScaledVector(toMe, 2.8).addScaledVector(_c.set(toMe.z, 0, -toMe.x), sideOff * 0.6);
         this._hold = null;
       } else {
         this._walk = false;
         // too close (the hero walked into them): step aside a little
-        if (pd0 < 1.1) { if (!this._hold) this._hold = this.pos.clone().add(_v2.set(this.pos.x - player.pos.x, 0, this.pos.z - player.pos.z).normalize().multiplyScalar(1.4)); goal = this._hold; }
-        else { this._hold = null; goal = this.pos.clone(); }
+        if (pd0 < 1.1) { this._stroll = false; if (!this._hold) this._hold = this.pos.clone().add(_v2.set(this.pos.x - player.pos.x, 0, this.pos.z - player.pos.z).normalize().multiplyScalar(1.4)); goal = this._hold; }
+        else {
+          // a life of their own while the hero stands about: now and then a few slow steps to look at something nearby
+          this._idleT = (this._idleT || 0) + dt; if (this._hold && !this._stroll) this._hold = null;
+          if (!this._hold && this._idleT > 7 + (this.o.side > 0 ? 3 : 0) && Math.random() < dt * 0.25) {
+            const a = Math.random() * Math.PI * 2, w = player.pos.clone().add(_v2.set(Math.cos(a), 0, Math.sin(a)).multiplyScalar(2.5 + Math.random() * 2.5));
+            this._hold = w; this._stroll = true; this._idleT = 0;
+          }
+          goal = this._hold && this._stroll ? this._hold : this.pos.clone();
+          if (this._hold && this._stroll && this._hold.distanceTo(this.pos) < 0.9) { this._hold = null; this._stroll = false; this.faceYaw = Math.random() * Math.PI * 2; }
+        }
       }
     }
     // a gentle reminder of what comes next, now and then, when nothing is happening (only the one who leads the talk)
@@ -260,7 +269,7 @@ export class Companion extends NPC {
     const toGoal = _v.copy(goal).sub(this.pos).setY(0), dist = toGoal.length(), pd = player.pos.distanceTo(this.pos);
     // catch up if left behind or stuck (out of the camera's view)
     if (pd > 40 || (this.lostT > 3 && pd > 8)) { this.teleportNear(); this.lostT = 0; }
-    const want = dist > 0.8 ? Math.min(dist * 1.6, pd > 10 ? 7.5 : player.vel.length() > 5 ? 7 : 4.3) : 0;
+    let want = dist > 0.8 ? Math.min(dist * 1.6, pd > 10 ? 7.5 : player.vel.length() > 5 ? 7 : 4.3) : 0; if (this._stroll) want = Math.min(want, 1.2);
     if (dist > 0.01) toGoal.normalize();
     this.vel.x = damp(this.vel.x, toGoal.x * want, 7, dt); this.vel.z = damp(this.vel.z, toGoal.z * want, 7, dt);
     if (this.dash) { this.vel.copy(this.dash.dir).multiplyScalar(this.dash.speed); this.dash.t -= dt; if (this.dash.t <= 0) this.dash = null; }
