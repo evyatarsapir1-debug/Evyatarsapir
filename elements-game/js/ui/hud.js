@@ -116,14 +116,15 @@ export class HUD {
   _bar() {
     const P = this.game.progress, pl = this.game.player, av = this.game.avatar;
     const SP = { air_blast: '🌬', wind_dash: '»', air_orb: '◯', flight: '🕊', wind_shield: '◍', cyclone: '🌪', water_whip: '〰', water_shield: '◍', ice_spear: '❄', mend: '✚', tide_step: '»', ice_wall: '▥', healing_tide: '✚', heal_zone: '◌', ice_path: '❅', tidal_wave: '🌊', bloodbend: '✋', fireball: '🔥', flame_dash: '»', fire_wave: '◥', heat_shield: '◍', lightning: 'ϟ', fire_wall: '▥', flame_ring: '◎', thunderstrike: '⚡', storm_call: '⛈', rock_throw: '🪨', stone_wall: '▥', rock_wave: '⛰', earth_step: '»', earth_pillar: '▲', metal_shards: '⟋', stone_armor: '◍', metal_pull: '🧲', quake: '◎', metal_shield: '🛡', metal_forge: '▦', lava_burst: '🌋' };
-    if (!this._actInit) { this._actInit = true; const T = this.game.input.touch; const hold = (el, k) => el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.game.audio.start(); T[k] = true; }); hold($('#btnPower'), 'cast0'); { const pb = $('#btnPower'), dn = () => { T.cast0Held = true; }, up = () => { T.cast0Held = false; }; pb.addEventListener('pointerdown', dn); for (const ev of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture']) pb.addEventListener(ev, up); } hold($('#btnSpecial'), 'cast4'); hold($('#btnAvatar'), 'avatar'); hold($('#btnSphere'), 'sphere'); hold($('#btnElement'), 'element'); this._gliderSwitch(T);
+    if (!this._actInit) { this._actInit = true; const T = this.game.input.touch; const hold = (el, k) => el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.game.audio.start(); T[k] = true; }); hold($('#btnPower'), 'cast0'); { const pb = $('#btnPower'), dn = () => { T.cast0Held = true; }, up = () => { T.cast0Held = false; }; pb.addEventListener('pointerdown', dn); for (const ev of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture']) pb.addEventListener(ev, up); } hold($('#btnSpecial'), 'cast4'); hold($('#btnAir4'), 'cast3'); hold($('#btnAvatar'), 'avatar'); hold($('#btnSphere'), 'sphere'); hold($('#btnElement'), 'element'); this._gliderSwitch(T);
       // the shield stays up while its button is held
       const sb = $('#btnShield'); sb.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.game.audio.start(); T.shield = true; try { sb.setPointerCapture(e.pointerId); } catch (_) {} });
       for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) sb.addEventListener(ev, () => { T.shield = false; }); }
     // the buttons are rewritten only when something they show has changed (no per-frame DOM work)
     const now = performance.now(), live = pl.lastPower && now - pl.lastPower < 1300, combo = live ? pl.combo : 0;
     const pid = BASIC_OF[P.active], sid = SPECIAL_OF[P.active];
-    const key = [P.active, sid, pl.flying ? 1 : 0, combo, av ? Math.round(av.charge) : 0, av?.active ? 1 : 0, av ? Math.ceil(av.cool) : 0, pl.glider?.state || '', av?.available ? 1 : 0, av?.called ? 1 : 0].join('|');
+    const airC = P.active === 'air' && P.activeMode !== 'special' && !!P.el.air?.learned;
+    const key = [P.active, airC ? 1 : 0, sid, pl.flying ? 1 : 0, combo, av ? Math.round(av.charge) : 0, av?.active ? 1 : 0, av ? Math.ceil(av.cool) : 0, pl.glider?.state || '', av?.available ? 1 : 0, av?.called ? 1 : 0].join('|');
     if (key !== this._btnKey) {
       this._btnKey = key;
     const setBtn = (el, id) => { const A = id && ABILITIES[id]; el.style.setProperty('--c', A ? ELEMENTS[A.el].color : '#888'); el.querySelector('.ai').textContent = A ? (SP[id] || (id === 'avatar_burst' ? '✺' : ICON[A.kind]) || '✦') : '🔒'; el.classList.toggle('locked', !A); el.querySelector('.cd').style.transform = 'scaleY(0)'; el.title = A ? A.he : ''; };
@@ -131,6 +132,10 @@ export class HUD {
       $('#btnPower').querySelectorAll('.dots i').forEach((d, i) => d.classList.toggle('on', i < combo));
       $('#btnPower .al').textContent = combo === 3 ? 'חזק!' : 'כוח'; $('#btnPower .cd').style.transform = 'scaleY(0)'; $('#btnPower').classList.remove('locked');
       $('#btnSpecial .al').textContent = sid === 'flight' && pl.flying ? 'נחיתה' : sid === 'avatar_burst' ? '4 יסודות' : sid && ABILITIES[sid] ? ABILITIES[sid].he : 'מיוחד';
+      { // air bending in combat mode: the four buttons are the four air powers
+        const b4 = $('#btnAir4'); if (b4) b4.style.display = airC ? '' : 'none';
+        if (airC) { setBtn($('#btnPower'), 'air_push'); setBtn($('#btnSpecial'), 'wind_blades'); if (b4) setBtn(b4, 'air_wave');
+          $('#btnPower .ai').textContent = '💨'; $('#btnPower .al').textContent = 'הדיפה'; $('#btnSpecial .ai').textContent = '〰'; $('#btnSpecial .al').textContent = 'להבי רוח'; if (b4) b4.querySelector('.ai').textContent = '🌊'; } }
       const gs = pl.glider?.state, gOpen = gs === 'open' || gs === 'draw' || gs === 'staff' || gs === 'unfold';
       if (gOpen) { $('#btnPower').style.setProperty('--c', '#e8b45a'); $('#btnPower .ai').textContent = '🪁'; $('#btnSpecial').style.setProperty('--c', '#e8b45a'); $('#btnSpecial .ai').textContent = '↻'; $('#btnSpecial .al').textContent = 'התחמקות'; $('#btnSpecial').classList.remove('locked'); }
       const gb = $('#btnGlider'); if (gb) { gb.classList.toggle('on', gOpen); const gm = pl.glider?.mode || 'back'; if (!gb.classList.contains('drag')) gb.querySelector('.al').textContent = gm === 'staff' ? 'מקל' : gm === 'open' ? 'פתוח' : 'דאון'; gb.querySelectorAll('.sw i').forEach((d) => d.classList.toggle('on', d.dataset.m === gm)); }
@@ -143,12 +148,14 @@ export class HUD {
     if (G) {
       const P2 = this.game.progress, els = ['air', 'fire', 'earth', 'water'].filter((e) => P2.el[e].learned).length;
       const avOn = !!this.game.avatar?.active;
-      const gk = [P2.active, G.shield && !G.shield.out ? 1 : 0, G.orb ? 1 : 0, Math.ceil(G.orbCd), els, avOn].join('|');
+      const airC2 = P2.active === 'air' && P2.activeMode !== 'special' && !!P2.el.air?.learned;
+      const gk = [P2.active, airC2 ? 1 : 0, G.shield && !G.shield.out ? 1 : 0, G.orb ? 1 : 0, Math.ceil(G.orbCd), els, avOn].join('|');
       if (gk !== this._guardKey) {
         this._guardKey = gk;
         const sb = $('#btnShield'), c = ELEMENTS[P2.active].color;
         sb.style.setProperty('--c', c); sb.querySelector('.ai').textContent = { air: '🌀', fire: '🔥', earth: '🪨', water: '🧊' }[P2.active]; sb.classList.toggle('on', !!(G.shield && !G.shield.out));
         sb.querySelector('.al').textContent = { air: 'כדור אוויר', fire: 'כדור אש', earth: 'קיר אדמה', water: 'קיר קרח' }[P2.active];
+        if (airC2) { sb.querySelector('.al').textContent = 'מערבולת'; sb.querySelector('.ai').textContent = '🌪'; }
         $('#btnSphere').style.display = avOn ? '' : 'none';   // the Element Sphere is a power of the Avatar State only
         const ob = $('#btnSphere'), ready = !G.orb && G.orbCd <= 0, fr = G.orb ? 1 : 1 - G.orbCd / 4;
         ob.querySelector('.ring').style.background = `conic-gradient(${G.orb ? '#ffe9a0' : ready ? '#e8c77a' : '#55606e'} ${fr * 360}deg, rgba(255,255,255,0.08) 0)`;

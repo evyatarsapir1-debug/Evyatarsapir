@@ -95,7 +95,8 @@ export class Player {
       // POWER: a four-press combo for every element - two light shots, a rapid volley, then a heavy blow
       if (input.hit('KeyF') || T.glider) this.toggleGlider();
       if (T.gliderMode) this.setGlider(T.gliderMode);
-      if (input.mouse.leftPressed || T.cast0) { if (this.glider?.inHand) this._gliderCombo(); else this.powerCombo(); }
+      const airB = !this.glider?.inHand && this._airButtons(input, T);   // air: four powers, one per power button
+      if (!airB && (input.mouse.leftPressed || T.cast0)) { if (this.glider?.inHand) this._gliderCombo(); else this.powerCombo(); }
       // the 4th air press waits a moment: let go quickly = the burst of wind to the sides (as before); hold it =
       // a storm of wind to every side for three seconds
       if (this.airHold) {
@@ -104,7 +105,7 @@ export class Player {
         else if (!held || H.t > 1.5 || P.active !== 'air') { this.airHold = null; if (P.active === 'air') { this.stanceT = 2.5; this.combatT = 0; g.magic.airNova(this, this.aim()); g.quests?.event('cast', { el: 'air' }); g.hud?.comboStep?.(4); this.lastPower = performance.now(); } }
       }
       if (input.hit('Tab') || T.element) { if (P.cycle(1)) { g.hud?.elementChanged(); this.stanceT = 1.5; g.audio.play('ui'); this.combo = 0; } }
-      if (input.hit('KeyR') || T.cast4) { if (this.glider?.inHand) this._gliderDodge(mx); else { const id = SPECIAL_OF[P.active]; this.castId(id, true); } }   // also in the Avatar State: the element's own special (air = flight)   // the special always answers: no cost, no lock
+      if (!airB && (input.hit('KeyR') || T.cast4)) { if (this.glider?.inHand) this._gliderDodge(mx); else { const id = SPECIAL_OF[P.active]; this.castId(id, true); } }   // also in the Avatar State: the element's own special (air = flight)   // the special always answers: no cost, no lock
       if (input.hit('KeyT') || T.avatar) g.avatar?.press();
       // number keys pick a spell from the spell bar (1-9, 0 = tenth)
       // keys 1-4 pick the element (air, fire, earth, water), like the bar at the bottom
@@ -242,6 +243,17 @@ export class Player {
     if ((this.stanceT > 0 || this.aiming || this.combatT < 3) && !inWater) this._stance(dt);
     g.vegetation.grassU && (g.vegetation.grassU.uPlayer.value.copy(this.pos));
   }
+  // AIR (combat mode): each power button is one airbending power - Power = push, Shield = vortex, Special = wind
+  // blades, the fourth button = the great wave. Returns false for any other element (their buttons are untouched).
+  _airButtons(input, T) {
+    const P = this.game.progress; if (P.active !== 'air' || P.activeMode === 'special' || !P.el.air?.learned) return false;
+    const sh = !!(input.down('KeyQ') || T.shield), shPress = sh && !this._shPrev; this._shPrev = sh;
+    if (input.mouse.leftPressed || T.cast0) this.castId('air_push');
+    if (shPress) this.castId('air_vortex');
+    if (input.hit('KeyR') || T.cast4) this.castId('wind_blades');
+    if (input.hit('KeyX') || T.cast3) this.castId('air_wave');
+    return true;
+  }
   powerCombo() {
     if (this.airHold) return;   // still deciding tap / hold on the 4th air press
     const g = this.game, P = g.progress, el = P.active, now = performance.now();
@@ -325,7 +337,7 @@ export class Player {
     this.energy = Math.min(this.maxEnergy, this.energy + dt * 11); this.stamina = Math.min(100, this.stamina + dt * 18); this.lastHurt += dt; this.combatT += dt; this.iframes = 0;
     if (this.lastHurt > 6) this.hp = Math.min(this.maxHp, this.hp + dt * 2.5);
     if (!locked) {
-      if (input.mouse.leftPressed || T.cast0) { const id = BASIC_OF[P.active]; if (id) this.castId(id); }
+      if (!this._airButtons(input, T) && (input.mouse.leftPressed || T.cast0)) { const id = BASIC_OF[P.active]; if (id) this.castId(id); }   // in the saddle too: the four air powers
       if (input.hit('Tab') || T.element) { if (P.cycle(1)) { g.hud?.elementChanged(); g.audio.play('ui'); } }
       if (input.hit('KeyF') || T.glider || T.gliderMode) this.toggleGlider();
       if (input.hit('KeyT') || T.avatar) g.avatar?.press();

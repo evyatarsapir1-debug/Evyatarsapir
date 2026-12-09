@@ -51,6 +51,6 @@ export class Input {
     this.mouse.dx = this.mouse.dy = this.mouse.wheel = 0;
     this.mouse.leftPressed = this.mouse.rightPressed = false;
     this.touch.lookDX = this.touch.lookDY = 0;
-    this.touch.cast0 = this.touch.cast4 = this.touch.avatar = this.touch.element = this.touch.sphere = this.touch.glider = this.touch.bison = false; this.touch.gliderMode = null;   // the on-screen Power / Special buttons (mouse or touch)
+    this.touch.cast0 = this.touch.cast3 = this.touch.cast4 = this.touch.avatar = this.touch.element = this.touch.sphere = this.touch.glider = this.touch.bison = false; this.touch.gliderMode = null;   // the on-screen Power / Special buttons (mouse or touch)
   }
 }
