@@ -341,7 +341,7 @@ class Game {
   talkTo(id, dlg, after) {
     const npc = this.npcById[id]; if (!npc) return;
     // everyone the conversation gives a line to takes part (and only they stop what they are doing)
-    const T = DIALOGUES[dlg], actors = { [id]: npc }; for (const n of Object.values(T.nodes)) if (n.who && n.who !== 'hero' && this.npcById[n.who]) actors[n.who] = this.npcById[n.who];
+    const T = typeof dlg === 'string' ? DIALOGUES[dlg] : dlg; if (!T) return; const actors = { [id]: npc }; for (const n of Object.values(T.nodes)) if (n.who && n.who !== 'hero' && this.npcById[n.who]) actors[n.who] = this.npcById[n.who];
     const go = () => this.dialogue.run({ ...T, onEnd: () => after?.() }, actors);
     if (this.dialogue.active) { const w = setInterval(() => { if (!this.dialogue.active) { clearInterval(w); go(); } }, 300); } else go();
   }
