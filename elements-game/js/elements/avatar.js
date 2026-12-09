@@ -110,14 +110,14 @@ export class AvatarState {
     }
     if (this.cool > 0 && !this.called) { g.hud?.toast(`מצב האווטאר יחזור בעוד ${Math.ceil(this.cool)} שניות`); g.audio.play('nope'); g.hud?.pulseAvatar?.(); return; }
     if (g.dialogue?.active || this.player?.dead || this.waking) return;
-    this.wake(4.2);
+    this.wake(5.5);
   }
   // the power wakes slowly (the button, and the scenes that ask for it): the eyes begin to shine, the arrows on the head
   // and arms light up, blue energy gathers round the body and is drawn into it, the light spreads and grows, the wind
   // rises - and only then the full state breaks out (the same state, powers and timer as always)
   //   dur: seconds of real time; scripted: a scene's own awakening (no banner, no blast that hits, nothing for the quests
   //   to count) - kept apart from the button so the player's own choice is never touched by a scene
-  wake(dur = 4.2, scripted = false) {
+  wake(dur = 5.5, scripted = false) {
     const g = this.game, p = this.player; if (this.active || this.waking || this._closing || !p) return;
     this.waking = { t: 0, dur: Math.max(0.3, dur), scripted, n: 0 }; if (!scripted) p.char.eyesClosed = 0;
     g.audio.play('glide', p.pos); g.audio._tone?.({ type: 'sine', f: 82, f2: 164, dur: dur + 0.6, vol: 0.07, attack: dur * 0.8, pos: p.pos });
@@ -126,8 +126,10 @@ export class AvatarState {
     const g = this.game, p = this.player, W = this.waking, now = performance.now();
     W.t += Math.min(0.5, W.last ? (now - W.last) / 1000 : rdt); W.last = now;   // real time: the awakening keeps step with the scene even when frames are slow
     const w = Math.min(1, W.t / W.dur), ss = (a, b) => { const x = clamp((w - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
-    const eyesK = ss(0, 0.3), tatK = ss(0.15, 0.55), auraK = ss(0.32, 0.85), windK = ss(0.6, 1);
-    W.eyes = eyesK; W.tat = tatK;
+    // it starts at the head: the arrow on the head lights first, the light runs down into the arms, the blue energy
+    // gathers, the wind rises - and only at the very end the eyes fill with light
+    const tatK = ss(0, 0.38), armK = ss(0.22, 0.6), auraK = ss(0.35, 0.85), windK = ss(0.55, 1), eyesK = ss(0.72, 0.97);
+    W.eyes = eyesK; W.tat = tatK; W.arm = armK;
     if (p.dead) { this.waking = null; return; }
     const P = g.particles, base = p.pos, mid = base.clone().add(_v.set(0, 1.05, 0));
     // blue energy gathering from the air and drawn into the body
@@ -152,7 +154,7 @@ export class AvatarState {
     g.audio.play('glide', p.pos);
   }
   _boom(scripted = false) {
-    const g = this.game, p = this.player; this.waking = null; this.active = true; this.intro = 1.6; this.t = 0; this.charge = 100; this.cool = 0; p.char.eyesClosed = 0;
+    const g = this.game, p = this.player; this.waking = null; this.active = true; this.intro = 1.6; this.t = 0; this.charge = 100; this.cool = 0; if (!scripted) p.char.eyesClosed = 0;   // (a scene opens the eyes itself, when it chooses)
     g.audio.play('avatarOn', p.pos);
     g.cam.shake = Math.max(g.cam.shake, 0.45); g.flash = Math.max(g.flash, 0.45); this.k = Math.max(this.k, 0.35); this.reveal = Math.max(this.reveal, 0.4);
     const P = g.particles, at = p.pos.clone().add(_v.set(0, 1, 0));
@@ -190,14 +192,14 @@ export class AvatarState {
     if (this.active) { this.charge = Math.max(0, this.charge - dt * 100 / DUR); if (this.charge <= 0) this.end(); }
     else { this.cool = Math.max(0, this.cool - dt); this.charge = 100 * (1 - this.cool / COOL); }
     const Wk = this.waking;
-    this.k = Wk ? damp(this.k, 0.62 * clamp((Wk.t / Wk.dur - 0.25) / 0.75, 0, 1), 4, rdt) : damp(this.k, this.active ? 1 : 0, this.active ? 5 : 1.5, dt);
+    this.k = Wk ? damp(this.k, 0.62 * clamp((Wk.t / Wk.dur - 0.4) / 0.6, 0, 1), 4, rdt) : damp(this.k, this.active ? 1 : 0, this.active ? 5 : 1.5, dt);
     this.reveal = Wk ? Math.max(this.reveal, Wk.tat || 0) : this.active ? Math.min(1, this.reveal + dt * 3) : Math.max(0, this.reveal - dt * 0.9);
     const k = this.k, ch = p.char;
     // the grade of the whole picture shifts cool while the state lasts
     const G = g.post?.grade?.uniforms; if (G?.uAvatar) G.uAvatar.value = k;
     g.audio.avatarDrone?.(k);
     const pulse = 0.85 + Math.sin(this.t * 6) * 0.15, inten = k * pulse;
-    if (Wk) { const tk = Wk.tat || 0; this._arms(Math.max(k, tk * 0.9), Math.max(inten, tk * pulse * 0.8)); } else this._arms(k, inten);   // the tattoos are always on the arms
+    if (Wk) { const tk = Wk.arm || 0; this._arms(Math.max(k, tk * 0.9), Math.max(inten, tk * pulse * 0.8)); } else this._arms(k, inten);   // the tattoos are always on the arms
     if (k < 0.01 && this.reveal <= 0 && !(Wk && Wk.eyes > 0.01)) { this._hide(); return; }
     const cam = g.camera.position, B = ch.bones, fp = g.cam.mode === 'fp';
     this.mat.opacity = Math.min(1, inten * 1.1); this.glowMat.opacity = 0.35 * inten;
@@ -219,9 +221,9 @@ export class AvatarState {
     const face = clamp((_v.copy(cam).sub(eyes).normalize().dot(fwd) + 0.25) / 0.45, 0, 1);
     [eL, eR].forEach((e, i) => {
       const pe = e.clone().addScaledVector(fwd, 0.035);
-      this.eyes[i].position.copy(pe); const ek = clamp(Wk ? Math.max(k, Wk.eyes) : k, 0, 1), shut = (p.char.eyesClosed || 0) > 0.5;
-      this.eyes[i].scale.set(0.034 * (0.9 + 0.1 * ek), 0.022 * (0.9 + 0.1 * ek), 1); this.eyes[i].material.opacity = Math.min(1, ek * 1.15) * (0.94 + 0.06 * pulse) * face;   /* the whole eye covered in a soft, even light */ this.eyes[i].visible = !fp && !shut && ek > 0.02 && face > 0.01;
-      this.flares[i].position.copy(pe); this.flares[i].scale.set(0.06 * k, 0.012 * k, 1); this.flares[i].material.opacity = 0.18 * k * face; this.flares[i].visible = !fp && k > 0.02 && face > 0.01 && (p.char.eyesClosed || 0) <= 0.5;
+      this.eyes[i].position.copy(pe); const ek = clamp(Wk ? Wk.eyes : k, 0, 1), shut = (p.char.eyesClosed || 0) > 0.5;
+      this.eyes[i].scale.set(0.04 * (0.9 + 0.1 * ek), 0.026 * (0.9 + 0.1 * ek), 1); this.eyes[i].material.opacity = Math.min(1, ek * 1.15) * (0.94 + 0.06 * pulse) * face;   /* the whole eye covered in a soft, even light */ this.eyes[i].visible = !fp && !shut && ek > 0.02 && face > 0.01;
+      this.flares[i].position.copy(pe); this.flares[i].scale.set(0.06 * ek, 0.012 * ek, 1); this.flares[i].material.opacity = 0.18 * ek * face; this.flares[i].visible = !fp && ek > 0.02 && face > 0.01 && (p.char.eyesClosed || 0) <= 0.5;
     });
     // ---- light on the face and body ----
     this.faceLight.position.copy(eyes).addScaledVector(fwd, 0.25); this.faceLight.intensity = 0.25 * inten;

@@ -1203,7 +1203,7 @@ export const SCENES = {
         const k = clamp(pt / 1.5, 0, 1), e = k * k * (3 - 2 * k), lvl = under ? 0 : sea0;
         const want = body.clone().addScaledVector(fw, -3.6 + 1.2 * e).addScaledVector(sv, -2.6 + 0.6 * e); want.y = lvl + 1.4 - 2.9 * e;
         if (!under && want.y < sea0 + 0.12) {   // through the surface
-          under = true; saga.underwater(true); const ov = document.getElementById('uwOverlay'); if (ov) { ov.style.opacity = '0'; requestAnimationFrame(() => { ov.style.opacity = '1'; }); }
+          under = true; saga.underwater(true); hero.char.eyesClosed = 1;   // the eyes shut as the sea closes over him, and stay shut const ov = document.getElementById('uwOverlay'); if (ov) { ov.style.opacity = '0'; requestAnimationFrame(() => { ov.style.opacity = '1'; }); }
           body.y -= sea0; camP && (camP.y -= sea0); camL && (camL.y -= sea0); place(); want.y = -1.5;
           g.audio.play('bubbles', null, 0.4); bubbles(26, 1.4);
         }
@@ -1288,11 +1288,11 @@ export const SCENES = {
     await c.wait(1.0);
     // the power wakes slowly: the eyes, the arrows, the blue light spreading through him and out into the water
     g.state.flags.avatarAwake = true; hero.char.eyesClosed = 1;
-    if (g.avatar) { g.avatar.wake(4.2, true); } else g.audio.play('avatarOn', hero.pos);
+    if (g.avatar) { g.avatar.wake(5.5, true); } else g.audio.play('avatarOn', hero.pos);
     { const hy = hero.char.headPos.y - hero.pos.y, sh = c.shotK; let pk = 0; const base = c.onUpdate;
-      c.onUpdate = (dt) => { base?.(dt); pk = Math.min(1, pk + dt / 4.2); hero.char.eyesClosed = 1; if (c.shotK === sh) { sh.off = front(1.25 + 0.25 * pk, hy + 0.04); sh.look = V(0, 0, 0); }
+      c.onUpdate = (dt) => { base?.(dt); pk = Math.min(1, pk + dt / 5.5); hero.char.eyesClosed = 1; if (c.shotK === sh) { sh.off = front(1.25 + 0.25 * pk, hy + 0.04); sh.look = V(0, 0, 0); }
         if (Math.random() < 0.5 * pk) g.particles.emit({ pos: hero.pos.clone().add(V(rand(-0.6, 0.6), rand(0.3, 1.6), rand(-0.6, 0.6))), count: 1, vel: V(0, rand(0.6, 1.4), 0), life: [1, 1.8], size: [0.03, 0.08], color: 0xbfe8ff, intensity: 1.5, alpha: [0.8 * pk, 0], sprite: 'glow', add: true }); }; }
-    await c.wait(4.3);
+    await c.wait(5.6);
     // the eyes open - and they are already the Avatar's: white-blue light
     { const base = c.onUpdate; c.onUpdate = (dt) => { base?.(dt); hero.char.eyesClosed = 0; }; } hero.char.eyesClosed = 0; c.flash(0.25);
     await c.wait(1.2);
