@@ -844,7 +844,7 @@ export class Saga {
     const c0 = V(G.x, r * 0.38, G.z), yaw = Math.atan2(-f.x, -f.z);
     g.player.scripted = true; g.bison.scripted = true;
     g.player.pos.copy(c0).addScaledVector(sd, -1.8).add(V(0, -1.1, 0)); g.player.yaw = yaw; g.player.hp = g.player.maxHp; g.cam.yaw = yaw + Math.PI;
-    g.player.char.play('crouch', 0.1); g.player.char.eyesClosed = 1;
+    g.player.char.play(null, 0.1); g.player.char.pose = { kind: 'lotus', k: 1, dur: 0.5, hold: true, fist: 1 }; g.player.char.eyesClosed = 1;   // sitting upright in the ice, back straight, fists pressed together, eyes shut
     g.bison.root.visible = true; g.bison.pos.copy(c0).addScaledVector(sd, 1.9).add(V(0, -2.2, 0)); g.bison.yaw = yaw;   // lying along the ice, head to tail inside it
     this.makeSphere(c0, r);
     this.float = { y0: c0.y, ho: g.player.pos.clone().sub(c0), bo: g.bison.pos.clone().sub(c0) };
@@ -1660,7 +1660,7 @@ export const SCENES = {
     // the burst of power: the ice flies apart and a pillar of blue light joins the sky and the sea
     const beam = SCENES._beam.call(saga, B0.clone().setY(-2)); saga.float = null;
     saga.shatter(); c.flash(0.8); c.shake(1.2); g.audio.play('shatter', B0); g.audio.play('avatarOn', B0); g.audio.play('airBlast', B0);
-    g.avatar?.begin(); hero.char.eyesClosed = 0; hero.char.pose = { kind: 'lotus', k: 1, dur: 1, hold: true };
+    g.avatar?.begin(); hero.char.play(null, 0.2); hero.char.eyesClosed = 0; hero.char.pose = { kind: 'lotus', k: 1, dur: 1, hold: true, fist: 1 };
     rock = 0.12;
     let bt = 0, beamOut = 0;
     c.onUpdate = (dt) => {
@@ -1742,7 +1742,8 @@ export const SCENES = {
     saga.placeBison(dry(Gd.clone().addScaledVector(sd, 6).addScaledVector(inland, 1.5), 1.2), yawIn + 1.2);
     // the siblings kneel beside him on the land side, looking down at him (not out in the surf)
     { const at = (q) => Math.atan2(Gd.x - q.x, Gd.z - q.z), pm = dry(Gd.clone().addScaledVector(inland, 1.6).addScaledVector(sd, -1.4)), pn = dry(Gd.clone().addScaledVector(inland, 2.4).addScaledVector(sd, 1.5));
-      M.placeAt(pm, at(pm)); N.placeAt(pn, at(pn)); hero.yaw = Math.atan2(inland.x, inland.z); hero.char.root.rotation.y = hero.yaw; }   // he comes to facing them, the sea at his back
+      M.placeAt(pm, at(pm)); N.placeAt(pn, at(pn));
+      for (const n of [M, N]) { n.setOffstage?.(false); n.join(); n.faceYaw = n.yaw; }   // from here on they stay with him (a loose leash): they never wander back to the boat or the village hero.yaw = Math.atan2(inland.x, inland.z); hero.char.root.rotation.y = hero.yaw; }   // he comes to facing them, the sea at his back
     c.shot(c.rel(hero, -1.6, 0.8, 2.8), c.head(hero, -0.4), { to: c.rel(hero, -1.0, 0.9, 2.0), dur: 5, fov: 40 });
     await c.fade(0, 1.4);
     await c.wait(1.2);

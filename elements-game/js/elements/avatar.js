@@ -222,7 +222,7 @@ export class AvatarState {
     [eL, eR].forEach((e, i) => {
       const pe = e.clone().addScaledVector(fwd, 0.03).addScaledVector(up, 0.003);
       this.eyes[i].position.copy(pe); const ek = clamp(Wk ? Wk.eyes : k, 0, 1), shut = (p.char.eyesClosed || 0) > 0.5;
-      this.eyes[i].scale.set(0.047 * (0.9 + 0.1 * ek), 0.031 * (0.9 + 0.1 * ek), 1); this.eyes[i].material.opacity = Math.min(1, ek * 1.6) * Math.min(1, face * 1.5);   /* the whole eye covered in a soft, even light */ this.eyes[i].visible = !fp && !shut && ek > 0.02 && face > 0.01;
+      this.eyes[i].scale.set(0.053 * (0.9 + 0.1 * ek), 0.036 * (0.9 + 0.1 * ek), 1); this.eyes[i].material.opacity = Math.min(1, ek * 1.6) * Math.min(1, face * 1.5);   /* the whole eye covered in a soft, even light */ this.eyes[i].visible = !fp && !shut && ek > 0.02 && face > 0.01;
       this.flares[i].position.copy(pe); this.flares[i].scale.set(0.11 * ek * (0.9 + 0.1 * pulse), 0.03 * ek, 1); this.flares[i].material.opacity = 0.5 * ek * face;   /* light pouring out of the eyes */ this.flares[i].visible = !fp && ek > 0.02 && face > 0.01 && (p.char.eyesClosed || 0) <= 0.5;
     });
     // ---- light on the face and body ----
