@@ -1223,15 +1223,15 @@ export const SCENES = {
     if (!under) saga.underwater(true);
     // (the ice is made now, invisible, so nothing has to be built in the middle of the moment)
     const mid0 = U.clone().setY(deep + 3.5), S = saga.makeSphere(mid0, 8); S.outer.material.opacity = 0; S.inner.material.opacity = 0; S.light.intensity = 0; S.grp.scale.setScalar(0.05);
-    { const aw = b.pos.clone().sub(hero.pos).setY(0); if (aw.lengthSq() < 0.01) aw.set(1, 0, 0); aw.normalize(); b.pos.set(hero.pos.x + aw.x * 4.4, Math.min(b.pos.y, hero.pos.y - 2.6), hero.pos.z + aw.z * 4.4); b.pitch = 0; }   // the bison beside him and a little below, not under him - they go down together, apart   // the bison right there with him, just below - they go down together
+    { const aw = b.pos.clone().sub(hero.pos).setY(0); if (aw.lengthSq() < 0.01) aw.set(1, 0, 0); aw.normalize(); b.pos.set(hero.pos.x + aw.x * 3.2, hero.pos.y - 6.2, hero.pos.z + aw.z * 3.2); b.pitch = 0; }   // the bison beside him and a little below, not under him - they go down together, apart   // the bison right there with him, just below - they go down together
     const Av = g.avatar; if (Av) Av.bodyLight.distance = 16;   // under water the awakening light reaches out into the sea
     let sinkK = 0.5, spin = 1;
     let st = 0;
     c.onUpdate = (dt) => {
-      st += dt; { const e = Math.exp(-st * 0.9); HR.rotation.x = rx0 * e; HR.rotation.z = rz0 * e; }
+      st += dt; { const e = Math.exp(-st * 0.3); HR.rotation.x = rx0 * e; HR.rotation.z = rz0 * e; }
       if (g.underwater) { const dk = clamp(-hero.pos.y / 14, 0, 1); g.underwater.density = 0.05 + 0.025 * dk; g.underwater.exposure = 1.05 - 0.28 * dk + 0.04 * Math.sin(st * 1.9); }
       if (Math.random() < 0.25) g.particles.emit({ pos: hero.pos.clone().add(V(rand(-5, 5), rand(-1, 4), rand(-5, 5))), count: 1, vel: V(0.5, rand(-0.05, 0.1), 0.25), life: [2.5, 4], size: [0.02, 0.05], color: 0xbfe8f0, alpha: [0, 0.5], sprite: 'glow', add: true, exact: true });   // motes drifting in the current
-      hero.pos.y = Math.max(deep + 1.2, hero.pos.y - dt * sinkK); b.pos.y = Math.max(deep - 0.4, b.pos.y - dt * sinkK * 1.08); hero.yaw += dt * 0.12 * spin; b.yaw -= dt * 0.06;
+      hero.pos.y = Math.max(deep + 1.2, hero.pos.y - dt * sinkK); b.pos.y = Math.max(deep - 3, b.pos.y - dt * sinkK * 1.08); hero.yaw += dt * 0.12 * spin; b.yaw -= dt * 0.06;
       if (Math.random() < 0.5) g.particles.emit({ pos: hero.pos.clone().add(V(rand(-0.2, 0.2), 1.5, rand(-0.2, 0.2))), count: 1, vel: V(rand(-0.2, 0.2), rand(1.2, 2.2), rand(-0.2, 0.2)), life: [1.5, 2.6], size: [0.05, 0.12], color: 0xe8fbff, alpha: [0.8, 0], sprite: 'glow', add: true, exact: true });
       if (Math.random() < 0.4) g.particles.emit({ pos: b.pos.clone().add(V(rand(-1.5, 1.5), 2.2, rand(-1, 1))), count: 1, vel: V(rand(-0.2, 0.2), rand(1, 2), rand(-0.2, 0.2)), life: [1.5, 2.6], size: [0.08, 0.2], color: 0xe8fbff, alpha: [0.8, 0], sprite: 'glow', add: true, exact: true });
     };
