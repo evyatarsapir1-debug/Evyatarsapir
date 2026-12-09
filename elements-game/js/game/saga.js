@@ -132,7 +132,7 @@ export const SAGA_DIALOGUES = {
     i1: line('sefa', 'You are just you. That is exactly why it is you.', 'אתה סתם אתה. וזו בדיוק הסיבה שזה אתה.', 'j', { face: 'smile' }),
     i2: line('oren', 'Because a kid should get to be a kid. Melons, chimes, bison rides. For as long as the world allowed it.', 'כי ילד צריך לזכות להיות ילד. מלונים, פעמונים, טיסות על ביזון. כל עוד העולם הרשה.', 'j', { face: 'concern' }),
     j: line('sefa', 'This is the Fourfold Seal. It was made for the one who carries the balance. Keep it close.', 'זה קמע החותם הרביעי. הוא נוצר בשביל מי שנושא את האיזון. שמור אותו קרוב.', 'k', { do: (g) => { if (!g.inv.count('amulet')) g.inv.add('amulet'); } }),
-    k: line('monk1', 'And there are rumours from the south. The Ember Coast has a new Sovereign, and his armies march under a banner of ash.', 'ויש שמועות מהדרום. לחוף הגחלים יש ריבון חדש, וצבאותיו צועדים תחת דגל של אפר.', 'l', { face: 'concern' }),
+    k: line('monk1', 'And there are rumours from the south. The Ember Coast has a new Sovereign, and his armies march under a banner of ash.', 'ויש שמועות מהדרום. לאומת האש יש ריבון חדש, וצבאותיו צועדים תחת דגל של אפר.', 'l', { face: 'concern' }),
     l: line('hero', 'Will they come here?', 'הם יבואו לכאן?', 'm'),
     m: line('monk2', 'That is why we cannot wait. At first light, the masters of the other Sanctums arrive. They will take you north, to the high temple.', 'בגלל זה אנחנו לא יכולים לחכות. עם אור ראשון מגיעים המאסטרים של המקדשים האחרים. הם ייקחו אותך צפונה, למקדש הגבוה.', 'n'),
     n: line('lio', 'Tomorrow your real training begins. All four elements. Years of it.', 'מחר מתחילים האימונים האמיתיים שלך. כל ארבעת היסודות. שנים של אימונים.', 'o'),
@@ -193,9 +193,9 @@ export const SAGA_DIALOGUES = {
     d2: line('miraw', "The big furry one? He's right there, still asleep. Breathing slow and deep, like a bear in winter.", 'הפרוותי הגדול? הוא ממש שם, עדיין ישן. נושם לאט ועמוק, כמו דוב בחורף.', 'd3', { face: 'smile' }),
     d3: line('hero', "Thank the winds… I'm Arin. Of the Windmere Sanctum.", 'תודה לרוחות… אני ארין. ממקדש וינדמיר.', 'e'),
     e: line('tam', "Windmere? The Sky Monks? Wait. When you fell out, you blew the sand off my whole face. With your hands. You're… an air wielder?!", 'וינדמיר? נזירי השמיים? רגע. כשנפלת החוצה, העפת לי את החול מכל הפנים. עם הידיים. אתה… כשף אוויר?!', 'f', { face: 'surprised' }),
-    f: line('miraw', "That's impossible. There haven't been any air wielders for a hundred years. Not since the Ashen Host burned the Sky Orders.", 'זה בלתי אפשרי. כבר מאה שנה אין כשפי אוויר. מאז שצבא האפר שרף את מסדרי השמיים.', 'g', { face: 'surprised' }),
+    f: line('miraw', "That's impossible. There haven't been any air wielders for a hundred years. Not since the Ashen Host burned the Sky Orders.", 'זה בלתי אפשרי. כבר מאה שנה אין כשפי אוויר. מאז שצבא אומת האש שרף את מקדשי האוויר.', 'g', { face: 'surprised' }),
     g: line('hero', 'A hundred… no. No, that was last night. I ran away from the Sanctum on the bison. There was a storm, we fell into the water, and then…', 'מאה… לא. לא, זה היה אתמול בלילה. ברחתי מהמקדש על הביזון. הייתה סערה, נפלנו למים, ואז…', 'h'),
-    h: line('miraw', 'Arin… the Ashen Host burned the Sanctum a hundred years ago. That same night, they say. Every child in the bay learns that story.', 'ארין… צבא האפר שרף את המקדש לפני מאה שנה. באותו לילה, כך אומרים. כל ילד במפרץ לומד את הסיפור הזה.', 'i', { face: 'concern' }),
+    h: line('miraw', 'Arin… the Ashen Host burned the Sanctum a hundred years ago. That same night, they say. Every child in the bay learns that story.', 'ארין… צבא אומת האש שרף את המקדש לפני מאה שנה. באותו לילה, כך אומרים. כל ילד במפרץ לומד את הסיפור הזה.', 'i', { face: 'concern' }),
     i: { choices: [
       { en: 'A hundred years… Everyone I knew…', he: 'מאה שנה… כל מי שהכרתי…', next: 'i1' },
       { en: 'Then I have to go back. They need me.', he: 'אז אני חייב לחזור. הם צריכים אותי.', next: 'i2' },
@@ -209,7 +209,7 @@ export const SAGA_DIALOGUES = {
     a: line('wenna', "Mira! Naor! You were out on the beach in the middle of a storm. Again. …And you brought back a stranger. And a — by the tides. Is that a sky bison?", 'מירה! נאור! הייתם על החוף באמצע סערה. שוב. …והבאתם זר. ו— בשם הגאות. זה ביזון שמיים?', 'b', { face: 'surprised' }),
     b: line('miraw', 'He was inside the ice, Aunt Wenna. For a hundred years. His name is Arin, and he is an air wielder.', 'הוא היה בתוך הקרח, דודה ונה. מאה שנה. קוראים לו ארין, והוא כשף אוויר.', 'c'),
     c: line('wenna', 'An air wielder… Then you have woken into a hard world, boy. Sit by the fire. Let me tell you what the hundred years have done.', 'כשף אוויר… אז התעוררת לעולם קשה, ילד. שב ליד האש. תן לי לספר לך מה עשו מאה השנים.', 'd'),
-    d: line('wenna', 'The Cinder Throne rules from the Ember Coast. Its fortress Cinderhold stands on our own lake, under the smoke of Mount Ashfall. Its iron ship takes a tax on every net we cast.', 'כס הגחלת שולט מחוף הגחלים. המצודה שלו, מצודת הגחלת, עומדת על האגם שלנו, מתחת לעשן של הר האפר. ספינת הברזל שלו גובה מס על כל רשת שאנחנו זורקים.', 'e', { face: 'concern' }),
+    d: line('wenna', 'The Cinder Throne rules from the Ember Coast. Its fortress Cinderhold stands on our own lake, under the smoke of Mount Ashfall. Its iron ship takes a tax on every net we cast.', 'כס אומת האש שולט מאומת האש. המצודה שלו, מצודת אומת האש, עומדת על האגם שלנו, מתחת לעשן של הר האפר. ספינת הברזל שלו גובה מס על כל רשת שאנחנו זורקים.', 'e', { face: 'concern' }),
     e: line('wenna', "The stone city of Varo-Dun flies the Throne's banners. Twelve winters ago the Host came here and took every water wielder of the bay. Mira and Naor's mother went with them, so they would spare the village.", 'עיר האבן וארו־דון מניפה את דגלי הכס. לפני שתים־עשרה שנה הצבא בא לכאן ולקח את כל כשפי המים של המפרץ. אמא של מירה ונאור הלכה איתם, כדי שיחוסו על הכפר.', 'f', { face: 'concern' }),
     f: line('wenna', 'Since then, Mira is the only water wielder left in Corran Bay. And she taught herself. And the elements grow quiet everywhere. We call it the Quieting.', 'מאז, מירה היא כשפית המים היחידה שנשארה במפרץ קורן. והיא לימדה את עצמה. והיסודות משתתקים בכל מקום. אנחנו קוראים לזה "ההשתקה".', 'g'),
     g: { choices: [
@@ -255,7 +255,7 @@ export const SAGA_DIALOGUES = {
     a: line('ivo', 'Mira and Naor of Corran Bay… and who is — by the Four. That tattoo. Those colours. Child, where did you find the robes of a Sky Monk?', 'מירה ונאור ממפרץ קורן… ומי זה — בשם הארבעה. הקעקוע הזה. הצבעים האלה. ילד, איפה מצאת גלימות של נזיר שמיים?', 'b', { face: 'surprised' }),
     b: line('hero', 'I am a Sky Monk. Arin, of Windmere. Elder Sefa raised me.', 'אני נזיר שמיים. ארין, מווינדמיר. הזקנה ספה גידלה אותי.', 'c'),
     c: line('ivo', 'Sefa Windholm… That name is in the oldest book I own. She fell defending the Sanctum, a hundred years ago this autumn.', 'ספה וינדהולם… השם הזה מופיע בספר הכי עתיק שיש לי. היא נפלה בהגנה על המקדש, לפני מאה שנה, בסתיו הזה.', 'd', { face: 'concern' }),
-    d: line('ivo', 'The Tide-Clans told you of the Throne, I am sure. But they could not tell you this: the Sanctums left a path. Four Wellsprings, four teachers.', 'שבטי הגאות סיפרו לך על הכס, אני בטוח. אבל את זה הם לא יכלו לספר לך: המקדשים השאירו דרך. ארבעה מעיינות, ארבעה מורים.', 'e'),
+    d: line('ivo', 'The Tide-Clans told you of the Throne, I am sure. But they could not tell you this: the Sanctums left a path. Four Wellsprings, four teachers.', 'שבטי המים סיפרו לך על הכס, אני בטוח. אבל את זה הם לא יכלו לספר לך: המקדשים השאירו דרך. ארבעה מעיינות, ארבעה מורים.', 'e'),
     e: line('ivo', 'And the Wellsprings grow quiet. The Quieting. Some whisper that the Throne itself is behind it.', 'והמעיינות משתתקים. ההשתקה. יש שלוחשים שהכס עצמו עומד מאחורי זה.', 'f', { face: 'concern' }),
     f: { choices: [
       { en: 'Then the Master of the Four Elements has to restore the balance.', he: 'אז מאסטר ארבעת היסודות חייב להחזיר את האיזון.', next: 'f1' },
@@ -354,7 +354,7 @@ export const SAGA_QUESTS = {
     { type: 'custom', check: (g) => g.saga.inStorm(), text: 'עוף/עופי דרומה, מעל הים הגדול — הרחק מכולם', marker: (g) => g.saga.stormPoint(), onStart: (g) => g.saga.storm(), onLoad: (g) => g.saga.storm() },
   ], onComplete: (g) => g.saga.scene('sea') },
   p_attack: { main: true, chapter: 0, title: 'הלילה שבו נפל המקדש', titleEn: 'The Night the Sanctum Fell', reward: { xp: 80 }, stages: [
-    { type: 'kill', tag: 'ash', count: 5, text: 'הגן/י על המקדש עם הנזירים — הבס/י את חיילי האפר', marker: (g) => g.saga.nearestFoe('ash'), onLoad: (g) => g.saga.attackSetup(true), journal: 'צבא האפר תוקף את המקדש. הנזירים נלחמים. הזקנה ספה אמרה לי לברוח עם הביזון.' },
+    { type: 'kill', tag: 'ash', count: 5, text: 'הגן/י על המקדש עם הנזירים — הבס/י את חיילי אומת האש', marker: (g) => g.saga.nearestFoe('ash'), onLoad: (g) => g.saga.attackSetup(true), journal: 'צבא אומת האש תוקף את המקדש. הנזירים נלחמים. הזקנה ספה אמרה לי לברוח עם הביזון.' },
     { type: 'reach', r: 9, text: 'האורווה בוערת! רוץ/רוצי אל הביזון', marker: (g) => sp(g, 'stable'), onStart: (g) => { g.saga.stableSetup(); g.saga.scene('stableCall'); }, onLoad: (g) => { g.saga.attackSetup(false); g.saga.stableSetup(); } },
     { type: 'kill', tag: 'stableguard', count: 2, text: 'הבס/י את החיילים שלוכדים את הביזון', marker: (g) => g.saga.nearestFoe('stableguard'), onLoad: (g) => { g.saga.attackSetup(false); g.saga.stableSetup(); } },
     { type: 'interact', id: 'debris', text: 'העף/העיפי באוויר את הקורות הבוערות שנפלו על הביזון', marker: (g) => g.saga.debris?.center, onLoad: (g) => { g.saga.attackSetup(false); g.saga.stableSetup(true); } },
@@ -370,7 +370,7 @@ export const SAGA_QUESTS = {
     { type: 'talk', npc: 'miraw', dlg: 'n_meet', text: 'דבר/י עם שני האחים שמצאו אותך', marker: npcAt('miraw'), journal: 'התעוררתי בתוך כדור קרח, על החוף של מפרץ קורן. שני אחים, מירה ונאור, פתחו אותו.' },
   ], onComplete: (g) => g.saga.scene('keloWakes') },
   n_village: { main: true, chapter: 0, title: 'מפרץ קורן', titleEn: 'Corran Bay', reward: { xp: 50 }, stages: [
-    { type: 'reach', r: 16, text: 'לך/י עם מירה ונאור לכפר שלהם, מפרץ קורן', marker: (g) => V(P.south.x, P.south.h, P.south.z), journal: 'מאה שנה עברו. מירה ונאור לוקחים אותי ואת הביזון לכפר שלהם, מפרץ קורן, שבט הגאות הדרומי.' },
+    { type: 'reach', r: 16, text: 'לך/י עם מירה ונאור לכפר שלהם, מפרץ קורן', marker: (g) => V(P.south.x, P.south.h, P.south.z), journal: 'מאה שנה עברו. מירה ונאור לוקחים אותי ואת הביזון לכפר שלהם, מפרץ קורן, שבט המים הדרומי.' },
     { type: 'talk', npc: 'wenna', dlg: 'n_chief', text: 'דבר/י עם הדודה ונה, מנהלת הנמל', marker: npcAt('wenna') },
   ], onComplete: (g) => g.quests.start('n_journey') },
   n_journey: { main: true, chapter: 0, title: 'המסע מתחיל', titleEn: 'The Journey Begins', reward: { xp: 60, items: { draught: 2, coin: 10 } }, stages: [
@@ -385,12 +385,12 @@ export const SAGA_QUESTS = {
     { type: 'reach', r: 26, text: 'טוס/טוסי עם הביזון, מירה ונאור — לכפר לומנריץ׳', marker: () => V(P.village.x, P.village.h, P.village.z), journal: 'הדודה ונה שלחה אותנו אל השומר איבו. הוא מחזיק את הספרים העתיקים של המקדשים.' },
     { type: 'talk', npc: 'ivo', dlg: 'c1_ivo', text: 'דבר/י עם השומר איבו', marker: npcAt('ivo') },
   ], onComplete: (g) => g.saga.scene('patrol') },
-  c1_patrol: { main: true, chapter: 1, title: 'סיור האפר', titleEn: 'The Ash Patrol', reward: { xp: 70, items: { draught: 1, coin: 8 } }, stages: [
-    { type: 'kill', tag: 'patrol', count: 5, text: 'הגן/י על לומנריץ׳ — הבס/י את סיור האפר', marker: (g) => g.saga.nearestFoe('patrol'), onLoad: (g) => g.saga.patrolSetup(), journal: 'סיור של צבא האפר הגיע לכפר. הפעם אני לא בורח.' },
+  c1_patrol: { main: true, chapter: 1, title: 'סיור אומת האש', titleEn: 'The Ash Patrol', reward: { xp: 70, items: { draught: 1, coin: 8 } }, stages: [
+    { type: 'kill', tag: 'patrol', count: 5, text: 'הגן/י על לומנריץ׳ — הבס/י את סיור אומת האש', marker: (g) => g.saga.nearestFoe('patrol'), onLoad: (g) => g.saga.patrolSetup(), journal: 'סיור של צבא אומת האש הגיע לכפר. הפעם אני לא בורח.' },
     { type: 'talk', npc: 'tam', dlg: 'c1_after', text: 'דבר/י עם נאור ומירה אחרי הקרב', marker: npcAt('tam') },
   ], onComplete: (g) => g.quests.start('c1_ruins') },
   c1_ruins: { main: true, chapter: 1, title: 'הריסות המקדש', titleEn: 'The Sanctum Ruins', reward: { xp: 90 }, stages: [
-    { type: 'reach', r: 24, text: 'עוף/עופי עם הביזון (B) למקדש וינדמיר — מזרחה, על הצוק הגבוה מעל רמת הרוחות', marker: (g) => V(S0.x, g.sanctum.base + 2, S0.z), journal: 'אני חוזר למקדש. לראות במו עיניי.' },
+    { type: 'reach', r: 24, text: 'עוף/עופי עם הביזון (B) למקדש וינדמיר — מזרחה, על הצוק הגבוה מעל רמת האוויר', marker: (g) => V(S0.x, g.sanctum.base + 2, S0.z), journal: 'אני חוזר למקדש. לראות במו עיניי.' },
     { type: 'interact', id: 'memorial', text: 'מצא/י מה נשאר מהזקנה ספה, למרגלות המגדל השבור', marker: (g) => g.sanctum.memorialPos, onDone: (g) => g.saga.scene('memory') },
     { type: 'talk', npc: 'miraw', dlg: 'c1_resolve', text: 'דבר/י עם מירה', marker: npcAt('miraw') },
   ], onComplete: (g) => g.saga.scene('ch2End') },
@@ -725,7 +725,7 @@ export class Saga {
     if (id === 'varn') { say('Run while you can, child. The Throne is patient.', 'רוץ כל עוד אתה יכול, ילד. הכס סבלני.'); return true; }
     if (id === 'tam') { if (this.ch >= 1 && !Q.started('c1_maps')) g.talkTo('tam', 'tam_maps_offer'); else g.talkTo('tam', 'tam_chat'); return true; }
     if (id === 'miraw') { g.talkTo('miraw', 'mira_chat'); return true; }
-    if (id === 'rhea' && this.rhea) { say(...pick([['Travellers with a sky bison? Now I have seen everything.', 'מטיילים עם ביזון שמיים? עכשיו ראיתי הכול.'], ['If you ever cross the Ember Coast, keep your head down. Trust me.', 'אם תחצו פעם את חוף הגחלים, תורידו את הראש. תסמכו עליי.']])); return true; }
+    if (id === 'rhea' && this.rhea) { say(...pick([['Travellers with a sky bison? Now I have seen everything.', 'מטיילים עם ביזון שמיים? עכשיו ראיתי הכול.'], ['If you ever cross the Ember Coast, keep your head down. Trust me.', 'אם תחצו פעם את אומת האש, תורידו את הראש. תסמכו עליי.']])); return true; }
     if (id === 'ivo' && this.ch >= 1) { say(...pick([['The old books speak of you, Arin. I never thought I would read them aloud again.', 'הספרים העתיקים מדברים עלייך, ארין. לא חשבתי שאקרא אותם שוב בקול.'], ['The Quieting grows. Be careful out there.', 'ההשתקה מתפשטת. תיזהר שם בחוץ.']])); return true; }
     return false;
   }
@@ -919,9 +919,9 @@ export const SCENES = {
     c.shot(V(L.x - 110, 34, L.z + 70), V(L.x, 2, L.z), { to: V(L.x - 30, 24, L.z + 10), lookTo: V(L.x + 40, 6, L.z - 30), dur: 13 });
     await c.fade(0, 2.2);
     await c.narrate('Long ago, the four peoples of Elyndra lived in balance.', 'לפני זמן רב, ארבעת העמים של אלינדרה חיו באיזון.');
-    await c.narrate('The Tide-Clans of the frozen north. The Stonehold kingdoms of the mountains. The proud people of the Ember Coast.', 'שבטי הגאות של הצפון הקפוא. ממלכות האבן שבהרים. בני חוף הגחלים הגאים.');
+    await c.narrate('The Tide-Clans of the frozen north. The Stonehold kingdoms of the mountains. The proud people of the Ember Coast.', 'שבטי המים של הצפון הקפוא. ממלכת האדמה שבהרים. בני אומת האש הגאים.');
     c.shot(V(F.x - 60, 20, F.z + 60), V(F.x, 12, F.z), { to: V(F.x - 40, B - 6, F.z + 40), lookTo: V(S0.x, B + 10, S0.z), dur: 11 });
-    await c.narrate('And high above the clouds, in the Air Temple, the Sky Orders kept the winds.', 'ובגובה, מעל העננים, במקדש האוויר, מסדרי השמיים שמרו על הרוחות.'); c.lock = false;
+    await c.narrate('And high above the clouds, in the Air Temple, the Sky Orders kept the winds.', 'ובגובה, מעל העננים, במקדש האוויר, מקדשי האוויר שמרו על הרוחות.'); c.lock = false;
     c.mood('sanctum');
     c.orbit(V(S0.x, T3 + 7, S0.z), 58, 16, 2.4, 0.9, { dur: 14, fov: 46 });
     await c.wait(1.2);
@@ -973,7 +973,7 @@ export const SCENES = {
     varn.goTo(s.gate.clone().setZ(s.gate.z + 3)); foes.forEach((f, i) => { f.goTo(V(s.gate.x - 6 + i * 3, 0, s.gate.z + 6 + (i % 2) * 2)); f.goalYaw = Math.PI; });
     c.shot(V(S0.x - 10, B + 3, S0.z + 44), varn.pos.clone(), { follow: varn, dur: 7 }); c.shotK.look = V(0, 0.2, 0);
     await c.wait(2.5);
-    await c.say(varn, 'Monks of Windmere! By decree of Sovereign Azkar Vorrath, the Sky Orders are dissolved.', 'נזירי וינדמיר! בצו הריבון אזקר וורת׳, מסדרי השמיים מפורקים.', { anim: null });
+    await c.say(varn, 'Monks of Windmere! By decree of Sovereign Azkar Vorrath, the Sky Orders are dissolved.', 'נזירי וינדמיר! בצו הריבון אזקר וורת׳, מקדשי האוויר מפורקים.', { anim: null });
     c.closeUp(varn);
     await c.say(varn, 'Hand over the child the winds whisper about, and your Sanctum may yet stand.', 'מסרו לי את הילד שהרוחות לוחשות עליו, ואולי המקדש שלכם עוד יעמוד.', { anim: null });
     sefa.goTo(s.court.clone().setZ(s.court.z + 3)); await c.wait(0.4);
@@ -1160,92 +1160,64 @@ export const SCENES = {
     await c.wait(1.9);
     fshot(b, 7, -15, 0.8, 54, V(0, 1, 0));
     await c.say(hero, 'No— NO!', 'לא— לא!', { anim: null });
-    // ---- the wave tears him from the saddle: a real fall, gravity and momentum, the body turning in the air ----
-    const fly = c.onUpdate; yT = -4.5;
+    // ---- the great wave breaks over them: the bison is driven down into the sea - and Arin with him, still in the saddle ----
+    const fly = c.onUpdate; yT = -7; speed = 7;
     const fy0 = yaw0 + yawOff, fw = V(Math.sin(fy0), 0, Math.cos(fy0)), sv = V(fw.z, 0, -fw.x);
-    if (hero.mount) b.dismount(true);
-    hero.scripted = true; b.scripted = true; hero.char.play(null, 0.2); hero.yaw = fy0;
     const HR = hero.char.root; HR.rotation.order = 'YXZ';
-    hero.char.pose = { kind: 'fallSea', k: 0, dur: 0.25, hold: true, panic: 0.45 };
-    const body = hero.pos.clone().add(V(0, 1, 0)), vel = fw.clone().multiplyScalar(speed * 0.85).addScaledVector(sv, 1.4).add(V(0, 4.6, 0));
-    let tx = 0, tz = 0, wx = 2.1, wz = 0.55, phase = 'air', pt = 0, camP = null, camL = null, under = false, bub = 0, sea0 = 0;
-    const _eu = new THREE.Euler();
-    const place = () => { const upv = V(0, 1, 0).applyEuler(_eu.set(tx, hero.yaw, tz, 'YXZ')); hero.pos.copy(body).addScaledVector(upv, -1.0); HR.rotation.x = tx; HR.rotation.z = tz; HR.position.copy(hero.pos); };
+    let pt = 0, camP = null, camL = null, under = false, bub = 0, sinkV = 0.6, phase = 'plunge';
     const camTo = (want, look, dt, kp = 2.6, kl = 5) => { camP = camP ? camP.lerp(want, 1 - Math.exp(-dt * kp)) : want.clone(); camL = camL ? camL.lerp(look, 1 - Math.exp(-dt * kl)) : look.clone(); c.shotK.from.copy(camP); c.shotK.look.copy(camL); };
     const bubbles = (n, sz = 1) => g.particles.emit({ pos: hero.char.headPos.clone().add(V(rand(-0.08, 0.08), 0.02, rand(-0.08, 0.08))), count: n, radius: 0.08, vel: V(0, 1.6, 0), velSpread: 0.5, life: [1.2, 2.2], size: [0.03 * sz, 0.09 * sz], color: 0xe8fbff, alpha: [0.85, 0], sprite: 'glow', add: true, swirl: 1.5, swirlC: hero.pos.clone() });
-    c.shot(body.clone().addScaledVector(fw, -6).addScaledVector(sv, -4).add(V(0, 1.6, 0)), body.clone(), { dur: 999, fov: 50 });
+    const seat = () => { b.root.position.copy(b.pos); b.root.rotation.y = b.yaw; b.root.updateMatrixWorld(true); b.seatWorld(0, hero.pos); hero.yaw = b.yaw; HR.position.copy(hero.pos); HR.rotation.y = hero.yaw; };
+    c.shot(b.pos.clone().addScaledVector(fw, -9).addScaledVector(sv, -5).add(V(0, 2.6, 0)), b.pos.clone(), { dur: 999, fov: 50 });
     c.onUpdate = (dt) => {
-      fly(dt); pt += dt;
-      if (phase === 'air') {
-        const ft = dt * 0.62;   // a touch of slow motion while he falls
-        vel.y -= 9.8 * ft; vel.multiplyScalar(1 - 0.12 * ft); body.addScaledVector(vel, ft);
-        tx += wx * ft; tz += wz * ft; place();
-        const sea = wave(body.x, body.z);
-        if (body.y - 0.55 < sea) {   // the impact: the splash follows how hard he hit
-          phase = 'impact'; pt = 0; sea0 = sea; const sp = vel.length(), k = clamp(sp / 9, 0.45, 1.4), at = V(body.x, sea + 0.15, body.z);
-          g.audio.play('splash', at, 0.22 * k); c.shake(0.22 * k);
-          g.particles.emit({ pos: at, count: Math.round(50 + 60 * k), radius: 0.7, spread: 0.25, vel: V(0, 6.5 * k, 0), velSpread: 3.2 * k, life: [0.7, 1.4], size: [0.08, 0.26], color: 0xe6f6ff, alpha: [0.9, 0], sprite: 'drop', gravity: 13 });
-          g.particles.emit({ pos: at, count: Math.round(20 * k), radius: 0.4, radial: 5 * k, vel: V(0, 2.5, 0), life: [0.5, 1.0], size: [0.04, 0.1], color: 0xffffff, alpha: [0.8, 0], sprite: 'drop', gravity: 9 });
-          g.particles.emit({ pos: at.clone().setY(sea + 0.05), count: 2, life: [0.9, 1.5], size: [0.6, 3.2 * k], color: 0xdff4ff, intensity: 1, alpha: [0.55, 0], sprite: 'ring' });
-          g.particles.emit({ pos: at, count: 14, radius: 1.2, radial: 2.5, life: [1.0, 2.0], size: [0.8, 2.6], color: 0xf2f8ff, alpha: [0.45, 0], sprite: 'smoke', drag: 1.6 });
-          vel.multiplyScalar(0.22); wx *= 0.25; wz *= 0.25;
+      pt += dt;
+      if (!under) {   // the wave crashes down on them: the bison goes under, nose first, with his rider
+        fly(dt); b.pitch = -0.25;
+        const wv = wave(b.pos.x, b.pos.z);
+        camTo(b.pos.clone().addScaledVector(fw, -8.5).addScaledVector(sv, -4.5).add(V(0, 2.2, 0)), b.pos.clone().add(V(0, 1, 0)), dt);
+        if (hero.char.headPos.y < wv - 0.2 || pt > 3.5) {
+          under = true; pt = 0; const at = V(b.pos.x, wv + 0.2, b.pos.z);
+          g.audio.play('splash', at, 0.3); c.shake(0.3);
+          g.particles.emit({ pos: at, count: 120, radius: 2.2, spread: 0.3, vel: V(0, 7, 0), velSpread: 4, life: [0.8, 1.5], size: [0.12, 0.36], color: 0xe6f6ff, alpha: [0.9, 0], sprite: 'drop', gravity: 13 });
+          g.particles.emit({ pos: at, count: 18, radius: 2.6, radial: 3, life: [1.0, 2.0], size: [1.2, 3.4], color: 0xf2f8ff, alpha: [0.5, 0], sprite: 'smoke', drag: 1.6 });
+          saga.underwater(true); hero.char.eyesClosed = 1;   /* the eyes shut as the sea closes over him, and stay shut */
+          { const ov = document.getElementById('uwOverlay'); if (ov) { ov.style.opacity = '0'; requestAnimationFrame(() => { ov.style.opacity = '1'; }); } }
+          b.pos.y -= wv; camP && (camP.y -= wv); camL && (camL.y -= wv); seat();
+          g.audio.play('bubbles', null, 0.35); bubbles(30, 1.4);
         }
-        camTo(body.clone().addScaledVector(fw, -5.2).addScaledVector(sv, -3.8).add(V(0, 1.4, 0)), body, dt);
         return;
       }
-      // in the water: the momentum dies in the drag, the tumble settles, he comes upright and fights
-      vel.multiplyScalar(Math.exp(-dt * 3)); body.addScaledVector(vel, dt);
-      tx += wx * dt; tz += wz * dt; wx *= Math.exp(-dt * 2); wz *= Math.exp(-dt * 2);
-      const upright = 1 - Math.exp(-dt * 1.6); tx += (Math.round(tx / (Math.PI * 2)) * Math.PI * 2 + 0.12 - tx) * upright; tz += (0.05 * Math.sin(pt * 1.3) - tz) * upright;
-      if (phase === 'impact') {
-        body.y += ((sea0 - 1.15) - body.y) * Math.min(1, dt * 2.2); place();
-        // the lens follows him down through the surface
-        const k = clamp(pt / 1.5, 0, 1), e = k * k * (3 - 2 * k), lvl = under ? 0 : sea0;
-        const want = body.clone().addScaledVector(fw, -3.6 + 1.2 * e).addScaledVector(sv, -2.6 + 0.6 * e); want.y = lvl + 1.4 - 2.9 * e;
-        if (!under && want.y < sea0 + 0.12) {   // through the surface
-          under = true; saga.underwater(true); hero.char.eyesClosed = 1;   // the eyes shut as the sea closes over him, and stay shut const ov = document.getElementById('uwOverlay'); if (ov) { ov.style.opacity = '0'; requestAnimationFrame(() => { ov.style.opacity = '1'; }); }
-          body.y -= sea0; camP && (camP.y -= sea0); camL && (camL.y -= sea0); place(); want.y = -1.5;
-          g.audio.play('bubbles', null, 0.4); bubbles(26, 1.4);
-        }
-        camTo(want, body.clone().add(V(0, 0.4, 0)), dt, 2.2, 4);
-        if (pt > 1.6 && under) { phase = 'sink'; pt = 0; hero.char.pose = { kind: 'drown', k: 0, dur: 1.6, hold: true, current: 0.5 }; hero.char.eyesClosed = 1; }
-        return;
-      }
-      if (phase === 'sink') {   // no fight: the body simply goes down, turning a little in the current
-        body.y -= dt * 0.35; body.addScaledVector(sv, Math.sin(pt * 0.5) * 0.08 * dt); place();
-        bub -= dt; if (bub <= 0) { bub = rand(1.2, 2.2); bubbles(Math.round(rand(2, 4)), 0.8); }
-        camTo(body.clone().addScaledVector(sv, -2.6).addScaledVector(fw, 1.2).setY(body.y + 0.2), body.clone().add(V(0, 0.5, 0)), dt, 1.4, 3);
-        return;
-      }
-      if (phase === 'struggle') {   // kicking for the light above, the strength running out, sinking in spite of it
-        const tire = clamp(pt / 6, 0, 1), P = hero.char.pose; if (P?.kind === 'tread') { P.tire = tire; P.speed = 1.15 - 0.45 * tire; }
-        const target = -1.05 - 1.9 * tire * tire + Math.sin(pt * (3.4 - 1.2 * tire)) * 0.28 * (1 - tire) + Math.sin(pt * 0.7) * 0.15;
-        body.y += (target - body.y) * Math.min(1, dt * 2.5); body.addScaledVector(sv, Math.sin(pt * 0.5) * 0.12 * dt);   // the current pulls at him
-        place();
-        bub -= dt; if (bub <= 0) { bub = rand(0.45, 1.1); bubbles(Math.round(rand(4, 9)), 1); if (Math.random() < 0.6) g.audio.play('bubbles', null, 0.7); }
-        camTo(body.clone().addScaledVector(sv, -2.4).addScaledVector(fw, 1.4).setY(body.y - 1.7), body.clone().add(V(0, 0.6, 0)), dt, 1.6, 3);
-      }
+      // under the water: still on his bison's back, limp, eyes shut - the two of them sink together into the dark
+      sinkV += (0.32 - sinkV) * Math.min(1, dt * 0.8);
+      b.pos.y -= dt * sinkV; b.pos.addScaledVector(fw, dt * Math.max(0, 2.2 - pt * 0.9)); b.pitch += (0.08 - (b.pitch || 0)) * Math.min(1, dt); b.roll = (b.roll || 0) * Math.exp(-dt) + Math.sin(pt * 0.4) * 0.04 * dt;
+      b.yaw += dt * 0.03; seat(); hero.char.eyesClosed = 1;
+      bub -= dt; if (bub <= 0) { bub = rand(1.0, 2.0); bubbles(Math.round(rand(2, 5)), 0.9); }
+      if (Math.random() < 0.4) g.particles.emit({ pos: b.pos.clone().add(V(rand(-1.5, 1.5), 1.8, rand(-1, 1))), count: 1, vel: V(rand(-0.2, 0.2), rand(1, 2), rand(-0.2, 0.2)), life: [1.5, 2.6], size: [0.08, 0.2], color: 0xe8fbff, alpha: [0.5, 0], sprite: 'glow' });
+      const k = clamp(pt / 4, 0, 1);
+      camTo(b.pos.clone().addScaledVector(sv, -(6 + 3 * k)).addScaledVector(fw, 2 - 3 * k).setY(b.pos.y + 1.6 - 1.2 * k), b.pos.clone().add(V(0, 1.2, 0)), dt, 1.4, 3);
+      if (pt > 1.2) phase = 'sink';
     };
     await c.wait(1.0);
-    for (let i = 0; i < 80 && phase !== 'sink'; i++) await c.wait(0.1);
-    await c.wait(3.0);
-    // the strength gone: the arms drift up, the eyes close, he sinks
-    hero.char.eyesClosed = 1; bubbles(8, 1.1);
+    for (let i = 0; i < 80 && !under; i++) await c.wait(0.1);
+    await c.wait(4.2);
     // ---- under the sea ----
     c.onUpdate = null; g.sky.flash = 0;
-    HR.rotation.x = 0; HR.rotation.z = 0;
+    // his hands slip from the saddle: he floats up off his bison's back, and the bison sinks on just below him
+    if (hero.mount) b.dismount(true); hero.scripted = true; b.scripted = true; hero.char.play(null, 0.6); b.seatWorld(0, hero.pos); hero.yaw = b.yaw;
+    hero.char.pose = { kind: 'drown', k: 0, dur: 1.6, hold: true, current: 0.5 }; hero.char.eyesClosed = 1;
+    HR.rotation.x = 0; HR.rotation.z = 0; HR.position.copy(hero.pos);
     const U = hero.pos.clone().setY(0), floor = g.terrain.heightAt(U.x, U.z), deep = Math.max(floor + 4, -16);
     if (!under) saga.underwater(true);
     // (the ice is made now, invisible, so nothing has to be built in the middle of the moment)
     const mid0 = U.clone().setY(deep + 3.5), S = saga.makeSphere(mid0, 8); S.outer.material.opacity = 0; S.inner.material.opacity = 0; S.light.intensity = 0; S.grp.scale.setScalar(0.05);
-    { const aw = V(Math.sin(hero.yaw + 2.2), 0, Math.cos(hero.yaw + 2.2)); b.pos.set(U.x + aw.x * 7, hero.pos.y - 2.8, U.z + aw.z * 7); b.yaw = hero.yaw + 0.6; }   // the bison sinking a little way off, in the gloom
+    { const aw = V(Math.sin(hero.yaw + 2.2), 0, Math.cos(hero.yaw + 2.2)); b.pos.addScaledVector(aw, 1.2); b.pos.y -= 0.6; b.pitch = 0; }   // the bison right there with him, just below - they go down together
     const Av = g.avatar; if (Av) Av.bodyLight.distance = 16;   // under water the awakening light reaches out into the sea
     let sinkK = 0.5, spin = 1;
     let st = 0;
     c.onUpdate = (dt) => {
       st += dt; if (g.underwater) { const dk = clamp(-hero.pos.y / 14, 0, 1); g.underwater.density = 0.05 + 0.025 * dk; g.underwater.exposure = 1.05 - 0.28 * dk + 0.04 * Math.sin(st * 1.9); }
       if (Math.random() < 0.25) g.particles.emit({ pos: hero.pos.clone().add(V(rand(-5, 5), rand(-1, 4), rand(-5, 5))), count: 1, vel: V(0.5, rand(-0.05, 0.1), 0.25), life: [2.5, 4], size: [0.02, 0.05], color: 0xbfe8f0, alpha: [0, 0.5], sprite: 'glow', add: true, exact: true });   // motes drifting in the current
-      hero.pos.y = Math.max(deep + 1.2, hero.pos.y - dt * sinkK); b.pos.y = Math.max(deep - 0.4, b.pos.y - dt * sinkK * 0.85); hero.yaw += dt * 0.12 * spin; b.yaw -= dt * 0.06;
+      hero.pos.y = Math.max(deep + 1.2, hero.pos.y - dt * sinkK); b.pos.y = Math.max(deep - 0.4, b.pos.y - dt * sinkK * 1.08); hero.yaw += dt * 0.12 * spin; b.yaw -= dt * 0.06;
       if (Math.random() < 0.5) g.particles.emit({ pos: hero.pos.clone().add(V(rand(-0.2, 0.2), 1.5, rand(-0.2, 0.2))), count: 1, vel: V(rand(-0.2, 0.2), rand(1.2, 2.2), rand(-0.2, 0.2)), life: [1.5, 2.6], size: [0.05, 0.12], color: 0xe8fbff, alpha: [0.8, 0], sprite: 'glow', add: true, exact: true });
       if (Math.random() < 0.4) g.particles.emit({ pos: b.pos.clone().add(V(rand(-1.5, 1.5), 2.2, rand(-1, 1))), count: 1, vel: V(rand(-0.2, 0.2), rand(1, 2), rand(-0.2, 0.2)), life: [1.5, 2.6], size: [0.08, 0.2], color: 0xe8fbff, alpha: [0.8, 0], sprite: 'glow', add: true, exact: true });
     };
@@ -1398,7 +1370,7 @@ export const SCENES = {
     c.shot(V(S0.x + 22, B + 7, S0.z + 30), V(S0.x, B + 9, S0.z), { to: V(S0.x + 16, B + 10, S0.z + 22), dur: 6, fov: 50 });
     for (let k = 0; k < 4 && shooters.length; k++) { bolt(shooters[k % shooters.length], g.sanctum.fires[k % g.sanctum.fires.length]); await c.wait(0.35); if (k === 2) { g.sanctum.burn(0.7); c.shake(0.4); } }
     // the Sky Orders stand up to them
-    if (lio) { c.closeUp(lio); await c.say(lio, 'Sky Orders! Defend the Sanctum!', 'מסדרי השמיים! להגן על המקדש!', { anim: null, face: 'concern' }); }
+    if (lio) { c.closeUp(lio); await c.say(lio, 'Sky Orders! Defend the Sanctum!', 'מקדשי האוויר! להגן על המקדש!', { anim: null, face: 'concern' }); }
     const side = (k) => { const mz = (s.court.z + gp.z) / 2; c.shot(V(S0.x + 15 * k, s.court.y + 3.2, mz + 2), V(S0.x, s.court.y + 1.4, mz - 1), { to: V(S0.x + 13 * k, s.court.y + 2.8, mz), dur: 5, fov: 54 }); };
     side(1);
     for (const n of monks) { blast(n); await c.wait(0.18); }
@@ -1454,7 +1426,7 @@ export const SCENES = {
     // Cinderhold, under the smoke of Mount Ashfall
     c.shot(V(F.x - 250, 60, F.z - 90), hp(g, F.x, F.z, 20), { to: V(F.x - 215, 66, F.z - 50), lookTo: V(Vo.x - 60, 110, Vo.z - 40), dur: 13, fov: 52 });
     await c.fade(0, 2.2);
-    await c.narrate('A hundred years passed. The Cinder Throne raised its fortresses on the shores of the great lake, under the smoke of Mount Ashfall.', 'מאה שנים חלפו. כס הגחלת הקים את מצודותיו על חופי האגם הגדול, מתחת לעשן של הר האפר.');
+    await c.narrate('A hundred years passed. The Cinder Throne raised its fortresses on the shores of the great lake, under the smoke of Mount Ashfall.', 'מאה שנים חלפו. כס אומת האש הקים את מצודותיו על חופי האגם הגדול, מתחת לעשן של הר האפר.');
     // Varo-Dun, red banners on the gate
     c.shot(hp(g, E.x + 78, E.z + 22, 7), hp(g, E.x + 37, E.z, 7), { to: hp(g, E.x + 60, E.z + 10, 6), dur: 11, fov: 44 });
     await c.narrate("The stone city of Varo-Dun closed its gates, and hung the Throne's banners on its walls to survive.", 'עיר האבן וארו־דון סגרה את שעריה, ותלתה את דגלי הכס על חומותיה כדי לשרוד.');
@@ -1464,7 +1436,7 @@ export const SCENES = {
     await c.narrate('Villages burned, were rebuilt, and burned again.', 'כפרים נשרפו, נבנו מחדש, ונשרפו שוב.');
     // Lumenreach: people living quietly
     c.shot(hp(g, Vi.x + 30, Vi.z + 40, 12), hp(g, Vi.x, Vi.z, 3), { to: hp(g, Vi.x + 18, Vi.z + 28, 8), dur: 10, fov: 46 });
-    await c.narrate('People forgot the Sky Orders. Air wielders became a story told to children at bedtime.', 'אנשים שכחו את מסדרי השמיים. כשפי אוויר הפכו לסיפור שמספרים לילדים לפני השינה.');
+    await c.narrate('People forgot the Sky Orders. Air wielders became a story told to children at bedtime.', 'אנשים שכחו את מקדשי האוויר. כשפי אוויר הפכו לסיפור שמספרים לילדים לפני השינה.');
     // the Sanctum, in ruins
     c.mood('sad');
     c.orbit(V(S0.x, g.sanctum.base + 6, S0.z), 46, 14, 1.2, 0.5, { dur: 10, fov: 46 });
@@ -1594,7 +1566,7 @@ export const SCENES = {
     put();
     c.shot(B0.clone().addScaledVector(f, -16).addScaledVector(sd, -26).setY(4), stop.clone().setY(1), { to: B0.clone().addScaledVector(f, -12).addScaledVector(sd, -22).setY(3.2), dur: 12, fov: 46 });
     await c.fade(0, 2);
-    await c.card('', 'מפרץ קורן · שבט הגאות הדרומי', '', 3);
+    await c.card('', 'מפרץ קורן · שבט המים הדרומי', '', 3);
     // on the way, the two of them talk (and tease) — the camera rides ahead of the canoe, on their faces
     c.shot(M.pos.clone(), M.pos.clone(), { follow: M, off: bdir.clone().multiplyScalar(3.6).addScaledVector(bside, 1.1).add(V(0, 1.45, 0)), dur: 40, fov: 50 }); c.shotK.look = V(0, -0.35, 0);
     M.faceYaw = byaw + 0.35; N.faceYaw = byaw - 0.15;
@@ -1821,7 +1793,7 @@ export const SCENES = {
     for (const f of foes) f.passive = true;
     const v0 = g.npcById.v0;
     c.shot(c.rel(hero, 2.4, 1.6, -2.2), c.head(ivo), { fov: 44 });
-    await c.say(v0 || ivo, 'Soldiers! Soldiers on the east road! The Ashen Host!', 'חיילים! חיילים בדרך המזרחית! צבא האפר!', { anim: 'nervous' });
+    await c.say(v0 || ivo, 'Soldiers! Soldiers on the east road! The Ashen Host!', 'חיילים! חיילים בדרך המזרחית! צבא אומת האש!', { anim: 'nervous' });
     c.closeUp(ivo);
     await c.say(ivo, '…Rarely.', '…כמעט אף פעם.', { face: 'concern' });
     c.closeUp(T);

@@ -412,18 +412,18 @@ export class HUD {
   _tab_party(B) {
     if (this.game.saga?.on) return this._tab_party_saga(B);
     const r = this.game.companion, st = this.game.state, hearts = Math.max(0, Math.min(5, Math.round(st.affinity / 2)));
-    B.innerHTML = `<div class="party"><div class="pcard"><h3>ריאה סולוויין</h3><div class="hint">Rhea Solvane · מושבעת האש מחוף הגחלים</div>
+    B.innerHTML = `<div class="party"><div class="pcard"><h3>ריאה סולוויין</h3><div class="hint">Rhea Solvane · מושבעת האש מאומת האש</div>
       <p>${r?.inParty ? '✔ מצטרפת אלייך למסע' : st.flags.rheaMet ? 'ממתינה ליד מעגל הארבעה' : 'עוד לא פגשת אותה'}</p>
       <div>קשר: <span class="hearts">${'♥'.repeat(hearts)}${'♡'.repeat(5 - hearts)}</span></div>
       <p class="hint">יסוד: אש · כדורי אש וגלי אש. עליזה, נועזת, מחפשת את אחיה שנעלם במקדש הר הגעש.</p>
       ${st.flags.rheaMet ? `<button class="mbtn" id="rheaToggle">${r?.inParty ? 'בקש ממנה לחכות' : 'צרף אותה למסע'}</button>` : ''}</div>
-      <div class="pcard" style="opacity:0.45"><h3>חברים נוספים</h3><p class="hint">עוד חברים יצטרפו במסע — לוחם/ת אדמה מהמכרות, נווד/ת אוויר מרמת הרוחות ומרפא/ה מאזור המים.</p></div></div>`;
+      <div class="pcard" style="opacity:0.45"><h3>חברים נוספים</h3><p class="hint">עוד חברים יצטרפו במסע — לוחם/ת אדמה מהמכרות, נווד/ת אוויר מרמת האוויר ומרפא/ה מאזור המים.</p></div></div>`;
     const b = $('#rheaToggle'); if (b) b.onclick = () => { r.inParty ? r.leave() : (r.join(), r.teleportNear()); this.tab('party'); };
   }
   _tab_party_saga(B) {
     const g = this.game, met = g.saga.met() && !g.saga.isPast();
     const cards = [
-      [g.companion, 'מִירָה', 'Mira · מכשפת מים צעירה משבט הגאות הצפוני', 'חכמה ואמיצה. מחפשת את אמא שלה, שנלקחה ממפרץ קוראן. יסוד: מים — זרמים, מגן קרח וריפוי.', 'f'],
+      [g.companion, 'מִירָה', 'Mira · מכשפת מים צעירה משבט המים הצפוני', 'חכמה ואמיצה. מחפשת את אמא שלה, שנלקחה ממפרץ קוראן. יסוד: מים — זרמים, מגן קרח וריפוי.', 'f'],
       [g.companion2, 'נָאוֹר', 'Naor Reedwick · שרטט מפות וחוקר', 'אמיץ, סקרן ומדבר הרבה. רוצה לשרטט את כל העולם. נלחם בחנית ובקלע.', 'm'],
     ];
     B.innerHTML = `<div class="party">${cards.map(([n, he, en, d, gd], i) => `<div class="pcard"><h3>${he}</h3><div class="hint">${en}</div>
@@ -461,7 +461,7 @@ export class HUD {
     const g = this.game, info = g.save.info();
     B.innerHTML = `<h3>שמירה</h3><p class="hint">המשחק נשמר אוטומטית בכל התקדמות במשימה ובכל דקה. ${info ? `שמירה אחרונה: ${info}` : ''}</p>
       <div class="row"><button id="sysSave" class="mbtn primary">שמור עכשיו</button><button id="sysLoad" class="mbtn">טען שמירה אחרונה</button><button id="sysTitle" class="mbtn">חזרה למסך הפתיחה</button></div>
-      <h3>על הגרסה</h3><p class="hint">ELEMENTS · פרק 1 (גרסה ראשונה שאפשר לשחק בה): עמק סנוויל — כפר לומנריץ׳, מעגל הארבעה, אגם מירומיר, מפל הכסף, רמת הרוחות והמקדש השבור.
+      <h3>על הגרסה</h3><p class="hint">ELEMENTS · פרק 1 (גרסה ראשונה שאפשר לשחק בה): עמק סנוויל — כפר לומנריץ׳, מעגל הארבעה, אגם מירומיר, מפל הכסף, רמת האוויר והמקדש השבור.
       ארבעת היסודות עם 24 יכולות ו־6 שילובים, משימה ראשית, משימות צד, חברה למסע, אויבים, מזג אוויר ומחזור יום ולילה.</p>`;
     $('#sysSave').onclick = () => { g.save.write(); this.toast('המשחק נשמר'); this.tab('system'); };
     $('#sysLoad').onclick = () => { location.reload(); };

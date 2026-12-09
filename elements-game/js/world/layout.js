@@ -7,7 +7,7 @@ export const PLACES = {
   lake:      { x: 115, z: 75, r: 88, name: 'אגם מירוֹמִיר', en: 'Lake Mirrowmere' },
   village:   { x: -55, z: 45, r: 62, h: 3.2, name: 'כפר לוּמֶנְרִיץ׳', en: 'Lumenreach' },
   circle:    { x: -150, z: -70, r: 30, h: 7.5, name: 'מעגל הארבעה', en: 'Circle of Four' },
-  highland:  { x: 160, z: -120, r: 95, h: 26, name: 'רמת הרוחות', en: 'Windmere Heights' },
+  highland:  { x: 160, z: -120, r: 95, h: 26, name: 'רמת האוויר', en: 'Windmere Heights' },
   falls:     { x: 132, z: -22, name: 'מפל הכסף', en: 'Silverfall' },
   shrine:    { x: -25, z: -185, r: 26, h: 14, name: 'המקדש השבור', en: 'The Broken Shrine' },
   dock:      { x: 40, z: 70, name: 'המזח', en: 'Old Pier' },
@@ -18,11 +18,11 @@ export const PLACES = {
   airN:      { x: 40, z: -402, r: 24, top: 168, removed: true, sky: true },
   airW:      { x: -176, z: 362, r: 24, top: 160, removed: true, sky: true },
   // the four peoples (regions with their own architecture, people, clothes and music)
-  north:     { x: -128, z: -252, r: 40, name: 'אִילְוָרִיס — שבט הגאות הצפוני', short: 'אילווריס', en: 'Ilvaris, the Northern Tide-Clan', region: 'north' },
+  north:     { x: -128, z: -252, r: 40, name: 'אִילְוָרִיס — שבט המים הצפוני', short: 'אילווריס', en: 'Ilvaris, the Northern Tide-Clan', region: 'north' },
   glacier:   { x: -60, z: -290, r: 14, name: 'קרחון הדממה', en: 'The Hushed Glacier' },
-  south:     { x: 100, z: 238, r: 30, h: 2.3, faceSea: true, name: 'מפרץ קוֹרָן — שבט הגאות הדרומי', short: 'מפרץ קורן', en: 'Corran Bay, the Southern Tide-Clan', region: 'south' },
-  earth:     { x: -258, z: -18, r: 46, name: 'וָארוֹ־דוּן — עיר האבן', short: 'וארו־דון', en: 'Varo-Dun, the Stone City', region: 'earth' },
-  fire:      { x: 410, z: 40, r: 150, h: 6, name: 'מצודת הגחלת', short: 'מצודת הגחלת', en: 'Cinderhold', region: 'fire' },
+  south:     { x: 100, z: 238, r: 30, h: 2.3, faceSea: true, name: 'מפרץ קוֹרָן — שבט המים הדרומי', short: 'מפרץ קורן', en: 'Corran Bay, the Southern Tide-Clan', region: 'south' },
+  earth:     { x: -258, z: -18, r: 46, name: 'וָארוֹ־דוּן — עיר ממלכת האדמה', short: 'וארו־דון', en: 'Varo-Dun, the Stone City', region: 'earth' },
+  fire:      { x: 410, z: 40, r: 150, h: 6, name: 'מצודת אומת האש', short: 'מצודת אומת האש', en: 'Cinderhold', region: 'fire' },
   volcano:   { x: 580, z: 300, name: 'הר האפר', en: 'Mount Ashfall' },
 };
 // the snowfield of the north (snow on the ground, no grass, a lower snow line on the mountains behind)

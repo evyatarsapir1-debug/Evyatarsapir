@@ -75,7 +75,7 @@ export const REGION_DIALOGUES = {
     b: L('nala', 'When your path brings you back to the north, I will teach you, Master of the Four Elements. Not before.', 'כשהדרך שלך תחזיר אותך לצפון, אלמד אותך, מאסטר ארבעת היסודות. לא לפני כן.', 'end', { if: (g) => g.flag('fourfoldKnown') }),
   } },
   kesh_hello: { start: 'a', focus: 'kesh', nodes: {
-    a: L('kesh', 'Ash-ships were seen off the ice shelf last moon. If you see crimson sails, you run and you warn us.', 'ספינות אפר נראו מול מדף הקרח בירח הקודם. אם תראו מפרשים אדומים, תרוצו ותזהירו אותנו.', 'end'),
+    a: L('kesh', 'Ash-ships were seen off the ice shelf last moon. If you see crimson sails, you run and you warn us.', 'ספינות של אומת האש נראו מול מדף הקרח בירח הקודם. אם תראו מפרשים אדומים, תרוצו ותזהירו אותנו.', 'end'),
   } },
   ulla_shop: { start: 'a', focus: 'ulla', nodes: {
     a: L('ulla', 'Furs, fish, and charms that never melt! What will it be?', 'פרוות, דגים וקמעות שלא נמסים לעולם! מה יהיה?', 'b', { face: 'smile' }),
@@ -103,7 +103,7 @@ export const REGION_DIALOGUES = {
     ] },
     q: L('wenna', 'A storm broke our supply raft. Three crates are floating in the shallows by the reeds. Bring them back?', 'סערה שברה את רפסודת האספקה שלנו. שלושה ארגזים צפים במים הרדודים ליד הקנים. תחזיר אותם?', 'q2'),
     q2: { choices: [{ en: 'I will.', he: 'אחזיר.', next: 'end', do: (g) => g.quests.start('s_crates') }, { en: 'Not now.', he: 'לא עכשיו.', next: 'end' }] },
-    r: L('wenna', 'On paper, nobody. In truth, the iron ship at the east dock. Cinderhold taxes every net we cast.', 'על הנייר, אף אחד. באמת? ספינת הברזל במזח המזרחי. מצודת הגחלת גובה מס על כל רשת שאנחנו זורקים.', 'end', { face: 'concern' }),
+    r: L('wenna', 'On paper, nobody. In truth, the iron ship at the east dock. Cinderhold taxes every net we cast.', 'על הנייר, אף אחד. באמת? ספינת הברזל במזח המזרחי. מצודת אומת האש גובה מס על כל רשת שאנחנו זורקים.', 'end', { face: 'concern' }),
   } },
   wenna_crates_done: { start: 'a', focus: 'wenna', nodes: {
     a: L('wenna', 'All three, and dry inside! The bay owes you. Take these marks, and a horn. Blow it if you ever need a boat.', 'שלושתם, ויבשים מבפנים! המפרץ חייב לך. קח את המטבעות, וגם קרן. תתקע בה אם תצטרך סירה.', 'end', { face: 'smile' }),
@@ -114,7 +114,7 @@ export const REGION_DIALOGUES = {
     buy: L('dov', 'Pleasure doing business!', 'תענוג לעשות איתך עסקים!', 'end'),
   } },
   kai_hello: { start: 'a', focus: 'kai', nodes: {
-    a: L('kai', 'I build boats that outrun ash-ships. Well. Boats that will outrun them. Someday.', 'אני בונה סירות שבורחות מספינות אפר. טוב. סירות שיברחו מהן. מתישהו.', 'end'),
+    a: L('kai', 'I build boats that outrun ash-ships. Well. Boats that will outrun them. Someday.', 'אני בונה סירות שבורחות מספינות של אומת האש. טוב. סירות שיברחו מהן. מתישהו.', 'end'),
   } },
   haldren_hello: { start: 'a', focus: 'haldren', nodes: {
     a: L('haldren', 'Varo-Dun has stood for nine hundred years. Its walls have never fallen. Its lords, however…', 'וארו־דון עומדת כבר תשע מאות שנה. החומות שלה מעולם לא נפלו. האדונים שלה, לעומת זאת…', 'b'),

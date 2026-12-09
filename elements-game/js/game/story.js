@@ -21,7 +21,7 @@ export const CAST = [
       levelup: [['You\'re getting stronger. I felt that one!', 'את/ה מתחזק/ת. הרגשתי את זה!'], ['Ha! The Keeper would be proud.', 'הא! השומר היה גאה.']],
       lowhp: [['I\'m hurt… a little help?', 'נפגעתי… קצת עזרה?']],
       rain: [['Rain. My least favourite element.', 'גשם. היסוד הכי פחות אהוב עליי.']],
-      night: [['The stars are out. Back home on the Ember Coast you can see the volcano glow at night.', 'הכוכבים יצאו. בבית, בחוף הגחלים, רואים את הר הגעש זוהר בלילה.']],
+      night: [['The stars are out. Back home on the Ember Coast you can see the volcano glow at night.', 'הכוכבים יצאו. בבית, באומת האש, רואים את הר הגעש זוהר בלילה.']],
       lake: [['Mirrowmere… they say it remembers everything it reflects.', 'מירומיר… אומרים שהוא זוכר כל מה שהוא משקף.']],
       falls: [['Silverfall! I could stand here for hours.', 'מפל הכסף! הייתי יכולה לעמוד פה שעות.']],
       combo: [['Did you just combine two elements?! Teach me that!', 'שילבת עכשיו שני יסודות?! תלמד/י אותי!']],
@@ -70,7 +70,7 @@ export const DIALOGUES = {
     f: { who: 'ivo', en: 'Go. I will meet you at the Circle.', he: 'לך/י. אפגוש אותך במעגל.', face: 'smile', next: 'end' },
   } },
   rhea_meet: { start: 'a', focus: 'rhea', nodes: {
-    a: { who: 'rhea', en: 'So you\'re the Keeper\'s foundling! I\'m Rhea Solvane — fire-sworn, from the Ember Coast. Well, originally.', he: 'אז את/ה האסופי/ת של השומר! אני ריאה סולוויין — מושבעת האש, מחוף הגחלים. במקור, לפחות.', face: 'smile', anim: 'wave', next: 'b' },
+    a: { who: 'rhea', en: 'So you\'re the Keeper\'s foundling! I\'m Rhea Solvane — fire-sworn, from the Ember Coast. Well, originally.', he: 'אז את/ה האסופי/ת של השומר! אני ריאה סולוויין — מושבעת האש, מאומת האש. במקור, לפחות.', face: 'smile', anim: 'wave', next: 'b' },
     b: { who: 'hero', choices: [
       { en: 'Nice to meet you, Rhea.', he: 'נעים להכיר, ריאה.', next: 'c', do: (g) => g.affinity(1) },
       { en: 'Foundling? I have a name, you know.', he: 'אסופי/ת? יש לי שם, את יודעת.', next: 'b2' },
@@ -102,7 +102,7 @@ export const DIALOGUES = {
       { en: 'Is she wrong?', he: 'והיא טועה?', next: 'd2', do: (g) => g.flag('resolve', 'doubt') },
     ] },
     d2: { who: 'ivo', en: 'Peace in a dead world is not peace, child. It is only silence.', he: 'שלום בעולם מת אינו שלום, ילד/ה. זה רק שקט.', next: 'e' },
-    e: { who: 'ivo', en: 'Train at the Circle. Master what you have. When you are ready, climb Windmere Heights above Silverfall. The warden of the Air Sanctum will know more about the Wellsprings.', he: 'התאמן/י במעגל. שלוט/שלטי במה שיש לך. כשתהיה/י מוכן/ה, טפס/י לרמת הרוחות מעל מפל הכסף. שומר מקדש האוויר יודע יותר על המעיינות.', next: 'end' },
+    e: { who: 'ivo', en: 'Train at the Circle. Master what you have. When you are ready, climb Windmere Heights above Silverfall. The warden of the Air Sanctum will know more about the Wellsprings.', he: 'התאמן/י במעגל. שלוט/שלטי במה שיש לך. כשתהיה/י מוכן/ה, טפס/י לרמת האוויר מעל מפל הכסף. שומר מקדש האוויר יודע יותר על המעיינות.', next: 'end' },
   } },
   mira_offer: { start: 'a', focus: 'mira', nodes: {
     a: { who: 'mira', en: 'Ah, {name}. My shelves are nearly empty — the Quieting has wilted half the herbs in the valley.', he: 'אה, {name}. המדפים שלי כמעט ריקים — השתיקה הקמילה חצי מהעשבים בעמק.', face: 'concern', next: 'b' },
@@ -136,7 +136,7 @@ export const DIALOGUES = {
   rhea_chat: { start: 'a', focus: 'rhea', nodes: {
     a: { who: 'rhea', en: 'Need something, {name}?', he: 'צריך/ה משהו, {name}?', face: 'smile', next: 'b' },
     b: { who: 'hero', choices: [
-      { en: 'Tell me about the Ember Coast.', he: 'ספרי לי על חוף הגחלים.', next: 'c' },
+      { en: 'Tell me about the Ember Coast.', he: 'ספרי לי על אומת האש.', next: 'c' },
       { en: 'Why did you leave home?', he: 'למה עזבת את הבית?', next: 'd', if: (g) => g.state.affinity >= 1 },
       { en: 'Wait here for a while.', he: 'חכי כאן קצת.', next: 'w', if: (g) => g.companion.inParty },
       { en: 'Come with me.', he: 'בואי איתי.', next: 'j', if: (g) => !g.companion.inParty && g.flag('rheaMet') },
@@ -199,9 +199,9 @@ export const QUESTS = {
     ],
     onComplete: (g) => setTimeout(() => g.quests.start('path_water'), 4000),
   },
-  main2: { main: true, title: 'אל רמת הרוחות', titleEn: 'To Windmere Heights', reward: { xp: 60 },
+  main2: { main: true, title: 'אל רמת האוויר', titleEn: 'To Windmere Heights', reward: { xp: 60 },
     stages: [
-      { type: 'reach', text: 'טפס/י לראש מפל הכסף, ברמת הרוחות', r: 14, marker: (g) => g.water.fallTop, journal: 'השומר אמר שמקדש האוויר נמצא מעל מפל הכסף. אולי השומר שם יודע מה קורה למעיינות.' },
+      { type: 'reach', text: 'טפס/י לראש מפל הכסף, ברמת האוויר', r: 14, marker: (g) => g.water.fallTop, journal: 'השומר אמר שמקדש האוויר נמצא מעל מפל הכסף. אולי השומר שם יודע מה קורה למעיינות.' },
       { type: 'custom', text: 'פרק 2 — בבנייה. המשך/י להתאמן ולחקור את העמק', marker: () => null, check: () => false, onStart: (g) => g.hud.banner('סוף הפרק הראשון', 'Chapter Two — Windmere Heights — is next in development') },
     ] },
   // ---- the journey of the four: a teacher for each element, then the Avatar trial ----

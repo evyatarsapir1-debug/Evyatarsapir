@@ -113,7 +113,7 @@ export const AP_QUESTS = {
     { type: 'talk', npc: 'sage', dlg: 'sage_l4', text: 'דבר/י עם החכם אֵלוּן', marker: sage, onStart: (g) => g.saga.path.lvl(4) },
   ], onComplete: (g) => g.saga.scene('ambush') },
   c3_stand: { main: true, chapter: 2, title: 'כולם נגדך', titleEn: 'Everyone Against You', reward: { xp: 250, items: { draught: 3, coin: 30 } }, stages: [
-    { type: 'custom', text: 'שרוד/י! צבא האפר מגיע מכל הכיוונים', marker: (g) => g.saga.nearestFoe('stand'), check: (g) => g.saga.path.callReady, onLoad: (g) => g.saga.path.standSetup() },
+    { type: 'custom', text: 'שרוד/י! צבא אומת האש מגיע מכל הכיוונים', marker: (g) => g.saga.nearestFoe('stand'), check: (g) => g.saga.path.callReady, onLoad: (g) => g.saga.path.standSetup() },
     { type: 'avatar', text: 'יש יותר מדי! לחץ/י על מצב האווטאר — עכשיו! (T)', marker: () => null, onLoad: (g) => g.saga.path.standSetup(), onDone: (g) => g.saga.scene('mountain') },
     { type: 'talk', npc: 'miraw', dlg: 'c3_after', text: 'דבר/י עם מירה, נאור והחכם', marker: (g) => g.npcById.miraw?.pos },
   ], onComplete: (g) => g.saga.path.finale() },
