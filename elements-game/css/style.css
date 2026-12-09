@@ -431,3 +431,9 @@ body.cine #dialogue { display: none; }
 .foebar i, .foebar b { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; }
 .foebar b { background: rgba(255,240,220,0.75); transition: width 0.45s ease-out; z-index: 0; }
 .foebar i { background: #d8443a; z-index: 1; transition: width 0.08s linear; }
+
+/* ---- air modes: the Normal button (left of Air) and the air-mode buttons ---- */
+#elBar .eb.nm .g { font-size: 20px; }
+.act.gl.ab { --c: #cfe8ff; }
+/* the great wave sits just left of Jump */
+body.touch #btnAir4 { position: fixed; margin: 0 !important; right: calc(max(18px, env(safe-area-inset-right, 0px)) + 73px); bottom: calc(max(16px, env(safe-area-inset-bottom, 0px)) + 82px); }

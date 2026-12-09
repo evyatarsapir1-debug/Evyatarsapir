@@ -881,6 +881,13 @@ export class Magic {
   _hands(c) { return this._from(c).lerp(this._from(c, 'L'), 0.5); }
   _flatAim(c, aim) { const f = aim.dir.clone(); f.y = clamp(f.y, -0.15, 0.25); if (f.lengthSq() < 1e-4) f.set(Math.sin(c.yaw), 0, Math.cos(c.yaw)); return f.normalize(); }
   // targets in front of `from` along `f`, within range and the half-angle (cos)
+  // aim assist for the air powers: with nothing aimed at, the nearest foe in front (within range) becomes the target
+  _assist(c, aim, range, cosA = Math.cos(0.75)) {
+    if (aim?.target) return aim;
+    const from = c.pos.clone().setY(c.pos.y + 1), hits = this._inCone(c, from, this._flatAim(c, aim), range, cosA);
+    if (!hits.length) return aim; hits.sort((a, b) => a.L - b.L); const t = hits[0].t;
+    return { ...aim, target: t, point: (t.center || t.pos).clone() };
+  }
   _inCone(c, from, f, range, cosA) {
     const out = [];
     for (const t of this.targets(c.team)) { const tp = t.center || t.pos, d = _v.copy(tp).sub(from); if (Math.abs(d.y) > 3.2) continue; d.y = 0; const L = d.length(); if (L > range + (t.radius || 0.5)) continue;
@@ -914,6 +921,7 @@ export class Magic {
   // whoever stands in it off balance and out to the sides (a whirl of wind, not a towering tornado)
   _air_vortex(c, A, aim) {
     this.later(0.42, () => {
+      aim = this._assist(c, c.aim ? c.aim() : aim, 14);
       const self = this, p = aim.point.clone(), o = c.pos.clone(), dd = _v.copy(p).sub(o).setY(0), L = dd.length();
       if (L > 14) p.copy(o).addScaledVector(dd.normalize(), 14); else if (L < 3) p.copy(o).addScaledVector(this._flatAim(c, aim).setY(0).normalize(), 5);
       p.y = this.ground(p.x, p.z);
@@ -949,7 +957,7 @@ export class Magic {
     const self = this, f0 = this._flatAim(c, aim), side = new THREE.Vector3(f0.z, 0, -f0.x);
     [0, 1, 2].forEach((i) => this.later(0.1 + i * 0.13, () => {
       if (c.char) c.char.pose = { kind: i === 1 ? 'push' : 'throw', k: 0.25, dur: 0.3, aim: f0.clone() };
-      const hand = this._from(c, i % 2 ? 'L' : 'R'), aimNow = c.aim ? c.aim() : aim, spread = (i - 1) * 0.07;
+      const hand = this._from(c, i % 2 ? 'L' : 'R'), aimNow = this._assist(c, c.aim ? c.aim() : aim, 30), spread = (i - 1) * 0.07;
       const dir = this._dirTo(hand, aimNow).addScaledVector(side, spread).normalize();
       const m = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.045, 5, 30, Math.PI * 0.85), this._swirlMat(new THREE.Color(1, 1, 1), 0.85)); m.material.uniforms.uSpeed.value = 14; m.scale.set(1, 1, 0.25);
       const roll = (i - 1) * 0.5;

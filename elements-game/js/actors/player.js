@@ -93,8 +93,9 @@ export class Player {
       // two buttons only: POWER (click / the big button) casts the chosen spell, SPECIAL (R / its button) the element's special
       const T = input.touch;
       // POWER: a four-press combo for every element - two light shots, a rapid volley, then a heavy blow
-      if (input.hit('KeyF') || T.glider) this.toggleGlider();
-      if (T.gliderMode) this.setGlider(T.gliderMode);
+      const airMode = !this.flying && !this.glider?.inHand && P.airCombat();   // air combat mode: the glider slot is the wind blades
+      if (!airMode && (input.hit('KeyF') || T.glider)) this.toggleGlider();
+      if (!airMode && T.gliderMode) this.setGlider(T.gliderMode);
       const airB = !this.glider?.inHand && this._airButtons(input, T);   // air: four powers, one per power button
       if (!airB && (input.mouse.leftPressed || T.cast0)) { if (this.glider?.inHand) this._gliderCombo(); else this.powerCombo(); }
       // the 4th air press waits a moment: let go quickly = the burst of wind to the sides (as before); hold it =
@@ -243,14 +244,14 @@ export class Player {
     if ((this.stanceT > 0 || this.aiming || this.combatT < 3) && !inWater) this._stance(dt);
     g.vegetation.grassU && (g.vegetation.grassU.uPlayer.value.copy(this.pos));
   }
-  // AIR (combat mode): each power button is one airbending power - Power = push, Shield = vortex, Special = wind
-  // blades, the fourth button = the great wave. Returns false for any other element (their buttons are untouched).
+  // AIR (combat mode, picked with the Air button): Power = push, the flight slot = vortex, the glider slot = wind
+  // blades, the button beside Jump = the great wave. The air ball (Q / its button) stays the shield.
+  // Returns false in normal mode, while flying, or for any other element (their buttons are untouched).
   _airButtons(input, T) {
-    const P = this.game.progress; if (P.active !== 'air' || P.activeMode === 'special' || !P.el.air?.learned) return false;
-    const sh = !!(input.down('KeyQ') || T.shield), shPress = sh && !this._shPrev; this._shPrev = sh;
+    const P = this.game.progress; if (this.flying || !P.airCombat()) return false;
     if (input.mouse.leftPressed || T.cast0) this.castId('air_push');
-    if (shPress) this.castId('air_vortex');
-    if (input.hit('KeyR') || T.cast4) this.castId('wind_blades');
+    if (input.hit('KeyR') || T.cast4) this.castId('air_vortex');
+    if (input.hit('KeyF') || T.cast5) this.castId('wind_blades');
     if (input.hit('KeyX') || T.cast3) this.castId('air_wave');
     return true;
   }
@@ -339,7 +340,7 @@ export class Player {
     if (!locked) {
       if (!this._airButtons(input, T) && (input.mouse.leftPressed || T.cast0)) { const id = BASIC_OF[P.active]; if (id) this.castId(id); }   // in the saddle too: the four air powers
       if (input.hit('Tab') || T.element) { if (P.cycle(1)) { g.hud?.elementChanged(); g.audio.play('ui'); } }
-      if (input.hit('KeyF') || T.glider || T.gliderMode) this.toggleGlider();
+      if (!P.airCombat() && (input.hit('KeyF') || T.glider || T.gliderMode)) this.toggleGlider();
       if (input.hit('KeyT') || T.avatar) g.avatar?.press();
     }
     const jumpHeld = !locked && (input.down('Space') || T.jump), jumpPressed = !locked && (input.hit('Space') || T.jumpPressed);

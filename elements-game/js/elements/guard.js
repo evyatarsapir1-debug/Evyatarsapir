@@ -179,7 +179,7 @@ export class Guard {
     this.orbCd = Math.max(0, this.orbCd - dt);
     const T = input.touch;
     if (!locked && (input.hit('KeyG') || T.sphere)) this.pressOrb();
-    const P0 = g.progress, airCombat = P0.active === 'air' && P0.activeMode !== 'special' && P0.el.air?.learned;   // air: the Shield button is the vortex power
+    const airCombat = false;   // the air ball stays the shield in both air modes
     const held = !locked && !p.dead && !this.orb && !airCombat && (input.down('KeyQ') || T.shield);
     if (held && !this.shield) this.raise(g.progress.active);
     else if (!held && this.shield && !this.shield.out && this.shield.t > 0.3) this.lower();

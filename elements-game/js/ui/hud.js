@@ -116,14 +116,14 @@ export class HUD {
   _bar() {
     const P = this.game.progress, pl = this.game.player, av = this.game.avatar;
     const SP = { air_blast: '🌬', wind_dash: '»', air_orb: '◯', flight: '🕊', wind_shield: '◍', cyclone: '🌪', water_whip: '〰', water_shield: '◍', ice_spear: '❄', mend: '✚', tide_step: '»', ice_wall: '▥', healing_tide: '✚', heal_zone: '◌', ice_path: '❅', tidal_wave: '🌊', bloodbend: '✋', fireball: '🔥', flame_dash: '»', fire_wave: '◥', heat_shield: '◍', lightning: 'ϟ', fire_wall: '▥', flame_ring: '◎', thunderstrike: '⚡', storm_call: '⛈', rock_throw: '🪨', stone_wall: '▥', rock_wave: '⛰', earth_step: '»', earth_pillar: '▲', metal_shards: '⟋', stone_armor: '◍', metal_pull: '🧲', quake: '◎', metal_shield: '🛡', metal_forge: '▦', lava_burst: '🌋' };
-    if (!this._actInit) { this._actInit = true; const T = this.game.input.touch; const hold = (el, k) => el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.game.audio.start(); T[k] = true; }); hold($('#btnPower'), 'cast0'); { const pb = $('#btnPower'), dn = () => { T.cast0Held = true; }, up = () => { T.cast0Held = false; }; pb.addEventListener('pointerdown', dn); for (const ev of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture']) pb.addEventListener(ev, up); } hold($('#btnSpecial'), 'cast4'); hold($('#btnAir4'), 'cast3'); hold($('#btnAvatar'), 'avatar'); hold($('#btnSphere'), 'sphere'); hold($('#btnElement'), 'element'); this._gliderSwitch(T);
+    if (!this._actInit) { this._actInit = true; const T = this.game.input.touch; const hold = (el, k) => el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.game.audio.start(); T[k] = true; }); hold($('#btnPower'), 'cast0'); { const pb = $('#btnPower'), dn = () => { T.cast0Held = true; }, up = () => { T.cast0Held = false; }; pb.addEventListener('pointerdown', dn); for (const ev of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture']) pb.addEventListener(ev, up); } hold($('#btnSpecial'), 'cast4'); hold($('#btnAir4'), 'cast3'); hold($('#btnAirB'), 'cast5'); hold($('#btnAvatar'), 'avatar'); hold($('#btnSphere'), 'sphere'); hold($('#btnElement'), 'element'); this._gliderSwitch(T);
       // the shield stays up while its button is held
       const sb = $('#btnShield'); sb.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.game.audio.start(); T.shield = true; try { sb.setPointerCapture(e.pointerId); } catch (_) {} });
       for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) sb.addEventListener(ev, () => { T.shield = false; }); }
     // the buttons are rewritten only when something they show has changed (no per-frame DOM work)
     const now = performance.now(), live = pl.lastPower && now - pl.lastPower < 1300, combo = live ? pl.combo : 0;
     const pid = BASIC_OF[P.active], sid = SPECIAL_OF[P.active];
-    const airC = P.active === 'air' && P.activeMode !== 'special' && !!P.el.air?.learned;
+    const airC = !pl.flying && !pl.glider?.inHand && P.airCombat();
     const key = [P.active, airC ? 1 : 0, sid, pl.flying ? 1 : 0, combo, av ? Math.round(av.charge) : 0, av?.active ? 1 : 0, av ? Math.ceil(av.cool) : 0, pl.glider?.state || '', av?.available ? 1 : 0, av?.called ? 1 : 0].join('|');
     if (key !== this._btnKey) {
       this._btnKey = key;
@@ -133,9 +133,9 @@ export class HUD {
       $('#btnPower .al').textContent = combo === 3 ? 'חזק!' : 'כוח'; $('#btnPower .cd').style.transform = 'scaleY(0)'; $('#btnPower').classList.remove('locked');
       $('#btnSpecial .al').textContent = sid === 'flight' && pl.flying ? 'נחיתה' : sid === 'avatar_burst' ? '4 יסודות' : sid && ABILITIES[sid] ? ABILITIES[sid].he : 'מיוחד';
       { // air bending in combat mode: the four buttons are the four air powers
-        const b4 = $('#btnAir4'); if (b4) b4.style.display = airC ? '' : 'none';
-        if (airC) { setBtn($('#btnPower'), 'air_push'); setBtn($('#btnSpecial'), 'wind_blades'); if (b4) setBtn(b4, 'air_wave');
-          $('#btnPower .ai').textContent = '💨'; $('#btnPower .al').textContent = 'הדיפה'; $('#btnSpecial .ai').textContent = '〰'; $('#btnSpecial .al').textContent = 'להבי רוח'; if (b4) b4.querySelector('.ai').textContent = '🌊'; } }
+        const b4 = $('#btnAir4'), bb = $('#btnAirB'), gl = $('#btnGlider'); if (b4) b4.style.display = airC ? '' : 'none'; if (bb) bb.style.display = airC ? '' : 'none'; if (gl) gl.style.display = airC ? 'none' : '';
+        if (airC) { setBtn($('#btnPower'), 'air_push'); setBtn($('#btnSpecial'), 'air_vortex'); if (b4) setBtn(b4, 'air_wave'); if (bb) setBtn(bb, 'wind_blades');
+          $('#btnPower .ai').textContent = '💨'; $('#btnPower .al').textContent = 'הדיפה'; $('#btnSpecial .ai').textContent = '🌪'; $('#btnSpecial .al').textContent = 'מערבולת'; if (b4) b4.querySelector('.ai').textContent = '🌊'; if (bb) bb.querySelector('.ai').textContent = '〰'; } }
       const gs = pl.glider?.state, gOpen = gs === 'open' || gs === 'draw' || gs === 'staff' || gs === 'unfold';
       if (gOpen) { $('#btnPower').style.setProperty('--c', '#e8b45a'); $('#btnPower .ai').textContent = '🪁'; $('#btnSpecial').style.setProperty('--c', '#e8b45a'); $('#btnSpecial .ai').textContent = '↻'; $('#btnSpecial .al').textContent = 'התחמקות'; $('#btnSpecial').classList.remove('locked'); }
       const gb = $('#btnGlider'); if (gb) { gb.classList.toggle('on', gOpen); const gm = pl.glider?.mode || 'back'; if (!gb.classList.contains('drag')) gb.querySelector('.al').textContent = gm === 'staff' ? 'מקל' : gm === 'open' ? 'פתוח' : 'דאון'; gb.querySelectorAll('.sw i').forEach((d) => d.classList.toggle('on', d.dataset.m === gm)); }
@@ -148,7 +148,7 @@ export class HUD {
     if (G) {
       const P2 = this.game.progress, els = ['air', 'fire', 'earth', 'water'].filter((e) => P2.el[e].learned).length;
       const avOn = !!this.game.avatar?.active;
-      const airC2 = P2.active === 'air' && P2.activeMode !== 'special' && !!P2.el.air?.learned;
+      const airC2 = false;   // the air ball stays the shield in air mode too
       const gk = [P2.active, airC2 ? 1 : 0, G.shield && !G.shield.out ? 1 : 0, G.orb ? 1 : 0, Math.ceil(G.orbCd), els, avOn].join('|');
       if (gk !== this._guardKey) {
         this._guardKey = gk;
@@ -231,12 +231,19 @@ export class HUD {
   }
   // the four elements at the bottom centre: tap to switch, locked ones show who teaches them
   _elBar() {
-    const P = this.game.progress, key = ['air', 'fire', 'earth', 'water'].map((e) => (P.el[e].learned ? 1 : 0) + (P.active === e ? 2 : 0)).join('');
+    const P = this.game.progress, airC = P.airCombat(), key = ['air', 'fire', 'earth', 'water'].map((e) => (P.el[e].learned ? 1 : 0) + (P.active === e ? 2 : 0)).join('') + (airC ? 'c' : 'n');
     if (key === this._elKey) return; this._elKey = key;
     const box = $('#elBtns'); box.innerHTML = '';
+    { // the Normal button, left of Air: the everyday buttons (power, flight, glider). Air = the four air powers
+      const on = !!P.el.air?.learned, b = document.createElement('button');
+      b.className = 'eb nm' + (on ? '' : ' lock') + (on && P.active === 'air' && !airC ? ' on' : ''); b.style.setProperty('--c', '#e9e4d6');
+      b.innerHTML = `<span class="g">${on ? '🚶' : '🔒'}</span><span class="n">רגיל</span>`;
+      b.addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); this.game.audio.start(); this.pickNormal(); });
+      box.appendChild(b);
+    }
     for (const e of ['air', 'fire', 'earth', 'water']) {
       const E = ELEMENTS[e], on = P.el[e].learned, b = document.createElement('button');
-      b.className = 'eb' + (on ? '' : ' lock') + (P.active === e ? ' on' : ''); b.style.setProperty('--c', E.color);
+      b.className = 'eb' + (on ? '' : ' lock') + (P.active === e && (e !== 'air' || airC) ? ' on' : ''); b.style.setProperty('--c', E.color);
       b.innerHTML = `<span class="g">${on ? E.glyph : '🔒'}</span><span class="n">${E.he}</span>`;
       b.addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); this.game.audio.start(); this.pickElement(e); });
       box.appendChild(b);
@@ -245,8 +252,18 @@ export class HUD {
   pickElement(e) {
     const g = this.game, P = g.progress;
     if (!P.el[e].learned) { this.toast(`🔒 ${ELEMENTS[e].he}: ${TEACHER_HE[e]} ילמד/תלמד אותך. עקוב/עקבי אחרי החץ`); g.audio.play('nope'); return; }
-    if (P.active === e) return;
+    if (e === 'air' && P.calm !== false) { P.calm = false; if (P.active === 'air' && P.activeMode === 'special') P.setMode('combat'); }   // Air = air combat mode
+    else if (P.active === e) return;
+    if (P.active === e) { this._elKey = null; this._btnKey = null; this._guardKey = null; g.audio.play('ui'); g.magic.modeFlourish?.(g.player, e, 'combat'); return; }
     P.setActive(e); g.player.combo = 0; g.player.stanceT = 1.5; this.elementChanged(); g.audio.play('ui'); g.magic.modeFlourish?.(g.player, e, 'combat');
+  }
+  // the Normal button: air with its everyday buttons (power combo, flight, glider, the air ball)
+  pickNormal() {
+    const g = this.game, P = g.progress;
+    if (!P.el.air?.learned) { this.toast(`🔒 ${ELEMENTS.air.he}: ${TEACHER_HE.air} ילמד/תלמד אותך`); g.audio.play('nope'); return; }
+    if (P.active === 'air' && P.calm !== false) return;
+    P.calm = true; const was = P.active; if (was !== 'air') { P.setActive('air'); g.player.combo = 0; g.player.stanceT = 1.5; this.elementChanged(); }
+    this._elKey = null; this._btnKey = null; this._guardKey = null; g.audio.play('ui');
   }
   // the guide: an arrow at the top that turns toward the next goal, with what to do and how far it is
   _guide() {

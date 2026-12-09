@@ -14,6 +14,7 @@ export class Progress {
     this.known = {};          // ability id -> rank (1..3)
     this.slots = JSON.parse(JSON.stringify(LOADOUTS));
     this.mode = { water: 'combat', fire: 'combat', earth: 'combat', air: 'combat' };
+    this.calm = true;   // the Normal button: air uses its everyday buttons (power, flight, glider); false = the four air powers
     this.trials = {};
     this.combosUsed = {};
     this._grantFree(start);
@@ -67,6 +68,8 @@ export class Progress {
     if (!this.known[id] || !this.fits(id, el, mode)) return false;
     const s = this.slots[el][mode], o = s.indexOf(id); if (o >= 0) s[o] = s[role]; s[role] = id; return true;
   }
+  // air combat mode (chosen with the Air button; the Normal button returns to the everyday buttons)
+  airCombat() { return this.active === 'air' && this.activeMode !== 'special' && !!this.el.air?.learned && this.calm === false; }
   get activeMode() { return this.mode[this.active] || 'combat'; }
   setMode(m, el = this.active) { if (!MODES[el][m]) return false; this.mode[el] = m; return true; }
   toggleMode() { return this.setMode(this.activeMode === 'combat' ? 'special' : 'combat'); }
@@ -103,7 +106,7 @@ export class Progress {
     t.n = Math.min(T.goal, t.n + n);
     if (t.n >= T.goal) { t.done = true; this.el[e].points++; this.addXP(e, 80); this.game.hud?.banner(`אימון הושלם: ${T.he}`, `+1 נקודת מיומנות ב${ELEMENTS[e].he}`); this.game.audio.play('quest'); }
   }
-  toJSON() { return { selected: this.selected, start: this.start, active: this.active, el: this.el, known: this.known, slots: this.slots, mode: this.mode, combosUsed: this.combosUsed, trials: this.trials }; }
+  toJSON() { return { selected: this.selected, start: this.start, active: this.active, el: this.el, known: this.known, slots: this.slots, mode: this.mode, calm: this.calm, combosUsed: this.combosUsed, trials: this.trials }; }
   fromJSON(o) {
     Object.assign(this, JSON.parse(JSON.stringify(o)));
     // saves from before the mode system: 4 slots per element -> two loadouts of 5
