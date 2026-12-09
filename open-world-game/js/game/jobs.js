@@ -129,7 +129,8 @@ export class Jobs {
   }
   _pay(note) {
     const C = this.cur, J = BY_ID[C.id];
-    C.done++; C.earned += J.pay; this.game.econ.earn(J.pay, `${J.name}`);
+    const pay = Math.round(J.pay * (this.game.life?.jobMult(J.id) || 1));   // raises with experience
+    C.done++; C.earned += pay; this.game.econ.earn(pay, `${J.name}`); this.game.life?.onJobTask(J.id, pay);
     this._say(`${J.icon} ${note} +${fmt(J.pay)} · ${C.done} ${J.per}${C.done === 1 ? '' : 'ים'}`, 2.6);
     // every few tasks: a bonus from the boss - and the work goes on until you end it in the phone
     if (C.done % J.n === 0) { const bonus = Math.round(J.pay * 0.6); this.game.econ.earn(bonus, 'בונוס'); C.earned += bonus; this._later(C, () => this._say(`🏆 ${J.boss}: עבודה מצוינת! בונוס ${fmt(bonus)} · הרווחת עד עכשיו ${fmt(C.earned)}`, 3.5), 2700); }

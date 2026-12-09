@@ -8,6 +8,7 @@ import { heightAt, surfaces } from './world/terrain.js';
 import { Pedestrians } from './npc/pedestrians.js';
 import { RealPeople } from './npc/realPeople.js';
 import { Jobs } from './game/jobs.js';
+import { Life } from './game/life.js';
 import { InteriorManager } from './world/interiorManager.js';
 import { Economy, fmt, FOODS, VESTS } from './game/economy.js';
 import { PostFX } from './render/postfx.js';
@@ -135,6 +136,9 @@ class Game {
     this.rig = new CameraRig(this.camera, this.statics);
     this.rig.flight = this.flight;
     this.econ = new Economy();
+    this.life = new Life(this);               // needs, homes, businesses, bank: working your way up
+    this.econ.onEat = (id, F) => this.life.onEat(id, F);
+    this.player.onSleep = () => this.life.sleep();
     this.weapons = new WeaponSystem(this.scene, this.statics);
     this.weapons.game = this;                 // (throws leave from the real body's hand)
     this.weapons.audio = this.audio;
@@ -301,6 +305,8 @@ class Game {
     this.rig.yaw = START.facing; this.rig.pitch = 0.25; this.rig.first = true;
     this.playTime = 0;
     this.econ.reset(); this.econ.money = this.chars.data.miguel.money; this.equip(null); this.player.model.setVest(null);
+    this.life.reset(true); this.life.s.lastHour = this.env.hour; this.landmarksDirty();
+    { const d = this.life.homeDoor(); this.player.setPosition(d.x, d.z, START.facing); }
     this.missions.load(null); this.gps.clear();
     this.save();
     this.startPlaying();
@@ -318,13 +324,15 @@ class Game {
     this.player.state = 'foot';
     this.playTime = s.playTime || 0;
     this.econ.load(s.econ); this.equip(this.econ.equipped);
+    this.life.load(s.life, true); this.landmarksDirty();
     this.player.model.setVest(this.econ.vest ? VESTS[this.econ.vest.type].color : null);
     this.chars.load(s.chars, START);
     if (s.world) { this.env.hour = s.world.hour ?? 10; this.env.setWeather(s.world.weather || 'clear'); }
     this.gps.clear();
     this.missions.load(s.missions);
-    // cars you bought wait for you next to your villa
-    this.econ.ownedCars.forEach((c, i) => { const v = this.spawnVehicleNear(c.type, VILLA.door.x - 20 + i * 8, VILLA.door.z - 12); if (v) { v.owned = true; v.ownedRef = c; v.setColor(c.color); v.rebuildLod?.(); if (c.mods) { v.mods = { ...c.mods }; applyMods(v); } } });
+    // cars you bought wait for you next to your home
+    const hd = this.life.homeDoor();
+    this.econ.ownedCars.forEach((c, i) => { const v = this.spawnVehicleNear(c.type, hd.x - 20 + i * 8, hd.z - 12); if (v) { v.owned = true; v.ownedRef = c; v.setColor(c.color); v.rebuildLod?.(); if (c.mods) { v.mods = { ...c.mods }; applyMods(v); } } });
     if (s.vehicle) {
       const vd = s.vehicle;
       this.chunks.update(vd.x, vd.z, true);
@@ -352,7 +360,7 @@ class Game {
     const find = (cells, pred) => { for (const [i, j] of cells) { const b = WG.cellData(i, j).buildings.find(pred); if (b) return b; } return null; };
     const door = (b) => b && { x: b.door.x + (b.door.x - b.x) * 0.15, z: b.door.z + (b.door.z - b.z) * 0.15 };
     const list = [
-      { short: 'הבית שלי', name: 'הבית שלי — וילה עם בריכה', icon: '🏠', color: '#e0533b', x: VILLA.door.x, z: VILLA.door.z - 1 },
+      ...this.life.landmarks(),
       { short: 'נמל תעופה', name: 'נמל התעופה לוס אנטוס — טרמינל', icon: '✈', color: '#1f5fa8', x: -300, z: 514 },
       { short: 'מרינה', name: 'מרינה מזרח', icon: '⚓', color: '#0e7c86', x: 2500, z: 510 },
       { short: 'משטרה', name: 'תחנת משטרה', icon: '🚓', color: '#1f3d7a', x: 750, z: 114 },
@@ -380,6 +388,7 @@ class Game {
     this.minimap.landmarks = list;
     return (this._landmarks = list);
   }
+  landmarksDirty() { this._landmarks = null; this.landmarks(); }
   places() {
     const find = (cells, pred) => { for (const [i, j] of cells) { const b = WG.cellData(i, j).buildings.find(pred); if (b) return b; } return null; };
     const door = (b) => b && { x: b.door.x + (b.door.x - b.x) * 0.2, z: b.door.z + (b.door.z - b.z) * 0.2 };
@@ -508,6 +517,7 @@ class Game {
     this.missions.start();
     this.phone._badge();
     this.chars._hud();
+    this.life._ui(); this.life.hud();
     this.input.endFrame();
   }
 
@@ -856,6 +866,7 @@ class Game {
         vehicle: v ? { type: v.typeKey, color: v.color, x: v.x, z: v.z, y: v.y, heading: v.heading, damage: v.damage } : null,
         playTime: this.playTime || 0,
         econ: this.econ.toJSON(),
+        life: this.life.toJSON(),
         world: { hour: this.env.hour, weather: this.env.weather },
         missions: this.missions.toJSON(),
         chars: this.chars.toJSON(),
@@ -991,6 +1002,7 @@ class Game {
         if (!this._carTip && cv.T.kind === 'car') { this._carTip = true; if (!this.input.isTouch) this.toast('Y מנוע · L אורות · U תא מטען · C מבט מתא הנהג (גרור כדי להסתכל לצדדים)', 4.5); }
       } }
     if (input.wasPressed('bag')) { this.openBag(); input.endFrame(); return; }
+    if (input.wasPressed('life')) { this.life.open(); input.endFrame(); return; }
     if (input.wasPressed('switch')) { this.chars.open(); input.endFrame(); return; }
     if (input.wasPressed('phone')) this.phone.toggle();
     if (input.wasPressed('cycle')) { this.cycleWeapon(); this.aiming = false; }
@@ -1006,7 +1018,7 @@ class Game {
     const pedObs = this.peds.obstacles();
     const world = {
       flight: this.flight,
-      statics: this.statics, vehicles: all, benches: this.chunks.benches, peds: pedObs,
+      statics: this.statics, vehicles: all, benches: this.life.nearDoor(p) ? [] : this.chunks.benches, peds: pedObs,   // at a home / business door the door wins over a bench
       onVehicleUsed: (v) => this.vehicles.markUsed(v),
       econ: this.econ, onHurt: (n, why) => this.hurt(n, why), onMessage: (m) => this.toast(m, 2), onLeaveRide: (rv) => this.services.leftRide(rv),
       seats: this._seats(), pedPositions: this.peds.peds,
@@ -1051,11 +1063,17 @@ class Game {
       const ep = this.interiors.promptFor(p);
       if (ep) { p.prompt = { key: 'interact', text: ep.text }; if (input.wasPressed('interact')) ep.action(); }
     }
+    // homes and businesses for sale: their doors
+    if (!p.prompt && p.state === 'foot') {
+      const lp = this.life.promptFor(p);
+      if (lp) { p.prompt = { key: 'interact', text: lp.text }; if (input.wasPressed('interact')) { lp.action(); input.endFrame(); return; } }
+    }
     // the wardrobe in the villa: change into any clothes you own
     if (!p.prompt && p.state === 'foot') {
       outer: for (const L of this.interiors.places()) {
         for (const w of L.spec.wardrobes || (L.spec.wardrobe ? [L.spec.wardrobe] : [])) {
           if (Math.abs(w.y - p.y) > 1 || Math.hypot(w.pt[0] - p.x, w.pt[1] - p.z) > 2.0) continue;
+          if (L.b?.villa && !this.life.ownsVilla()) { p.prompt = { key: 'interact', text: '🔒 הארון של בעלי הווילה' }; break outer; }
           p.prompt = { key: 'interact', text: '👕 ארון בגדים — להחליף בגדים' };
           if (input.wasPressed('interact')) { this.openShop('wardrobe', 'הבית שלי'); input.endFrame(); return; }
           break outer;
@@ -1158,6 +1176,7 @@ class Game {
     if (wantRadio && this.radio.station !== this.selectedStation) this.radio.play(this.selectedStation);
     if (!wantRadio && this.radio.station >= 0) this.radio.stop();
     if (p.state === 'sitting' && p.seq?.seat.kind === 'sleep' && p.seq.phase === 'idle') this.econ.heal(dt * 3);
+    this.life.update(dt);
     this.combat.update(dt, {
       player: p, input, econ: this.econ, pedSys: this.peds, vehicles: all,
       onShake: (k) => { this.rig.shake = Math.max(this.rig.shake, k); },

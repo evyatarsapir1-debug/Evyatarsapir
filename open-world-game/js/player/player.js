@@ -83,7 +83,7 @@ export class Player {
     const mag = Math.min(1, Math.hypot(mx, my));
     if (input.wasPressed('run') && input.isTouch) this.sprint = !this.sprint;
     if (mag < 0.1) this.sprint = input.isTouch ? this.sprint && mag > 0.05 : false;
-    const running = input.isTouch ? this.sprint : input.isHeld('run');
+    const running = (input.isTouch ? this.sprint : input.isHeld('run')) && !this.tired;   // no energy left: walk only
     const fx = Math.sin(camYaw), fz = Math.cos(camYaw);
     const rx = -fz, rz = fx;
     let dx = fx * my + rx * mx, dz = fz * my + rz * mx;
@@ -304,8 +304,16 @@ export class Player {
       mode = lying ? 'lie' : 'sit';
       if (k >= 1) s.phase = 'idle';
       if (s.phase === 'idle') {
+        if (this.sleepBusy) { /* asleep: the screen is dark */ }
+        else if (lying && this.sleepOffer && !s.slept) {
+          // your own bed: E sleeps through the night (jump still gets you up)
+          this.prompt = { key: 'interact', text: '😴 לישון עד הבוקר' };
+          if (input.wasPressed('interact')) { s.slept = true; this.onSleep?.(); }
+          else if (input.wasPressed('jump')) { s.phase = 'up'; s.t = 0; s.fromX = this.x; s.fromZ = this.z; s.fromY = this.y; }
+        } else {
         this.prompt = { key: 'interact', text: 'לקום' };
         if (input.wasPressed('interact') || input.wasPressed('jump')) { s.phase = 'up'; s.t = 0; s.fromX = this.x; s.fromZ = this.z; s.fromY = this.y; }
+        }
       }
     } else if (s.phase === 'up') {
       const k = Math.min(1, s.t / 0.5);

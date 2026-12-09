@@ -592,3 +592,26 @@ body.inplane #actBar { right: calc(max(8px, env(safe-area-inset-right)) + 218px)
 .prow { gap: 7px; padding: 7px; }
 
 #joyHint { display: none !important; }   /* no instruction words on screen */
+
+/* life & wealth: needs under the money, a side button, and the panel */
+#needs { margin-top: 4px; display: flex; flex-direction: column; gap: 3px; }
+#needs .need { display: flex; align-items: center; gap: 4px; font-size: 10px; line-height: 1; }
+#needs .need b { display: block; width: 92px; height: 5px; background: #0008; border-radius: 3px; overflow: hidden; border: 1px solid #fff4; }
+#needs .need i { display: block; height: 100%; width: 100%; transition: width .5s; }
+#needH { background: #f0a43a; } #needE { background: #4fc3f7; }
+#needs i.low { animation: blink 0.8s infinite; }
+#netw { font-size: 11px; opacity: .85; text-shadow: 0 1px 3px #000; direction: rtl; text-align: left; white-space: nowrap; }
+#lifeBtn { position: absolute; top: max(162px, calc(env(safe-area-inset-top) + 150px)); right: 12px; width: 44px; height: 44px; border-radius: 50%; border: none;
+  background: #0007; color: #fff; font-size: 19px; pointer-events: auto; }
+body.shopping #lifeBtn { display: none !important; }
+#lifePanel .creator-panel.life { width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 24px); display: flex; flex-direction: column; }
+#lifePanel .items { overflow-y: auto; flex: 1; min-height: 0; -webkit-overflow-scrolling: touch; }
+.ltabs { display: flex; gap: 4px; margin: 8px 0 4px; overflow-x: auto; }
+.ltabs button { flex: 1; min-width: max-content; font: inherit; font-size: 13px; font-weight: 700; padding: 7px 8px; border-radius: 9px; border: 1px solid #ffffff2a; background: #ffffff12; color: #fff; cursor: pointer; }
+.ltabs button.on { background: linear-gradient(90deg, #ff6a3d, #ff9a3d); border-color: transparent; }
+.lsec { margin-top: 10px; font-size: 12px; font-weight: 800; letter-spacing: .3px; color: #ffcf9a; }
+#lifePanel .srow { flex-wrap: wrap; }
+#lifePanel .srow .sbuy { min-width: 0; padding: 7px 9px; font-size: 13px; }
+#lifePanel .srow.lhl { background: #ff8a3d22; outline: 1.5px solid #ff8a3d; border-radius: 10px; padding-inline: 6px; }
+@media (max-width: 560px) { #lifePanel .sname { flex-basis: 100%; } #lifePanel .srow .sbuy { flex: 1; } }
+@media (max-height: 480px) { #lifeBtn { top: 160px; width: 38px; height: 38px; font-size: 16px; } #needs .need b { width: 70px; } #netw { display: none; } }

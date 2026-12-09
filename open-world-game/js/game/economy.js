@@ -74,7 +74,7 @@ export class Economy {
   eat(id) {
     if (!(this.items.food[id] > 0)) return null;
     this.items.food[id]--; if (!this.items.food[id]) delete this.items.food[id];
-    const F = FOODS[id]; this.heal(F.heal); return F;
+    const F = FOODS[id]; this.heal(F.heal); this.onEat?.(id, F); return F;
   }
   canAfford(p) { return this.money >= p; }
   pay(p, what) {

@@ -36,7 +36,7 @@ export class Characters {
   // fresh game: everyone gets his own look, money and place; you start as Miguel
   reset(start) {
     this.active = 'miguel';
-    const money = { miguel: 15000, tavor: 9000, jason: 6000 };
+    const money = { miguel: 1500, tavor: 1200, jason: 900 };   // everyone starts with little: work your way up
     this.data = {};
     for (const P of PROTAGONISTS) {
       const s = P.id === 'miguel' ? start : this._spot(P.id, { x: start.x + 40, z: start.z, facing: 0 });
