@@ -1,0 +1,239 @@
+// SPECIAL OPERATIONS - game shell: loading, menu (a slow cinematic camera over the base), briefing, missions,
+// the per-frame loop, squad orders, pause / result screens, progression saved in the browser.
+import * as THREE from 'three';
+import { Sky } from './world/sky.js';
+import { World } from './world/world.js';
+import { heightAt, PLACES } from './world/terrain.js';
+import { setTexQuality, setAniso } from './world/textures.js';
+import { spinHeli } from './world/props.js';
+import { Physics } from './core/physics.js';
+import { Input } from './core/input.js';
+import { Audio } from './core/audio.js';
+import { Post } from './render/post.js';
+import { ViewModel } from './player/viewmodel.js';
+import { Player } from './player/player.js';
+import { Ballistics } from './game/ballistics.js';
+import { FX } from './game/fx.js';
+import { Radio } from './game/radio.js';
+import { MISSION_CLASSES } from './game/missions.js';
+import { Nav } from './ai/nav.js';
+import { HUD } from './ui/hud.js';
+import { Menu, UNIFORMS } from './ui/menu.js';
+import { loadAvatar, loadClips } from './people/loader.js';
+import { WEAPONS } from './game/weapons.js';
+
+const $ = (id) => document.getElementById(id);
+const SKEY = 'specops_settings_v1', PKEY = 'specops_progress_v1';
+
+class Game {
+  constructor() {
+    this.settings = { quality: 'high', sens: 1, vol: 0.8, voice: true, fov: 72, ...JSON.parse(localStorage.getItem(SKEY) || '{}') };
+    const P = JSON.parse(localStorage.getItem(PKEY) || '{}');
+    this.progress = { xp: 0, done: {}, unlocks: {}, ...P };
+    this.loadout = { primary: 'carbine', optic: 'reddot', secondary: 'pistol', uniform: 'acu', ...(P.loadout || {}) };
+    this.state = 'loading'; this.time = 0; this.actors = []; this.agents = []; this.flags = {}; this.stats = { kills: 0 };
+    this.init().catch((e) => { console.error(e); $('loadText').textContent = 'שגיאה בטעינה: ' + e.message; });
+  }
+  saveSettings() { localStorage.setItem(SKEY, JSON.stringify(this.settings)); this.audio.setVolume(this.settings.vol); }
+  saveProgress() { this.progress.loadout = this.loadout; localStorage.setItem(PKEY, JSON.stringify(this.progress)); }
+  async step(pct, text) { $('loadFill').style.width = pct + '%'; $('loadText').textContent = text; await new Promise((r) => setTimeout(r, 20)); }
+  async init() {
+    const q = this.quality = window.__test ? 'low' : this.settings.quality;
+    const canvas = $('view');
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, q === 'ultra' ? 2 : q === 'low' ? 1 : 1.5));
+    this.renderer.setSize(innerWidth, innerHeight);
+    this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.05, 6000);
+    this.vmScene = new THREE.Scene(); this.vmCamera = new THREE.PerspectiveCamera(52, innerWidth / innerHeight, 0.01, 10);
+    this.physics = new Physics(heightAt);
+    this.audio = new Audio(); this.audio.vol = this.settings.vol; this.audio.voiceOn = this.settings.voice;
+    this.input = new Input(canvas);
+    setTexQuality(q); setAniso(this.renderer.capabilities.getMaxAnisotropy());
+    await this.step(8, 'מייצר טקסטורות ושטח...');
+    this.sky = new Sky(this.scene, this.renderer); this.sky.setShadowQuality(q);
+    this.world = new World(this);
+    await this.step(18, 'בונה את בסיס גדעון ואת כפר סאחל...');
+    this.world.build(q);
+    this.sky.set('morning');
+    await this.step(45, 'מחשב רשת ניווט...');
+    this.nav = new Nav(this.physics);
+    await this.step(55, 'טוען דמויות אמיתיות ואנימציות...');
+    let n = 0; const avatars = ['Military_Male_01', 'Male_Adult_04', 'Male_Adult_05', 'Male_Adult_06', 'Male_Adult_08', 'Male_Adult_14', 'Male_Adult_01', 'Male_Adult_02', 'Male_Adult_03', 'Male_Adult_09', 'Male_Adult_10', 'Male_Adult_12', 'Business_Male_01'];
+    await Promise.all([loadClips(), ...avatars.map((a) => loadAvatar(a).then(() => this.step(55 + (++n / avatars.length) * 35, `טוען דמויות... ${n}/${avatars.length}`)))]);
+    this.post = new Post(this.renderer, this.scene, this.camera, this.vmScene, this.vmCamera); this.post.setQuality(q);
+    this.vm = new ViewModel(this); await this.vm.init(this.loadout);
+    for (const id of Object.keys(WEAPONS)) this.vm.addWeapon(id, this.loadout);
+    this.applyUniform();
+    this.player = new Player(this);
+    this.playerProxy = { isPlayer: true, team: 'blue', pos: this.player.pos, get dead() { return G.player.dead; }, chest: (o = new THREE.Vector3()) => o.set(this.player.pos.x, this.player.pos.y + this.player.eye - 0.35, this.player.pos.z), get speed() { return G.player.hSpeed; } };
+    const G = this;
+    this.ballistics = new Ballistics(this); this.fx = new FX(this.scene); this.radio = new Radio(this); this.hud = new HUD(this);
+    this.menu = new Menu(this);
+    this.toast = (t, s) => this.hud.toast(t, s);
+    await this.step(100, 'מוכן.');
+    addEventListener('resize', () => this.resize());
+    this.input.onLock = (l) => { if (!l && this.state === 'playing') this.pause(true); };
+    $('pResume').onclick = () => this.pause(false); $('pRestart').onclick = () => { this.pause(false, true); this.startMission(this.missionDef, this.missionRole); }; $('pQuit').onclick = () => this.toMenu();
+    $('clickToPlay').onclick = () => { $('clickToPlay').classList.remove('show'); this.input.lock(); };
+    $('rMenu').onclick = () => this.toMenu(); $('rRetry').onclick = () => { $('result').classList.remove('show'); this.startMission(this.missionDef, this.missionRole); };
+    $('rNext').onclick = () => { $('result').classList.remove('show'); this.toMenu(); };
+    addEventListener('keydown', (e) => { if (e.code === 'Escape' && this.state === 'paused' && !this.input.locked) { /* stays paused */ } });
+    $('loading').classList.remove('show');
+    this.state = 'menu'; this.menu.show(); this.menuCam = 0;
+    this.last = performance.now();
+    if (!window.__noLoop) this.loop();
+  }
+  resize() { this.renderer.setSize(innerWidth, innerHeight); for (const c of [this.camera, this.vmCamera]) { c.aspect = innerWidth / innerHeight; c.updateProjectionMatrix(); } this.post.setSize(innerWidth, innerHeight); }
+  applyUniform() {
+    const tint = UNIFORMS[this.loadout.uniform]?.[1] ?? 0xffffff;
+    this.vm.model?.traverse((o) => { if (o.isSkinnedMesh) o.material.color.setHex(tint); });
+  }
+  loadoutFor(role) {
+    if (role === 'sniper') return { primary: 'sniper', secondary: 'pistol' };
+    return { primary: this.loadout.primary, secondary: 'pistol' };
+  }
+  // -------------------------------------------------------------------------------------------- missions
+  clearMission() {
+    for (const a of this.actors) a.dispose(); this.actors = []; this.agents = [];
+    if (this.mission?.heli) this.scene.remove(this.mission.heli); this.mission?.heliSnd?.stop();
+    this.mission = null; this.leader = null; this.commander = false; this.radio.clear(); this.ballistics.list = []; this.flags = {};
+  }
+  async startMission(def, role) {
+    this.clearMission(); this.audio.init(); this.menu.hide();
+    this.missionDef = def; this.missionRole = role; this.state = 'starting';
+    $('loading').classList.add('show'); await this.step(30, `${def.title} — מכין את המשימה...`);
+    this.player.zero = 300; this.stats = { kills: 0, t0: this.time };
+    this.vm.addWeapon(this.loadoutFor(role).primary, this.loadout);
+    const M = this.mission = new MISSION_CLASSES[def.id](this, def, role);
+    await M.start();
+    this.vm.equip(this.player.cur);
+    this.applyUniform();
+    await this.step(100, 'מוכן.');
+    $('loading').classList.remove('show'); this.hud.show(true);
+    this.hud.cine(true, def.title, def.timeName); setTimeout(() => this.hud.cine(false), 4200);
+    this.playerActive = true; this.state = 'playing';
+    if (!window.__test) this.input.lock();
+  }
+  missionEnd(win, why) {
+    const G = this, d = this.missionDef, s = this.player;
+    setTimeout(() => {
+      if (this.state !== 'playing') return;
+      this.state = 'result'; this.input.unlock(); this.hud.show(false);
+      let xp = 0;
+      if (win) { xp = 300 + s.kills * 25 + Math.round(s.hits / Math.max(1, s.shots) * 200); this.progress.xp += xp; this.progress.done[d.id] = true; if (d.id === 'hawk') this.progress.unlocks.tavor = true; if (d.id === 'dawn') this.progress.unlocks.dmr = true; this.saveProgress(); }
+      $('rTitle').textContent = win ? 'המשימה הושלמה' : 'המשימה נכשלה';
+      $('rText').textContent = why;
+      const mins = Math.floor((this.time - this.stats.t0) / 60), secs = Math.floor((this.time - this.stats.t0) % 60);
+      $('rStats').innerHTML = `זמן: ${mins}:${String(secs).padStart(2, '0')}<br>חיסולים: ${s.kills}<br>דיוק: ${s.shots ? Math.round(s.hits / s.shots * 100) : 0}% (${s.hits}/${s.shots})${win ? `<br>XP: +${xp}${d.id === 'hawk' ? '<br>נפתח: רובה תבור X95' : d.id === 'dawn' ? '<br>נפתח: רובה SR-25' : ''}` : ''}`;
+      $('rNext').style.display = win ? '' : 'none';
+      $('result').classList.add('show');
+    }, win ? 1500 : 2500);
+  }
+  onPlayerDeath() { this.hud.toast('נפגעת', 'המשימה נכשלה', 4); this.mission?.fail('נפגעת אנושות.'); }
+  // test helper: a free camera view of the world (tests/shot.mjs)
+  look(x, y, z, tx, ty, tz, time) { if (time) this.sky.set(time); this.state = 'look'; this.menu.hide(); this.vm.root.visible = false; this.camera.position.set(x, y, z); this.camera.lookAt(tx, ty, tz); this.sky.update(0, this.camera.position); this.render(0); }
+  toMenu() { this.clearMission(); this.state = 'menu'; this.hud.show(false); ['pause', 'result'].forEach((i) => $(i).classList.remove('show')); this.input.unlock(); this.sky.set('morning'); this.menu.show(); }
+  pause(on, silent) {
+    if (on) { if (this.state !== 'playing') return; this.state = 'paused'; $('pause').classList.add('show'); window.speechSynthesis?.pause(); }
+    else { $('pause').classList.remove('show'); if (this.state === 'paused') this.state = 'playing'; window.speechSynthesis?.resume(); if (!silent) this.input.lock(); }
+  }
+  // -------------------------------------------------------------------------------------------- shared helpers
+  alertNoise(p, radius, src) { for (const a of this.agents) if (a.team === 'red' && a !== src) a.hear(p, radius); }
+  leaderPos() { return this.leader ? this.leader.pos : this.player.pos; }
+  leaderYaw() { return this.leader ? this.leader.h.yaw + Math.PI : this.player.yaw; }
+  leaderSpeed() { return this.leader ? this.leader.h.speed : this.player.hSpeed; }
+  leaderStance() { return this.leader ? (this.leader.stance === 'crouch' ? 1 : 0) : this.player.stance; }
+  // squad orders (commander): T opens the menu, 1-5 picks
+  orders() {
+    const I = this.input, M = this.mission; if (!M) return;
+    if (I.hit('KeyT') && (this.commander || M.def.free)) { this.ordersOpen = !this.ordersOpen; this.hud.orders(this.ordersOpen); }
+    if (!this.ordersOpen) return;
+    const team = M.team.filter((a) => !a.dead && !a.offTeam && !a.roam);
+    const pick = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].findIndex((k) => I.hit(k)); if (pick < 0) return;
+    this.ordersOpen = false; this.hud.orders(false);
+    const speak = (t) => team[0] && this.radio.say(team[0].who, t);
+    if (pick === 0) { team.forEach((a) => { a.order = 'follow'; a.script = null; }); speak('עוקבים אחריך.'); }
+    if (pick === 1) { team.forEach((a) => { a.order = 'hold'; a.holdAt = { x: a.pos.x, z: a.pos.z }; a.stop(); }); speak('עומדים. מחזיקים עמדה.'); }
+    if (pick === 2) {
+      const c = this.camera, d = new THREE.Vector3(0, 0, -1).applyQuaternion(c.quaternion), h = this.physics.ray(c.position.x, c.position.y, c.position.z, d.x, d.y, d.z, 200);
+      const p = c.position.clone().addScaledVector(d, h ? h.t - 1 : 30);
+      team.forEach((a) => { a.order = 'move'; a.moveTo = { x: p.x, z: p.z }; a.goal = null; }); speak('זזים לנקודה.');
+    }
+    if (pick === 3) { team.forEach((a) => { a.order = 'attack'; }); speak('תוקפים! קדימה!'); }
+    if (pick === 4) {
+      const houses = this.world.vill.compounds.flatMap((c) => c.houses), P = this.player.pos;
+      const H = houses.reduce((b, h) => (!b || Math.hypot(h.door.x - P.x, h.door.z - P.z) < Math.hypot(b.door.x - P.x, b.door.z - P.z) ? h : b), null);
+      if (!H || Math.hypot(H.door.x - P.x, H.door.z - P.z) > 30) { speak('אין דלת קרובה לפריצה.'); return; }
+      const B = { door: H.door, team, phase: 'stack', ready: new Set(), t0: 0 };
+      team.forEach((a) => { a.order = 'breach'; a.breach = B; a.goal = null; }); speak('נערמים על הדלת.');
+      this.breachOp = B;
+    }
+  }
+  updateBreach() {
+    const B = this.breachOp; if (!B) return;
+    const alive = B.team.filter((a) => !a.dead);
+    if (B.phase === 'stack' && alive.every((a) => B.ready.has(a))) { B.phase = 'enter'; B.t0 = this.time; this.radio.say(alive[0].who, 'בעמדה. נכנסים!'); this.fx.puff(B.door.x, B.door.y + 1, B.door.z, 'smoke', 10, 1, 2, 2); this.audio.shot('rifle', B.door.x, B.door.y + 1, B.door.z); this.alertNoise(new THREE.Vector3(B.door.x, B.door.y, B.door.z), 50); }
+    if (B.phase === 'enter' && this.time - B.t0 > 6) { B.phase = 'done'; this.radio.say(alive[alive.length - 1]?.who || alive[0].who, 'חדר נקי!'); alive.forEach((a) => { a.order = 'hold'; a.holdAt = { x: a.pos.x, z: a.pos.z }; }); this.breachOp = null; }
+  }
+  // -------------------------------------------------------------------------------------------- frame
+  loop() {
+    requestAnimationFrame(() => this.loop());
+    const now = performance.now(), dt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
+    this.frame(dt);
+  }
+  frame(dt) {
+    this.time += dt;
+    if (this.state === 'menu' || this.state === 'loading') this.menuFrame(dt);
+    else if (this.state === 'playing' || this.state === 'result') this.playFrame(this.state === 'playing' ? dt : dt * 0.25);
+    else if (this.state === 'paused' || this.state === 'starting') { this.render(0); }
+    this.input.endFrame();
+  }
+  menuFrame(dt) {
+    // slow cinematic orbit around the base, the helicopter idling
+    this.menuCam += dt * 0.025;
+    const a = this.menuCam, cam = this.camera, cx = 20, cz = -20;
+    cam.position.set(cx + Math.cos(a) * 46, 7 + Math.sin(a * 0.7) * 2, cz + Math.sin(a) * 46);
+    cam.lookAt(cx, 2.5, cz); cam.fov = 55; cam.updateProjectionMatrix();
+    spinHeli(this.world.heli, dt, 30);
+    this.vm.root.visible = false;
+    this.render(dt);
+  }
+  playFrame(dt) {
+    const P = this.player, I = this.input;
+    // zeroing for the precision rifles
+    if (I.hit('PageUp')) { P.zero = Math.min(800, (P.zero || 300) + 50); this.audio.click(2200, 0.2); }
+    if (I.hit('PageDown')) { P.zero = Math.max(100, (P.zero || 300) - 50); this.audio.click(2000, 0.2); }
+    if (I.hit('KeyN')) this.post.U.uNV.value = this.post.U.uNV.value ? 0 : 1;
+    if (I.hit('KeyG') && window.__dev) this.god = !this.god;
+    P.update(dt);
+    this.orders(); this.updateBreach();
+    for (const a of this.agents) a.update(dt);
+    const cp = this.camera.position;
+    for (const h of this.actors) h.update(dt, h.pos.distanceTo(cp) > 70);
+    this.ballistics.update(dt);
+    this.mission?.update(dt);
+    this.radio.update(dt);
+    this.hud.update(dt);
+    this.vm.root.visible = !P.dead;
+    if (this.vm.ready) { this.vm.update(dt, P.vmState()); this.vm.light(this.sky, this.camera.quaternion, P.shade); }
+    // suppression: blur/desaturate a little while bullets snap past
+    P.suppress = Math.max(0, (P.suppress || 0) - dt * 0.5);
+    this.post.U.uHurt.value = Math.max(this.hud.dmg * 0.8, (1 - P.health / 100) * 0.35, P.suppress * 0.3);
+    this.post.U.uFlash.value = Math.max(0, this.post.U.uFlash.value - dt * 0.6);
+    this.audio.setListener(cp.x, cp.y, cp.z, P.yaw);
+    // heartbeat when hurt
+    if (P.health < 35 && !P.dead && (this._hb = (this._hb || 0) - dt) < 0) { this._hb = 0.9; this.audio.heartbeat(1 - P.health / 35); }
+    if (P.health < 100 && this.time - P.lastHurt > 6 && !P.dead) P.health = Math.min(100, P.health + dt * 4);
+    this.render(dt);
+  }
+  render(dt) {
+    this.sky.update(dt, this.camera.position);
+    this.world.update(dt, this.time);
+    this.fx.update(dt, heightAt, this.scene.fog);
+    this.post.render(dt);
+  }
+}
+const G = window.__game = new Game();

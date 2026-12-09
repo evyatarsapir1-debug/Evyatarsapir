@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>SPECIAL OPERATIONS</title>
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }
+</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<!-- loading -->
+<div id="loading" class="screen show">
+  <div class="load-inner">
+    <div class="logo"><span class="l1">SPECIAL</span><span class="l2">OPERATIONS</span></div>
+    <div class="load-bar"><div id="loadFill"></div></div>
+    <div id="loadText">טוען...</div>
+  </div>
+</div>
+
+<!-- main menu -->
+<div id="menu" class="screen">
+  <div class="menu-side">
+    <div class="logo small"><span class="l1">SPECIAL</span><span class="l2">OPERATIONS</span></div>
+    <div class="rank" id="rankLine"></div>
+    <nav class="menu-list">
+      <button data-go="campaign" class="primary">קמפיין</button>
+      <button data-go="freeroam">בסיס — סיור חופשי</button>
+      <button data-go="loadout">ציוד ולבוש</button>
+      <button data-go="unit">היחידה</button>
+      <button data-go="settings">הגדרות</button>
+    </nav>
+    <div class="menu-foot">גרסה 0.5 · שלבים 1–5 · דפדפן / WebGL2</div>
+  </div>
+
+  <div class="panel" id="p-campaign">
+    <h2>קמפיין — מבצע "חרב השחר"</h2>
+    <div class="missions" id="missionList"></div>
+  </div>
+
+  <div class="panel" id="p-loadout">
+    <h2>ציוד ולבוש</h2>
+    <div class="loadout" id="loadout"></div>
+  </div>
+
+  <div class="panel" id="p-unit">
+    <h2>צוות "עקרב" — יחידה 7</h2>
+    <div class="unit" id="unitList"></div>
+  </div>
+
+  <div class="panel" id="p-settings">
+    <h2>הגדרות</h2>
+    <div class="settings">
+      <label>איכות גרפיקה <select id="setQuality"><option value="low">נמוכה</option><option value="medium">בינונית</option><option value="high">גבוהה</option><option value="ultra">אולטרה</option></select></label>
+      <label>רגישות עכבר <input id="setSens" type="range" min="0.3" max="3" step="0.05"></label>
+      <label>עוצמת שמע <input id="setVol" type="range" min="0" max="1" step="0.05"></label>
+      <label>קול לדמויות (דיבור) <input id="setVoice" type="checkbox"></label>
+      <label>שדה ראייה <input id="setFov" type="range" min="60" max="95" step="1"></label>
+    </div>
+  </div>
+</div>
+
+<!-- briefing -->
+<div id="briefing" class="screen">
+  <div class="brief-wrap">
+    <div class="brief-head"><div class="brief-code" id="bCode"></div><h1 id="bTitle"></h1><div class="brief-meta" id="bMeta"></div></div>
+    <div class="brief-body">
+      <div class="brief-text" id="bText"></div>
+      <div class="brief-side">
+        <h3>תפקיד</h3><div class="roles" id="bRoles"></div>
+        <h3>מטרות</h3><ul id="bObj"></ul>
+      </div>
+    </div>
+    <div class="brief-actions"><button id="bBack">חזרה</button><button id="bStart" class="primary">התחל משימה</button></div>
+  </div>
+</div>
+
+<!-- HUD -->
+<div id="hud">
+  <div id="cross"><i></i><i></i><i></i><i></i></div>
+  <div id="hitmark"></div>
+  <div id="scope"><div class="sc-ring"></div><svg viewBox="-100 -100 200 200" class="sc-ret"><line x1="-100" y1="0" x2="-6" y2="0"/><line x1="6" y1="0" x2="100" y2="0"/><line x1="0" y1="-100" x2="0" y2="-6"/><line x1="0" y1="6" x2="0" y2="100"/><g class="mils"><line x1="0" y1="12" x2="0" y2="12.6"/></g><circle r="0.8"/></svg><div class="sc-info" id="scInfo"></div></div>
+  <div id="compass"><div id="compassStrip"></div><div class="c-mark"></div></div>
+  <div id="objective"><div class="o-title" id="oTitle"></div><div class="o-text" id="oText"></div><div class="o-dist" id="oDist"></div></div>
+  <div id="radio"></div>
+  <div id="squadHud"></div>
+  <div id="ammo"><div class="a-name" id="aName"></div><div class="a-count"><span id="aMag"></span><small id="aRes"></small></div><div class="a-mode" id="aMode"></div></div>
+  <div id="health"><div class="h-bar"><div id="hFill"></div></div><span>חיים</span></div>
+  <div id="orders"></div>
+  <div id="prompt"></div>
+  <div id="damage"></div>
+  <div id="toast"></div>
+  <div id="marker"></div>
+  <div id="subtitle"></div>
+  <div id="fade"></div>
+  <div id="cine"><div class="bar t"></div><div class="bar b"></div><div id="cineText"></div></div>
+</div>
+
+<!-- pause / result -->
+<div id="pause" class="screen dim">
+  <div class="box"><h2>השהיה</h2><button id="pResume" class="primary">המשך</button><button id="pRestart">התחל משימה מחדש</button><button id="pQuit">יציאה לתפריט</button>
+    <div class="keys">
+      <b>מקשים</b>
+      <span>WASD — תנועה · Shift — ריצה · C — כריעה · Z — שכיבה · Space — קפיצה</span>
+      <span>עכבר שמאלי — ירי · ימני — כיוונת · R — טעינה · 1/2 — החלפת נשק · B — מצב ירי</span>
+      <span>Shift בכוונת צלף — עצירת נשימה · F — פעולה · Q/E — הצצה</span>
+      <span>T — פקודות לצוות (מפקד): 1 עקבו · 2 עמדו · 3 התקדמו לנקודה · 4 תקפו · 5 פריצה</span>
+    </div>
+  </div>
+</div>
+<div id="result" class="screen dim"><div class="box"><h2 id="rTitle"></h2><div id="rText"></div><div id="rStats"></div><button id="rNext" class="primary">המשך</button><button id="rRetry">שוב</button><button id="rMenu">תפריט</button></div></div>
+<div id="clickToPlay" class="screen dim"><div class="box"><h2>לחץ כדי לחזור למשחק</h2></div></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

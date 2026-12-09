@@ -1,0 +1,327 @@
+// The campaign: Operation "Sword of Dawn" (חרב השחר). An engineer, Dr. Eitan Mor, was kidnapped from a convoy and is
+// held in the village of Kafr Sahil. Each mission is the same night seen from another role: the sniper on the ridge
+// covering team Scorpion, and the team on the ground (as its commander or as a soldier). Missions are scripts of
+// phases with objectives, radio dialogue and events; the world reacts (lookouts, alarms, reinforcements, a helicopter).
+import * as THREE from 'three';
+import { Human } from '../people/human.js';
+import { Teammate, Enemy, Hostage } from '../ai/agents.js';
+import { TEAM, HQ, PILOT, bearing } from './unit.js';
+import { PLACES } from '../world/terrain.js';
+import { helicopter, spinHeli } from '../world/props.js';
+
+export const MISSIONS = [
+  { id: 'hawk', n: '01', code: 'OP. SWORD OF DAWN — 01 / HAWK EYE', title: 'עין הנץ', place: 'רכס אל־נסר, 380 מ׳ מכפר סאחל', time: 'dawn', timeName: 'עלות השחר, 05:12',
+    roles: ['sniper'], tag: 'צלף',
+    text: `לפני 36 שעות נחטף ד"ר איתן מור, מהנדס מים, משיירה בכביש 90. מודיעין מאתר אותו בבית בכפר סאחל, מוחזק בידי חוליה חמושה של כ־15 מחבלים.
+
+צוות עקרב יתקדם לכפר דרך הוואדי, יפרוץ למתחם ויחלץ את מור. אתה בעמדת הצליפה על הרכס, יחד עם התצפיתן ינשוף.
+
+בכפר יש שני תצפיתנים על הגגות. כל עוד הם חיים - הצוות לא יכול להיכנס בלי להתגלות. אחרי הפריצה - הכפר יתעורר. אתה העיניים והחיפוי שלהם עד שהמסוק אוסף אותם בנקודת החילוץ.`,
+    obj: ['חסל את שני התצפיתנים על הגגות', 'כסה על הצוות עד למתחם', 'הגן על הצוות והחטוף בחילוץ', 'שמור על הצוות בחיים'] },
+  { id: 'dawn', n: '02', code: 'OP. SWORD OF DAWN — 02 / BREACH', title: 'פריצה', place: 'כפר סאחל', time: 'dawn', timeName: 'עלות השחר, 05:20',
+    roles: ['commander', 'soldier'], tag: 'צוות', unlockAfter: 'hawk',
+    text: `אותו לילה, מהקרקע. ינשוף על הרכס מכסה אתכם עם רובה הצלפים.
+
+התקדמו מהוואדי אל המתחם במערב הכפר, פרצו פנימה, חלצו את ד"ר מור והביאו אותו בחיים לנקודת החילוץ ממזרח, שם ינחת המסוק.
+
+כמפקד: אתה נותן את הפקודות לצוות (מקש T). כלוחם: אבי מוביל, ואתה חלק מהצוות.`,
+    obj: ['התקדמו לשולי הכפר', 'פרצו למתחם וחלצו את החטוף', 'הביאו את החטוף לנקודת החילוץ', 'לפחות שניים מהצוות שורדים'] },
+  { id: 'base', n: '—', code: 'FOB GIDEON', title: 'בסיס גדעון — סיור חופשי', place: 'בסיס גדעון', time: 'morning', timeName: 'בוקר, 09:40', roles: ['soldier'], tag: 'חופשי', free: true,
+    text: 'הבסיס של היחידה. סייר בין האוהלים, חדר המבצעים, מגרש הרכבים ומנחת המסוקים. חברי הצוות כאן - גש ודבר איתם (F). מטווח בצפון־מזרח הבסיס לתרגול ירי.', obj: ['סייר בבסיס', 'דבר עם חברי הצוות'] },
+];
+export const ROLES = {
+  sniper: { name: 'צלף', desc: 'M24 עם כוונת 6x/12x, עמדה על הרכס, חיפוי לצוות', primary: 'sniper', secondary: 'pistol' },
+  commander: { name: 'מפקד צוות', desc: 'אתה מוביל ונותן פקודות לצוות (T)', primary: null, secondary: 'pistol' },
+  soldier: { name: 'לוחם יחידה מיוחדת', desc: 'חלק מהצוות, אבי מוביל', primary: null, secondary: 'pistol' },
+  police: { name: 'שוטר — ימ"מ', desc: 'משימות משטרתיות, סיורים ואבטחה — בשלב 6', locked: true },
+  pilot: { name: 'טייס מסוק', desc: 'הטסת מסוק ותמיכה אווירית — בשלב 6', locked: true },
+};
+
+const rnd = (a, b) => a + Math.random() * (b - a);
+const ENEMY_BODIES = ['Male_Adult_01', 'Male_Adult_02', 'Male_Adult_03', 'Male_Adult_09', 'Male_Adult_10', 'Male_Adult_12'];
+
+export class Mission {
+  constructor(game, def, role) {
+    this.G = game; this.def = def; this.role = role; this.t = 0; this.phase = 0; this.flags = {}; game.flags = this.flags;
+    this.team = []; this.enemies = []; this.done = false; this.events = []; this.objIdx = 0; this.markers = [];
+  }
+  // ------------------------------------------------------------------------------------------- spawning
+  async spawnTeam(members, positions, o = {}) {
+    const G = this.G, out = [];
+    await Promise.all(members.map(async (M, i) => {
+      const h = new Human(G, { body: 'Military_Male_01', head: M.head, weapon: o.weapons?.[i] || (M.id === 'omer' ? 'dmr' : 'carbine'), team: 'blue', name: M.short, hp: 140 });
+      await h.load(); const p = positions[i]; h.setPos(p[0], p[1], p[2] ?? 0);
+      const a = new Teammate(G, h, M, { slot: i, weapon: o.weapons?.[i] || (M.id === 'omer' ? 'dmr' : 'carbine') });
+      a.h.onDeath = () => this.onTeamDeath(a); out[i] = a;
+    }));
+    for (const a of out) { G.actors.push(a.h); G.agents.push(a); this.team.push(a); }
+    return out;
+  }
+  async spawnEnemy(x, z, o = {}) {
+    const G = this.G, body = o.body || ENEMY_BODIES[Math.floor(Math.random() * ENEMY_BODIES.length)];
+    const h = new Human(G, { body, weapon: o.weapon || 'carbine', team: 'red', hp: o.hp ?? 85, noHelmet: true });
+    await h.load(); h.setPos(x, z, o.yaw ?? rnd(0, 6.28));
+    if (o.y != null) h.pos.y = o.y;
+    const a = new Enemy(G, h, o); if (o.face != null) a.faceHome = o.face;
+    h.onDeath = (from) => this.onEnemyDeath(a, from);
+    G.actors.push(h); G.agents.push(a); this.enemies.push(a);
+    return a;
+  }
+  async spawnHostage() {
+    const G = this.G, s = G.world.spots.hostage, h = new Human(G, { body: 'Business_Male_01', team: 'civ', hp: 100, name: 'ד"ר מור' });
+    await h.load(); h.setPos(s.x, s.z, rnd(0, 6)); h.pos.y = PLACES.village.h + 0.2;
+    this.hostage = new Hostage(G, h); h.onDeath = () => this.fail('החטוף נהרג.');
+    G.actors.push(h); G.agents.push(this.hostage);
+  }
+  // the enemy force in the village
+  async spawnVillage(o = {}) {
+    const W = this.G.world, V = PLACES.village, roofs = W.vill.roofs, hvt = W.spots.hvtHouse, stage = this.stage;
+    const jobs = [];
+    // lookouts on the two roofs nearest the team's approach
+    const byStage = roofs.filter((r) => Math.hypot(r.x - hvt.x, r.z - hvt.z) > 25).sort((a, b) => Math.hypot(a.x - stage.x, a.z - stage.z) - Math.hypot(b.x - stage.x, b.z - stage.z));
+    this.lookoutRoofs = [byStage[0], byStage[2] || byStage[1]];
+    for (const r of this.lookoutRoofs) jobs.push(this.spawnEnemy(r.x, r.z, { roof: true, y: r.y - 0.15, view: 150, kind: 'guard', face: Math.atan2(stage.x - r.x, stage.z - r.z), gesture: 'look', weapon: 'carbine', lookout: true }));
+    // a patrol pair along the south-east edge
+    const pat = [[V.x + 60, V.z + 70], [V.x + 85, V.z + 20], [V.x + 70, V.z - 40], [V.x + 20, V.z + 95]];
+    for (let i = 0; i < 2; i++) jobs.push(this.spawnEnemy(pat[0][0] + i * 1.5, pat[0][1] + i, { kind: 'patrol', patrol: pat, view: 80 }));
+    // guards at the target compound and inside
+    const gate = W.spots.hvtGate, door = W.spots.hvtDoor;
+    jobs.push(this.spawnEnemy(gate.x + gate.ox * 2.5 + 1.5, gate.z + gate.oz * 2.5 + 1.5, { kind: 'guard', gesture: 'talk', face: Math.atan2(gate.ox, gate.oz) }));
+    jobs.push(this.spawnEnemy(gate.x + gate.ox * 2.5 - 1.2, gate.z + gate.oz * 2.5 - 1.0, { kind: 'guard', gesture: 'look', face: Math.atan2(gate.ox, gate.oz) }));
+    jobs.push(this.spawnEnemy(door.x - door.ox * 2, door.z - door.oz * 2, { kind: 'guard', inside: true, view: 25, gesture: 'nervous' }));
+    // groups idling around the village (talking, smoking, looking around)
+    const C = W.vill.compounds.filter((c) => !c.hvt).sort(() => Math.random() - 0.5).slice(0, 6);
+    for (const c of C) jobs.push(this.spawnEnemy(c.x + rnd(-3, 3), c.z + rnd(-3, 3), { kind: 'guard', gesture: Math.random() < 0.5 ? 'talk' : 'look' }));
+    jobs.push(this.spawnEnemy(V.x + rnd(-6, 6), V.z + rnd(-6, 6), { kind: 'guard', gesture: 'talk' }));
+    jobs.push(this.spawnEnemy(V.x + rnd(-6, 6), V.z + rnd(-6, 6), { kind: 'guard', gesture: 'talk' }));
+    const list = await Promise.all(jobs);
+    this.lookouts = list.slice(0, 2); this.inside = list[6];
+    return list;
+  }
+  async reinforce(n) {
+    const V = PLACES.village, jobs = [];
+    for (let i = 0; i < n; i++) jobs.push(this.spawnEnemy(V.x - 40 + rnd(-20, 20), V.z - 110 + rnd(-8, 8), { kind: 'guard', acc: 0.8 }));
+    const L = await Promise.all(jobs); const tgt = this.team.find((a) => !a.dead) || this.G.player;
+    for (const e of L) { e.alert = 1; e.noise = tgt.pos.clone(); e.goTo(tgt.pos.x + rnd(-25, 25), tgt.pos.z + rnd(-25, 25), 3.8); e.mode = 'combat'; e.lastSeen = tgt.pos.clone(); e.lastSeenT = this.G.time; }
+    this.say(HQ, `זיהוי תרמי: ${n} חמושים נוספים מגיעים מצפון הכפר.`);
+  }
+  // the helicopter that comes for the team
+  heliIn() {
+    const G = this.G, L = PLACES.lz, y0 = G.physics.groundAt(L.x, L.z, 1e9);
+    this.heli = helicopter(); G.scene.add(this.heli); this.heliT = 0; this.heliY0 = y0;
+    this.heli.position.set(L.x + 900, y0 + 60, L.z + 300);
+    this.heliSnd = G.audio.loop('rotor');
+    this.say(PILOT, 'עקרב, כאן עוף 6. שלוש דקות מנקודת החילוץ, נחיתה בעשן.');
+  }
+  updateHeli(dt) {
+    if (!this.heli) return;
+    const G = this.G, H = this.heli, L = PLACES.lz, T = new THREE.Vector3(L.x, this.heliY0 + (this.heliState === 'land' ? 0.05 : 12), L.z);
+    this.heliT += dt; spinHeli(H, dt, 40);
+    if (this.heliState === 'leave') { H.position.y += dt * 6; H.position.x += dt * 30; H.rotation.x = damp0(H.rotation.x, 0.15, dt); }
+    else {
+      const d = T.clone().sub(H.position), dist = d.length();
+      if (dist > 1) { const sp = Math.min(55, dist * 0.6 + 3); H.position.addScaledVector(d.normalize(), Math.min(dist, sp * dt)); H.rotation.y = damp0(H.rotation.y, Math.atan2(-(L.x - H.position.x), -(L.z - H.position.z)) + Math.PI, dt); H.rotation.x = damp0(H.rotation.x, -Math.min(0.2, sp * 0.004), dt); }
+      else { H.rotation.x = damp0(H.rotation.x, 0, dt); if (this.heliState !== 'land') this.heliState = 'hover'; }
+    }
+    this.heliSnd?.set(H.position.x, H.position.y, H.position.z, 0.9);
+    // rotor wash
+    if (H.position.y - this.heliY0 < 20 && Math.random() < 0.6) G.fx.puff(H.position.x + rnd(-8, 8), this.heliY0 + 0.3, H.position.z + rnd(-8, 8), 'sand', 2, 1.8, 7, 2.2, 0.3);
+  }
+  say(who, text, o) { this.G.radio.say(who, text, o); }
+  later(sec, fn) { this.events.push({ t: this.t + sec, fn }); }
+  setObj(text, target) { this.obj = text; this.objTarget = target || null; this.G.hud.objective(this.def.title, text); this.G.audio.click(1200, 0.15, 0.06); }
+  onEnemyDeath(a, from) {
+    const G = this.G;
+    if (from === 'player') { G.player.kills++; G.stats.kills++; }
+    else if (from?.agent instanceof Teammate) from.agent.onKill?.();
+    // the spotter / team react to your kills
+    if (from === 'player' && this.spotter && Math.random() < 0.7) { const kinds = a.h.headshot ? ['ראש. ירייה מדהימה.', 'פגיעה בראש. נוטרל.', 'וואו. פגיעה נקייה.'] : ['פגיעה. הוא למטה.', 'נוטרל. מטרה הבאה.', 'פגיעה במרכז מסה.']; this.say(this.spotter.who, kinds[Math.floor(Math.random() * kinds.length)], { local: true }); }
+    if (a.lookout && this.lookouts.every((l) => l.dead) && !this.flags.lookoutsDown) { this.flags.lookoutsDown = true; this.onLookoutsDown?.(); }
+    // the village hears it
+    for (const e of this.enemies) if (!e.dead && e.pos.distanceTo(a.pos) < 30) e.hear(a.pos, 30);
+  }
+  onTeamDeath(a) {
+    this.say(HQ, `${a.M.short} נפגע אנוש.`, { pri: true });
+    const alive = this.team.filter((t) => !t.dead && !t.offTeam).length;
+    for (const t of this.team) if (!t.dead && t !== a) { t.bark('hurt', {}, { force: true }); break; }
+    if (alive < (this.def.id === 'hawk' ? 2 : 1)) this.fail('הצוות ספג אבדות כבדות מדי.');
+  }
+  fail(why) { if (this.done) return; this.done = true; this.G.missionEnd(false, why); }
+  win(why) { if (this.done) return; this.done = true; this.G.missionEnd(true, why); }
+  update(dt) {
+    this.t += dt;
+    this.events = this.events.filter((e) => { if (this.t >= e.t) { e.fn(); return false; } return true; });
+    this.updateHeli(dt);
+    this.G.combatNear = this.enemies.some((e) => !e.dead && e.target);
+    this.tick?.(dt);
+  }
+}
+const damp0 = (a, b, dt) => THREE.MathUtils.damp(a, b, 2, dt);
+
+// ======================================================================= 01 HAWK EYE (sniper)
+export class HawkEye extends Mission {
+  async start() {
+    const G = this.G, W = G.world, R = W.spots.sniper, V = PLACES.village;
+    this.stage = { x: 96, z: -520 };
+    G.player.spawn(R.x - Math.sin(R.yaw) * 0.6, R.z - Math.cos(R.yaw) * 0.6, R.yaw + Math.PI, G.loadoutFor('sniper'));
+    G.player.yaw = Math.atan2(-(V.x - R.x), -(V.z - R.z)); G.player.pitch = -0.04; G.player.stance = 2; G.player.zero = 350;
+    // the spotter next to you
+    const [owl] = await this.spawnTeam([TEAM[3]], [[R.x + Math.cos(R.yaw) * 1.4 - Math.sin(R.yaw) * 0.4, R.z - Math.sin(R.yaw) * 1.4 - Math.cos(R.yaw) * 0.4, R.yaw]], { weapons: ['dmr'] });
+    this.spotter = owl; owl.order = 'hold'; owl.holdAt = { x: owl.pos.x, z: owl.pos.z }; owl.stance = 'crouch'; owl.view = 420; owl.acc = 1.1; owl.h.lookAt = new THREE.Vector3(V.x, V.h + 2, V.z); owl.offTeam = true;
+    // the team in the wadi
+    const ws = PLACES.wadi[1];
+    await this.spawnTeam([TEAM[0], TEAM[1], TEAM[2], { ...TEAM[2], id: 'roi', short: 'רועי', call: 'עקרב 5', head: 'Male_Adult_06', voice: 2, pitch: 0.9, lines: TEAM[0].lines }],
+      [[ws[0], ws[1]], [ws[0] + 1.5, ws[1] + 2], [ws[0] - 1.2, ws[1] + 4], [ws[0] + 0.8, ws[1] + 6]]);
+    await this.spawnVillage();
+    await this.spawnHostage();
+    this.ground = this.team.filter((a) => a !== owl);
+    this.leaderAgent = this.ground[0];
+    // the team's route: wadi -> stage (wait for the lookouts) -> target compound gate -> breach
+    const gate = W.spots.hvtGate, door = W.spots.hvtDoor;
+    this.ground.forEach((a, i) => {
+      const off = (i - 1.5) * 1.6;
+      a.script = { i: 0, steps: [
+        { go: [PLACES.wadi[2][0] + off, PLACES.wadi[2][1] + i], speed: 2.4, stance: 'stand' },
+        { go: [this.stage.x + off, this.stage.z + i * 1.2], speed: 1.8, stance: 'crouch' },
+        { wait: 'lookoutsDown', stance: 'crouch' },
+        { go: [gate.x + gate.ox * 6 + off * 0.8, gate.z + gate.oz * 6 + i * 0.8], speed: 3.2, stance: 'crouch', r: 1.6 },
+        { wait: 'breach', stance: 'crouch' },
+      ] };
+    });
+    G.sky.set('dawn');
+    // opening
+    this.setObj('תצפת על הכפר והתכונן', null);
+    this.later(1.5, () => this.say(HQ, 'נץ, כאן נשר. צוות עקרב יוצא מהוואדי. אתם העיניים שלהם. נשר, סוף.'));
+    this.later(7, () => this.say(owl.who, 'שני תצפיתנים על הגגות בדרום־מזרח הכפר. טווח בערך 360. הכוונת מאופסת ל־350.', { local: true }));
+    this.later(14, () => { this.setObj('חסל את שני התצפיתנים על הגגות', this.lookouts); this.say(this.leaderAgent.who, 'נץ, כאן עקרב. נגיע לנקודת ההמתנה בעוד שתי דקות. תנקה לנו את הגגות.'); });
+    this.later(22, () => this.say(owl.who, 'טיפ: שיפט לעצירת נשימה. גלגלת לזום. Page Up/Down לאיפוס הכוונת.', { local: true }));
+    this.onLookoutsDown = () => {
+      this.say(owl.who, 'שני התצפיתנים למטה. הגגות נקיים.', { local: true });
+      this.later(2.5, () => { this.say(this.leaderAgent.who, 'קיבלנו נץ, תודה. זזים למתחם.'); this.setObj('כסה על הצוות בדרך למתחם', this.ground); });
+    };
+  }
+  tick(dt) {
+    const G = this.G, gate = G.world.spots.hvtGate;
+    // lookouts spot the team before they are down: the village is alerted early
+    if (!this.flags.lookoutsDown && !this.flags.spotted) for (const l of this.lookouts) if (!l.dead && l.target && l.target !== G.playerProxy) { this.flags.spotted = true; this.say(this.leaderAgent.who, 'גילו אותנו! מגע! נץ, תוריד את התצפיתן!', { pri: true }); for (const e of this.enemies) e.hear(l.pos, 400); }
+    // at the gate: breach
+    if (this.flags.lookoutsDown && !this.flags.breach && this.ground.filter((a) => !a.dead).every((a) => a.script?.i >= 4 || !a.script)) {
+      this.flags.breach = true; this.say(this.leaderAgent.who, 'בעמדה. פורצים בשלוש... שתיים... אחת!');
+      this.later(2, () => this.breachIn());
+    }
+    // the fight after the breach: when the hostage is out and the village thinned, go to the LZ
+    if (this.phase === 2 && this.t > this.exfilT && !this.flags.exfil) { this.flags.exfil = true; this.exfil(); }
+    if (this.phase === 3) {
+      const L = PLACES.lz, alive = this.ground.filter((a) => !a.dead), atLZ = alive.length && alive.every((a) => Math.hypot(a.pos.x - L.x, a.pos.z - L.z) < 14) && this.hostage.pos.distanceTo(new THREE.Vector3(L.x, this.hostage.pos.y, L.z)) < 14;
+      if (atLZ && !this.heli) this.heliIn();
+      if (this.heli && this.heliState === 'hover' && atLZ && !this.flags.land) { this.flags.land = true; this.heliState = 'land'; this.later(5, () => { this.say(PILOT, 'כולם על הסיפון. ממריאים.'); for (const a of [...alive, this.hostage]) a.h.setVisible(false); this.heliState = 'leave'; this.later(3, () => { this.say(HQ, 'עקרב בדרך הביתה עם החבילה. נץ, עבודה מצוינת. נשר, סוף.'); this.later(4, () => this.win('ד"ר מור חולץ בשלום וכל הצוות בדרך הביתה.')); }); }); }
+    }
+  }
+  async breachIn() {
+    const G = this.G, door = G.world.spots.hvtDoor, gate = G.world.spots.hvtGate;
+    this.phase = 1; this.setObj('כסה על הצוות בזמן הפריצה', this.ground);
+    G.alertNoise(new THREE.Vector3(gate.x, 5, gate.z), 60);
+    G.fx.puff(gate.x, PLACES.village.h + 1, gate.z, 'smoke', 14, 1.2, 3, 2.5);
+    G.audio.shot('sniper', gate.x, PLACES.village.h + 1, gate.z);
+    this.ground.forEach((a, i) => { a.script = { i: 0, steps: [{ go: [door.x + door.ox * 3 + (i - 1.5), door.z + door.oz * 3 + (i % 2)], speed: 3.6, stance: 'stand', r: 1.5 }, { go: [door.x - door.ox * (1.5 + i * 0.6), door.z - door.oz * (1.5 + i * 0.6)], speed: 3.0, stance: 'stand', r: 1.0 }, { wait: 'never' }] }; });
+    this.later(9, () => {
+      if (this.inside && !this.inside.dead) this.inside.h.die(new THREE.Vector3(door.ox, 0, door.oz), this.ground[0].h, 'torso');
+      this.say(this.ground[1].who, 'חדר נקי! יש לנו אותו! החבילה אצלנו!');
+      this.hostage.state = 'follow'; this.hostage.leader = this.ground[0].h;
+      this.phase = 2; this.exfilT = this.t + 10;
+      for (const e of this.enemies) e.hear(new THREE.Vector3(gate.x, 4, gate.z), 400);
+      this.later(4, () => this.reinforce(5));
+      this.setObj('הכפר התעורר — חסל איומים על הצוות', null);
+    });
+  }
+  exfil() {
+    const L = PLACES.lz, g = this.G.world.spots.hvtGate;
+    this.phase = 3; this.say(this.leaderAgent.who, 'נץ, יוצאים לנקודת החילוץ. תפתח לנו את הדרך מזרחה!');
+    this.setObj('כסה על הצוות והחטוף בדרך לחילוץ', [{ pos: new THREE.Vector3(L.x, 0, L.z) }]);
+    this.ground.forEach((a, i) => { a.script = { i: 0, steps: [{ go: [g.x + g.ox * 4, g.z + g.oz * 4], speed: 3.6 }, { go: [PLACES.village.x + 80, PLACES.village.z + 30 + i], speed: 4.2, fight: true }, { go: [L.x + (i - 1.5) * 2.5, L.z + (i % 2) * 2], speed: 4.0 }, { wait: 'never', stance: 'crouch' }] }; });
+  }
+}
+
+// ======================================================================= 02 BREACH (commander / soldier)
+export class Breach extends Mission {
+  async start() {
+    const G = this.G, W = G.world, V = PLACES.village;
+    this.stage = { x: 96, z: -520 };
+    const s = PLACES.wadi[2];
+    G.player.spawn(s[0], s[1], Math.PI, G.loadoutFor(this.role));
+    G.sky.set('dawn');
+    const members = this.role === 'commander' ? [TEAM[1], TEAM[2], { ...TEAM[2], id: 'roi', short: 'רועי', call: 'עקרב 5', head: 'Male_Adult_06', voice: 2, pitch: 0.9, lines: TEAM[0].lines }] : [TEAM[0], TEAM[1], TEAM[2]];
+    await this.spawnTeam(members, [[s[0] - 1.5, s[1] + 3], [s[0] + 1.5, s[1] + 4], [s[0] - 1, s[1] + 6]]);
+    // Owl on the ridge with the sniper rifle: covers the team
+    const R = W.spots.sniper, [owl] = await this.spawnTeam([TEAM[3]], [[R.x, R.z, R.yaw]], { weapons: ['sniper'] });
+    owl.order = 'hold'; owl.holdAt = { x: R.x, z: R.z }; owl.view = 520; owl.acc = 3.2; owl.react = 1.2; owl.offTeam = true; owl.slot = 9;
+    this.owl = owl; this.ground = this.team.filter((a) => a !== owl);
+    await this.spawnVillage();
+    await this.spawnHostage();
+    G.commander = this.role === 'commander';
+    if (!G.commander) {   // Avi leads: the team (and you) follow him
+      const avi = this.ground[0]; this.leaderAgent = avi; G.leader = avi;
+      avi.script = { i: 0, steps: [{ go: [this.stage.x, this.stage.z], speed: 1.8, stance: 'crouch' }, { wait: 'go1' }, { go: [W.spots.hvtGate.x + W.spots.hvtGate.ox * 6, W.spots.hvtGate.z + W.spots.hvtGate.oz * 6], speed: 3, stance: 'crouch' }, { wait: 'never' }] };
+      this.ground.slice(1).forEach((a, i) => { a.slot = i; });
+    } else this.leaderAgent = this.ground[0];
+    this.setObj('התקדם עם הצוות לשולי הכפר', [{ pos: new THREE.Vector3(this.stage.x, 0, this.stage.z) }]);
+    this.later(1, () => this.say(HQ, 'עקרב, כאן נשר. ינשוף בעמדה על הרכס. הכפר שקט, שני תצפיתנים על הגגות. בהצלחה.'));
+    this.later(6, () => this.say(owl.who, 'עקרב, כאן ינשוף. יש לי עין על הגגות. תגידו מתי — ואני מוריד אותם.'));
+    if (G.commander) this.later(11, () => this.say(this.ground[0].who, 'המפקד, מחכים לפקודה. T לפקודות.'));
+  }
+  tick(dt) {
+    const G = this.G, P = G.player, gate = G.world.spots.hvtGate, door = G.world.spots.hvtDoor, L = PLACES.lz;
+    const near = (p, r) => Math.hypot(P.pos.x - p.x, P.pos.z - p.z) < r;
+    if (this.phase === 0 && near(this.stage, 18)) {
+      this.phase = 1; this.flags.go1 = true;
+      this.say(this.owl.who, 'עקרב, אני מוריד את התצפיתנים. עכשיו.');
+      this.later(3, () => { if (!this.lookouts[0].dead) this.lookouts[0].h.die(new THREE.Vector3(1, 0, 0), this.owl.h, 'head'); G.audio.shot('sniper', this.owl.pos.x, this.owl.pos.y + 1, this.owl.pos.z); });
+      this.later(6, () => { if (!this.lookouts[1].dead) this.lookouts[1].h.die(new THREE.Vector3(1, 0, 0), this.owl.h, 'head'); G.audio.shot('sniper', this.owl.pos.x, this.owl.pos.y + 1, this.owl.pos.z); this.say(this.owl.who, 'שני התצפיתנים למטה. הדרך פתוחה.'); });
+      this.later(9, () => this.setObj('הגע לשער המתחם', [{ pos: new THREE.Vector3(gate.x + gate.ox * 3, 0, gate.z + gate.oz * 3) }]));
+    }
+    if (this.phase === 1 && near(gate, 12)) { this.phase = 2; this.setObj('פרוץ לבית וחלץ את החטוף (F ליד החטוף)', [{ pos: new THREE.Vector3(door.x, 0, door.z) }]); this.say(this.ground[0].who, 'אנחנו בשער. נכנסים איתך.'); for (const a of this.ground) { a.order = 'follow'; } }
+    if (this.phase === 2 && this.hostage.state === 'captive' && P.pos.distanceTo(this.hostage.pos) < 2.2) G.hud.prompt('<b>F</b> שחרר את ד"ר מור');
+    if (this.phase === 2 && this.hostage.state === 'captive' && P.pos.distanceTo(this.hostage.pos) < 2.2 && G.input.hit('KeyF')) {
+      this.hostage.state = 'follow'; this.hostage.leader = P; this.phase = 3; G.hud.prompt('');
+      G.radio.say({ name: 'ד"ר מור', human: this.hostage.h, voice: 6 }, 'תודה... תודה לאל. חשבתי שאף אחד לא יבוא.', { local: true });
+      this.later(3, () => { this.say(HQ, 'עקרב, תנועה רבה בצפון הכפר. צאו משם עכשיו!'); this.reinforce(6); });
+      for (const e of this.enemies) e.hear(this.hostage.pos, 300);
+      this.setObj('הבא את החטוף לנקודת החילוץ', [{ pos: new THREE.Vector3(L.x, 0, L.z) }]);
+      this.later(14, () => this.heliIn());
+    }
+    if (this.phase === 3 && this.heli && near(L, 16) && this.hostage.pos.distanceTo(new THREE.Vector3(L.x, this.hostage.pos.y, L.z)) < 16) {
+      this.phase = 4; this.heliState = 'land'; this.setObj('עלו למסוק', [{ pos: new THREE.Vector3(L.x, 0, L.z) }]);
+      this.later(6, () => { this.say(PILOT, 'כולם על הסיפון! ממריאים!'); this.win('ד"ר מור חולץ. הצוות בדרך הביתה.'); });
+    }
+  }
+}
+
+// ======================================================================= FOB free roam
+export class BaseRoam extends Mission {
+  async start() {
+    const G = this.G, W = G.world, s = W.spots.spawnBase;
+    G.player.spawn(s.x, s.z, s.yaw, G.loadoutFor('soldier'));
+    G.sky.set('morning');
+    const pos = [[-38, 34, 0.5, 'talk'], [-36.5, 35.2, 3.6, 'talk'], [22, -42, 1.2, 'look'], [-30, -16, 2, 'idle']];
+    const L = await this.spawnTeam(TEAM, pos.map((p) => [p[0], p[1], p[2]]));
+    L.forEach((a, i) => { a.order = 'hold'; a.holdAt = { x: pos[i][0], z: pos[i][1] }; a.h.gesture = pos[i][3] === 'idle' ? null : pos[i][3]; a.h.faceYaw = pos[i][2]; a.roam = true; });
+    this.talked = new Set();
+    this.setObj('סייר בבסיס ודבר עם חברי הצוות (F)', null);
+    this.later(1.5, () => this.say(HQ, 'בוקר טוב, בסיס גדעון. תדריך למבצע "חרב השחר" בשעה 2100 בחדר המבצעים.'));
+    // practice targets on the range (north-east)
+    this.range = [];
+  }
+  tick() {
+    const G = this.G, P = G.player;
+    let near = null; for (const a of this.team) if (a.pos.distanceTo(P.pos) < 2.6) near = a;
+    if (near) { G.hud.prompt(`<b>F</b> דבר עם ${near.M.short}`); if (G.input.hit('KeyF')) { const L = TALK[near.M.id]; const i = (near.talkI = ((near.talkI ?? -1) + 1) % L.length); G.radio.say({ ...near.who }, L[i], { local: true, pri: true }); near.h.lookAt = G.camera.position.clone(); this.talked.add(near.M.id); if (this.talked.size >= 4 && !this.flags.allTalked) { this.flags.allTalked = true; this.setObj('דיברת עם כל הצוות. בחר משימה מהתפריט (Esc) כשתהיה מוכן.'); } } }
+    else G.hud.prompt('');
+  }
+}
+const TALK = {
+  avi: ['הלילה יוצאים. תבדוק את הציוד פעמיים — פעם אחת בשבילך ופעם בשביל מי שלידך.', 'ד"ר מור מחכה לנו. אף אחד לא נשאר מאחור, אף פעם.', 'אחרי המבצע - שקשוקה אצלי. אתה מוזמן.'],
+  dana: ['שמעת? אומרים שהמסוק של מיכל הכי מהיר בגזרה. לא שזה משנה לי, אני תמיד ראשון בכל מקרה.', 'ראית את הכובע החדש שלי? אמרתי לכולם שקניתי אותו בשוק בפריז... סתם, הזמנתי באינטרנט.', 'דלת ראשונה שלי. תמיד.'],
+  yoni: ['...', 'המקלע נקי. אני נקי. אנחנו מוכנים.', 'תשמור על הגב של שועל. הוא רץ מהר מדי.'],
+  omer: ['רוח של 3 קשר ממערב הבוקר. בערב זה יתהפך — תזכור את זה כשאתה על הרכס.', 'מכיר את החוק? טווח, רוח, נשימה. בדיוק בסדר הזה.', 'בין משמרות אני פותר תרגילים באינפי. מרגיע אותי.'],
+};
+export const MISSION_CLASSES = { hawk: HawkEye, dawn: Breach, base: BaseRoam };
