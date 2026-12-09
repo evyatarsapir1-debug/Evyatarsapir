@@ -425,3 +425,9 @@ body.cine #dialogue { display: none; }
 #avHint { position: fixed; z-index: 40; transform: translate(-50%, -100%); animation: avHint 0.9s ease-in-out infinite; white-space: nowrap; padding: 5px 10px; border-radius: 10px; background: rgba(10, 40, 80, 0.92); color: #dff4ff; font-size: 13px; font-weight: 700; border: 1px solid #8fd8ff; pointer-events: none; }
 @keyframes avHint { 0%, 100% { margin-top: 0; } 50% { margin-top: -8px; } }
 @keyframes avCall { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.22); } }
+/* enemy health bars (over their heads, in the fight) */
+.foebar { position: absolute; left: 0; top: 0; width: 64px; height: 7px; border-radius: 4px; background: rgba(10,8,8,0.72); border: 1px solid rgba(255,255,255,0.35); box-shadow: 0 1px 3px rgba(0,0,0,0.5); pointer-events: none; overflow: hidden; transform-origin: 50% 100%; will-change: transform; }
+.foebar.big { width: 86px; height: 9px; border-color: #e8c77a; }
+.foebar i, .foebar b { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; }
+.foebar b { background: rgba(255,240,220,0.75); transition: width 0.45s ease-out; z-index: 0; }
+.foebar i { background: #d8443a; z-index: 1; transition: width 0.08s linear; }

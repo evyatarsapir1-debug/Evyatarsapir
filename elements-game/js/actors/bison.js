@@ -421,6 +421,20 @@ export class Bison {
     else if (c === 'leave') { this.mode = 'leave'; this.t = 0; for (const n of [g.companion, g.companion2]) if (n?.seat?.b === this) n.unseat?.(); if (!this.air) this.takeOff(9); H?.toast('🦬 הביזון עף משם — קרא/י לו כשתצטרך/י'); g.audio.play('bisonCall', this.pos); }
     this.mouthT = 0.9; g.save?.auto();
   }
+  // is there a fight near you? then where the bison waits it out (kept until the fight moves away from it)
+  _combatSpot(pp) {
+    const g = this.game; let n = 0, cx = 0, cz = 0, near = 1e9;
+    for (const e of g.enemies) { if (!e.alive || e.passive || !(e.state === 'hunt' || e.aggro)) continue; const d = Math.hypot(e.pos.x - pp.x, e.pos.z - pp.z); if (d > 40) continue; n++; cx += e.pos.x; cz += e.pos.z; }
+    if (!n) { this._cSpot = null; return false; }
+    cx /= n; cz /= n;
+    const S = this._cSpot;
+    if (S) { for (const e of g.enemies) if (e.alive && !e.passive) near = Math.min(near, Math.hypot(e.pos.x - S.x, e.pos.z - S.z)); }
+    if (!S || near < 12 || Math.hypot(S.x - pp.x, S.z - pp.z) > 36) {
+      const away = _v.set(pp.x - cx, 0, pp.z - cz); if (away.lengthSq() < 1) away.set(this.pos.x - pp.x, 0, this.pos.z - pp.z); if (away.lengthSq() < 1) away.set(0, 0, 1); away.normalize();
+      this._cSpot = this.findSpot(_v2.set(pp.x + away.x * 22, 0, pp.z + away.z * 22), 0);
+    }
+    return true;
+  }
   modeLabel() { return MODE_HE[this.mode] || ''; }
   // a clear, flat, dry place for a big animal to land near a point (no water, roofs, trees or walls)
   findSpot(c, rMin = 6) {
@@ -547,6 +561,7 @@ export class Bison {
         break;
       }
       case 'wait': {
+        if (pd < 14 && this._combatSpot(pp)) { this.mode = 'follow'; break; }   // waiting right in the middle of a fight: it steps out of the way
         if (this.air) { this.spot ||= this.findSpot(this.pos, 0); if (this._flyTo(dt, this.spot, 14, true) < 2.5 && this.pos.y - this.spot.y < 1.5) { this.land(); this.spot = null; } }
         else { this.gSpeed = damp(this.gSpeed, 0, 4, dt); this.vel.set(Math.sin(this.yaw) * this.gSpeed, 0, Math.cos(this.yaw) * this.gSpeed); }
         break;
@@ -569,6 +584,13 @@ export class Bison {
           const goal = _v2.set(pp.x - fx * 4 + fz * 8 * side, pp.y + 1, pp.z - fz * 4 - fx * 8 * side);
           const ps = Math.hypot(pl.vel.x, pl.vel.z); this._flyTo(dt, goal, Math.max(10, ps * 1.25 + 4));
           this.vy = damp(this.vy, clamp((goal.y - this.pos.y) * 1.2 + pl.vy * 0.8, -14, 14), 2.5, dt);
+        } else if (this._combatSpot(pp)) {
+          // a fight around you: it keeps out of it - a clear place about 22 m away, on the side away from the enemies,
+          // and stands there (no circling, no blocking); the summon call still brings it straight to you
+          const cs = this._cSpot, cd = Math.hypot(cs.x - this.pos.x, cs.z - this.pos.z);
+          if (this.air || cd > 26) { if (!this.air) this.takeOff(9); if (this._flyTo(dt, cs, 16, true) < 2.5 && this.pos.y - cs.y < 1.5) this.land(); }
+          else if (cd > 1.8) this._walkTo(dt, cs, cd > 6 ? 7 : 3.5);
+          else { this.gSpeed = damp(this.gSpeed, 0, 4, dt); this.vel.set(Math.sin(this.yaw) * this.gSpeed, 0, Math.cos(this.yaw) * this.gSpeed); }
         } else if (pd > 34 || (this.air && pd > 12)) {
           // too far to walk: fly over and land beside you
           if (!this.spot || this.spot.distanceTo(pp) > 18) this.spot = this.findSpot(pp, 7);

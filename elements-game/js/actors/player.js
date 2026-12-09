@@ -351,14 +351,16 @@ export class Player {
     if (boarding) {
       this.boardT = Math.min(1, this.boardT + dt / 0.85); const e = this.boardT * this.boardT * (3 - 2 * this.boardT);
       this.pos.lerpVectors(this.boardFrom, seat, e); this.pos.y += Math.sin(Math.PI * e) * 1.4; ch.grounded = e > 0.9; ch.vy = e < 0.5 ? 6 : -3; ch.speed = 0;
-      if (this.boardT >= 1) g.audio.play('land', this.pos, 0.5);
+      if (this.boardT >= 1) { g.audio.play('land', this.pos, 0.5); this._sitT = 0; }
       this.yaw = dampAngle(this.yaw, B.yaw, 8, dt); ch.root.quaternion.setFromAxisAngle(_up0, this.yaw);
       if (e > 0.7) ch.play('sit', 0.25);
     } else {
       ch.play('sit', 0.25); ch.grounded = true; ch.vy = 0; ch.speed = 0;
       // hips on the cushion: keep measuring where the sitting clip puts the hips and cancel it out
       const off = ch._sitOff ||= new THREE.Vector3(0, 0.55, -0.1);
-      if (ch.overrideW > 0.9) { const h = ch.bones.hips.getWorldPosition(_v); ch.root.worldToLocal(h); off.lerp(h, Math.min(1, dt * 4)); }
+      // measured only while settling into the saddle; then frozen, so casting, turning or a hit never slides him on the seat
+      this._sitT = (this._sitT || 0) + dt;
+      if (ch.overrideW > 0.9 && this._sitT < 1.4 && !ch.pose) { const h = ch.bones.hips.getWorldPosition(_v); ch.root.worldToLocal(h); off.lerp(h, Math.min(1, dt * 4)); }
       ch.root.quaternion.copy(_q0); this.yaw = B.yaw;
       this.pos.copy(seat).sub(_v.set(off.x, off.y - 0.06, off.z).applyQuaternion(_q0));
     }

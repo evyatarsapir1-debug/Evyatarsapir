@@ -17,7 +17,7 @@ const DUR = 28, COOL = 20;                       // seconds of state on a full c
 const INK = new THREE.Color(0x35517c);           // the tattoo ink: the same deep blue as the arrow on the head
 const INK_GLOW = new THREE.Color(0.035, 0.05, 0.08);   // a touch of its own light, so in shade it stays blue (not black)
 const _col = new THREE.Color();
-const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3();
+const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3(); const _q = new THREE.Quaternion();
 
 // a glowing line that always faces the camera (rebuilt from points every frame)
 class Ribbon {
@@ -254,9 +254,16 @@ export class AvatarState {
     // the tattoo is measured once on the resting arm (down the outer side, from the top of the shoulder to the back of
     // the hand) and stored in each bone's own space: from then on it moves with the arm like ink on the skin
     if (!this._tat) this._tat = { R: this._measure(ch, 'R', wide), L: this._measure(ch, 'L', wide) };
+    this._tatF = (this._tatF || 0) + 1;   // the skin's bone matrices are brought up to date once per frame
     for (const side of ['R', 'L']) {
       const T = this._tat[side], pts = [], nr = [];
-      for (const q of T) { pts.push(q.b.localToWorld(_v.copy(q.p)).clone()); nr.push(_a.copy(q.n).transformDirection(q.b.matrixWorld).clone()); }
+      for (const q of T) {
+        if (q.m) {   // glued to a vertex of the skinned body: it moves exactly as the skin does (no sliding over the elbow)
+          if (q.m.skeleton && q.m.skeleton._tatF !== this._tatF) { q.m.skeleton._tatF = this._tatF; q.m.skeleton.update(); }
+          q.m.getVertexPosition(q.vi, _v).applyMatrix4(q.m.matrixWorld); q.b.getWorldQuaternion(_q); pts.push(_v.add(_c.copy(q.dl).applyQuaternion(_q)).clone());
+        } else pts.push(q.b.localToWorld(_v.copy(q.p)).clone());
+        nr.push(_a.copy(q.n).transformDirection(q.b.matrixWorld).clone());
+      }
       this.lines['arm' + side].set(pts, cam, 1, nr);
       if (k > 0.02) this.glows['arm' + side].set(pts, cam, Math.max(0.05, this.reveal), nr);
       const tip = pts[pts.length - 1], dir = tip.clone().sub(pts[pts.length - 3]).normalize();
@@ -279,6 +286,15 @@ export class AvatarState {
     });
     return best > 0 ? best : null;
   }
+  _nearVertex(ch, w) {
+    const v = new THREE.Vector3(); let best = null, bd = 0.03 * 0.03;
+    ch.model.traverse((m) => {
+      if (!m.isSkinnedMesh || (ch.skinMats || []).includes(m.material) || m === ch.cap) return;
+      const P = m.geometry.attributes.position;
+      for (let i = 0; i < P.count; i++) { m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); const d = v.distanceToSquared(w); if (d < bd) { bd = d; best = { m, i, p: v.clone() }; } }
+    });
+    return best;
+  }
   _measure(ch, side, wide) {
     ch.model.updateMatrixWorld(true); ch.model.traverse((m) => { if (m.isSkinnedMesh) m.skeleton.update(); });   // the skin's bone matrices in step with the bones now (they are otherwise only updated when drawn)
     const A = ch.arm[side], sh = A.a.getWorldPosition(new THREE.Vector3()), el = A.b.getWorldPosition(new THREE.Vector3()), hd = A.c.getWorldPosition(new THREE.Vector3());
@@ -294,8 +310,8 @@ export class AvatarState {
     });
     const raw = [];
     for (let i = 0; i <= 7; i++) raw.push([sh.clone().lerp(el, 0.02 + i * 0.98 / 7), 0.05 * wide, 0]);
-    for (let i = 1; i <= 8; i++) raw.push([el.clone().lerp(hd, i / 8), (0.045 - i * 0.0022) * wide, 1]);
-    for (let i = 1; i <= 3; i++) raw.push([hd.clone().lerp(ft, i / 3 * 0.75), 0.024 * wide, 2]);
+    for (let i = 1; i <= 8; i++) raw.push([el.clone().lerp(hd, i / 8 * 0.96), (0.045 - i * 0.0022) * wide, 1]);
+    // the line ends at the wrist (the arrowhead sits on the wrist, pointing to the hand) - nothing on the hand itself
     // how deep the skin is at each point, then smoothed (median, then average) so bumps in the mesh make no zigzag
     let d = raw.map(([q, r, si]) => { const v = this._skinDepth(ch, q, segs[si].axis, segs[si].n); return v != null ? clamp(v, r * 0.2, r * 1.5) : r; });
     const med = d.map((_, i) => { const w = [d[Math.max(0, i - 1)], d[i], d[Math.min(d.length - 1, i + 1)]].sort((x, y) => x - y); return w[1]; });
@@ -312,7 +328,12 @@ export class AvatarState {
     return raw.map(([q, , si], i) => {
       const S = segs[si], w = q.clone().addScaledVector(S.n, d[i] + 0.0003);   // right on the skin
       const inv = new THREE.Matrix4().copy(S.bone.matrixWorld).invert();
-      return { b: S.bone, p: w.applyMatrix4(inv), n: S.n.clone().transformDirection(inv) };
+      // the nearest vertex of the skinned body: the point is kept as that vertex plus a tiny offset in the bone's frame
+      const near = this._nearVertex(ch, w), bq = S.bone.getWorldQuaternion(new THREE.Quaternion()).invert();
+      const out = { b: S.bone, n: S.n.clone().transformDirection(inv) };
+      if (near) { out.m = near.m; out.vi = near.i; out.dl = w.clone().sub(near.p).applyQuaternion(bq); }
+      out.p = w.applyMatrix4(inv);
+      return out;
     });
   }
   toJSON() { return { charge: this.charge, cool: this.cool }; }

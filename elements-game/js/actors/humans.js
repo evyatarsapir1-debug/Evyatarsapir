@@ -414,7 +414,9 @@ export class Character {
       // a round skull: the dome as wide as the temples (no step where the cap meets the face), only a little taller than
       // it is wide (a taller dome came to a point seen from the front) and not much longer than wide (no egg at the back)
       smax = Math.min(smax * 0.98, 0.08 * sc);
-      hmax = c0 + Math.min((hmax - c0) * 0.8, 0.097 * sc, smax * 1.02);
+      // the crown a little higher than before (a flat-topped cap read as a squashed head): a real skull rises about
+      // 1.15x its half-width above the eye line, rounding over evenly
+      hmax = c0 + Math.min((hmax - c0) * 0.9, 0.106 * sc, smax * 1.16);
       const rfh = Math.min((fmax - fmin) / 2 * 0.9, 0.09 * sc, smax * 1.22); fmin = fmax - 2 * rfh; }
     let skin = new THREE.Color(0xc89a7c);
     try { const img = skinMap?.image; if (img && skinUV) { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0); const L = []; for (const u of [skinUV, ...sUV.filter((u, k) => u && sBest[k] < 0.02)]) { const px = x.getImageData(Math.max(0, Math.floor(u[0] * (img.width - 1)) - 3), Math.max(0, Math.floor((skinMap.flipY ? 1 - u[1] : u[1]) * (img.height - 1)) - 3), 7, 7).data; for (let k = 0; k < 49; k++) L.push([px[k * 4], px[k * 4 + 1], px[k * 4 + 2]]); }

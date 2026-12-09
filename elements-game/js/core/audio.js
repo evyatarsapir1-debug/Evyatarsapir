@@ -114,8 +114,8 @@ export class Audio {
     if (p.positionX) { p.positionX.value = pos.x; p.positionY.value = pos.y; p.positionZ.value = pos.z; } else p.setPosition(pos.x, pos.y, pos.z);
     p.connect(this.sfx); p.connect(this.revSend); return p;
   }
-  _burst(buf, { type = 'lowpass', f = 1000, f2 = null, q = 1, dur = 0.3, vol = 0.5, attack = 0.005, pos = null, rate = 1 }) {
-    const c = this.ctx, t = c.currentTime, s = c.createBufferSource(), flt = c.createBiquadFilter(), g = c.createGain();
+  _burst(buf, { type = 'lowpass', f = 1000, f2 = null, q = 1, dur = 0.3, vol = 0.5, attack = 0.005, pos = null, rate = 1, delay = 0 }) {
+    const c = this.ctx, t = c.currentTime + delay, s = c.createBufferSource(), flt = c.createBiquadFilter(), g = c.createGain();
     s.buffer = buf; s.playbackRate.value = rate; flt.type = type; flt.frequency.setValueAtTime(f, t); flt.Q.value = q;
     if (f2) flt.frequency.exponentialRampToValueAtTime(f2, t + dur);
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
@@ -127,6 +127,11 @@ export class Audio {
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
     o.connect(g); g.connect(this._at(pos)); o.start(t); o.stop(t + dur + 0.05);
   }
+  // fire's crackle: tiny sharp pops scattered over a stretch of time
+  _crackle(pos, n, span, vol) { for (let i = 0; i < n; i++) this._burst(this.white, { type: 'highpass', f: rand(2500, 5500), dur: rand(0.015, 0.05), vol: vol * rand(0.4, 1), attack: 0.002, delay: Math.random() * span, pos }); }
+  // breaking stone: short knocks and cracks of different pitch
+  _stones(pos, n, span, vol) { for (let i = 0; i < n; i++) this._burst(this.white, { type: 'bandpass', f: rand(600, 2600), q: rand(2, 6), dur: rand(0.04, 0.12), vol: vol * rand(0.5, 1), attack: 0.002, delay: Math.random() * span, pos }); }
+  _bubbles(pos, n, vol) { for (let i = 0; i < n; i++) this._tone({ type: 'sine', f: 300 + Math.random() * 500, f2: 800 + Math.random() * 800, dur: 0.06 + Math.random() * 0.05, vol, delay: 0.05 + Math.random() * 0.4, pos }); }
   // a great bison's bellow: a deep, rough, chesty moan (two voices a fifth apart, the pitch climbing then sagging),
   // the throat "growl" from a fast tremble of the volume, the mouth shaping it through two formants, and breath behind it
   _bellow(pos, k = 1, dur = 2.4) {
@@ -157,17 +162,32 @@ export class Audio {
       case 'jump': this._burst(P, { type: 'bandpass', f: 600, f2: 1200, dur: 0.18, vol: 0.12, pos }); break;
       case 'land': this._burst(B, { f: 500, dur: 0.22, vol: 0.35 * k, pos }); break;
       case 'splash': this._burst(W, { type: 'bandpass', f: 2200, f2: 400, q: 0.6, dur: 0.7 * k, vol: 0.4 * k, pos }); this._burst(B, { f: 300, dur: 0.4, vol: 0.3 * k, pos }); break;
-      case 'waterCast': this._burst(W, { type: 'bandpass', f: 600, f2: 2400, q: 1.5, dur: 0.6, vol: 0.25, attack: 0.15, pos }); break;
-      case 'waterStream': this._burst(P, { type: 'bandpass', f: 1600, f2: 800, q: 0.8, dur: 0.9, vol: 0.3, attack: 0.05, pos }); break;
+      case 'waterCast': this._burst(W, { type: 'bandpass', f: 600, f2: 2400, q: 1.5, dur: 0.6, vol: 0.2, attack: 0.15, pos }); this._burst(P, { type: 'lowpass', f: 900, f2: 500, dur: 0.7, vol: 0.18, attack: 0.1, pos }); this._bubbles(pos, 5, 0.03); break;   // water gathered: a soft flowing swell with a few bubbles
+      case 'waterStream': this._burst(P, { type: 'bandpass', f: 1600, f2: 800, q: 0.8, dur: 0.9, vol: 0.26, attack: 0.05, pos }); this._burst(W, { type: 'bandpass', f: 2400, f2: 1100, q: 2.5, dur: 0.8, vol: 0.1, attack: 0.08, delay: 0.05, pos }); this._bubbles(pos, 4, 0.025); break;   // a rushing, gurgling stream
       case 'ice': for (let i = 0; i < 6; i++) this._tone({ type: 'triangle', f: rand(1800, 4200), f2: rand(900, 1600), dur: 0.25, vol: 0.05, pos, delay: i * 0.04 }); this._burst(W, { type: 'highpass', f: 3500, dur: 0.5, vol: 0.2, pos }); break;
       case 'shield': this._burst(P, { type: 'bandpass', f: 300, f2: 900, q: 2, dur: 1.2, vol: 0.25, attack: 0.3, pos }); break;
-      case 'fireCast': this._burst(B, { f: 200, f2: 1600, dur: 0.5, vol: 0.5, attack: 0.04, pos }); this._burst(W, { type: 'bandpass', f: 900, f2: 300, dur: 0.6, vol: 0.15, pos }); break;
+      case 'fireCast': this._burst(B, { f: 200, f2: 1600, dur: 0.5, vol: 0.45, attack: 0.04, pos }); this._burst(W, { type: 'bandpass', f: 900, f2: 300, dur: 0.6, vol: 0.15, pos }); this._crackle(pos, 7, 0.5, 0.11); break;   // a flare of flame with its crackle
       case 'fireBoom': this._burst(B, { f: 900, f2: 60, dur: 1.4, vol: 0.9, pos }); this._burst(W, { f: 3000, f2: 200, dur: 0.8, vol: 0.3, pos }); for (let i = 0; i < 8; i++) this._burst(W, { type: 'highpass', f: 3000, dur: 0.04, vol: 0.12, pos, attack: 0.002 + i * 0.03 }); break;
-      case 'fireWave': this._burst(B, { f: 150, f2: 1200, dur: 1.3, vol: 0.6, attack: 0.2, pos }); break;
+      case 'fireWave': this._burst(B, { f: 150, f2: 1200, dur: 1.3, vol: 0.6, attack: 0.2, pos }); this._burst(P, { type: 'bandpass', f: 400, f2: 1400, q: 0.7, dur: 1.4, vol: 0.3, attack: 0.25, pos }); this._crackle(pos, 16, 1.3, 0.12); break;   // a roaring sheet of fire, popping and crackling
       case 'dash': this._burst(P, { type: 'bandpass', f: 400, f2: 2500, q: 1, dur: 0.35, vol: 0.4, pos }); break;
-      case 'earthRise': this._burst(B, { f: 120, f2: 60, dur: 1.2, vol: 0.9, attack: 0.1, pos }); this._burst(P, { f: 500, dur: 0.8, vol: 0.2, pos }); break;
-      case 'earthHit': this._burst(B, { f: 600, f2: 50, dur: 0.9, vol: 1.0, pos }); this._burst(W, { f: 1500, dur: 0.25, vol: 0.25, pos }); break;
+      case 'earthRise': this._burst(B, { f: 120, f2: 60, dur: 1.2, vol: 0.85, attack: 0.1, pos }); this._burst(P, { f: 500, dur: 0.8, vol: 0.18, pos }); this._stones(pos, 8, 0.7, 0.16); break;   // rock torn up: a grinding rumble and cracking stone
+      case 'earthHit': this._burst(B, { f: 600, f2: 50, dur: 0.9, vol: 1.0, pos }); this._burst(W, { f: 1500, dur: 0.25, vol: 0.25, pos }); this._stones(pos, 10, 0.5, 0.2); break;   // a heavy impact, stone shards scattering
       case 'airBlast': this._burst(P, { type: 'bandpass', f: 300, f2: 3000, q: 0.7, dur: 0.6, vol: 0.55, attack: 0.03, pos }); break;
+      // the four air powers each sound their own way
+      case 'airPush':   // a short, solid gust: a thump of air and a hiss that rushes away
+        this._burst(B, { f: 260, f2: 90, dur: 0.35, vol: 0.55, attack: 0.01, pos }); this._burst(P, { type: 'bandpass', f: 700, f2: 2600, q: 0.8, dur: 0.5, vol: 0.5, attack: 0.02, pos }); this._burst(W, { type: 'highpass', f: 2500, f2: 6000, dur: 0.3, vol: 0.12, delay: 0.05, pos }); break;
+      case 'airVortex':   // a swirling roar that wavers up and down as it spins
+        for (let i = 0; i < 6; i++) this._burst(P, { type: 'bandpass', f: i % 2 ? 1500 : 450, f2: i % 2 ? 450 : 1500, q: 2.2, dur: 0.75, vol: 0.28, attack: 0.18, delay: i * 0.5, pos });
+        this._burst(B, { f: 140, f2: 220, dur: 3.2, vol: 0.35, attack: 0.5, pos }); break;
+      case 'airBlade':   // a thin, sharp whistle-swish (a blade of air cutting by)
+        this._burst(W, { type: 'bandpass', f: 4200 * k, f2: 1400 * k, q: 6, dur: 0.22, vol: 0.32, attack: 0.008, pos }); this._tone({ type: 'sine', f: 2600 * k, f2: 900 * k, dur: 0.16, vol: 0.035, pos }); break;
+      case 'airGather':   // the air drawn in around the hands: a rising hollow inhale
+        this._burst(P, { type: 'bandpass', f: 250, f2: 1800, q: 3, dur: 0.85, vol: 0.32, attack: 0.6, pos }); this._burst(B, { f: 90, f2: 160, dur: 0.85, vol: 0.25, attack: 0.5, pos }); break;
+      case 'airWave':   // the great wave: a heavy boom of wind and a long roar sweeping outward
+        this._burst(B, { f: 420, f2: 45, dur: 1.4, vol: 1.0, attack: 0.01, pos }); this._burst(P, { type: 'bandpass', f: 500, f2: 3200, q: 0.6, dur: 1.6, vol: 0.6, attack: 0.04, pos }); this._burst(W, { type: 'bandpass', f: 1800, f2: 600, q: 0.7, dur: 1.9, vol: 0.3, attack: 0.15, delay: 0.1, pos }); break;
+      case 'quake': this._burst(B, { f: 90, f2: 35, dur: 2.6, vol: 1.0 * k, attack: 0.15, pos }); this._burst(B, { f: 260, f2: 70, dur: 1.2, vol: 0.6 * k, attack: 0.02, pos }); this._stones(pos, 16, 1.8, 0.16); break;   // the ground shaking: a deep long rumble
+      case 'tide': this._burst(B, { f: 180, f2: 70, dur: 2.2, vol: 0.8 * k, attack: 0.5, pos }); this._burst(P, { type: 'bandpass', f: 400, f2: 1600, q: 0.6, dur: 2.0, vol: 0.4 * k, attack: 0.6, pos }); this._burst(W, { type: 'bandpass', f: 2600, f2: 700, q: 0.7, dur: 1.2, vol: 0.35 * k, attack: 0.05, delay: 1.0, pos }); break;   // a deep wave rising and breaking
+      case 'waterSoft': this._burst(W, { type: 'bandpass', f: 1400, f2: 700, q: 1.4, dur: 0.3, vol: 0.16, attack: 0.02, pos }); this._bubbles(pos, 2, 0.02); break;   // a small water attack: a soft slap
       case 'airJump': this._burst(P, { type: 'bandpass', f: 500, f2: 2000, q: 0.8, dur: 0.4, vol: 0.4, pos }); break;
       case 'bisonWhistle': this._tone({ type: 'sine', f: 1500, f2: 2300, dur: 0.22, vol: 0.12, pos }); this._tone({ type: 'sine', f: 1700, f2: 2600, dur: 0.3, vol: 0.12, pos, delay: 0.3 }); break;
       case 'bisonRoar': this._bellow(pos, k); break;

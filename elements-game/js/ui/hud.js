@@ -168,6 +168,29 @@ export class HUD {
     if (vk !== this._vitKey) { this._vitKey = vk; $('#spellbar .sb-hp').style.setProperty('--w', (pl.hp / pl.maxHp * 100) + '%'); $('#spellbar .sb-en').style.setProperty('--w', (pl.energy / pl.maxEnergy * 100) + '%'); }
   }
 
+  // a health bar over every enemy in the fight (hurt or hunting you, near, on screen); stronger foes have a gold frame
+  _foeBars() {
+    const g = this.game, L = $('#dmgLayer'); if (!L) return;
+    const pool = this._fb ||= []; let n = 0;
+    if (!document.body.classList.contains('cinematic') && g.state.phase === 'playing') {
+      const cam = g.camera, W = innerWidth, H = innerHeight, v = this._fbV ||= g.player.pos.clone();
+      for (const e of g.enemies) {
+        if (!e.alive || !e.maxHp) continue;
+        if (!(e.hp < e.maxHp || e.aggro || e.state === 'hunt')) continue;
+        const d = e.pos.distanceTo(g.player.pos); if (d > 32) continue;
+        v.copy(e.center || e.pos); v.y += e.kind === 'soldier' ? 0.95 : 1.0 * (e.radius || 0.6) + 0.6; v.project(cam);
+        if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) continue;
+        let b = pool[n]; if (!b) { b = document.createElement('div'); b.className = 'foebar'; b.innerHTML = '<i></i><b></b>'; L.appendChild(b); pool[n] = b; b._i = b.firstChild; b._b = b.lastChild; }
+        n++;
+        const f = Math.max(0, e.hp / e.maxHp), sc = Math.max(0.6, Math.min(1, 14 / Math.max(d, 1)));
+        b.style.display = ''; b.style.transform = `translate3d(${((v.x + 1) / 2 * W).toFixed(1)}px,${((1 - v.y) / 2 * H).toFixed(1)}px,0) translate(-50%,-100%) scale(${sc.toFixed(2)})`;
+        const big = e.maxHp >= 120 || (e.armor ?? 1) < 1; if (b._big !== big) { b._big = big; b.classList.toggle('big', big); }
+        if (b._f !== f) { if (b._f !== undefined && f < b._f) { b._b.style.width = (b._f * 100) + '%'; b._b.style.opacity = '1'; clearTimeout(b._tm); b._tm = setTimeout(() => { b._b.style.width = (f * 100) + '%'; }, 260); } b._f = f; b._i.style.width = (f * 100) + '%'; b._i.style.background = f > 0.5 ? '#d8443a' : f > 0.25 ? '#e0832c' : '#f0c040'; }
+      }
+    }
+    for (let i = n; i < pool.length; i++) if (pool[i].style.display !== 'none') { pool[i].style.display = 'none'; pool[i]._f = undefined; }
+  }
+
   // energy gauge for the special modes (how much healing / flight / storm power is left)
   _meter() {
     const P = this.game.progress, pl = this.game.player, el = $('#modeMeter'), m = P.activeMode;
@@ -259,6 +282,7 @@ export class HUD {
     if (!this._elsDone) { this._els(); this._elsDone = true; }
     this._bar();
     this._elBar(); this._guide();
+    this._foeBars();
     // crosshair (desktop only; on phones it is hidden by the stylesheet)
     if (!g.input.isTouch) { const ch = $('#crosshair'), show = g.cam.mode === 'fp' || pl.aiming || pl.combatT < 3 ? 'block' : 'none'; if (ch.style.display !== show) ch.style.display = show; if (ch.classList.contains('aim') !== !!pl.aiming) ch.classList.toggle('aim', pl.aiming); }
     // (the minimap, compass, clock and side vitals are hidden in this interface: nothing is drawn for them each frame)

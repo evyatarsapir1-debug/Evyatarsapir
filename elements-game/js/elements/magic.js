@@ -298,7 +298,7 @@ export class Magic {
       const pp = geo.attributes.position; for (let i = 0; i < pp.count; i++) { const y = pp.getY(i) / 2.4; const r = 1 + y * y * 0.25; pp.setX(i, pp.getX(i) * r); pp.setZ(i, pp.getZ(i) * r); } geo.computeVertexNormals();
       const m = new THREE.Mesh(geo, this.mat.water); m.rotation.y = yaw + Math.PI / 2 - Math.PI / 2; this.game.scene.add(m);
       const hitSet = new Set(); let t = 0; const z = { el: 'water', kind: 'cone', pos: new THREE.Vector3(), radius: 4, owner: c, tags: { water: true } }; this.zones.push(z);
-      this.audio.play('splash', c.pos, 1.5);
+      this.audio.play('tide', c.pos, 1.2);
       this.add({ update(dt) {
         t += dt; const d = t * 14, r = 2 + d * 0.5; z.pos.copy(c.pos).addScaledVector(f, d).setY(c.pos.y + 1);
         m.position.copy(c.pos).addScaledVector(f, -3 + d * 0.2); m.position.y = self.ground(z.pos.x, z.pos.z) - 0.2; m.scale.set(0.4 + d * 0.12, Math.sin(Math.min(1, t * 1.5) * Math.PI) * 1.2 + 0.1, 0.4 + d * 0.12); m.rotation.y = yaw;
@@ -408,7 +408,7 @@ export class Magic {
   _ring(c, A, el) {
     const self = this, hitSet = new Set(); let t = 0;
     const center = c.pos.clone(); const l = el === 'fire' ? this.light(0xff6a1f, 25, center.clone().add(_up), 25) : null;
-    this.audio.play(el === 'fire' ? 'fireWave' : 'earthHit', center); this.shake(el === 'fire' ? 0.3 : 0.8, center);
+    this.audio.play(el === 'fire' ? 'fireWave' : 'quake', center); this.shake(el === 'fire' ? 0.3 : 0.8, center);
     if (el === 'earth') { this.decal(this.mat.crack, center, 12, 14); this.dust(center, 2.5); }
     const z = { el, kind: 'aoe', pos: center.clone().setY(center.y + 0.5), radius: 1, owner: c, tags: { [el]: true, quakeZone: el === 'earth' } }; this.zones.push(z);
     this.add({ update(dt) {
@@ -891,7 +891,7 @@ export class Magic {
   _air_push(c, A, aim) {
     this.later(0.14, () => {
       const self = this, from = this._hands(c), f = this._flatAim(c, aim), k = c.fxK || 1, R = 9.5;
-      this.audio.play('airBlast', from); this.shake(0.22, from);
+      this.audio.play('airPush', from); this.shake(0.22, from);
       // the current itself: three soft funnels of moving air one after another, widening as they travel
       for (let i = 0; i < 3; i++) this.later(i * 0.05, () => {
         const m = new THREE.Mesh(new THREE.ConeGeometry(0.55, 2.4, 28, 1, true), this._swirlMat(new THREE.Color(0.96, 0.98, 1), 0.42 - i * 0.08)); m.material.uniforms.uSpeed.value = 9;
@@ -925,7 +925,7 @@ export class Magic {
       const ring = new THREE.Mesh(new THREE.TorusGeometry(3.2, 0.14, 6, 48), this._swirlMat(new THREE.Color(1, 1, 1), 0.4)); ring.rotation.x = Math.PI / 2; ring.position.y = 0.15;
       grp.add(m1, m2, ring);
       const z = { el: 'air', kind: 'storm', pos: p.clone().setY(p.y + 1.2), radius: 3, owner: c, tags: { air: true } }; this.zones.push(z);
-      this.audio.play('airBlast', p); this.audio.play('glide', p);
+      this.audio.play('airVortex', p);
       let tick = 0; const DUR = 3.6, R = 3.6;
       this._fxMesh(grp, DUR, (e, dt, t) => {
         const k = Math.min(1, t * 2.5) * (t > DUR - 0.5 ? Math.max(0, (DUR - t) / 0.5) : 1);
@@ -953,7 +953,7 @@ export class Magic {
       const dir = this._dirTo(hand, aimNow).addScaledVector(side, spread).normalize();
       const m = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.045, 5, 30, Math.PI * 0.85), this._swirlMat(new THREE.Color(1, 1, 1), 0.85)); m.material.uniforms.uSpeed.value = 14; m.scale.set(1, 1, 0.25);
       const roll = (i - 1) * 0.5;
-      this.audio.play('airJump', hand);
+      this.audio.play('airBlade', hand, 0.9 + i * 0.12);
       this.projectile(c, { el: 'air', from: hand, dir, speed: 44, dmg: A.dmg * c.power, radius: 0.55, mesh: m, life: 0.9, target: aimNow.target, homing: 3.5, tags: { air: true },
         animate: (mm, dt, p) => { mm.lookAt(_v.copy(p.pos).add(p.vel)); mm.rotateX(Math.PI / 2); mm.rotateY(roll); mm.scale.set(1 + p.t * 0.8, 1 + p.t * 0.8, 0.25); mm.material.uniforms.uOpacity.value = 0.85 * (1 - p.t / 0.9); },
         trail: (pos, vel) => { self.P.emit({ pos, vel: vel.clone().multiplyScalar(0.12), count: 2, spread: 0.12, life: [0.12, 0.28], size: [0.04, 0.45], color: 0xffffff, alpha: [0.45, 0], sprite: 'streak', drag: 5, exact: true });
@@ -968,7 +968,7 @@ export class Magic {
   // wide, heavy wall of wind that sweeps everything in front away to the front and the sides
   _air_wave(c, A, aim) {
     const self = this, GATHER = 0.8;
-    this.audio.play('glide', c.pos); this.audio._tone?.({ type: 'sine', f: 70, f2: 140, dur: GATHER + 0.3, vol: 0.06, attack: GATHER * 0.9, pos: c.pos });
+    this.audio.play('airGather', c.pos);
     // gathering: streaks and dust are pulled in from all around toward the hands, the ground stirs
     let gt = 0; this.add({ update(dt) { gt += dt; const h = self._hands(c);
       for (let i = 0; i < 3; i++) { const a = rand(0, Math.PI * 2), r = rand(2.2, 3.6), at = h.clone().add(_v.set(Math.cos(a) * r, rand(-1, 1), Math.sin(a) * r));
@@ -978,7 +978,7 @@ export class Magic {
     this.later(GATHER, () => {
       const a2 = c.aim ? c.aim() : aim; if (c.char) c.char.pose = { kind: 'push', k: 0, dur: 0.55, aim: this._flatAim(c, a2) };
       const f = this._flatAim(c, a2).setY(0).normalize(), from = c.pos.clone().setY(c.pos.y + 1.0), R = 15, k = c.fxK || 1;
-      this.audio.play('airBlast', from); this.audio.play('airBlast', from); this.shake(0.6, from); this.game.flash = Math.max(this.game.flash || 0, 0.12);
+      this.audio.play('airWave', from); this.shake(0.6, from); this.game.flash = Math.max(this.game.flash || 0, 0.12);
       // the wall of wind: a wide arc that rolls forward and grows, with a second, lower arc of dust at its foot
       const yaw = Math.atan2(f.x, f.z);
       const mk = (op, col, h) => { const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.42, 8, 56, Math.PI * 0.8), this._swirlMat(col, op)); m.material.uniforms.uSpeed.value = 8; m.rotation.set(Math.PI / 2, 0, Math.PI * 0.1); m.scale.z = h; return m; };   // the arc lies flat, its middle pointing along local +z
