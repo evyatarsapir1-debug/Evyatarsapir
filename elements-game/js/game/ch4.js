@@ -266,16 +266,16 @@ export const CH4_SCENES = {
     hero.char.pose = { kind: 'raise', k: 0, dur: 1.2, hold: true };
     hero.char.setTattooGlow?.(0.5);
     // the wall of water
-    const W = new THREE.Mesh(new THREE.BoxGeometry(260, 1, 10, 1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x1f6ea8, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.82, emissive: 0x0a2a44 }));
-    const z0 = O.z - 250; W.position.set(O.x, 0, z0); W.scale.y = 0.1; g.scene.add(W);
+    const W = new THREE.Mesh(new THREE.BoxGeometry(260, 1, 10, 1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x2f86c8, roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.88, emissive: 0x16486e }));
+    const z0 = O.z - 300; W.position.set(O.x, 0, z0); W.scale.y = 0.1; g.scene.add(W);
     const sp0 = ships.map((s) => s.position.clone());
     let t = 0;
-    c.shot(h.clone().add(V(-70, 30, 50)), V(O.x, 6, O.z - 320), { to: h.clone().add(V(-90, 40, 70)), dur: 12, fov: 50 });
+    c.shot(h.clone().add(V(-14, 7, 34)), V(O.x, 12, O.z - 330), { to: h.clone().add(V(-24, 12, 52)), lookTo: V(O.x, 16, O.z - 400), dur: 12, fov: 58 });
     c.onUpdate = (dt) => {
       t += dt; const up = Math.min(1, t / 2.5), go = Math.max(0, t - 2.2);
-      W.scale.y = 1 + up * 26; W.position.y = W.scale.y / 2 - 4; W.position.z = z0 - go * go * 6;
+      W.scale.y = 1 + up * 26; W.position.y = W.scale.y / 2 - 4; W.position.z = z0 - go * go * 8;
       if (Math.random() < 0.9) g.particles.emit({ pos: V(O.x + rand(-120, 120), W.scale.y - 3, W.position.z + rand(-4, 4)), count: 6, radius: 3, vel: V(0, 4, -6), life: [0.8, 1.6], size: [1, 3], color: 0xf2f8ff, alpha: [0.8, 0], sprite: 'dust', drag: 0.6 });
-      ships.forEach((s, i) => { if (go > 1.2) { const k = go - 1.2; s.position.z = sp0[i].z - k * k * 5; s.rotation.x = Math.min(0.25, k * 0.08); s.position.y = sp0[i].y + Math.min(6, k * 2); } });
+      ships.forEach((s, i) => { const front = W.position.z - 14; if (front < sp0[i].z) { s.position.z = front; s.rotation.x = Math.min(0.3, (sp0[i].z - front) * 0.01); s.position.y = sp0[i].y + Math.min(8, (sp0[i].z - front) * 0.1); } });
       if (t > 1 && t < 4) c.shake(0.25);
     };
     g.audio.play('waterStream', h); await c.wait(1.2); g.audio.play('splash', h); await c.wait(2.4); g.audio.play('splash', h);
