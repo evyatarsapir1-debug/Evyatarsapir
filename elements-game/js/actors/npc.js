@@ -289,7 +289,7 @@ export class Companion extends NPC {
     ch.root.position.copy(this.pos); ch.root.rotation.y = this.yaw; ch.speed = sp; ch.grounded = this.yv === 0; ch.vy = this.yv; ch.vel = this.vel;
     ch.swimK = damp(ch.swimK, swim ? 1 : 0, 6, dt); if (ch.swimK < 0.01) ch.swimK = 0;
     ch.windV.set(g.sky.cur.wind * 3, 0, g.sky.cur.wind * 1.5);
-    ch.lookTarget = this.talking ? player.char.headPos : this.target ? this.target.center : pd < 5 && sp < 0.5 ? player.char.headPos : null;
+    ch.lookTarget = this.talkLook ? this.talkLook : this.talking ? player.char.headPos : this.target ? this.target.center : pd < 5 && sp < 0.5 ? player.char.headPos : null;
     ch.update(dt, g.camera);
     this.energy = 100;
   }

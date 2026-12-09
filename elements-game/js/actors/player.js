@@ -224,7 +224,7 @@ export class Player {
     if (this.flying || this.gliding) ch.grounded = false;
     ch.vel = this.flying || this.gliding ? _fv.set(this.vel.x, this.vy, this.vel.z) : this.vel; ch.windV.set(g.sky.cur.wind * 3, 0, g.sky.cur.wind * 1.5);
     if (this.shield?.el === 'air') ch.windV.set(Math.sin(performance.now() * 0.01) * 8, 4, Math.cos(performance.now() * 0.01) * 8);
-    ch.lookTarget = this.aiming ? this.aim().point : g.lookAtForPlayer?.() || null;
+    ch.lookTarget = this.aiming ? this.aim().point : this.talkLook || g.lookAtForPlayer?.() || null;   // in a conversation: whoever is speaking
     ch.update(dt, g.camera);
     this.glider?.update(dt);   // after the body: the glider rides on the spine / sits in the hands
     this.speedFov = damp(this.speedFov, (sp > RUN + 1 ? 6 : 0) + (this.dash ? 10 : 0) + (this.state === 'glide' ? 8 : 0) + (this.flying ? Math.min(14, sp * 0.45) : 0) + (this.gliding ? Math.min(16, this.gSpeed * 0.5) : 0), 4, dt);

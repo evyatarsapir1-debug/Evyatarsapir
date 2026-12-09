@@ -202,6 +202,7 @@ export class Dialogue {
         } else id = N.next;
       }
     } finally {
+      for (const a of this._lookers || []) a.talkLook = null; this._lookers = null;
       for (const a of Object.values(actors)) { if (a && a.talking !== undefined) a.talking = false; if (a?.char) { a.char.play(null); a.char.smile = 0; a.char.browUp = 0; a.char.speaking = false; } }
       this.el.classList.remove('show'); if (!this.game?.cinema?.active) document.body.classList.remove('cinematic');
       g.cam.endCine(); this.active = false; g.input.wantLock && g.input.requestLock();
@@ -227,6 +228,9 @@ export class Dialogue {
     }
     if (pos.y < g.terrain.heightAt(pos.x, pos.z) + 0.4) pos.y = g.terrain.heightAt(pos.x, pos.z) + 0.4;
     g.cam.setCine(pos, look);
+    // the speaker looks at the one spoken to, and the listener (and anyone else in the talk) at the speaker
+    for (const a of this._lookers || []) if (a !== who && a !== listener) a.talkLook = sh;
+    who.talkLook = lh; listener.talkLook = sh; (this._lookers ||= new Set()).add(who); this._lookers.add(listener);
     // turn the two to face each other
     if (listener.yaw !== undefined && listener !== g.player) listener.faceYaw = Math.atan2(sh.x - lh.x, sh.z - lh.z);
     if (who.yaw !== undefined && who !== g.player) who.faceYaw = Math.atan2(lh.x - sh.x, lh.z - sh.z);
