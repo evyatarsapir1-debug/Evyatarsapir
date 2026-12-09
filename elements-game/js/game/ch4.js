@@ -101,7 +101,7 @@ export const CH4_QUESTS = {
     { type: 'talk', npc: 'nala', dlg: 'nala_l2', text: 'דבר/י עם המורה נאלה', marker: nalaM, onDone: (g) => g.player.heal(999) },
   ], onComplete: (g) => g.saga.scene('kaelanSneak').then(() => g.quests.start('c4_spy')) },
   c4_spy: { main: true, chapter: 3, title: 'צל בתעלות', titleEn: 'A Shadow in the Canals', reward: { xp: 90 }, stages: [
-    { type: 'reach', r: 7, text: 'מישהו נחת ברציף המערבי בחושך. לך/לכי לבדוק', marker: (g) => ground(g, C4.quay, 1.5), onLoad: (g) => g.saga.ch4.night(), onDone: (g) => g.saga.scene('kaelanFace'), journal: 'בלילה ראיתי סירה שחורה בלי פנסים נכנסת לנמל.' },
+    { type: 'reach', r: 10, text: 'מישהו נחת ברציף המערבי בחושך. לך/לכי לבדוק', marker: (g) => ground(g, C4.quay, 1.5), onLoad: (g) => g.saga.ch4.night(), onDone: (g) => g.saga.scene('kaelanFace'), journal: 'בלילה ראיתי סירה שחורה בלי פנסים נכנסת לנמל.' },
     { type: 'talk', npc: 'chief', dlg: 'chief_warn', text: 'רוץ/רוצי להזהיר את הצ׳יף טרווס!', marker: chiefM },
   ], onComplete: (g) => g.saga.scene('fleet').then(() => g.quests.start('c4_harbor')) },
   c4_harbor: { main: true, chapter: 3, title: 'קרב הנמל', titleEn: 'The Battle of the Harbour', reward: { xp: 300, items: { draught: 3, coin: 40 } }, stages: [
