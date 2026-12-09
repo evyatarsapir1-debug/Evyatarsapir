@@ -1749,6 +1749,7 @@ export const SCENES = {
       for (const n of [M, N]) { n.setOffstage?.(false); n.join(); n.faceYaw = n.yaw; }   // from here on they stay with him (a loose leash): they never wander back to the boat or the village
       hero.yaw = Math.atan2(inland.x, inland.z); hero.char.root.rotation.y = hero.yaw; }   // he comes to facing them, the sea at his back
     c.shot(c.rel(hero, -1.6, 0.8, 2.8), c.head(hero, -0.4), { to: c.rel(hero, -1.0, 0.9, 2.0), dur: 5, fov: 40 });
+    await c.wait(0.3); try { g._warmAll?.(); } catch (e) { /* */ }   // behind the black: every shader and texture of the shore and the village made ready now, so walking on afterwards never freezes
     await c.fade(0, 1.4);
     await c.wait(1.2);
     c.after(() => { hero.char.play(null, 0.8); g.quests.start('n_awake'); g.talkTo('miraw', 'n_meet', () => g.quests.advance('n_awake')); });
