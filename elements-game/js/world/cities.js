@@ -151,6 +151,8 @@ export class Cities {
     for (let gx = -R; gx <= R; gx += 13) for (let gz = -R; gz <= R; gz += 13) {
       const x = o.x + gx + (rr() - 0.5) * 3, z = o.z + gz + (rr() - 0.5) * 3, d = Math.hypot(x - o.x, z - o.z);
       if (d > R - 8 || canal(x, z) || Math.hypot(x - px, z - pz) < 34 || rr() < 0.15) continue;
+      // open ground: the training plaza by the great canal, the square before the palace, the western quay and the harbour
+      if ([[30, 28, 18], [24, -138, 12], [-60, -215, 16], [55, -212, 22]].some(([ax, az, ar]) => Math.hypot(x - o.x - ax, z - o.z - az) < ar)) continue;
       if (rr() < 0.55) this.house(C, x, z, 0, 6.5, 6.5, 2.4, M.snowHouse, M.snowHouse, 'dome', n++ % 6 === 0);
       else this.house(C, x, z, Math.round(rr()) * Math.PI / 2, 10, 6, 3.2, M.ice, M.snowHouse, 'flat', n++ % 6 === 0);
     }

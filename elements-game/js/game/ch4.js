@@ -178,7 +178,7 @@ export const CH4_SCENES = {
     c.shot(q.clone().add(V(-30, 12, -40)), q.clone().setY(q.y + 1), { to: q.clone().add(V(-16, 6, -22)), dur: 9, fov: 44 });
     await c.fade(0, 1.4);
     await c.wait(1.4);
-    if (kp) { c.shot(kp.pos.clone().add(V(-3, 1.8, -3.5)), c.head(kp), { dur: 5, fov: 38 }); await c.say(kp, 'The Avatar sleeps in the Chief\'s palace, and the guards are watching the sea. Nobody watches the canals.', 'האווטאר ישן בארמון של הצ׳יף, והשומרים מסתכלים על הים. אף אחד לא שומר על התעלות.'); }
+    if (kp) { c.shot(c.rel(kp, 0.7, 1.75, 2.6), c.head(kp), { dur: 5, fov: 38, to: c.rel(kp, 0.5, 1.7, 2.0) }); await c.say(kp, 'The Avatar sleeps in the Chief\'s palace, and the guards are watching the sea. Nobody watches the canals.', 'האווטאר ישן בארמון של הצ׳יף, והשומרים מסתכלים על הים. אף אחד לא שומר על התעלות.'); }
     await c.fade(1, 0.8);
     const hero = g.player, P = ground(g, C4.chief).add(V(-6, 0, 10));
     if (hero.mount) hero.mount.dismount(true);
@@ -328,7 +328,7 @@ export class Ch4 {
     const g = this.game; if (this.iceT.length) return;
     const mat = new THREE.MeshStandardMaterial({ color: 0xbfe6ff, roughness: 0.08, metalness: 0.05, transparent: true, opacity: 0.85, emissive: 0x16384e });
     for (let i = 0; i < 4; i++) {
-      const p = ground(g, at(18 + i * 8, 14 - (i % 2) * 3)), grp = new THREE.Group();
+      const p = ground(g, at(21 + i * 6, 17 - (i % 2) * 2)), grp = new THREE.Group();
       const m = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.6, 2.2, 7), mat); m.position.y = 1.1; m.castShadow = true; grp.add(m);
       const tip = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.7, 7), mat); tip.position.y = 2.55; grp.add(tip);
       grp.position.copy(p); g.scene.add(grp);
