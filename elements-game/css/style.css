@@ -401,7 +401,7 @@ body.touch #bisonCmds button.dm { grid-column: 1 / -1; }
 #titleCard .t2 { font-size: clamp(26px, 6vw, 54px); font-weight: 700; color: #f4ecd8; unicode-bidi: plaintext; text-shadow: 0 0 24px rgba(255, 210, 140, 0.35); }
 #titleCard .t3 { font-size: clamp(13px, 2.6vw, 20px); color: #b9b2a2; margin-top: 10px; letter-spacing: 0.12em; unicode-bidi: plaintext; font-style: italic; }
 #titleCard .t2:empty, #titleCard .t1:empty, #titleCard .t3:empty { display: none; }
-#skipCine { position: fixed; top: calc(9vh + 10px); left: 14px; z-index: 32; display: none; background: rgba(0, 0, 0, 0.45); color: #ddd; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 18px; padding: 6px 14px; font-size: 13px; cursor: pointer; font-family: inherit; }
+#skipCine { position: fixed; top: calc(max(9vh, env(safe-area-inset-top)) + 10px); right: calc(14px + env(safe-area-inset-right)); z-index: 60; display: none; background: rgba(0, 0, 0, 0.5); color: #f2f2f2; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 20px; padding: 8px 18px; font-size: 15px; font-weight: 600; cursor: pointer; font-family: inherit; pointer-events: auto; touch-action: manipulation; }
 #skipCine.show { display: block; }
 body.cine #dialogue { display: none; }
 #cineSub { position: fixed; left: 50%; bottom: calc(9vh + 14px); transform: translateX(-50%); width: min(820px, 92vw); text-align: center; z-index: 33; pointer-events: none; opacity: 0; transition: opacity 0.25s; text-shadow: 0 1px 4px #000, 0 0 12px #000; }

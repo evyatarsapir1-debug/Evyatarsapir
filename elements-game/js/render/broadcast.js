@@ -76,7 +76,7 @@ export function visionDirector(c, B) {
       if (to) { const th = c.head(to), d = h.clone().sub(th).setY(0).normalize(), r = new THREE.Vector3(-d.z, 0, d.x); const p = th.clone().addScaledVector(d, -0.7).addScaledVector(r, 0.45 * side); p.y += 0.06; B.shot(p, h, { fov: 38 }); }
       else { const p = c.rel(a, 0.45 * side, 0, 1.6); p.y = h.y + 0.04; B.shot(p, h, { fov: 38, to: c.rel(a, 0.3 * side, 0, 1.3).setY(h.y + 0.03), dur: 6 }); }
     },
-    async card(t1, t2 = '', t3 = '', sec = 3) { await B.card([t1, t2, t3].filter(Boolean).join(' · '), sec); },
+    async card(t1, t2 = '', t3 = '', sec = 3) { if (c.skipping) return; await B.card([t1, t2, t3].filter(Boolean).join(' · '), sec); },
     async fade(o, sec = 1) { B.fade(1 - o); await c.wait(sec); },
     black() { B.fade(0); },
     flash() { B.flash(); c.game.flash = Math.max(c.game.flash, 0.08); },

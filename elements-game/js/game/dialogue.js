@@ -261,7 +261,7 @@ export class Dialogue {
   }
   _delay(ms) { return new Promise((r) => setTimeout(r, ms)); }
   // a tap anywhere on the screen (or space) skips the current line - one line at a time, never the whole talk
-  _waitSkip() { this._cleanupSkip?.(); return new Promise((res) => { const t0 = performance.now(); this._skipRes = () => { if (performance.now() - t0 < 350) return; this._skipRes = null; this.game.audio.play('ui'); res(); }; this._cleanupSkip = () => { this._skipRes = null; }; }); }
+  _waitSkip() { this._cleanupSkip?.(); return new Promise((res) => { const t0 = performance.now(); this._skipRes = (now) => { if (!now && performance.now() - t0 < 350) return; this._skipRes = null; this.game.audio.play('ui'); res(); }; this._cleanupSkip = () => { this._skipRes = null; }; }); }
   _choose(opts) {
     const box = this.el.querySelector('.d-choices'); box.innerHTML = ''; this.el.querySelector('.d-next').style.display = 'none';
     return new Promise((res) => {

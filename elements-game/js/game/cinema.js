@@ -17,7 +17,14 @@ export class Cinema {
     this.fadeEl = $('#cineFade'); this.cardEl = $('#titleCard'); this.skipEl = $('#skipCine'); this.subEl = $('#cineSub');
     // no skip button: a tap anywhere on the screen moves the scene on by one line (never the whole scene)
     // (story scenes cannot be hurried at all: every line plays to its end)
-    this.skipEl.onclick = (e) => { e.stopPropagation(); };
+    // the skip button (top right): in a scene it skips the rest of the scene (the script still runs to its end at once,
+    // so the world is left exactly as it should be); in a conversation it moves on to the next line
+    const press = (e) => { e.stopPropagation(); e.preventDefault(); const D = game.dialogue;
+      if (D?.active) { if (D._skipRes) { D._skipRes._t0 = 0; D._skipRes(true); } else game.voice.stop(); return; }
+      this.skip(); };
+    this.skipEl.addEventListener('pointerdown', (e) => e.stopPropagation(), true);
+    this.skipEl.addEventListener('touchstart', (e) => e.stopPropagation(), { capture: true, passive: true });
+    this.skipEl.onclick = press;
     addEventListener('keydown', (e) => { if (this.active && (e.code === 'Escape' || e.code === 'Backspace')) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
   }
   // run a scene; resolves when it is over (or skipped)
@@ -90,7 +97,10 @@ export class Cinema {
     if (pos.y < gy) pos.y = gy;
     const C = g.cam.cine; if (!C) return; C.pos.copy(pos); C.look.copy(look); C.hard = true; C.fov = S.fov2 ? lerp(S.fov, S.fov2, k) : S.fov;
   }
-  update(dt) { if (!this.active) return; this._applyShot(dt); this.onUpdate?.(dt); }
+  update(dt) {
+    const show = (this.active && !this.lock && !this.skipping) || !!this.game.dialogue?.active;
+    if (show !== this._skipShown) { this._skipShown = show; this.skipEl.classList.toggle('show', show); }
+    if (!this.active) return; this._applyShot(dt); this.onUpdate?.(dt); }
   // a camera position relative to an actor: right / up / forward of where they face
   rel(a, x, y, z) { const yaw = a.yaw ?? 0, p = a.pos; return new THREE.Vector3(p.x + Math.cos(yaw) * x + Math.sin(yaw) * z, p.y + y, p.z - Math.sin(yaw) * x + Math.cos(yaw) * z); }
   head(a, dy = 0) { const h = a.char?.headPos ? a.char.headPos.clone() : a.pos.clone().setY(a.pos.y + 1.6); h.y += dy; return h; }
