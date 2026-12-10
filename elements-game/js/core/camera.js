@@ -55,7 +55,7 @@ export class CameraRig {
     const fh = player.pos.y + (player.char?.height || 1.8) * 0.88 - swim + this.rideK * 1.5;
     this.focus.x = damp(this.focus.x, player.pos.x, 18, dt); this.focus.z = damp(this.focus.z, player.pos.z, 18, dt); this.focus.y = damp(this.focus.y, fh, 9, dt);
     if (this.focus.distanceTo(player.pos) > 8) this.focus.set(player.pos.x, fh, player.pos.z);
-    this.dist = damp(this.dist, lerp(this.distWant, 2.3, this.aimK) + this.rideK * 9, 8, dt);
+    this.dist = damp(this.dist, lerp(this.distWant, 2.3, this.aimK) + this.rideK * 7, 8, dt);
     const cp = Math.cos(this.pitch), dir = _d.set(Math.sin(this.yaw) * cp, Math.sin(this.pitch), Math.cos(this.yaw) * cp);   // from focus towards camera
     const right = _r.set(-Math.cos(this.yaw), 0, Math.sin(this.yaw));
     const shoulder = lerp(0.35, 0.65, this.aimK);

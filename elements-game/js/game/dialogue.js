@@ -234,6 +234,11 @@ export class Dialogue {
       // a two-shot from the side: the other speaks, and we see the hero's face listening and reacting
       const mid = sh.clone().lerp(lh, 0.5); pos = mid.clone(); pos.x += right.x * 1.25; pos.z += right.z * 1.25; pos.y += 0.05;
       look = mid.clone().lerp(lh, 0.25); look.y -= 0.08;
+    } else if (!wide && dist > 2.4) {
+      // farther apart (a circle of people): a closer single on the speaker, from the listener's side, so the face fills the
+      // picture instead of a small figure past the listener's shoulder
+      pos = sh.clone().addScaledVector(d, -Math.min(1.75, dist * 0.55)); pos.x += right.x * 0.38; pos.z += right.z * 0.38; pos.y += 0.04;
+      look = sh.clone(); look.y -= 0.05;
     } else {
       pos = lh.clone().addScaledVector(d, wide ? -2.5 : -0.62); pos.x += right.x * (wide ? 1.6 : 0.42); pos.z += right.z * (wide ? 1.6 : 0.42); pos.y += wide ? 0.6 : 0.08;
       look = sh.clone(); look.y -= 0.06;

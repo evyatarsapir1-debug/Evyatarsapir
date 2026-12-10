@@ -1152,7 +1152,10 @@ export const SCENES = {
       g.audio.play('gateOpen', hero.pos, 0.3); g.particles.emit({ pos: hero.pos.clone().setY(hero.pos.y + 1.1), count: 40, radius: 0.3, vel: V(0, 1, 0), velSpread: 1.5, life: [0.5, 1.1], size: [0.05, 0.2], color: 0x9fd8ff, alpha: [0.9, 0], sprite: 'glow', add: true });
       fshot(hero, -1.9, 1.7, 1.7, 40, V(0, 1.45, 0));
       await c.say(hero, "The Seal… it's glowing! What is that…? That's the Sanctum!", 'החותם… הוא זוהר! מה זה…? זה המקדש!', { face: 'surprised', anim: null });
-      fshot(hero, 0.9, 3.0, 1.35, 50, V(0, 2.5, 0));   // the main picture: Arin's face low in the frame, the vision above him
+      // the main picture: Arin in the lower left, looking up; the vision window fills the upper right
+      fshot(hero, 0.9, 3.0, 1.35, 50, V(0, 1.5, 0));
+      { const fy = yaw0 + yawOff, fw = V(Math.sin(fy), 0, Math.cos(fy)), sv = V(fw.z, 0, -fw.x), dir = sv.multiplyScalar(-0.9).addScaledVector(fw, -3.0).normalize();
+        c.shotK.look = V(-dir.z * 1.15, 0.32, dir.x * 1.15); }
       g.broadcast.open('חזון החותם · מקדש וינדמיר · עכשיו');
       try { await SCENES.flashback(visionDirector(c, g.broadcast), g, saga); } catch (e) { console.warn('vision', e); }
       g.broadcast.close(); c.mood('tension');
