@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { clamp, damp, dampAngle, lerp, angleDiff, rand } from '../core/util.js';
 import { ABILITIES, ELEMENTS, SPECIAL_OF, BASIC_OF, LADDER } from '../elements/defs.js';
+import { impact } from './soldier.js';
 
 const FINISHERS = new Set(['cone', 'aoe', 'storm', 'bolt']);   // big area spells; before any is learned the finisher is a heavy version of the basic shot
 const WALK = 0.95, STROLL = 1.7, RUN = 3.2, SPRINT = 4.4, SWIM = 2.4, GRAV = 21, JUMP = 7.4;
@@ -54,6 +55,9 @@ export class Player {
     const d = dmg * Math.max(0.1, k); this.hp -= d; this.lastHurt = 0; this.combatT = 0;
     this.game.hud?.hurt(d / this.maxHp); this.game.audio.play('hurt'); this.game.cam.shake = Math.max(this.game.cam.shake, 0.25);
     if (dir) { this.vel.addScaledVector(dir, 3); }
+    // the blow shows: he reels back along it, and it bursts where it struck
+    if (!this.mount) this.char.flinch?.(dir || new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)), 0.22 + Math.min(0.3, d * 0.012));
+    try { impact(this.game, this.char.headPos.clone().setY(this.pos.y + 1.15), dir, el); } catch (e) { /* */ }
     if (this.hp <= 0) this.die();
   }
   heal(n) { this.hp = Math.min(this.maxHp, this.hp + n); }

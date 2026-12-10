@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { clamp, damp, dampAngle, rand } from '../core/util.js';
 
-const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _sph = new THREE.Sphere();
+const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _sph = new THREE.Sphere();
 const BODIES = ['Military_Male_01', 'Police_Male_01', 'Police_Male_02', 'Police_Male_03', 'Security_Male_01'];
 let maskGeo = null, maskMat = null, boltMat = null;
 
@@ -41,9 +41,17 @@ export class Soldier {
     if (opts.stun || opts.shock) this.stun = Math.max(this.stun, opts.stun || 0.8);
     if (opts.slow || el === 'water' || el === 'earth') this.slow = Math.max(this.slow, opts.slow || 1.2);
     this.charging = undefined; this.flashT = 0.15;
+    // the blow shows on the body: knocked back along it; a heavy one throws him off his feet (he gets up again)
+    if (d > 0 || k) {
+      const g = this.game, hd = dir && dir.lengthSq() > 1e-6 ? dir : _v3.set(this.pos.x - g.player.pos.x, 0, this.pos.z - g.player.pos.z).normalize();
+      this.char.flinch?.(hd, 0.2 + Math.min(0.32, d * 0.012 + k * 0.03));
+      if (k > 5 && this.hp > d * 0 && !this.downT) { this.downT = 1.7; this.downDir = hd.clone(); this.stun = Math.max(this.stun, 1.7); }
+      if (!opts.quiet) impact(g, this.center, hd, el);
+      if (src?.isPlayer && d > 0) g.cam.shake = Math.max(g.cam.shake || 0, Math.min(0.22, 0.06 + d * 0.004));
+    }
     if (d > 0 && !opts.quiet) { this.game.hud?.damage(this.center, d, el); this.game.audio.play('hit', this.center); }
     if (src?.isPlayer && d > 0) this.game.progress.addXP(this.game.progress.active, Math.round(d * 0.3));
-    this.char.play('nervous', 0.1); this.hurtT = 0.5;
+    this.hurtT = 0.35;
     if (this.hp <= 0) this.die(src);
   }
   die(src) {
@@ -102,13 +110,18 @@ export class Soldier {
     g.collision.resolve(this.pos, 0.32, 1.7, 0.5);
     const gy = g.collision.groundAt(this.pos.x, this.pos.z, this.pos.y + 0.6);
     this.vy -= 20 * dt; this.pos.y += this.vy * dt; if (this.pos.y <= gy) { if (this.vy < -6) g.magic.dust?.(this.pos.clone(), 0.5); this.pos.y = gy; this.vy = 0; }
-    if (this.faceYaw !== undefined) this.yaw = dampAngle(this.yaw, this.faceYaw, 7, dt);
+    if (this.downT) { this.downT = Math.max(0, this.downT - dt); if (!this.downT) { ch.root.rotation.x = 0; ch.footIK = true; } }
+    if (this.faceYaw !== undefined && !this.downT) this.yaw = dampAngle(this.yaw, this.faceYaw, 7, dt);
     this.center.set(this.pos.x, this.pos.y + 1.1, this.pos.z);
     // animation (cheaper when far and off screen)
     const near = P.pos.distanceTo(this.pos), seen = !g.viewFrustum || near < 8 || g.viewFrustum.intersectsSphere(_sph.set(this.center, 1.3));
     this.skip = (this.skip || 0) + dt; if (!seen && this.skip < 0.2) return true; const sdt = Math.min(this.skip, 0.25); this.skip = 0;
     ch.root.position.copy(this.pos); ch.root.rotation.y = this.yaw;
-    if (this.hurtT <= 0 && ch.override) ch.play(null);
+    if (this.downT) {   // 0-0.35 s falling back, then lying, the last 0.5 s getting up
+      const T = 1.7 - this.downT, fall = Math.min(1, T / 0.35), up = Math.min(1, Math.max(0, (0.5 - this.downT) / 0.5)), e = fall * fall * (1 - up * up * (3 - 2 * up));
+      ch.root.rotation.order = 'YXZ'; ch.root.rotation.x = -1.42 * e; ch.footIK = false;
+      if (fall >= 1 && !this._thudD) { this._thudD = true; g.magic.dust?.(this.pos.clone(), 0.6); g.audio.play('land', this.pos, 0.6); }
+    } else this._thudD = false;
     ch.speed = Math.hypot(this.vel.x, this.vel.z); ch.grounded = this.vy === 0; ch.vy = this.vy; ch.vel = this.vel;
     ch.lookTarget = this.state === 'hunt' && tgt ? tgt.char?.headPos || null : this.lookAt || null;
     ch.update(sdt, g.camera);
@@ -126,6 +139,27 @@ export class Soldier {
 }
 
 // a ball of fire thrown by the Host (also used by the scenes): flies straight, burns whoever it touches, bursts on walls
+// where a blow lands: a burst that belongs to the element (embers and smoke, a splash, chips of stone and dust, a
+// ring of blown dust) and a short flash of light for fire
+export function impact(g, at, dir, el) {
+  const P = g.particles, d = dir || new THREE.Vector3(0, 0, 1), fw = d.clone().setY(0.3).normalize();
+  if (el === 'fire') {
+    P.emit({ pos: at, count: 18, radius: 0.15, vel: fw.clone().multiplyScalar(3), velSpread: 3, life: [0.2, 0.45], size: [0.7, 0.1], color: 0xffd080, color1: 0xc0300a, intensity: 3, alpha: [1, 0], sprite: 'flame', add: true, drag: 3 });
+    P.emit({ pos: at, count: 12, radius: 0.1, vel: fw.clone().multiplyScalar(4).setY(2), velSpread: 3, life: [0.5, 1.1], size: [0.06, 0.02], color: 0xffa040, intensity: 3, alpha: [1, 0], sprite: 'glow', add: true, gravity: 6 });
+    P.emit({ pos: at, count: 4, radius: 0.2, vel: new THREE.Vector3(0, 1.2, 0), life: [0.8, 1.5], size: [0.4, 1.4], color: 0x2a2420, alpha: [0.4, 0], sprite: 'smoke', drag: 1.2 });
+    const L = g.magic.light?.(0xff8a40, 2.6, at, 7); if (L) setTimeout(() => g.magic.freeLight(L), 140);
+  } else if (el === 'water' || el === 'ice') {
+    P.emit({ pos: at, count: 26, radius: 0.2, vel: fw.clone().multiplyScalar(4).setY(1.5), velSpread: 3, life: [0.4, 0.8], size: [0.12, 0.3], color: 0xd8f2ff, alpha: [0.85, 0], sprite: 'drop', gravity: 11 });
+    P.emit({ pos: at, count: 6, radius: 0.3, radial: 2, life: [0.4, 0.8], size: [0.5, 1.2], color: 0xffffff, alpha: [0.4, 0], sprite: 'smoke', drag: 2 });
+  } else if (el === 'earth') {
+    P.emit({ pos: at, count: 14, radius: 0.2, vel: fw.clone().multiplyScalar(4).setY(3), velSpread: 3, life: [0.6, 1.1], size: [0.08, 0.16], color: 0x7a6650, alpha: [1, 0.8], sprite: 'chip', gravity: 14 });
+    P.emit({ pos: at, count: 10, radius: 0.35, radial: 2.5, life: [0.6, 1.2], size: [0.6, 1.6], color: 0x9a8a70, alpha: [0.45, 0], sprite: 'dust', drag: 2 });
+  } else {
+    P.emit({ pos: at, count: 16, radius: 0.25, vel: fw.clone().multiplyScalar(6), velSpread: 2, life: [0.25, 0.5], size: [0.05, 0.9], color: 0xf2f8ff, alpha: [0.6, 0], sprite: 'streak', drag: 2 });
+    P.emit({ pos: at.clone().setY(at.y - 0.9), count: 10, radius: 0.5, radial: 3, life: [0.5, 1], size: [0.6, 1.4], color: 0xcfc6b4, alpha: [0.35, 0], sprite: 'dust', drag: 2.2 });
+  }
+}
+
 export function fireBolt(g, from, dir, dmg, owner, speed = 17, opts = {}) {
   boltMat ||= new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 1.3, 0.35) });
   // no ball: a living tongue of fire - a hot white-yellow heart, a plume of flame streaming behind it, and smoke

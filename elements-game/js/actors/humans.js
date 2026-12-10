@@ -291,6 +291,7 @@ export class Humans {
   }
 }
 
+const _FD = new THREE.Vector3(), _FU = new THREE.Vector3(), _FQ = new THREE.Quaternion(), _FQi = new THREE.Quaternion(), _FR = new THREE.Quaternion(), _FT = new THREE.Quaternion();
 export class Character {
   constructor(H, head, body, opts) {
     this.H = H; this.head = head; this.body = body; this.opts = opts;
@@ -766,10 +767,29 @@ export class Character {
     this.root.updateMatrixWorld(true);
     this._bodyLayer(dt);
     this._poseLayer(dt);
+    this._flinchLayer(dt);
     this._faceLayer(dt, cam);
     if (this.footIK && this.grounded && !this.swimK && this.ground && !(this.pose?.hold && this.pose.kind === 'lotus') && !this.noFootIK) this._footIK();
     if (this.mantle) { this.mantle.mesh.visible = this.visible; this._mantle(dt); }
     if (this.cape) { this.cape.mesh.visible = this.visible && this.swimK < 0.4; if (this.cape.mesh.visible) this._cape(dt); else this.cape.reset(); }
+  }
+  // a blow lands: the body is knocked back along the hit - the spine and neck bend away, the head snaps - in a quick
+  // jolt (70 ms) that eases out (dir: the direction the blow travels, world space)
+  flinch(dir, amt = 0.3, dur = 0.38) {
+    if (!dir) return; const d = _FD.set(dir.x, 0, dir.z); if (d.lengthSq() < 1e-6) return; d.normalize();
+    this._fl = { t: 0, a: Math.min(0.6, amt), dur, axis: new THREE.Vector3(0, 1, 0).cross(d).normalize(), tw: (Math.random() - 0.5) * 0.6 };
+  }
+  _flinchLayer(dt) {
+    const F = this._fl; if (!F) return; F.t += dt;
+    if (F.t > F.dur + 0.07) { this._fl = null; return; }
+    const k = F.t < 0.07 ? F.t / 0.07 : 1 - (F.t - 0.07) / F.dur, e = k * k * (3 - 2 * k) * F.a, B = this.bones;
+    for (const [b, w, tw] of [[B.spine, 0.42, 0], [B.spine2, 0.34, 0.5], [B.neck, 0.2, 0], [B.head, 0.32, 1]]) {
+      if (!b?.parent) continue;
+      b.parent.getWorldQuaternion(_FQ); _FQi.copy(_FQ).invert();
+      _FR.setFromAxisAngle(F.axis, e * w); if (tw) _FR.multiply(_FT.setFromAxisAngle(_FU.set(0, 1, 0), F.tw * e * tw));   // and a little twist
+      b.quaternion.premultiply(_FQi.multiply(_FR).multiply(_FQ));
+    }
+    B.spine?.updateMatrixWorld(true);
   }
   // whole-body tilts: swimming (horizontal), gliding (leaning forward), leaning into turns / sprint
   _bodyLayer(dt) {
