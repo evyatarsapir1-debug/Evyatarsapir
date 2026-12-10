@@ -1152,7 +1152,7 @@ export const SCENES = {
       g.audio.play('gateOpen', hero.pos, 0.3); g.particles.emit({ pos: hero.pos.clone().setY(hero.pos.y + 1.1), count: 40, radius: 0.3, vel: V(0, 1, 0), velSpread: 1.5, life: [0.5, 1.1], size: [0.05, 0.2], color: 0x9fd8ff, alpha: [0.9, 0], sprite: 'glow', add: true });
       fshot(hero, -1.9, 1.7, 1.7, 40, V(0, 1.45, 0));
       await c.say(hero, "The Seal… it's glowing! What is that…? That's the Sanctum!", 'החותם… הוא זוהר! מה זה…? זה המקדש!', { face: 'surprised', anim: null });
-      fshot(b, 6, -12, 3, 50, V(0, 1.4, 0));   // the main picture: the two of them in the storm, the vision over it
+      fshot(hero, 0.9, 3.0, 1.35, 50, V(0, 2.5, 0));   // the main picture: Arin's face low in the frame, the vision above him
       g.broadcast.open('חזון החותם · מקדש וינדמיר · עכשיו');
       try { await SCENES.flashback(visionDirector(c, g.broadcast), g, saga); } catch (e) { console.warn('vision', e); }
       g.broadcast.close(); c.mood('tension');
@@ -1386,7 +1386,7 @@ export const SCENES = {
     // the old lord walks into the courtyard, slowly, and asks one thing
     if (elder) {
       elder.walk = elder.pos.clone().add(V(0, 0, -3.2)); if (sefa) elder.char.lookTarget = sefa.char.headPos;
-      c.shot(elder.pos.clone().add(V(2.4, 1.6, -3.6)), V(0, -0.1, 0), { follow: elder, off: V(2.4, 1.6, -3.6), dur: 4, fov: 40 });
+      c.shot(elder.pos.clone().add(V(-2.6, 1.6, -3.4)), V(0, -0.1, 0), { follow: elder, off: V(-2.6, 1.6, -3.4), dur: 4, fov: 40 });
       await c.wait(2.6);
       c.closeUp(elder); elder.char.play('talk', 0.3);
       await c.say(elder, 'Where is the Avatar?', 'איפה האווטאר?', { anim: 'talk' });
@@ -1577,12 +1577,12 @@ export const SCENES = {
   // the old lord of the Cinder Throne who leads the attack on the Sanctum: very old, a long white beard and brows, a
   // white top-knot, robes of deep red and black with gold - grave and unhurried
   async makeElder() {
-    const g = this.game, c = await g.humans.make('Male_Adult_05', 'Male_Adult_05', { height: 1.74, cape: 0x140808, capeLen: 1.25 });
-    c.greyHair?.(1); c.broaden?.(1.12);
-    dress(c, null, null, { shirt: 0x6e1010, pants: 0x120c0a, boots: 0x0c0908, acc: ['longBeard', 'collar', 'pauldrons', 'belt', 'sash', 'topknot'], beard: 0xe6e2da, hair: 0xe0dcd4, collar: 0x220606, metal: 0xd4a640, armor: 0x1e1210, sash: 0xd4a640, belt: 0x3a2412 });
+    const g = this.game, c = await g.humans.make('Male_Adult_07', 'Male_Adult_09', { height: 1.74, cape: 0x6a0e0c, capeLen: 1.25 });
+    c.makeBald?.(false); c.greyHair?.(1);
+    dress(c, null, null, { shirt: 0x8a1410, pants: 0x100a08, boots: 0x0c0908, acc: ['longBeard', 'collar', 'pauldrons', 'belt', 'sash', 'topknot'], beard: 0xe6e2da, hair: 0xe0dcd4, collar: 0x120606, metal: 0xd4a640, armor: 0x161010, sash: 0xd4a640, belt: 0x1a0e08 });
     c.addTo(g.scene);
     // a little light from within, so the face reads in the dark courtyard (the fire does the rest)
-    c.root.traverse((m) => { if (!m.isMesh || !m.material || m.material.isShaderMaterial) return; const L = (Array.isArray(m.material) ? m.material : [m.material]).map((x) => { const y = x.clone(); if (y.emissive) { y.emissive.copy(y.color || new THREE.Color(1, 1, 1)).multiplyScalar(0.18); if (y.map) y.emissiveMap = y.map; } return y; }); m.material = Array.isArray(m.material) ? L : L[0]; });
+    c.root.traverse((m) => { if (!m.isMesh || !m.material || m.material.isShaderMaterial) return; const L = (Array.isArray(m.material) ? m.material : [m.material]).map((x) => { const y = x.clone(); if (y.emissive) { y.emissive.copy(y.color || new THREE.Color(1, 1, 1)).multiplyScalar(0.3); if (y.map) y.emissiveMap = y.map; } return y; }); m.material = Array.isArray(m.material) ? L : L[0]; });
     return { char: c, pos: new THREE.Vector3(), yaw: 0, vel: new THREE.Vector3(), name: 'הלורד סוראת', nameEn: 'Lord Sorath', voice: { g: 'm', pitch: 0.58, rate: 0.8, idx: 3 } };
   },
   async makeShipCast() {
