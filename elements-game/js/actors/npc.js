@@ -116,7 +116,7 @@ export class NPC {
     // off screen (behind you / outside the view): 5 updates a second; middle distance: 30 a second - nobody sees the
     // difference, and the skeleton animation of every villager every frame was the biggest cost of a game step
     const seen = !g.viewFrustum || near < 6 || g.viewFrustum.intersectsSphere(_sph.set(_v2.copy(this.pos).setY(this.pos.y + 1), 1.4));
-    const every = this.talking || near < 20 || g.broadcast?.on ? 0 : !seen ? 0.2 : far ? 0.1 : 1 / 31;
+    const every = this.talking || near < 20 || g._remoteScene ? 0 : !seen ? 0.2 : far ? 0.1 : 1 / 31;
     if (this.skip < every) { return; } const sdt = Math.min(this.skip, 0.25); this.skip = 0;
     if (this.talking) { this.speed = 0; this._face(Math.atan2(player.pos.x - this.pos.x, player.pos.z - this.pos.z)); }
     else if (this.mode === 'walk' && this.path.length) {

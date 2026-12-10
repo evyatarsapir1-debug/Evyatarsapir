@@ -253,7 +253,7 @@ export class AvatarState {
     const wide = ch.root.scale.x;   // the broadened body has thicker arms
     // the tattoo is measured once on the resting arm (down the outer side, from the top of the shoulder to the back of
     // the hand) and stored in each bone's own space: from then on it moves with the arm like ink on the skin
-    if (!this._tat) this._tat = { R: this._measure(ch, 'R', wide), L: this._measure(ch, 'L', wide) };
+    if (!this._tat || this._tatCh !== ch) { this._tatCh = ch; this._tat = { R: this._measure(ch, 'R', wide), L: this._measure(ch, 'L', wide) }; }   // (measured again if the hero's body was rebuilt)
     this._tatF = (this._tatF || 0) + 1;   // the skin's bone matrices are brought up to date once per frame
     for (const side of ['R', 'L']) {
       const T = this._tat[side], pts = [], nr = [];

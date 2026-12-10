@@ -10,7 +10,6 @@ import { NPC, Companion } from '../actors/npc.js';
 import { Soldier, fireBolt } from '../actors/soldier.js';
 import { CHAPTERS } from './chapters.js';
 import { dress } from '../actors/attire.js';
-import { visionDirector } from '../render/broadcast.js';
 import { hullGeometry, deckGeometry, railGeometry, shipTexture, sailGeometry, wakeFoam } from '../world/shipkit.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ITEMS } from './quests.js';
@@ -1146,23 +1145,14 @@ export const SCENES = {
     fshot(hero, -1.9, 1.7, 1.7, 40, V(0, 1.45, 0));
     await c.say(hero, 'The wind is so strong… Hold on, Bison!', 'הרוח כל כך חזקה… תחזיק מעמד, ביזון!', { anim: null });
     await c.say(hero, 'What am I doing? Elder Sefa will wake up and find my bed empty…', 'מה אני עושה? הזקנה ספה תתעורר ותמצא את המיטה שלי ריקה…', { face: 'concern', anim: null });
-    // ---- the Seal on his wrist lights up: in its window he sees the Sanctum, at that very moment - the Ashen Host is there ----
-    if (g.broadcast && !c.skipping) {
-      speed = 3.5; yT = 12;   // the bison slows and holds, high over the waves, while Arin stares
-      g.audio.play('gateOpen', hero.pos, 0.3); g.particles.emit({ pos: hero.pos.clone().setY(hero.pos.y + 1.1), count: 40, radius: 0.3, vel: V(0, 1, 0), velSpread: 1.5, life: [0.5, 1.1], size: [0.05, 0.2], color: 0x9fd8ff, alpha: [0.9, 0], sprite: 'glow', add: true });
-      fshot(hero, -1.9, 1.7, 1.7, 40, V(0, 1.45, 0));
-      await c.say(hero, "The Seal… it's glowing! What is that…? That's the Sanctum!", 'החותם… הוא זוהר! מה זה…? זה המקדש!', { face: 'surprised', anim: null });
-      // the main picture: Arin in the lower left, looking up; the vision window fills the upper right
-      fshot(hero, 0.9, 3.0, 1.35, 50, V(0, 1.5, 0));
-      { const fy = yaw0 + yawOff, fw = V(Math.sin(fy), 0, Math.cos(fy)), sv = V(fw.z, 0, -fw.x), dir = sv.multiplyScalar(-0.9).addScaledVector(fw, -3.0).normalize();
-        c.shotK.look = V(-dir.z * 1.15, 0.32, dir.x * 1.15); }
-      g.broadcast.open('חזון החותם · מקדש וינדמיר · עכשיו');
-      try { await SCENES.flashback(visionDirector(c, g.broadcast), g, saga); } catch (e) { console.warn('vision', e); }
-      g.broadcast.close(); c.mood('tension');
-      speed = 9; yT = 10;
-      fshot(hero, -1.9, 1.7, 1.7, 40, V(0, 1.45, 0));
-      await c.say(hero, 'No… Elder Sefa! Everyone!', 'לא… הזקנה ספה! כולם!', { face: 'concern', anim: null });
-    }
+    // ---- meanwhile, at the Sanctum: that same night the Ashen Host comes (Arin, out over the sea, knows nothing of it) ----
+    { const fly0 = c.onUpdate; await c.fade(1, 0.8);
+      g._remoteScene = true;   // the people at the Sanctum move at full rate although the player is far away
+      try { await SCENES.flashback(c, g, saga); } catch (e) { console.warn('flashback', e); }
+      g._remoteScene = false;
+      // back over the sea: the storm as it was, the flight goes on
+      g.sky.setWeather('storm'); g.sky.weatherTimer = 99999; g.sky.time = 23.6; g.sky.envTimer = 0; c.mood('tension');
+      c.onUpdate = fly0; fshot(hero, -1.9, 1.7, 1.7, 40, V(0, 1.45, 0)); await c.fade(0, 1); }
     await c.say(hero, 'We have to go back. Turn around, buddy! Back to the Sanctum!', 'אנחנו חייבים לחזור. תסתובב, חבר! בחזרה למקדש!', { anim: null });
     // the bison tries to turn… the wind throws him back, lower and lower
     wantYawOff = Math.PI * 0.75; speed = 4; yT = 6;
@@ -1188,7 +1178,7 @@ export const SCENES = {
     // ---- the great wave breaks over them: the bison is driven down into the sea - and Arin with him, still in the saddle ----
     const fly = c.onUpdate; yT = -7; speed = 7;
     const fy0 = yaw0 + yawOff, fw = V(Math.sin(fy0), 0, Math.cos(fy0)), sv = V(fw.z, 0, -fw.x);
-    const HR = hero.char.root; HR.rotation.order = 'YXZ';
+    const HR = hero.char.root; HR.rotation.order = 'YXZ'; hero.char.bodyFrame = true;   // limbs placed along the tilted body in the water
     let pt = 0, camP = null, camL = null, under = false, bub = 0, sinkV = 0.6, phase = 'plunge', fall = null, hoff = null;
     const camTo = (want, look, dt, kp = 2.6, kl = 5) => { camP = camP ? camP.lerp(want, 1 - Math.exp(-dt * kp)) : want.clone(); camL = camL ? camL.lerp(look, 1 - Math.exp(-dt * kl)) : look.clone(); c.shotK.from.copy(camP); c.shotK.look.copy(camL); };
     const bubbles = (n, sz = 1) => g.particles.emit({ pos: hero.char.headPos.clone().add(V(rand(-0.08, 0.08), 0.02, rand(-0.08, 0.08))), count: n, radius: 0.08, vel: V(0, 1.6, 0), velSpread: 0.5, life: [1.2, 2.2], size: [0.03 * sz, 0.09 * sz], color: 0xe8fbff, alpha: [0.85, 0], sprite: 'glow', add: true, swirl: 1.5, swirlC: hero.pos.clone() });
@@ -1337,7 +1327,7 @@ export const SCENES = {
     await c.fade(1, 2.5);
     saga.avatarQuiet();
 
-    c.onUpdate = null; saga.underwater(false); saga.clearSphere(); hero.char.pose = null; hero.char.play(null); if (g.avatar) g.avatar.bodyLight.distance = 7; hero.char.root.rotation.x = 0; hero.char.root.rotation.z = 0;
+    c.onUpdate = null; saga.underwater(false); saga.clearSphere(); hero.char.pose = null; hero.char.play(null); if (g.avatar) g.avatar.bodyLight.distance = 7; hero.char.root.rotation.x = 0; hero.char.root.rotation.z = 0; hero.char.bodyFrame = false;
     c.keepBlack = true; c.mood('mystery');
     await c.wait(1.5);
     await c.card('', '100 שנים לאחר מכן', '', 5);

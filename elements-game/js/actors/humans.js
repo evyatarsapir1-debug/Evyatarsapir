@@ -815,7 +815,8 @@ export class Character {
   // world's "down", which folded the back. (Standing upright this is exactly the heading-only frame.)
   _frame() {
     const r0 = this.root;
-    if (Math.abs(r0.rotation.x) < 1e-4 && Math.abs(r0.rotation.z) < 1e-4) { const yaw = r0.rotation.y; return { f: _F.set(Math.sin(yaw), 0, Math.cos(yaw)), r: _R.set(-Math.cos(yaw), 0, Math.sin(yaw)), u: _U.set(0, 1, 0) }; }
+    if (!this.bodyFrame || (Math.abs(r0.rotation.x) < 1e-4 && Math.abs(r0.rotation.z) < 1e-4)) {   // (only where a scene asks for it: the sea)
+      const yaw = r0.rotation.y; return { f: _F.set(Math.sin(yaw), 0, Math.cos(yaw)), r: _R.set(-Math.cos(yaw), 0, Math.sin(yaw)), u: _U.set(0, 1, 0) }; }
     const q = r0.quaternion; return { f: _F.set(0, 0, 1).applyQuaternion(q), r: _R.set(-1, 0, 0).applyQuaternion(q), u: _U.set(0, 1, 0).applyQuaternion(q) };
   }
   _poseLayer(dt) {

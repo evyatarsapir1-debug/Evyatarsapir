@@ -607,7 +607,6 @@ class Game {
         if (I.hit('KeyE') && this.interactable) { this.interactable.act(); this.audio.play('ui'); }
       } else this.interactable = null;
       this.player.update(dt, I);
-      this.avatar?.update(dt);
       this.guard?.update(dt, I, this.uiBlocking || this.dialogue?.active || this.hud?.wheelOpen || this.cinema?.active);
       this.bison?.update(dt);
       for (const n of this.npcs) n.update(dt, this.player);
@@ -636,6 +635,7 @@ class Game {
     this._ambient(dt);
     if (this.hud?.wheelOpen) { this.hud.wheelMove(I.mouse.dx + I.touch.lookDX, I.mouse.dy + I.touch.lookDY); I.mouse.dx = I.mouse.dy = 0; I.touch.lookDX = I.touch.lookDY = 0; }
     this.cinema?.update(dt || 0.016); this.broadcast?.update(dt || 0.016);
+    if (playing && dt > 0) this.avatar?.update(dt);   // after everything that moves the hero (scenes, the saddle): the arm tattoos sit on the arms as drawn
     this.cam.update(dt || 0.016, playing ? this.player : null, (playing && !this.uiBlocking && !this.dialogue.active && !this.cinema?.active) || this.state.phase === 'creator' ? I : null);
     if (playing && this.hud) this.hud.update(dt);
     // audio environment
