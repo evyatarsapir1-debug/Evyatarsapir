@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { fetchRetry } from '../core/net.js';
 import { onTap } from '../ui/tap.js';
 const LITE_V = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;   // phones keep fewer voice banks in memory
