@@ -71,7 +71,7 @@ export class Voice {
     let B = null; const nextB = b + 1;
     const ch = actor?.char; if (ch) ch.speaking = true;
     let cancel; const stopped = new Promise((r) => { cancel = r; }); this._cancelRes = () => { this._seq++; cancel('stop'); };
-    try { B = await Promise.race([this._bank(b), stopped, new Promise((r) => setTimeout(() => r(null), 7000))]); } catch (e) { B = null; }
+    try { B = await Promise.race([this._bank(b), stopped, new Promise((r) => setTimeout(() => r(null), 25000))]); } catch (e) { B = null; }   // (a pack can take a while on a phone: waiting for the real voice beats the speech engine, which is silent in an iPhone app)
     if (Object.values(this._dlg).includes(nextB)) this._bank(nextB).catch(() => {});
     if (id !== this._seq || B === 'stop') { if (ch) ch.speaking = false; return; }   // another line started meanwhile
     const E = B?.[k];
@@ -88,11 +88,14 @@ export class Voice {
       const lip = env && ch ? setInterval(() => { const i = Math.floor(c.currentTime * 20); /* (the recording's own time, at any playback speed) */ ch.lipAmp = started ? (+env[i] || 0) / 9 : 0; }, 40) : 0;
       const boom = !!opts.boom, rate = boom ? 0.8 : 1, echoes = [];
       try { c.preservesPitch = c.webkitPreservesPitch = !boom; c.playbackRate = rate; } catch (e) { /* */ }
-      const end = (fallback) => { if (over) return; over = true; clearTimeout(guard); clearInterval(lip); c.onended = c.onerror = null; this._clipBusy = false;
+      const end = (fallback) => { if (over) return; over = true; clearTimeout(guard); clearInterval(lip); c.onended = c.onerror = c.onplaying = null; this._clipBusy = false;
         for (const a of echoes) { try { a.pause(); } catch (e) { /* */ } } try { c.playbackRate = 1; c.preservesPitch = c.webkitPreservesPitch = true; } catch (e) { /* */ }
         if (ch) { ch.speaking = false; ch.lipAmp = null; }
         if (fallback && !started) this._speakTTS(actor, line, opts).then(res); else res(); };
-      const guard = setTimeout(() => end(!started), (dur || 6) * 1000 / rate + 4000);
+      // the safety timer counts from when the sound really starts (a slow start used to cut the line short and leave it
+      // playing under the next one)
+      let guard = setTimeout(() => { try { c.pause(); } catch (e) { /* */ } end(!started); }, (dur || 6) * 1000 / rate + 20000);
+      c.onplaying = () => { c.onplaying = null; clearTimeout(guard); guard = setTimeout(() => { try { c.pause(); } catch (e) { /* */ } end(false); }, (dur || 6) * 1000 / rate + 3000); };
       this._cancelRes = () => { try { c.pause(); } catch (e) { /* */ } end(false); };
       c.onended = () => end(false); c.onerror = () => end(true);
       c.muted = false; c.volume = Math.min(1, (opts.volume ?? 1) * this.game.audio.vol.master * 1.1); c.src = src;
