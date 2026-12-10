@@ -190,7 +190,7 @@ export class Dialogue {
           const spoken = g.voice.speak(who || { voice: N.voice || { g: 'f', pitch: 0.8, rate: 0.85 } }, en, { he });
           const skip = this._waitSkip();
           await Promise.race([spoken.then(() => this._delay(N.choices ? 0 : 450)), skip]);
-          g.voice.stop();
+          g.voice.stop(); this._cleanupSkip?.();
         }
         if (N.choices) {
           const opts = N.choices.filter((c) => !c.if || c.if(g));
@@ -199,7 +199,7 @@ export class Dialogue {
           if (pick.say !== false && pick.en) {   // the hero says the chosen line
             this._shot(hero, actors[tree.focus] || listener);
             this._show(g.state.hero.name, this._fmt(pick.en), this._fmt(pick.he || ''), null);
-            await Promise.race([g.voice.speak(hero, this._fmt(pick.en), { he: this._fmt(pick.he || '') }).then(() => this._delay(300)), this._waitSkip()]); g.voice.stop();
+            await Promise.race([g.voice.speak(hero, this._fmt(pick.en), { he: this._fmt(pick.he || '') }).then(() => this._delay(300)), this._waitSkip()]); g.voice.stop(); this._cleanupSkip?.();
           }
           id = pick.next;
         } else id = N.next;

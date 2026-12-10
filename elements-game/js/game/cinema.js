@@ -39,7 +39,7 @@ export class Cinema {
       this.shotK = null; this.onUpdate = null; g.voice.stop(); this.subEl.classList.remove('show');
       for (const a of this.speakers || []) if (a?.char) { a.char.speaking = false; if (a !== g.player) a.char.play(null); }
       this.speakers = new Set();
-      this.cardEl.classList.remove('show'); this.skipEl.classList.remove('show');
+      this.cardEl.classList.remove('show');
       document.body.classList.remove('cinematic', 'cine'); g.cam.endCine(); g.cam.mode = 'follow';
       if (!this.keepBlack) this._fadeTo(0, this.skipping ? 0.35 : 0.8);
       this.active = false; this.skipping = false;
@@ -98,7 +98,7 @@ export class Cinema {
     const C = g.cam.cine; if (!C) return; C.pos.copy(pos); C.look.copy(look); C.hard = true; C.fov = S.fov2 ? lerp(S.fov, S.fov2, k) : S.fov;
   }
   update(dt) {
-    const show = (this.active && !this.lock && !this.skipping) || !!this.game.dialogue?.active;
+    const D = this.game.dialogue, show = (this.active && !this.lock && !this.skipping) || (!!D?.active && !!D._skipRes);   // (not while answers are on offer)
     if (show !== this._skipShown) { this._skipShown = show; this.skipEl.classList.toggle('show', show); }
     if (!this.active) return; this._applyShot(dt); this.onUpdate?.(dt); }
   // a camera position relative to an actor: right / up / forward of where they face
