@@ -284,7 +284,38 @@ export class Sanctum {
     g.quests.event('interact', { id: 'chime' });
   }
   showRings(on) { for (const r of this.rings) { r.m.visible = on && !r.done; if (!on) r.done = false; } }
-  burn(k) { this.burning = k; }
+  burn(k) { this.burning = k; if (k > 0) this._flames(); }
+  // big living flames over each blaze: crossed sheets of animated fire (noise rising and licking upward, hot white at
+  // the root, orange, then dark red tips), additive, swaying in the wind - plus a flickering light at the worst blazes
+  _flames() {
+    if (this.flameG) return;
+    const g = this.game, mat = this.flameMat = new THREE.ShaderMaterial({
+      uniforms: { uT: { value: 0 }, uK: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+      vertexShader: 'varying vec2 vU; uniform float uT; void main(){ vU = uv; vec3 p = position; float h = uv.y; p.x += sin(uT * 2.3 + position.y * 0.9 + position.z) * 0.35 * h * h; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }',
+      fragmentShader: `varying vec2 vU; uniform float uT; uniform float uK;
+        float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+        float fbm(vec2 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { v += a * n(p); p *= 2.07; a *= 0.5; } return v; }
+        void main(){
+          vec2 uv = vU; float y = uv.y, x = (uv.x - 0.5) * 2.0;
+          float t = uT;
+          float f = fbm(vec2(uv.x * 3.2, y * 2.2 - t * 1.9)) * 0.75 + fbm(vec2(uv.x * 7.0 + 3.0, y * 4.5 - t * 3.1)) * 0.35;
+          float w = (1.0 - y) * 0.95 + 0.08;                    // the body narrows upward
+          float shape = smoothstep(w, w * 0.35, abs(x) + (f - 0.45) * 0.9 * (0.4 + y));
+          float body = shape * smoothstep(1.0, 0.25, y + (f - 0.5) * 0.55) * smoothstep(0.0, 0.08, y);
+          vec3 col = mix(vec3(1.0, 0.95, 0.7), vec3(1.0, 0.5, 0.12), smoothstep(0.05, 0.45, y + (0.5 - f) * 0.3));
+          col = mix(col, vec3(0.55, 0.08, 0.02), smoothstep(0.45, 0.9, y));
+          float a = body * uK;
+          if (a < 0.01) discard;
+          gl_FragColor = vec4(col * (1.6 - y * 0.6) * a, a);
+        }` });
+    const grp = this.flameG = new THREE.Group(); grp.name = 'flames';
+    for (const [i, f] of this.fires.entries()) {
+      const sz = i % 3 === 0 ? 1.25 : 1, H = 7.5 * sz, W = 5 * sz;
+      for (let k = 0; k < 3; k++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(W, H, 6, 10), mat); m.position.set(f.x + rand(-0.6, 0.6), f.y + H * 0.42, f.z + rand(-0.6, 0.6)); m.rotation.y = k * Math.PI / 3 + i; m.frustumCulled = false; m.renderOrder = 3; grp.add(m); }
+    }
+    g.scene.add(grp);
+  }
   update(dt, t) {
     const g = this.game, p = g.player?.pos; if (!p) return;
     const near = Math.hypot(p.x - this.c.x, p.z - this.c.z) < 260; if (!near && !this.burning) { if (g.sky) g.sky.fireGlow = 0; return; }
@@ -299,6 +330,8 @@ export class Sanctum {
     } else if (this.memorial.visible) { this.memorial.rotation.y += dt * 0.4; this.memorialMat.emissiveIntensity = 1.3 + Math.sin(t * 2) * 0.4; }
     for (const r of this.rings) if (r.m.visible) { r.m.rotation.y += dt * 0.6; r.m.material.opacity = 0.55 + Math.sin(t * 3 + r.i) * 0.2; }
     if (g.sky) { const d = Math.hypot(p.x - this.c.x, p.z - this.c.z), want = this.burning * Math.max(0, Math.min(1, (160 - d) / 80)); g.sky.fireGlow = (g.sky.fireGlow || 0) + (want - (g.sky.fireGlow || 0)) * Math.min(1, dt * 1.5); }
+    if (this.flameG) { const k = this.burning; this.flameG.visible = k > 0.01; this.flameMat.uniforms.uT.value = t; this.flameMat.uniforms.uK.value += (Math.min(1, k * 1.3) - this.flameMat.uniforms.uK.value) * Math.min(1, dt * 0.8);
+      for (const [i, m] of this.flameG.children.entries()) { const s0 = 0.55 + 0.45 * Math.min(1, k * 1.4 - (i % 5) * 0.08); m.scale.set(s0, s0 * (0.92 + 0.12 * Math.sin(t * 3.1 + i * 1.7)), 1); } }
     if (this.burning > 0) {
       const P = g.particles;
       // the glow of each blaze (a soft halo of light over the flames) and embers swirling up in the heat

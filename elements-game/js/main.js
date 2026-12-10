@@ -36,6 +36,7 @@ import { Voice, Dialogue } from './game/dialogue.js';
 import { Save } from './game/save.js';
 import { Chapters } from './game/chapters.js';
 import { Cinema, NARRATOR } from './game/cinema.js';
+import { Broadcast } from './render/broadcast.js';
 import { INTRO } from './game/intro.js';
 import { Saga, SAGA_DIALOGUES, SAGA_QUESTS } from './game/saga.js';
 import { Sanctum } from './world/sanctum.js';
@@ -138,7 +139,7 @@ class Game {
     await Promise.all([this.humans.load(this.state.hero.head), this.humans.load(this.state.hero.body)]);
     this._moonpetals(); this._marker(); this._birds(); this._scraps();
     this.hud = new HUD(this);
-    this.chapters = new Chapters(this); this.cinema = new Cinema(this); this.saga = new Saga(this);
+    this.chapters = new Chapters(this); this.cinema = new Cinema(this); this.broadcast = new Broadcast(this); this.saga = new Saga(this);
     setupTouch(this);
     await this.step(96, 'מחמם את המעיינות…');
     // warm up shaders
@@ -202,6 +203,7 @@ class Game {
   }
   // ---------------- starting / continuing ----------------
   async newGame(el) {
+    if (this._starting) return; this._starting = true;   // a second tap must not load the world twice
     this.save.clear();
     this.progress.reset('air'); this.state.flags = {}; this.state.affinity = 0;
     this.chapters.start();   // the saga: chapters, starting with the Prologue a hundred years ago
@@ -212,12 +214,14 @@ class Game {
     this.save.write();
   }
   async continueGame() {
+    if (this._starting) return;   // a second tap on Continue must not load the world (and everyone in it) twice
     const S = this.save.read(); if (!S) return this._creator();
+    this._starting = true;
     $('#title').classList.remove('show');
     Object.assign(this.state, S.state); this.state.phase = 'loading';
     this.progress.fromJSON(S.progress); this.inv.items = S.inv || {};
     await this._enterWorld();
-    this.quests.fromJSON(S.quests);
+    this.quests.fromJSON(S.quests, false);
     // saves from before the journey: the old chapter-two quest becomes the teachers' path
     if (this.quests.started('main2') && !this.quests.started('path_water')) { this.quests.state.main2.done = true; this.quests.start('path_water'); }
     if (S.avatarCool != null) this.avatar.cool = Math.min(20, S.avatarCool);
@@ -229,9 +233,13 @@ class Game {
     if (this.chapters.on) this.saga.onLoad(S);
     else if (this.state.flags.rheaMet) { if (S.companion?.inParty) { this.companion.join(); this.companion.teleportNear(); } }
     this.bison?.fromJSON(S.bison);
+    // now that the story has set the scene, each active quest puts its own step back (people in place, the hour, ...)
+    this.quests.runLoadHooks();
     this.bringIvo(S.ivo || 'village');
     for (const f of this.petals) if (this.state.flags['petal' + f.i]) { f.taken = true; this.scene.remove(f.g); }
     this.hud.questUpdate(); this.hud.elementChanged();
+    // everything is in place: make every shader of what is now on stage ready, so the first steps do not stutter
+    this._warmAll();
     this.hud.banner('ברוכים השבים', `${this.state.hero.name} · ${ELEMENTS[this.progress.active].en}`, 3);
   }
   // a new game: a narrator explains the world, the hero and the Avatar State over the loading screen (English voice, Hebrew subtitles)
@@ -627,18 +635,19 @@ class Game {
     this.sanctum?.update(dt, now() / 1000);
     this._ambient(dt);
     if (this.hud?.wheelOpen) { this.hud.wheelMove(I.mouse.dx + I.touch.lookDX, I.mouse.dy + I.touch.lookDY); I.mouse.dx = I.mouse.dy = 0; I.touch.lookDX = I.touch.lookDY = 0; }
-    this.cinema?.update(dt || 0.016);
+    this.cinema?.update(dt || 0.016); this.broadcast?.update(dt || 0.016);
     this.cam.update(dt || 0.016, playing ? this.player : null, (playing && !this.uiBlocking && !this.dialogue.active && !this.cinema?.active) || this.state.phase === 'creator' ? I : null);
     if (playing && this.hud) this.hud.update(dt);
     // audio environment
     const p = playing ? this.player.pos : this.camera.position;
     const L = PL.lake, wd = Math.max(0, Math.hypot(p.x - L.x, p.z - L.z) - L.r);
     let fire = 0; for (const z of this.magic.zones) if (z.el === 'fire' && z.pos.distanceTo(p) < 10) fire += 0.5;
+    if (this._visionFire) fire += this._visionFire * (this.sanctum?.burning ?? 1);   // the burning Sanctum, heard through the vision
     this.audio.update(dt, { ...this.sky.env(), waterDist: wd, fallDist: this.water.fallBase.distanceTo(p), altitude: Math.max(0, p.y - 10), speed: playing ? this.player.vel.length() : 0, fire, combat: this.enemies.some((e) => e.alive && e.state === 'hunt') }, this.camera);
     // post effects
     this.flash = Math.max(0, this.flash - dt * 2);
     const G = this.post.grade.uniforms; G.uFlash.value = Math.max(this.flash, this.sky.flash * 0.25); G.uHurt.value = playing ? clamp(1 - this.player.hp / 40, 0, 0.8) : 0;
-    if (!this.__noRender) this.post.draw();
+    if (!this.__noRender) { this.post.draw(); this.broadcast?.draw(); }
     I.endFrame();
   }
   _companionContext(dt) {

@@ -442,3 +442,20 @@ body.touch #btnAir4 { position: fixed; margin: 0 !important; right: calc(max(18p
 body.touch #btnFly { position: fixed; margin: 0 !important; right: calc(max(18px, env(safe-area-inset-right, 0px)) + 152px); bottom: calc(max(16px, env(safe-area-inset-bottom, 0px)) + 82px); }
 /* the element bar sits left, just past the joystick, leaving room on its right for the Avatar and Sphere buttons */
 body.touch #elBar { left: calc(max(24px, env(safe-area-inset-left, 0px)) + 150px); transform: none; }
+
+/* ---- the vision window (the Fourfold Seal shows the Sanctum, far away, live) ---- */
+#bcast { position: fixed; top: max(14px, env(safe-area-inset-top, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); width: min(52vw, 600px); aspect-ratio: 16 / 9; z-index: 40; pointer-events: none; opacity: 0; transform: scale(0.6) translateY(20px); transform-origin: 85% 15%; transition: opacity 0.7s ease, transform 0.8s cubic-bezier(.2,1.3,.4,1); }
+#bcast.show { opacity: 1; transform: none; }
+#bcast .bc-win { position: absolute; inset: 0; border-radius: 14px; background: transparent; box-shadow: 0 0 0 2px rgba(255, 214, 140, 0.95), 0 0 0 5px rgba(90, 170, 255, 0.35), 0 0 34px 6px rgba(120, 190, 255, 0.55); transition: opacity 0.8s; }
+#bcast .bc-scan { position: absolute; inset: 0; border-radius: 14px; background: repeating-linear-gradient(0deg, rgba(160, 210, 255, 0.07) 0 1px, transparent 1px 4px), radial-gradient(ellipse at center, transparent 55%, rgba(30, 60, 110, 0.55) 100%); mix-blend-mode: screen; animation: bcflick 2.3s infinite steps(1); }
+@keyframes bcflick { 0%, 100% { opacity: 1; } 47% { opacity: 0.82; } 48% { opacity: 1; } 73% { opacity: 0.9; } }
+#bcast .bc-glow { position: absolute; inset: -3px; border-radius: 16px; border: 2px solid rgba(255, 230, 170, 0.6); animation: bcpulse 2.6s ease-in-out infinite; }
+#bcast .bc-glow.hit { animation: bchit 0.5s ease-out, bcpulse 2.6s ease-in-out 0.5s infinite; }
+@keyframes bcpulse { 50% { box-shadow: 0 0 26px 4px rgba(255, 200, 120, 0.45); } }
+@keyframes bchit { 0% { background: rgba(255, 170, 80, 0.55); } 100% { background: transparent; } }
+#bcast.shake { animation: bcshake 0.45s; } @keyframes bcshake { 20% { transform: translate(-5px, 3px); } 40% { transform: translate(4px, -3px); } 60% { transform: translate(-3px, -2px); } 80% { transform: translate(2px, 2px); } }
+#bcast .bc-lbl { position: absolute; left: 50%; bottom: -13px; transform: translateX(-50%); white-space: nowrap; display: flex; gap: 7px; align-items: center; padding: 3px 12px; border-radius: 12px; background: rgba(10, 16, 30, 0.85); border: 1px solid rgba(255, 214, 140, 0.8); color: #ffe7b8; font: 700 12px/1.3 system-ui, sans-serif; direction: rtl; }
+#bcast .bc-lbl i { width: 8px; height: 8px; border-radius: 50%; background: #ff5a3a; box-shadow: 0 0 8px #ff5a3a; animation: bcflick 1s infinite steps(1); }
+#bcast .bc-card { position: absolute; left: 0; right: 0; top: 38%; text-align: center; color: #fff; font: 700 15px/1.4 system-ui, sans-serif; text-shadow: 0 1px 4px #000; opacity: 0; transition: opacity 0.6s; direction: rtl; }
+#bcast .bc-card.show { opacity: 1; }
+@media (max-width: 900px) { #bcast { width: 54vw; } }

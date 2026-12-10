@@ -10,6 +10,7 @@ import { NPC, Companion } from '../actors/npc.js';
 import { Soldier, fireBolt } from '../actors/soldier.js';
 import { CHAPTERS } from './chapters.js';
 import { dress } from '../actors/attire.js';
+import { visionDirector } from '../render/broadcast.js';
 import { hullGeometry, deckGeometry, railGeometry, shipTexture, sailGeometry, wakeFoam } from '../world/shipkit.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ITEMS } from './quests.js';
@@ -345,7 +346,7 @@ export const SAGA_QUESTS = {
   ], onComplete: (g) => g.saga.toDusk() },
   p_seal: { main: true, chapter: 0, title: 'הסוד של הזקנה', titleEn: "The Elder's Secret", reward: { xp: 30 }, stages: [
     { type: 'reach', r: 4.5, text: 'כל המאסטרים מחכים לך ליד המגדל — לך/לכי אליהם', marker: (g) => g.sanctum.spots.door.clone().add(V(0, 0, 3.2)), journal: 'לילה. כל המאסטרים של וינדמיר קראו לי למועצה ליד המגדל.', onStart: (g) => g.saga.council(), onLoad: (g) => g.saga.council() },
-    { type: 'talk', npc: 'sefa', dlg: 'sefa_seal', text: 'דבר/י עם הזקנה ספה ועם המאסטרים', marker: npcAt('sefa') },
+    { type: 'talk', npc: 'sefa', dlg: 'sefa_seal', text: 'דבר/י עם הזקנה ספה ועם המאסטרים', marker: npcAt('sefa'), onLoad: (g) => g.saga.council() },
   ], onComplete: (g) => { g.saga.bowlsOn = false; g.saga.scene('nightfall'); } },
   // the night Arin runs away
   p_night: { main: true, chapter: 0, title: 'בריחה בלילה', titleEn: 'Flight in the Night', reward: { xp: 60 }, stages: [
@@ -1111,10 +1112,8 @@ export const SCENES = {
   // water turns to ice around the boy and his bison; the flashback; the ice sinks; a hundred years
   async sea(c, g, saga) {
     const b = g.bison, hero = g.player, W = g.water;
-    // ---- first, the Sanctum he left behind: that same night the Ashen Host attacks ----
     await c.fade(1, 0.8);
-    b.scripted = true;   // the bison waits, out of sight, while we are at the Sanctum
-    await SCENES.flashback(c, g, saga);
+    b.scripted = true;
     b.pos.copy(saga.stormPoint());
     c.mood('tension'); g.sky.setWeather('storm'); g.sky.weatherTimer = 99999; g.sky.time = 23.6;
     W?.setSea(1); if (W) W.storm = Math.max(W.storm, 0.85);
@@ -1147,6 +1146,20 @@ export const SCENES = {
     fshot(hero, -1.9, 1.7, 1.7, 40, V(0, 1.45, 0));
     await c.say(hero, 'The wind is so strong… Hold on, Bison!', 'הרוח כל כך חזקה… תחזיק מעמד, ביזון!', { anim: null });
     await c.say(hero, 'What am I doing? Elder Sefa will wake up and find my bed empty…', 'מה אני עושה? הזקנה ספה תתעורר ותמצא את המיטה שלי ריקה…', { face: 'concern', anim: null });
+    // ---- the Seal on his wrist lights up: in its window he sees the Sanctum, at that very moment - the Ashen Host is there ----
+    if (g.broadcast && !c.skipping) {
+      speed = 3.5; yT = 12;   // the bison slows and holds, high over the waves, while Arin stares
+      g.audio.play('gateOpen', hero.pos, 0.3); g.particles.emit({ pos: hero.pos.clone().setY(hero.pos.y + 1.1), count: 40, radius: 0.3, vel: V(0, 1, 0), velSpread: 1.5, life: [0.5, 1.1], size: [0.05, 0.2], color: 0x9fd8ff, alpha: [0.9, 0], sprite: 'glow', add: true });
+      fshot(hero, -1.9, 1.7, 1.7, 40, V(0, 1.45, 0));
+      await c.say(hero, "The Seal… it's glowing! What is that…? That's the Sanctum!", 'החותם… הוא זוהר! מה זה…? זה המקדש!', { face: 'surprised', anim: null });
+      fshot(b, 6, -12, 3, 50, V(0, 1.4, 0));   // the main picture: the two of them in the storm, the vision over it
+      g.broadcast.open('חזון החותם · מקדש וינדמיר · עכשיו');
+      try { await SCENES.flashback(visionDirector(c, g.broadcast), g, saga); } catch (e) { console.warn('vision', e); }
+      g.broadcast.close(); c.mood('tension');
+      speed = 9; yT = 10;
+      fshot(hero, -1.9, 1.7, 1.7, 40, V(0, 1.45, 0));
+      await c.say(hero, 'No… Elder Sefa! Everyone!', 'לא… הזקנה ספה! כולם!', { face: 'concern', anim: null });
+    }
     await c.say(hero, 'We have to go back. Turn around, buddy! Back to the Sanctum!', 'אנחנו חייבים לחזור. תסתובב, חבר! בחזרה למקדש!', { anim: null });
     // the bison tries to turn… the wind throws him back, lower and lower
     wantYawOff = Math.PI * 0.75; speed = 4; yT = 6;
@@ -1330,7 +1343,8 @@ export const SCENES = {
   // the flashback: the same night, the Ashen Host comes to the Sanctum and finds the boy gone
   async flashback(c, g, saga) {
     const s = g.sanctum.spots, B = g.sanctum.base, sefa = g.npcById.sefa, varn = g.npcById.varn, lio = g.npcById.lio, oren = g.npcById.oren, tal = g.npcById.monk1, mei = g.npcById.monk2;
-    g.sky.time = 1.6; g.sky.envTimer = 0; g.sky.setWeather('cloudy');
+    const vis = !!c.vision;   // played inside the Seal's vision window while Arin is over the sea (the sky is the sea's)
+    if (!vis) { g.sky.time = 1.6; g.sky.envTimer = 0; g.sky.setWeather('cloudy'); }
     for (const n of saga.past) n.setOffstage(true);
     if (sefa) { sefa.setOffstage(false); sefa.placeAt(s.court, 0); }
     if (lio) { lio.setOffstage(false); lio.placeAt(s.court.clone().add(V(-2.4, 0, -0.6)), 0.3); }
@@ -1352,12 +1366,32 @@ export const SCENES = {
       for (let i = 0; i < looks.length; i++) { const [av, h, bald] = looks[i]; const ch = await g.humans.make(av, av, { height: h, cape: 0xe8901c, capeLen: 0.9 }); if (bald) ch.makeBald(false); try { dress(ch, 'air', i % 3 ? 'monk' : 'teacher'); } catch (e) { /* robe */ } ch.addTo(g.scene);
         const row = i < 4 ? 0 : 1, col = (i % 4) - 1.5, pos = s.court.clone().add(V(col * 3.2, 0, 3.4 + row * 2.6)); pos.y = g.collision.groundAt(pos.x, pos.z, pos.y + 2);
         extra.push({ char: ch, pos, yaw: 0, vel: V(0, 0, 0) }); } })(), new Promise((r) => setTimeout(r, 12000))]); } catch (e) { /* fewer monks */ }
-    const tickExtra = (dt) => { for (const n of extra) { n.char.root.position.copy(n.pos); n.char.root.rotation.y = n.yaw; n.char.update(dt, g.camera); } };
-    g.sanctum.burn(0.3);
+    // the old lord who leads the attack: a long white beard, red, black and gold - he has come for the Avatar
+    let elder = null; try { elder = await Promise.race([SCENES.makeElder.call(saga), new Promise((r) => setTimeout(() => r(null), 12000))]); } catch (e) { elder = null; }
+    if (elder) { const ep = gp.clone().add(V(-1.9, 0, 1.2)); ep.y = g.collision.groundAt(ep.x, ep.z, ep.y + 3); elder.pos.copy(ep); elder.yaw = Math.PI; elder.walk = null; }
+    // the firelight: a few flickering orange lights over the courtyard (they light faces, robes and walls)
+    const fl = []; const flick = (t) => fl.forEach((L, i) => { if (L) L.intensity = L.userData.k * g.sanctum.burning * (0.75 + 0.25 * Math.sin(t * 13 + i * 2.1) * Math.sin(t * 7.3 + i)); });
+    for (const [k, q] of [[3.2, s.court.clone().add(V(-6, 4, -2))], [3.2, s.court.clone().add(V(6, 4, -2))], [2.6, gp.clone().add(V(0, 4, 2))]]) { const L = g.magic.light(0xff7a30, 0, q, 34); if (L) { L.userData.k = k; fl.push(L); } }
+    let ft = 0;
+    const tickExtra = (dt) => { ft += dt; flick(ft);
+      for (const n of extra) { n.char.root.position.copy(n.pos); n.char.root.rotation.y = n.yaw; n.char.update(dt, g.camera); }
+      if (elder) { const E = elder; if (E.walk) { const d = E.walk.clone().sub(E.pos).setY(0), L = d.length(); if (L > 0.15) { d.normalize(); E.pos.addScaledVector(d, Math.min(L, 1.05 * dt)); E.yaw = Math.atan2(d.x, d.z); E.char.speed = 1.05; } else { E.walk = null; E.char.speed = 0; } } else E.char.speed = 0;
+        E.pos.y = g.collision.groundAt(E.pos.x, E.pos.z, E.pos.y + 1); E.char.root.position.copy(E.pos); E.char.root.rotation.y = E.yaw; E.char.grounded = true; E.char.update(dt, g.camera); } };
+    c.onUpdate = tickExtra;
+    g.sanctum.burn(0.3); g._visionFire = 0.6;
     await c.card('', 'באותו לילה, במקדש וינדמיר…', '', 3);
     c.mood('tension');
     c.shot(V(S0.x + 34, B + 16, S0.z + 34), V(S0.x, B + 5, S0.z), { to: V(S0.x + 22, B + 10, S0.z + 24), dur: 8, fov: 48 });
     await c.fade(0, 1.4);
+    // the old lord walks into the courtyard, slowly, and asks one thing
+    if (elder) {
+      elder.walk = elder.pos.clone().add(V(0, 0, -3.2)); if (sefa) elder.char.lookTarget = sefa.char.headPos;
+      c.shot(elder.pos.clone().add(V(2.4, 1.6, -3.6)), V(0, -0.1, 0), { follow: elder, off: V(2.4, 1.6, -3.6), dur: 4, fov: 40 });
+      await c.wait(2.6);
+      c.closeUp(elder); elder.char.play('talk', 0.3);
+      await c.say(elder, 'Where is the Avatar?', 'איפה האווטאר?', { anim: 'talk' });
+      if (sefa) { c.closeUp(sefa); await c.wait(1.2); }
+    }
     if (varn) { c.closeUp(varn); await c.say(varn, 'Where is the one who commands all four elements? We know he is here. You will not hide him from us.', 'איפה ההוא ששולט בארבעת היסודות? אנחנו יודעים שהוא כאן. אתם לא תסתירו אותו מאיתנו.', { anim: null }); }
     if (sefa) {
       c.closeUp(sefa); await c.say(sefa, 'Gone. His bed was empty tonight, and his bison with him. The wind carried him far from your reach.', 'איננו. המיטה שלו הייתה ריקה הלילה, וגם הביזון שלו איננו. הרוח נשאה אותו הרחק מהיד שלך.', { face: 'concern' });
@@ -1422,10 +1456,13 @@ export const SCENES = {
       } }
     await c.wait(0.6);
     c.orbit(V(S0.x, B + 8, S0.z), 75, 26, 0.4, 0.4, { dur: 10, fov: 46 });
-    await c.narrate('The Sanctum burned that night. Arin never knew. He was already far away, over the dark sea.', 'המקדש נשרף באותו לילה. ארין אף פעם לא ידע. הוא כבר היה רחוק, מעל הים החשוך.');
+    if (vis) await c.narrate('Far away over the dark sea, Arin saw it all in the light of the Seal - and could do nothing.', 'רחוק מעל הים החשוך, ארין ראה הכול באור החותם — ולא יכול היה לעשות דבר.');
+    else await c.narrate('The Sanctum burned that night. Arin never knew. He was already far away, over the dark sea.', 'המקדש נשרף באותו לילה. ארין אף פעם לא ידע. הוא כבר היה רחוק, מעל הים החשוך.');
     await c.fade(1, 1.2);
     g.sanctum.burn(0); for (const f of foes) { f.remove?.(); const i = g.enemies.indexOf(f); if (i >= 0) g.enemies.splice(i, 1); }
     for (const n of [lio, oren, sefa, varn, tal, mei]) { if (n) { n.faceYaw = undefined; n.setOffstage(true); } }
+    for (const L of fl) g.magic.freeLight(L); g._visionFire = 0;
+    if (elder) { elder.char.root.removeFromParent(); elder.char.cape?.mesh.removeFromParent(); try { elder.char.dispose(); } catch (e) { /* */ } }
     c.onUpdate = null; for (const n of extra) { n.char.root.removeFromParent(); n.char.cape?.mesh.removeFromParent(); n.char.mantle?.mesh.removeFromParent(); try { n.char.dispose(); } catch (e) { /* */ } }
   },
   // a hundred years: the world that came after
@@ -1537,6 +1574,17 @@ export const SCENES = {
     g.scene.add(ship); return ship;
   },
   // the exiled prince of the Cinder Throne and his uncle (made while the screen is still dark)
+  // the old lord of the Cinder Throne who leads the attack on the Sanctum: very old, a long white beard and brows, a
+  // white top-knot, robes of deep red and black with gold - grave and unhurried
+  async makeElder() {
+    const g = this.game, c = await g.humans.make('Male_Adult_05', 'Male_Adult_05', { height: 1.74, cape: 0x140808, capeLen: 1.25 });
+    c.greyHair?.(1); c.broaden?.(1.12);
+    dress(c, null, null, { shirt: 0x6e1010, pants: 0x120c0a, boots: 0x0c0908, acc: ['longBeard', 'collar', 'pauldrons', 'belt', 'sash', 'topknot'], beard: 0xe6e2da, hair: 0xe0dcd4, collar: 0x220606, metal: 0xd4a640, armor: 0x1e1210, sash: 0xd4a640, belt: 0x3a2412 });
+    c.addTo(g.scene);
+    // a little light from within, so the face reads in the dark courtyard (the fire does the rest)
+    c.root.traverse((m) => { if (!m.isMesh || !m.material || m.material.isShaderMaterial) return; const L = (Array.isArray(m.material) ? m.material : [m.material]).map((x) => { const y = x.clone(); if (y.emissive) { y.emissive.copy(y.color || new THREE.Color(1, 1, 1)).multiplyScalar(0.18); if (y.map) y.emissiveMap = y.map; } return y; }); m.material = Array.isArray(m.material) ? L : L[0]; });
+    return { char: c, pos: new THREE.Vector3(), yaw: 0, vel: new THREE.Vector3(), name: 'הלורד סוראת', nameEn: 'Lord Sorath', voice: { g: 'm', pitch: 0.58, rate: 0.8, idx: 3 } };
+  },
   async makeShipCast() {
     const g = this.game, mk = async (head, body, o, look) => { const c = await g.humans.make(head, body, { height: o.height, cape: o.cape, capeLen: o.capeLen }); look(c); c.addTo(g.scene);
       return { char: c, pos: new THREE.Vector3(), yaw: 0, vel: new THREE.Vector3(), name: o.name, nameEn: o.nameEn, voice: o.voice }; };

@@ -290,6 +290,28 @@ const PIECES = {
     const mo = mid.clone().addScaledVector(fwd, 0.004 * s); mo.y -= 0.07 * s;
     attach(char, B.head, sc(new THREE.Mesh(geo('mous', () => { const g = new THREE.TorusGeometry(0.022, 0.005, 6, 14, Math.PI); g.scale(1.1, 0.7, 0.8); return g; }), bm), s), mo, new THREE.Euler(0, yaw, 0));
   },
+  longBeard(char, A) {  // an old master's beard: long, full and white, flowing from the jaw down over the chest, with long moustache tails
+    const B = char.bones, s = S(char); if (!B.head || !B.eyeL) return; const bm = mat(A.beard ?? 0xe4e0d8, 'fur'); bm.side = THREE.DoubleSide;
+    const eL = bonePos(char, B.eyeL), eR = B.eyeR ? bonePos(char, B.eyeR) : eL.clone(), mid = eL.clone().add(eR).multiplyScalar(0.5), hd = bonePos(char, B.head);
+    const fwd = mid.clone().sub(hd); fwd.y = 0; fwd.normalize(); const yaw = Math.atan2(fwd.x, fwd.z);
+    // the beard: wide at the jaw, narrowing to a soft point a hand's length below the chin, curving a little forward
+    const c = mid.clone().addScaledVector(fwd, -0.01 * s); c.y -= 0.1 * s;
+    attach(char, B.head, sc(new THREE.Mesh(geo('beardLong', () => { const g = new THREE.CylinderGeometry(0.058, 0.004, 0.26, 16, 10, true); g.translate(0, -0.13, 0); const P = g.attributes.position;
+      for (let k = 0; k < P.count; k++) { const y = -P.getY(k) / 0.26, x = P.getX(k), z = P.getZ(k);
+        P.setX(k, x * (1 + 0.25 * Math.sin(y * Math.PI) )); P.setZ(k, z * (0.62 - 0.2 * y) + 0.035 * y * y + 0.012 * Math.sin(x * 60)); }
+      g.computeVertexNormals(); return g; }), bm), s), c, new THREE.Euler(0.12, yaw, 0));
+    // a full moustache whose ends hang down past the chin
+    const mo = mid.clone().addScaledVector(fwd, 0.006 * s); mo.y -= 0.072 * s;
+    for (const sd of [-1, 1]) {
+      const t = new THREE.Mesh(geo('mousTail', () => { const g = new THREE.CylinderGeometry(0.008, 0.002, 0.14, 6, 6); g.translate(0, -0.07, 0); const P = g.attributes.position; for (let k = 0; k < P.count; k++) { const y = -P.getY(k); P.setX(k, P.getX(k) + 0.3 * y * y); } g.computeVertexNormals(); return g; }), bm);
+      const at = mo.clone(); const r = new THREE.Vector3(fwd.z, 0, -fwd.x); at.addScaledVector(r, 0.018 * s * sd);
+      attach(char, B.head, sc(t, s), at, new THREE.Euler(0, yaw + (sd > 0 ? 0 : Math.PI), -0.15));
+    }
+    attach(char, B.head, sc(new THREE.Mesh(geo('mous', () => { const g = new THREE.TorusGeometry(0.022, 0.005, 6, 14, Math.PI); g.scale(1.1, 0.7, 0.8); return g; }), bm), s * 1.15), mo, new THREE.Euler(0, yaw, 0));
+    // heavy white brows
+    for (const e of [eL, eR]) { const b = e.clone().addScaledVector(fwd, 0.012 * s); b.y += 0.026 * s;
+      attach(char, B.head, sc(new THREE.Mesh(geo('brow', () => { const g = new THREE.CapsuleGeometry(0.006, 0.026, 3, 6); g.rotateZ(Math.PI / 2); return g; }), bm), s), b, new THREE.Euler(0, yaw, 0)); }
+  },
   collar(char, A) {     // a high stiff collar edged in gold
     const B = char.bones, s = S(char); if (!B.neck) return;
     const p = bonePos(char, B.neck); p.y -= 0.01 * s;

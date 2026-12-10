@@ -68,7 +68,10 @@ export class Quests {
     }
   }
   toJSON() { return { state: this.state, tracked: this.tracked, log: this.log }; }
-  fromJSON(o) { this.state = o.state || {}; this.tracked = o.tracked; this.log = o.log || []; for (const id of this.active) this.stageOf(id)?.onLoad?.(this.game); }
+  // hooks = false: only the data; the stages' onLoad hooks then run with runLoadHooks(), once the world around them is
+  // set up (the story's own setup would otherwise move everyone the hooks just placed)
+  fromJSON(o, hooks = true) { this.state = o.state || {}; this.tracked = o.tracked; this.log = o.log || []; if (hooks) this.runLoadHooks(); }
+  runLoadHooks() { for (const id of this.active) { try { this.stageOf(id)?.onLoad?.(this.game); } catch (e) { console.warn('quest onLoad', id, e); } } }
 }
 
 export class Inventory {

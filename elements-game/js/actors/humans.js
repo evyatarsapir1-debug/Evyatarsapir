@@ -810,9 +810,13 @@ export class Character {
     const len = a.distanceTo(b) + b.distanceTo(c);
     return len > 0.3 ? (this._LL = len) : 0.85;
   }
+  // the body's own axes: forward, right, up. They follow the whole body, not only its heading - a body lying tilted in
+  // the water (or leaning in a seat) keeps its arms and legs placed along itself instead of being pulled toward the
+  // world's "down", which folded the back. (Standing upright this is exactly the heading-only frame.)
   _frame() {
-    const yaw = this.root.rotation.y;
-    return { f: _F.set(Math.sin(yaw), 0, Math.cos(yaw)), r: _R.set(-Math.cos(yaw), 0, Math.sin(yaw)), u: _U.set(0, 1, 0) };
+    const r0 = this.root;
+    if (Math.abs(r0.rotation.x) < 1e-4 && Math.abs(r0.rotation.z) < 1e-4) { const yaw = r0.rotation.y; return { f: _F.set(Math.sin(yaw), 0, Math.cos(yaw)), r: _R.set(-Math.cos(yaw), 0, Math.sin(yaw)), u: _U.set(0, 1, 0) }; }
+    const q = r0.quaternion; return { f: _F.set(0, 0, 1).applyQuaternion(q), r: _R.set(-1, 0, 0).applyQuaternion(q), u: _U.set(0, 1, 0).applyQuaternion(q) };
   }
   _poseLayer(dt) {
     const P = this.pose, { f, r, u } = this._frame();

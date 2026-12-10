@@ -159,6 +159,8 @@ export class Dialogue {
     const hero = g.player;
     let id = tree.start, last = null;
     for (const a of Object.values(actors)) if (a && a !== hero && a.talking !== undefined) a.talking = true;
+    // a group (three or more people): the talk opens on a wide shot of all of them, then cuts to each speaker in turn
+    this._group = Object.values(actors).filter((a) => a && a !== hero && a.char); this._wide = this._group.length >= 3; this._shotN = 0;
     // a comfortable distance: if the hero walked right up to someone, they take a step back first
     { const F = actors[tree.focus] || Object.values(actors).find((a) => a && a !== hero);
       if (F?.pos && !hero.mount && !hero.scripted) {
@@ -212,6 +214,15 @@ export class Dialogue {
   _fmt(s) { const st = this.game.state, e = this.game.progress?.start; return String(s || '').replace(/\{name\}/g, st.hero.name).replace(/\{element\}/g, ELN[e]?.en || '').replace(/\{elementHe\}/g, ELN[e]?.he || ''); }
   _shot(who, listener, kind) {
     const g = this.game; if (!who?.char || !listener?.char) return;
+    if (this._wide && !kind) { this._wide = false;
+      const grp = [...this._group, g.player], c = new THREE.Vector3(); for (const a of grp) c.add(a.pos); c.divideScalar(grp.length);
+      let r = 0; for (const a of grp) r = Math.max(r, a.pos.distanceTo(c));
+      if (r < 9) {   // the hero's back to us, the whole circle before him
+        const back = g.player.pos.clone().sub(c).setY(0); if (back.lengthSq() < 0.01) back.set(0, 0, 1); back.normalize();
+        const pos = c.clone().addScaledVector(back, r + 4.2); pos.y = c.y + 2.6; const gy = g.terrain.heightAt(pos.x, pos.z) + 1.2; if (pos.y < gy) pos.y = gy;
+        const look = c.clone(); look.y += 1.2; g.cam.setCine(pos, look);
+        for (const a of this._group) { a.talkLook = who.char.headPos; (this._lookers ||= new Set()).add(a); } g.player.talkLook = who.char.headPos;
+        return; } }
     const sh = who.char.headPos, lh = listener.char.headPos;
     const d = sh.clone().sub(lh).setY(0); const dist = d.length(); d.normalize();
     const right = { x: -d.z, z: d.x };
@@ -230,8 +241,10 @@ export class Dialogue {
     g.cam.setCine(pos, look);
     // everyone in the talk looks at the hero and turns to him (nobody gazes off to the side); the hero looks at
     // whoever is speaking
-    const hero = g.player, hh = hero.char.headPos; (this._lookers ||= new Set()).add(who); this._lookers.add(listener);
-    for (const a of this._lookers) { if (a === hero) continue; a.talkLook = hh; if (a.yaw !== undefined && a.pos) a.faceYaw = Math.atan2(hero.pos.x - a.pos.x, hero.pos.z - a.pos.z); }
+    // the speaker looks at the one spoken to; everyone else (the hero too) looks at the speaker. Bodies stay turned to
+    // the hero (nobody turns away or gazes off to the side mid-talk)
+    const hero = g.player; (this._lookers ||= new Set()).add(who); this._lookers.add(listener); for (const a of this._group || []) this._lookers.add(a);
+    for (const a of this._lookers) { if (a === hero) continue; a.talkLook = a === who ? lh : sh; if (a.yaw !== undefined && a.pos) a.faceYaw = Math.atan2(hero.pos.x - a.pos.x, hero.pos.z - a.pos.z); }
     hero.talkLook = who === hero ? lh : sh;
     if (who === g.player || listener === g.player) { const o = who === g.player ? listener : who; if (o?.pos) g.player.yaw = Math.atan2(o.pos.x - g.player.pos.x, o.pos.z - g.player.pos.z); }
   }
