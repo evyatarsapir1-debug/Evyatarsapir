@@ -228,12 +228,11 @@ export class Dialogue {
     }
     if (pos.y < g.terrain.heightAt(pos.x, pos.z) + 0.4) pos.y = g.terrain.heightAt(pos.x, pos.z) + 0.4;
     g.cam.setCine(pos, look);
-    // the speaker looks at the one spoken to, and the listener (and anyone else in the talk) at the speaker
-    for (const a of this._lookers || []) if (a !== who && a !== listener) a.talkLook = sh;
-    who.talkLook = lh; listener.talkLook = sh; (this._lookers ||= new Set()).add(who); this._lookers.add(listener);
-    // turn the two to face each other
-    if (listener.yaw !== undefined && listener !== g.player) listener.faceYaw = Math.atan2(sh.x - lh.x, sh.z - lh.z);
-    if (who.yaw !== undefined && who !== g.player) who.faceYaw = Math.atan2(lh.x - sh.x, lh.z - sh.z);
+    // everyone in the talk looks at the hero and turns to him (nobody gazes off to the side); the hero looks at
+    // whoever is speaking
+    const hero = g.player, hh = hero.char.headPos; (this._lookers ||= new Set()).add(who); this._lookers.add(listener);
+    for (const a of this._lookers) { if (a === hero) continue; a.talkLook = hh; if (a.yaw !== undefined && a.pos) a.faceYaw = Math.atan2(hero.pos.x - a.pos.x, hero.pos.z - a.pos.z); }
+    hero.talkLook = who === hero ? lh : sh;
     if (who === g.player || listener === g.player) { const o = who === g.player ? listener : who; if (o?.pos) g.player.yaw = Math.atan2(o.pos.x - g.player.pos.x, o.pos.z - g.player.pos.z); }
   }
   _show(name, en, he) {

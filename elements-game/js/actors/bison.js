@@ -506,6 +506,10 @@ export class Bison {
     }
     return new THREE.Vector3(c.x, T.heightAt(c.x, c.z), c.z);
   }
+  // a big sneeze at someone (at: a world point - their face)
+  sneeze(at) { this.sneezeT = 0; this._snzOut = false; this._snzAt = at ? at.clone() : null; this.game.audio.play('bisonSneeze', this.pos); }
+  // a long, loud roar: the head goes up and the jaw opens wide
+  roar(dur = 2.2, loud = 2.2) { this.roarT = this._roarDur = dur; this.game.audio.play('bisonRoar', this.pos, loud); }
   takeOff(vy = 8) { if (this.air) return; this.air = true; this.vy = vy; this.landT = 0; this.launchT = 1; this.mouthT = 0.6; this.game.audio.play('bisonFlap', this.pos, 1.4); this._dust(1.2); this.game.collision.removeDynamic(this.solid); }
   land() {
     if (!this.air) return; this.air = false; this.vy = 0; this.landT = 1;
@@ -780,8 +784,20 @@ export class Bison {
     const toP = Math.atan2(pl.pos.x - this.pos.x, pl.pos.z - this.pos.z);
     const lookY = near ? clamp(angleDiff(this.yaw, toP), -0.75, 0.75) : clamp(-this.turn * 0.3, -0.45, 0.45);
     const lookX = near ? clamp(-Math.atan2(pl.pos.y + 1.5 - (this.pos.y + 3.3), Math.max(1, pdist)) * 0.6, -0.25, 0.3) : 0;
+    // a sneeze (head back drawing breath, then a sharp jerk forward, mouth open) or a roar (head up, jaw wide)
+    let hX = 0, jX = 0, hK = 2.8;
+    if (this.sneezeT !== undefined) { const s = this.sneezeT += dt;
+      if (s < 0.7) { hX = -0.32 * (s / 0.7); jX = 0.1 * (s / 0.7); hK = 5; }
+      else if (s < 0.95) { hX = 0.38; jX = 0.36; hK = 22;
+        if (!this._snzOut) { this._snzOut = true; const nose = this.head.localToWorld(new THREE.Vector3(0, -0.15, 1.05)), to = this._snzAt ? this._snzAt.clone().sub(nose) : this.head.localToWorld(new THREE.Vector3(0, -0.4, 3)).sub(nose), L = to.length(); to.normalize();
+          const P = g.particles;
+          P.emit({ pos: nose, vel: to.clone().multiplyScalar(Math.max(4, L * 2.4)), count: 90, spread: 0.35, velSpread: 0.35, life: [0.4, 0.9], size: [0.25, 1.1], color: 0xf4f8fb, alpha: [0.75, 0], sprite: 'smoke', drag: 2.2 });
+          P.emit({ pos: nose, vel: to.clone().multiplyScalar(Math.max(5, L * 3)).setY(to.y * L * 3 + 1.2), count: 60, spread: 0.2, velSpread: 0.45, life: [0.5, 0.9], size: [0.03, 0.07], color: 0xdff2ff, alpha: [0.9, 0], sprite: 'glow', gravity: 9, drag: 0.6 }); } }
+      else if (s < 1.6) { hX = 0.38 * (1 - (s - 0.95) / 0.65); jX = 0.2 * (1 - (s - 0.95) / 0.65); hK = 6; }
+      else { this.sneezeT = undefined; this._snzOut = false; } }
+    if (this.roarT > 0) { this.roarT -= dt; const e = Math.min(1, this.roarT / 0.35, ((this._roarDur || 2) - this.roarT) / 0.3); hX = -0.4 * e; jX = 0.62 * e; hK = 7; }
     this.head.rotation.y = damp(this.head.rotation.y, lookY, 2.6, dt);
-    this.head.rotation.x = damp(this.head.rotation.x, (air ? -0.16 + this.pitch * -0.4 : 0.06) + lookX + Math.sin(this.gait * 2) * 0.06 * spk + Math.sin(t * 0.37) * 0.03 - (this.perkT > 0 ? 0.08 : 0), 2.8, dt);
+    this.head.rotation.x = damp(this.head.rotation.x, hX + (air ? -0.16 + this.pitch * -0.4 : 0.06) + lookX + Math.sin(this.gait * 2) * 0.06 * spk + Math.sin(t * 0.37) * 0.03 - (this.perkT > 0 ? 0.08 : 0), hK, dt);
     this.head.rotation.z = damp(this.head.rotation.z, near ? Math.sin(t * 0.5) * 0.06 + (this.perkT > 0 ? 0.08 : 0) : -this.roll * 0.3, 2, dt);   // a curious tilt
     this.perkT = Math.max(0, (this.perkT || 0) - dt);
     // blinking
@@ -796,7 +812,7 @@ export class Bison {
     }
     // the jaw
     this.mouthT = Math.max(0, (this.mouthT || 0) - dt);
-    this.jaw.rotation.x = damp(this.jaw.rotation.x, (this.mouthT > 0 ? Math.sin(Math.min(1, this.mouthT / 0.9) * Math.PI) * 0.32 : 0) + breathe * 0.012 + 0.01, 8, dt);
+    this.jaw.rotation.x = damp(this.jaw.rotation.x, Math.max(jX, this.mouthT > 0 ? Math.sin(Math.min(1, this.mouthT / 0.9) * Math.PI) * 0.32 : 0) + breathe * 0.012 + 0.01, jX > 0.3 ? 14 : 8, dt);
     // fur combed back by the wind of flight (and the weather)
     this.U.uWind.value.set((g.sky?.cur?.wind || 0) * 0.6, -0.15, -clamp(sp / 20, 0, 1.4) - 0.08);
     // reins

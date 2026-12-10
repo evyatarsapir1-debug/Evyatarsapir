@@ -78,7 +78,7 @@ export class Audio {
     set(this.windB, (0.01 + env.wind * 0.05 + Math.min(env.speed, 20) * 0.006) * (0.4 + gust));
     set(this.shore, clamp(1 - env.waterDist / 40, 0, 1) * 0.09);
     set(this.fall, clamp(1 - env.fallDist / 110, 0, 1) ** 2 * 0.5);
-    set(this.rain, env.rain * 0.22, 1.2);
+    set(this.rain, env.rain * 0.1, 1.2);   // heard, but soft (it was tiring)
     set(this.fireLoop, clamp(env.fire, 0, 1) * 0.35, 0.2);
     // birds by day, crickets by night
     this.nextBird -= dt;
@@ -195,6 +195,7 @@ export class Audio {
       case 'airJump': this._burst(P, { type: 'bandpass', f: 500, f2: 2000, q: 0.8, dur: 0.4, vol: 0.4, pos }); break;
       case 'bisonWhistle': this._tone({ type: 'sine', f: 1500, f2: 2300, dur: 0.22, vol: 0.12, pos }); this._tone({ type: 'sine', f: 1700, f2: 2600, dur: 0.3, vol: 0.12, pos, delay: 0.3 }); break;
       case 'bisonRoar': this._bellow(pos, k); break;
+      case 'bisonSneeze': this._burst(P, { type: 'bandpass', f: 500, f2: 900, q: 0.8, dur: 0.65, vol: 0.12, attack: 0.55, pos }); this._burst(W, { type: 'bandpass', f: 1500, f2: 400, q: 0.6, dur: 0.6, vol: 0.55, attack: 0.01, pos, delay: 0.7 }); this._tone({ type: 'sawtooth', f: 120, f2: 70, dur: 0.35, vol: 0.12, attack: 0.01, pos, delay: 0.7 }); break;
       case 'bisonCall': this._tone({ type: 'sawtooth', f: 95, f2: 140, dur: 0.9 * Math.sqrt(k), vol: 0.22 * k, attack: 0.25, pos }); this._tone({ type: 'sawtooth', f: 140, f2: 82, dur: 1.4 * Math.sqrt(k), vol: 0.2 * k, attack: 0.2, pos, delay: 0.8 }); this._burst(B, { f: 260, dur: 2.0, vol: 0.18 * k, attack: 0.4, pos }); break;
       case 'bisonSnort': this._burst(P, { type: 'bandpass', f: 700, f2: 300, q: 1.2, dur: 0.45, vol: 0.35, attack: 0.02, pos }); this._tone({ type: 'sawtooth', f: 80, f2: 60, dur: 0.3, vol: 0.08, pos }); break;
       case 'bisonFlap': this._burst(B, { f: 320, f2: 140, dur: 0.55, vol: 0.45 * k, attack: 0.12, pos }); this._burst(P, { type: 'bandpass', f: 900, f2: 400, q: 0.7, dur: 0.4, vol: 0.12 * k, attack: 0.1, pos }); break;

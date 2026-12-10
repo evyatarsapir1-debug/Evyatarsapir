@@ -132,7 +132,7 @@ export class NPC {
       this.pos.y = damp(this.pos.y, g.collision.groundAt(this.pos.x, this.pos.z, this.pos.y + 0.6), 20, sdt);
     }
     // look at the player when close (people notice you)
-    const look = this.talking ? player.char.headPos : this.lookAt && this.reactT > 2 ? this.lookAt : near < 6 && !this.sitting ? player.char.headPos : null;
+    const look = this.talking ? (this.talkLook || player.char.headPos) : this.lookAt && this.reactT > 2 ? this.lookAt : near < 6 && !this.sitting ? player.char.headPos : null;
     ch.lookTarget = look;
     if (near < 4 && !this.greeted && !this.talking && this.o.greet && !g.dialogue.active && !g.quests.stageOf('main1')?.npc?.includes?.(this.id)) { this.greeted = true; this.say(pick(this.o.greet)); }
     if (near > 15) this.greeted = false;
@@ -240,7 +240,14 @@ export class Companion extends NPC {
       // farther do they walk after him, approaching from where they stand, and stop a few metres short, side by side
       const pv = player.vel, ps = Math.hypot(pv.x, pv.z), pd0 = Math.hypot(player.pos.x - this.pos.x, player.pos.z - this.pos.z);
       const sideOff = this.o.side ?? -1.6;
-      if (this._walk ? pd0 > 3.4 : pd0 > (ps > 4 ? 5 : 6.5)) {
+      const inTalk = g.dialogue.active && (this.talking || pd0 < 9);
+      if (inTalk) {
+        // in a conversation: stay close by, turned to the hero - no strolling off or looking around mid-talk
+        this._stroll = false; this._idleT = 0; this._walk = false;
+        if (pd0 > 4.2) { const toMe = _v2.set(this.pos.x - player.pos.x, 0, this.pos.z - player.pos.z).normalize(); if (!this._hold || this._hold.distanceTo(player.pos) > 4) this._hold = player.pos.clone().addScaledVector(toMe, 2.6); goal = this._hold; }
+        else { this._hold = null; goal = this.pos.clone(); }
+        this.faceYaw = Math.atan2(player.pos.x - this.pos.x, player.pos.z - this.pos.z);
+      } else if (this._walk ? pd0 > 3.4 : pd0 > (ps > 4 ? 5 : 6.5)) {
         this._walk = true; this._stroll = false; this._idleT = 0; const toMe = _v2.set(this.pos.x - player.pos.x, 0, this.pos.z - player.pos.z).normalize();
         goal = player.pos.clone().addScaledVector(toMe, 2.8).addScaledVector(_c.set(toMe.z, 0, -toMe.x), sideOff * 0.6);
         this._hold = null;

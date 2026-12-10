@@ -1165,8 +1165,8 @@ export const SCENES = {
     fshot(b, 7, -15, 0.8, 54, V(0, 1, 0));
     yT = -1; speed = 6; await c.wait(1.2); g.sky.flash = 0.8; g.audio.play('thunder', null, 0.45);
     // the bison bellows once, long and afraid, before the sea takes them
-    fshot(b, 4, 9, 1.6, 48, V(0, 2.2, 0)); g.audio.play('bisonRoar', null, 1.7); c.shake(0.25);
-    await c.wait(1.9);
+    fshot(b, 3, 8, 2.6, 44, V(0, 2.8, 0)); b.roar(2.4, 2.6); c.shake(0.3);   // seen from in front: the head goes up, the jaw opens wide
+    await c.wait(2.4);
     fshot(b, 7, -15, 0.8, 54, V(0, 1, 0));
     await c.say(hero, 'No— NO!', 'לא— לא!', { anim: null });
     // ---- the great wave breaks over them: the bison is driven down into the sea - and Arin with him, still in the saddle ----
@@ -1769,11 +1769,22 @@ export const SCENES = {
     c.closeUp(hero);
     await c.say(hero, "Bison! You're alright! I've got you, buddy. I've got you.", 'ביזון! אתה בסדר! אני כאן, חבר. אני כאן.', { face: 'smile' });
     g.audio.play('bisonCall', b.pos); c.shake(0.15);
-    b.script = { goal: b.pos.clone().addScaledVector(N.pos.clone().sub(b.pos).setY(0).normalize(), 1.2), speed: 1.5 };
-    c.shot(c.rel(N, 2.2, 1.6, 2.6), c.head(N), { fov: 42 });
-    await c.wait(1.2); g.audio.play('bisonSnort', N.pos);
-    g.particles.emit({ pos: N.pos.clone().setY(N.pos.y + 1.5), count: 60, radius: 0.5, spread: 0.6, vel: N.pos.clone().sub(b.pos).setY(0).normalize().multiplyScalar(3), life: [0.5, 1.2], size: [0.2, 0.8], color: 0xffffff, alpha: [0.7, 0], sprite: 'smoke', drag: 2 });
-    await c.wait(0.5);
+    // the bison walks up to Naor, nose to face, and sneezes on him - twice. A side shot sees both: the big head and
+    // the boy, the spray flying from the nostrils onto him (the bison's body stays out of the way)
+    { const away = b.pos.clone().sub(N.pos).setY(0).normalize();
+      b.script = { goal: N.pos.clone().addScaledVector(away, 4.7), speed: 1.6 };
+      await c.wait(1.6); N.faceYaw = Math.atan2(b.pos.x - N.pos.x, b.pos.z - N.pos.z);
+      const nh = c.head(N), bh = b.head.localToWorld(V(0, 0, 0.6)), ax = nh.clone().sub(bh).setY(0).normalize(), perp = V(ax.z, 0, -ax.x), mid = bh.clone().lerp(nh, 0.45);
+      const c1 = mid.clone().addScaledVector(perp, 6), c2 = mid.clone().addScaledVector(perp, -6), cp = c1.distanceTo(hero.pos) < c2.distanceTo(hero.pos) ? c2 : c1;   // the side away from Arin: nobody stands in front
+      cp.addScaledVector(ax, 0.8); cp.y = Math.max(mid.y + 0.5, g.terrain.heightAt(cp.x, cp.z) + 1.2);
+      c.shot(cp, mid, { to: cp.clone().addScaledVector(perp.clone().multiplyScalar(cp === c1 ? -1 : 1), 0.9), dur: 5, fov: 40 });
+      b.sneeze(nh); await c.wait(0.95);
+      N.char.play('nervous', 0.12); N.char.face?.('surprised'); c.shake(0.08);
+      await c.wait(0.9);
+      b.sneeze(c.head(N)); await c.wait(0.95); c.shake(0.08);
+      await c.wait(0.8);
+      b.script = { goal: b.pos.clone().addScaledVector(away, 2.2), speed: 1.2 };   // a step back: the close-ups that follow are not blocked by him
+      N.char.play(null, 0.4); }
     await c.say(N, '…It sneezed on me. Twice. On purpose.', '…הוא התעטש עליי. פעמיים. בכוונה.', { face: 'concern' });
     c.closeUp(M);
     await c.say(M, 'I think that means he likes you.', 'אני חושבת שזה אומר שהוא אוהב אותך.', { face: 'smile' });
