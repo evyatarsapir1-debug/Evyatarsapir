@@ -241,7 +241,7 @@ export const SAGA_DIALOGUES = {
     b: { choices: [
       { en: 'Tell me about Corran Bay.', he: 'ספרי לי על מפרץ קורן.', next: 'c' },
       { en: 'How did you learn water?', he: 'איך למדת מים?', next: 'd' },
-      { en: 'Wait for me here.', he: 'חכי לי כאן.', next: 'w', if: (g) => g.companion?.inParty },
+      { en: 'Wait for me here.', he: 'חכי לי כאן.', next: 'w', if: () => false },   // (they always come along now)
       { en: 'Come with me.', he: 'בואי איתי.', next: 'j', if: (g) => !g.companion?.inParty },
       { en: 'Nothing. Let us go.', he: 'כלום. בואי נלך.', next: 'end' },
     ] },
@@ -299,7 +299,7 @@ export const SAGA_DIALOGUES = {
     b: { choices: [
       { en: 'Where are you from, Naor?', he: 'מאיפה אתה, נאור?', next: 'c' },
       { en: 'Why do you draw maps?', he: 'למה אתה מצייר מפות?', next: 'd' },
-      { en: 'Wait for me here.', he: 'חכה לי כאן.', next: 'w', if: (g) => g.companion2?.inParty },
+      { en: 'Wait for me here.', he: 'חכה לי כאן.', next: 'w', if: () => false },   // (they always come along now)
       { en: 'Come with me.', he: 'בוא איתי.', next: 'j', if: (g) => !g.companion2?.inParty },
       { en: 'Nothing. Let us go.', he: 'כלום. בוא נלך.', next: 'end' },
     ] },
@@ -742,6 +742,12 @@ export class Saga {
   update(dt) {
     const g = this.game, Q = g.quests, pl = g.player; if (!this.on || !pl) return;
     this.path.update(dt); this.ch4.update(dt);
+    // Mira and Naor always come along once you have met them: whatever a scene, a save or an old 'wait here' left them
+    // doing, out of scenes and talks they are back at your side (and catch up if you got far ahead)
+    if ((this._palT = (this._palT || 0) - dt) <= 0) { this._palT = 1;
+      if (this.met() && !this.isPast() && !g.cinema.active && !g.dialogue.active && !pl.dead) for (const n of [g.companion, g.companion2]) {
+        if (!n || n.inParty || n.held || n.offstage || n.seat || n.bent || n.downed) continue;
+        n.join(); if (n.pos.distanceTo(pl.pos) > 25 && !pl.mount && !pl.gliding && !pl.flying) n.teleportNear(); } }
     const b = g.bison;
     if (b.mode === 'script' && !b.script?.goal && !b.air && !g.cinema.active) b.mode = 'wait';
     // the ice floating in the sea: it rocks on the swell, and the boy and his bison inside with it

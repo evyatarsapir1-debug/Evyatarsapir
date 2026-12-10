@@ -133,8 +133,8 @@ export class HUD {
       $('#btnPower .al').textContent = combo === 3 ? 'חזק!' : 'כוח'; $('#btnPower .cd').style.transform = 'scaleY(0)'; $('#btnPower').classList.remove('locked');
       $('#btnSpecial .al').textContent = sid === 'flight' && pl.flying ? 'נחיתה' : sid === 'avatar_burst' ? '4 יסודות' : sid && ABILITIES[sid] ? ABILITIES[sid].he : 'מיוחד';
       { // air bending in combat mode: the four buttons are the four air powers
-        const b4 = $('#btnAir4'), bb = $('#btnAirB'), gl = $('#btnGlider'); if (b4) b4.style.display = airC ? '' : 'none'; if (bb) bb.style.display = airC ? '' : 'none'; if (gl) gl.style.display = airC ? 'none' : '';
-        if (airC) { setBtn($('#btnPower'), 'air_push'); setBtn($('#btnSpecial'), 'air_vortex'); if (b4) setBtn(b4, 'air_wave'); if (bb) setBtn(bb, 'wind_blades');
+        const b4 = $('#btnAir4'), bb = $('#btnAirB'), gl = $('#btnGlider'); if (b4) b4.style.display = airC ? '' : 'none'; if (bb) bb.style.display = 'none';   /* (the Wind Blades button is gone) */ if (gl) gl.style.display = airC ? 'none' : '';
+        if (airC) { setBtn($('#btnPower'), 'air_push'); setBtn($('#btnSpecial'), 'air_vortex'); if (b4) setBtn(b4, 'air_wave'); 
           $('#btnPower .ai').textContent = '💨'; $('#btnPower .al').textContent = 'הדיפה'; $('#btnSpecial .ai').textContent = '🌪'; $('#btnSpecial .al').textContent = 'מערבולת'; if (b4) b4.querySelector('.ai').textContent = '🌊'; if (bb) bb.querySelector('.ai').textContent = '〰'; } }
       { // flight on its own button above the glider slot, for every element (in air's normal mode it is the Special button)
         const fb = $('#btnFly'), show = !!P.el.air?.learned && (P.active !== 'air' || airC || (pl.flying && P.activeMode === 'special'));
