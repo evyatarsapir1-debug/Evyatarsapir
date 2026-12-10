@@ -64,6 +64,7 @@ export class Player {
     setTimeout(() => { const s = sp || this.game.village.spots.well; this.place(s.x + (sp ? 0 : 3), s.z + 3, 0); this.hp = this.maxHp; this.energy = this.maxEnergy; this.dead = false; this.game.companion?.inParty && this.game.companion.teleportNear(); this.game.companion2?.inParty && this.game.companion2.teleportNear(); }, 3000);
   }
   update(dt, input) {
+    this._dt = dt; if (this.waveStream > 0) this.waveStream -= dt;
     const g = this.game, C = g.collision, T = g.terrain, ch = this.char, P = g.progress;
     if (!this.scripted && ch.noFootIK) ch.noFootIK = false;
     if (this.dead) { this.vel.set(0, 0, 0); ch.speed = 0; ch.update(dt, g.camera); return; }
@@ -249,11 +250,15 @@ export class Player {
   // blades, the button beside Jump = the great wave. The air ball (Q / its button) stays the shield.
   // Returns false in normal mode, while flying, or for any other element (their buttons are untouched).
   _airButtons(input, T) {
-    const P = this.game.progress; if (this.flying || !P.airCombat()) return false;
+    const P = this.game.progress; if (this.flying || !P.airCombat()) { this.waveHold = null; return false; }
     if (input.mouse.leftPressed || T.cast0) this.castId('air_push');
     if (input.hit('KeyR') || T.cast4) this.castId('air_vortex');
     if (input.hit('KeyF') || T.cast5) this.castId('wind_blades');
-    if (input.hit('KeyX') || T.cast3) this.castId('air_wave');
+    // the great wave: a tap = one big wave; held = a steady stream of wind for three seconds
+    if ((input.hit('KeyX') || T.cast3) && !this.waveHold && !(this.waveStream > 0)) this.waveHold = { t: 0 };
+    if (this.waveHold) { const H = this.waveHold, held = input.down('KeyX') || T.cast3Held; H.t += this._dt || 0.016;
+      if (held && H.t >= 0.3) { this.waveHold = null; this.waveStream = 3; this.stanceT = 3.5; this.combatT = 0; this.game.magic.airWaveStream(this, 3); this.game.quests?.event('cast', { el: 'air' }); }
+      else if (!held) { this.waveHold = null; this.castId('air_wave'); } }
     return true;
   }
   powerCombo() {
@@ -486,6 +491,7 @@ export class Player {
     const ok = g.magic.cast(this, id);
     A.cost = savedCost;
     if (ok && power) this.cds[id] = Math.min(this.cds[id], 0.28);   // just enough to stop one press firing twice
+    if (ok) this.cds[id] = Math.min(this.cds[id] || 0, 0.35);   // no recharging: every power is ready again right away
     if (ok) g.quests?.event('cast', { el: A.el });
     if (ok) { this.stanceT = 2.5; this.combatT = Math.min(this.combatT, 2); if (av) { this.cds[id] *= 0.5; g.magic.avatarAccent(this, A.el); } }
   }

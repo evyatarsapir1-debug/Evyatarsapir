@@ -1007,6 +1007,38 @@ export class Magic {
       if (hits.length && c.isPlayer) this.game.progress.trial('air.combat', hits.length);
     });
   }
+  // the great wave, held: a steady stream of wind poured from both palms for `dur` seconds - one wall of wind after
+  // another rolls out in front, so it reads as one continuous flow; everything in front is pushed back the whole time
+  airWaveStream(c, dur = 3) {
+    const self = this, A = ABILITIES.air_wave, R = 13, k = c.fxK || 1;
+    this.audio.play('airWave', c.pos); this.shake(0.35, c.pos);
+    let t = 0, spawn = 0, tick = 0, snd = 1;
+    const arcMat = (op, col) => { const m = this._swirlMat(col, op); m.uniforms.uSpeed.value = 9; return m; };
+    this.add({ update(dt) {
+      t += dt; spawn -= dt; tick -= dt; snd -= dt;
+      const a = c.aim ? c.aim() : null, f = a ? self._flatAim(c, a).setY(0).normalize() : new THREE.Vector3(Math.sin(c.yaw), 0, Math.cos(c.yaw));
+      const from = c.pos.clone().setY(c.pos.y + 1.0), yaw = Math.atan2(f.x, f.z);
+      if (c.char) c.char.pose = { kind: 'push', k: 0.6, dur: 0.3, aim: f.clone() };
+      if (c.isPlayer) { c.stanceT = Math.max(c.stanceT || 0, 1); c.yaw = yaw; }
+      // a new wall of wind every tenth of a second: overlapping, they read as one flow
+      if (spawn <= 0 && t < dur) { spawn = 0.1;
+        const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.38, 6, 32, Math.PI * 0.7), arcMat(0.42, new THREE.Color(0.96, 0.98, 1))); m.rotation.set(Math.PI / 2, 0, Math.PI * 0.15);
+        const grp = new THREE.Group(); grp.add(m); grp.position.copy(from); grp.rotation.y = yaw; const o = from.clone(), dir = f.clone();
+        self._fxMesh(grp, 0.55, (e) => { const r = 0.8 + e * R; m.scale.set(r, r, 2 * k); m.material.uniforms.uOpacity.value = 0.42 * (1 - e) * Math.min(1, e * 6);
+          grp.position.set(o.x + dir.x * e * 2, self.ground(o.x + dir.x * r, o.z + dir.z * r) + 1.0, o.z + dir.z * e * 2); });
+        self.P.emit({ pos: from.clone().addScaledVector(f, 0.8), vel: f.clone().multiplyScalar(22), count: 4, spread: 0.7, life: [0.35, 0.6], size: [0.06, 0.9], color: 0xffffff, alpha: [0.55, 0], sprite: 'streak', drag: 1.5, exact: true });
+        const gp = from.clone().addScaledVector(f, 4 + Math.random() * 6); gp.y = self.ground(gp.x, gp.z) + 0.2;
+        self.P.emit({ pos: gp, vel: f.clone().multiplyScalar(8).setY(1.5), count: 2, spread: 1, life: [0.7, 1.2], size: [0.8, 2.2], color: 0xd6cfc0, alpha: [0.3, 0], sprite: 'dust', drag: 1.2, exact: true });
+        self.game.vegetation.push(gp.x, gp.z, 4, 1); }
+      if (snd <= 0 && t < dur) { snd = 0.9; self.audio.play('airPush', c.pos); }
+      // the push: everything in the stream is driven back, again and again
+      if (tick <= 0 && t < dur) { tick = 0.25;
+        const hits = self._inCone(c, from, f, R, Math.cos(0.7));
+        for (const h of hits) { const fall = clamp(1 - h.L / (R + 4), 0.4, 1); h.t.hit?.(A.dmg * 0.18 * c.power * fall, 'air', f.clone().lerp(h.dir.clone().setY(0).normalize(), 0.3).normalize(), 7 * fall + 2, c, { lift: 0.5, quiet: true }); }
+        if (hits.length && c.isPlayer) self.game.progress.trial('air.combat', hits.length); }
+      if (t >= dur + 0.6) return false;
+      return true; } });
+  }
   _flight(c) {
     if (!c.takeOff) return;
     c.takeOff(); this.audio.play('airJump', c.pos); this.audio.play('glide', c.pos);
