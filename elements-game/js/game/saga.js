@@ -452,7 +452,8 @@ export class Saga {
     await Promise.all(['Military_Male_01', 'Police_Male_01', 'Police_Male_02', 'Police_Male_03', 'Security_Male_01'].map((b) => g.humans.load(b).catch(() => {})));
     // and one soldier, dressed, stands hidden under the ground until the loading screen's full draw (_warmAll) has built
     // his shaders - the first soldiers of a fight used to freeze the frame while theirs were compiled
-    if (!this._warmSoldier) try { const p = g.player.pos.clone(); p.y -= 60; const w = await Soldier.create(g, p, { tag: 'warm', passive: true }); dress(w.char, 'fire', 'officer'); w.char.root.position.copy(p); this._warmSoldier = w; } catch (e) { /* */ }
+    // (one of each body the soldiers are made from: each has its own materials)
+    if (!this._warmSoldier) { this._warmSoldier = []; for (const [i, body] of ['Military_Male_01', 'Police_Male_01', 'Police_Male_02', 'Police_Male_03', 'Security_Male_01'].entries()) try { const p = g.player.pos.clone(); p.y -= 60; p.x += i * 1.5; const w = await Soldier.create(g, p, { tag: 'warm', passive: true, body, cape: i ? undefined : 0x1a0c0a, capeLen: 1.1 }); dress(w.char, 'fire', i ? 'soldier' : 'officer'); w.char.root.position.copy(p); this._warmSoldier.push(w); } catch (e) { /* */ } }
     for (const o of SAGA_CAST) {
       if (o.era === 'past' && ch > 0) continue;
       try {

@@ -555,7 +555,7 @@ class Game {
     } catch (e) { console.warn('warmAll', e); }
     for (const o of shown) o.visible = false; for (const o of culled) o.frustumCulled = true;
     this.renderer.shadowMap.needsUpdate = true; this._pinPrograms();
-    const ws = this.saga?._warmSoldier; if (ws) { this.saga._warmSoldier = null; ws.char.removeFrom(this.scene); }   // his shaders are built (and pinned), his textures uploaded and shared: he can go
+    const ws = this.saga?._warmSoldier; if (ws) { this.saga._warmSoldier = null; for (const w of ws) w.char.removeFrom(this.scene); }   // his shaders are built (and pinned), his textures uploaded and shared: he can go
   }
   // if a device cannot keep up, lower the render resolution a little (and raise it again when it can)
   _adapt(realDt) {
