@@ -19,7 +19,7 @@ export class Cinema {
     // (story scenes cannot be hurried at all: every line plays to its end)
     // the skip button (top right): in a scene it skips the rest of the scene (the script still runs to its end at once,
     // so the world is left exactly as it should be); in a conversation it moves on to the next line
-    const press = (e) => { e.stopPropagation(); e.preventDefault(); const D = game.dialogue;
+    const press = (e) => { e.stopPropagation(); e.preventDefault(); const D = game.dialogue; if (this.avatarHeld) return;
       if (D?.active) { if (D._skipRes) { D._skipRes._t0 = 0; D._skipRes(true); } else game.voice.stop(); return; }
       this.skip(); };
     this.skipEl.addEventListener('pointerdown', (e) => e.stopPropagation(), true);
@@ -48,11 +48,14 @@ export class Cinema {
       for (const f of this._after || []) f(); this._after = [];
     }
   }
+  // the Avatar State in a story moment (waking, blazing, or still closing) can never be skipped: no button, no tap
+  get avatarHeld() { const A = this.game.avatar; return !!A && (this.active || !!this.game.dialogue?.active) && (A.active || !!A.waking || A._closing > 0); }
+  get locked() { return this.lock || this.avatarHeld; }
   idle() { return new Promise((res) => { const w = setInterval(() => { if (!this.active) { clearInterval(w); res(); } }, 100); }); }
-  skip() { if (!this.active || this.skipping || this.lock) return;   // lock: lines that must be seen (the opening)
+  skip() { if (!this.active || this.skipping || this.locked) return;   // lock: lines that must be seen (the opening)
   this.skipping = true; this.game.voice.stop(); for (const w of this.wakers) w(); this.wakers.clear(); this.game.audio.play('ui'); }
   // skip just the current line / pause: the scene goes on from the next moment
-  skipLine() { if (!this.active || this.skipping || this.lock) return; this.game.voice.stop(); const W = [...this.wakers]; this.wakers.clear(); for (const w of W) w(); this.game.audio.play('ui'); }
+  skipLine() { if (!this.active || this.skipping || this.locked) return; this.game.voice.stop(); const W = [...this.wakers]; this.wakers.clear(); for (const w of W) w(); this.game.audio.play('ui'); }
   // ---- timing ----
   wait(sec) {
     if (this.skipping || sec <= 0) return Promise.resolve();
@@ -98,7 +101,7 @@ export class Cinema {
     const C = g.cam.cine; if (!C) return; C.pos.copy(pos); C.look.copy(look); C.hard = true; C.fov = S.fov2 ? lerp(S.fov, S.fov2, k) : S.fov;
   }
   update(dt) {
-    const D = this.game.dialogue, show = (this.active && !this.lock && !this.skipping) || (!!D?.active && !!D._skipRes);   // (not while answers are on offer)
+    const D = this.game.dialogue, show = !this.avatarHeld && ((this.active && !this.lock && !this.skipping) || (!!D?.active && !!D._skipRes));   // (not while answers are on offer)
     if (show !== this._skipShown) { this._skipShown = show; this.skipEl.classList.toggle('show', show); }
     if (!this.active) return; this._applyShot(dt); this.onUpdate?.(dt); }
   // a camera position relative to an actor: right / up / forward of where they face

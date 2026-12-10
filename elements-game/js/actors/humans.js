@@ -954,7 +954,7 @@ export class Character {
       }
       case 'brace': {    // walking into a gale: one forearm up before the face, the other arm back for balance, buffeted
         const a = P.amt ?? 1, tb = performance.now() * 0.011, j = Math.sin(tb) * 0.04 + Math.sin(tb * 2.3) * 0.025;
-        reach(this.arm.R, T(chest, 0.27 + j, 0.24 + j * 0.5, 0.04), poleR, w * a); reach(this.arm.L, T(chest, -0.12 - j, -0.32, -0.38), poleL, w * a);
+        reach(this.arm.R, T(chest, 0.34 + j, 0.1 + j * 0.5, -0.1), _PR.copy(r).multiplyScalar(1.2).addScaledVector(u, -0.4).addScaledVector(f, 0.2), w * a); reach(this.arm.L, T(chest, -0.12 - j, -0.32, -0.38), poleL, w * a);
         break;
       }
       case 'shield': {   // forearms raised in front

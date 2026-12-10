@@ -1968,7 +1968,7 @@ export const SCENES = {
     await c.say(hero, 'They took everything!', 'הם לקחו הכול!', { anim: null, hold: 0.1, boom: true });
     // the two of them in it: the courtyard a storm, Mira and Naor bent double into the wind behind their arms
     if (R) { const toH = ctr.clone().sub(R.pos).setY(0).normalize(), sd = V(toH.z, 0, -toH.x);
-      c.shot(R.pos.clone().addScaledVector(sd, -3.2).addScaledVector(toH, 0.6).setY(R.pos.y + 1.1), R.pos.clone().setY(R.pos.y + 1.0), { to: R.pos.clone().addScaledVector(sd, -2.8).addScaledVector(toH, 0.9).setY(R.pos.y + 1.0), dur: 4, fov: 46 }); }
+      c.shot(R.pos.clone().addScaledVector(sd, -2.3).addScaledVector(toH, 0.9).setY(R.pos.y + 1.15), R.pos.clone().addScaledVector(toH, 0.4).setY(R.pos.y + 1.05), { to: R.pos.clone().addScaledVector(sd, -2.0).addScaledVector(toH, 1.1).setY(R.pos.y + 1.1), dur: 4, fov: 44 }); }
     await c.wait(2.2);
     // he rises: a storm of wind round him, the light in his eyes and on his arrows
     hero.scripted = true; hero.char.pose = { kind: 'stomp', k: 0, dur: 1.2, hold: true }; hero.char.eyesClosed = 0; rising = true;
