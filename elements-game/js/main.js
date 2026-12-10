@@ -555,7 +555,7 @@ class Game {
     } catch (e) { console.warn('warmAll', e); }
     for (const o of shown) o.visible = false; for (const o of culled) o.frustumCulled = true;
     this.renderer.shadowMap.needsUpdate = true; this._pinPrograms();
-    const ws = this.saga?._warmSoldier; if (ws) { this.saga._warmSoldier = null; for (const w of ws) w.char.removeFrom(this.scene); }   // his shaders are built (and pinned), his textures uploaded and shared: he can go
+    const ws = this.saga?._warmSoldier; if (ws) { this.saga._warmSoldier = null; for (const w of ws) { if (LITE) w.remove(); else w.char.removeFrom(this.scene); } }   // (phones: freed entirely - memory is short there)   // his shaders are built (and pinned), his textures uploaded and shared: he can go
   }
   // if a device cannot keep up, lower the render resolution a little (and raise it again when it can)
   _adapt(realDt) {
@@ -576,7 +576,15 @@ class Game {
         t.userData.lite = true; try { const c = document.createElement('canvas'), sc = 256 / Math.max(im.width, im.height); c.width = Math.max(1, Math.round(im.width * sc)); c.height = Math.max(1, Math.round(im.height * sc)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); t.image = c; t.needsUpdate = true; } catch (e) { /* keep it */ } } } });
   }
   frame() {
-    try { this._frame(); } catch (e) { if ((this._errN = (this._errN || 0) + 1) < 6) console.error('frame error (the game goes on)', e); }
+    try { this._frame(); } catch (e) { this._oops('frame', e); try { if (!this.__noRender) this.post.draw(); } catch (e2) { /* */ } }
+  }
+  // one part failing (a character, a scene, the Avatar State…) never stops the rest of the game or the picture: the
+  // error is caught there, the frame goes on, and a short note says what failed (so it can be reported and fixed)
+  _g(name, f) { try { f(); } catch (e) { this._oops(name, e); } }
+  _oops(name, e) {
+    const k = name + ':' + (e?.message || e); (this._errSeen ||= new Map()); const n = (this._errSeen.get(k) || 0) + 1; this._errSeen.set(k, n);
+    if (n <= 2) console.error('frame error in ' + name + ' (the game goes on)', e);
+    if (n === 1 && this.hud?.toast) { const at = String(e?.stack || '').split('\n').find((l) => /\.js/.test(l)) || ''; const f = (at.match(/([\w-]+\.js):(\d+)/) || []).slice(1).join(':'); try { this.hud.toast(`תקלה (${name}): ${String(e?.message || e).slice(0, 70)} ${f}`); } catch (e2) { /* */ } }
   }
   _frame() {
     const now = performance.now(), real = (now - this.last) / 1000; let dt = Math.min(0.05, real); this.last = now;
@@ -597,6 +605,8 @@ class Game {
     const I = this.input, playing = this.state.phase === 'playing' && this.player;
     if (this.paused) dt = 0;
     dt *= this.timeScale || 1;
+    // a blow that lands freezes the world for a split second (the hit is felt), never inside a story scene
+    if (this.hitStop > 0) { this.hitStop -= real; if (!this.cinema?.active) dt *= 0.07; }
     const focus = playing ? this.player.pos : this.cam.orbit ? this.cam.orbit.center : this.camera.position;
     this.sky.update(dt, focus);
     this.renderer.toneMappingExposure = damp(this.renderer.toneMappingExposure, this.sky.exposure || 0.55, 2, Math.max(dt, 0.016));
@@ -607,14 +617,14 @@ class Game {
         this.interactable = this._interactables();
         if (I.hit('KeyE') && this.interactable) { this.interactable.act(); this.audio.play('ui'); }
       } else this.interactable = null;
-      this.player.update(dt, I);
+      this._g('player', () => this.player.update(dt, I));
       this.guard?.update(dt, I, this.uiBlocking || this.dialogue?.active || this.hud?.wheelOpen || this.cinema?.active);
-      this.bison?.update(dt);
-      for (const n of this.npcs) n.update(dt, this.player);
-      for (let i = this.enemies.length - 1; i >= 0; i--) if (!this.enemies[i].update(dt)) this.enemies.splice(i, 1);
-      for (let i = this.enemyProj.length - 1; i >= 0; i--) if (!this.enemyProj[i].update(dt)) this.enemyProj.splice(i, 1);
-      this.quests.update(dt);
-      this.saga?.update(dt);
+      this._g('bison', () => this.bison?.update(dt));
+      for (const n of this.npcs) this._g('npc', () => n.update(dt, this.player));
+      for (let i = this.enemies.length - 1; i >= 0; i--) this._g('enemy', () => { if (!this.enemies[i].update(dt)) this.enemies.splice(i, 1); });
+      for (let i = this.enemyProj.length - 1; i >= 0; i--) this._g('shot', () => { if (!this.enemyProj[i].update(dt)) this.enemyProj.splice(i, 1); });
+      this._g('quests', () => this.quests.update(dt));
+      this._g('saga', () => this.saga?.update(dt));
       this.regions?.update(dt, now() / 1000);
       this.save.update(dt);
       this._companionContext(dt); this._scrapRespawn(dt);
@@ -625,8 +635,8 @@ class Game {
       if (m && m.distanceTo(this.player.pos) > 7 && !this.dialogue.active && !this.cinema.active) { mm.visible = true; mm.position.set(m.x, m.y + 3.2 + Math.sin(now() * 0.003) * 0.25, m.z); mm.rotation.y += dt * 1.5; const d = m.distanceTo(this.camera.position); mm.scale.set(0.8, 1.4, 0.8).multiplyScalar(Math.max(1, d / 25)); } else mm.visible = false;
     }
     if (this.preview && this.state.phase === 'creator') { this.preview.speed = 0; this.preview.grounded = true; this.preview.lookTarget = this.camera.position; this.preview.update(dt, this.camera); }
-    this.magic.update(dt);
-    this.particles.update(dt);
+    this._g('magic', () => this.magic.update(dt));
+    this._g('particles', () => this.particles.update(dt));
     this.vegetation.update(dt, playing ? this.player.pos : this.camera.position, playing ? this.player.pos : null);
     this.terrain.outer.update(dt, this.camera.position);
     if (playing) this.cities?.update(dt);
@@ -635,16 +645,16 @@ class Game {
     this.sanctum?.update(dt, now() / 1000);
     this._ambient(dt);
     if (this.hud?.wheelOpen) { this.hud.wheelMove(I.mouse.dx + I.touch.lookDX, I.mouse.dy + I.touch.lookDY); I.mouse.dx = I.mouse.dy = 0; I.touch.lookDX = I.touch.lookDY = 0; }
-    this.cinema?.update(dt || 0.016); this.broadcast?.update(dt || 0.016);
-    if (playing && dt > 0) this.avatar?.update(dt);   // after everything that moves the hero (scenes, the saddle): the arm tattoos sit on the arms as drawn
-    this.cam.update(dt || 0.016, playing ? this.player : null, (playing && !this.uiBlocking && !this.dialogue.active && !this.cinema?.active) || this.state.phase === 'creator' ? I : null);
-    if (playing && this.hud) this.hud.update(dt);
+    this._g('scene', () => this.cinema?.update(dt || 0.016)); this._g('vision', () => this.broadcast?.update(dt || 0.016));
+    if (playing && dt > 0) this._g('avatar', () => this.avatar?.update(dt));   // after everything that moves the hero (scenes, the saddle): the arm tattoos sit on the arms as drawn
+    this._g('camera', () => this.cam.update(dt || 0.016, playing ? this.player : null, (playing && !this.uiBlocking && !this.dialogue.active && !this.cinema?.active) || this.state.phase === 'creator' ? I : null));
+    if (playing && this.hud) this._g('hud', () => this.hud.update(dt));
     // audio environment
     const p = playing ? this.player.pos : this.camera.position;
     const L = PL.lake, wd = Math.max(0, Math.hypot(p.x - L.x, p.z - L.z) - L.r);
     let fire = 0; for (const z of this.magic.zones) if (z.el === 'fire' && z.pos.distanceTo(p) < 10) fire += 0.5;
     if (this._visionFire) fire += this._visionFire * (this.sanctum?.burning ?? 1);   // the burning Sanctum, heard through the vision
-    this.audio.update(dt, { ...this.sky.env(), waterDist: wd, fallDist: this.water.fallBase.distanceTo(p), altitude: Math.max(0, p.y - 10), speed: playing ? this.player.vel.length() : 0, fire, combat: this.enemies.some((e) => e.alive && e.state === 'hunt') }, this.camera);
+    this._g('audio', () => this.audio.update(dt, { ...this.sky.env(), waterDist: wd, fallDist: this.water.fallBase.distanceTo(p), altitude: Math.max(0, p.y - 10), speed: playing ? this.player.vel.length() : 0, fire, combat: this.enemies.some((e) => e.alive && e.state === 'hunt') }, this.camera));
     // post effects
     this.flash = Math.max(0, this.flash - dt * 2);
     const G = this.post.grade.uniforms; G.uFlash.value = Math.max(this.flash, this.sky.flash * 0.25); G.uHurt.value = playing ? clamp(1 - this.player.hp / 40, 0, 0.8) : 0;

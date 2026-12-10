@@ -48,6 +48,9 @@ export class Soldier {
       if (k > 5 && this.hp > d * 0 && !this.downT) { this.downT = 1.7; this.downDir = hd.clone(); this.stun = Math.max(this.stun, 1.7); }
       if (!opts.quiet) impact(g, this.center, hd, el);
       if (src?.isPlayer && d > 0) g.cam.shake = Math.max(g.cam.shake || 0, Math.min(0.22, 0.06 + d * 0.004));
+      if (src?.isPlayer && d > 0) { const heavy = k > 5 || d >= 25, last = this.hp <= 0; g.hitStop = Math.max(g.hitStop || 0, last ? 0.13 : heavy ? 0.085 : 0.04);
+        if (last || heavy) g.cam.shake = Math.max(g.cam.shake || 0, last ? 0.35 : 0.26);
+        if ((heavy || last) && (this._grunt || 0) < this.t) { this._grunt = this.t + 1.2; g.audio.play('hurt', this.center, 0.8); } }
     }
     if (d > 0 && !opts.quiet) { this.game.hud?.damage(this.center, d, el); this.game.audio.play('hit', this.center); }
     if (src?.isPlayer && d > 0) this.game.progress.addXP(this.game.progress.active, Math.round(d * 0.3));

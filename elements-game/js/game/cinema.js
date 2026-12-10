@@ -17,11 +17,12 @@ export class Cinema {
     this.fadeEl = $('#cineFade'); this.cardEl = $('#titleCard'); this.skipEl = $('#skipCine'); this.subEl = $('#cineSub');
     // no skip button: a tap anywhere on the screen moves the scene on by one line (never the whole scene)
     // (story scenes cannot be hurried at all: every line plays to its end)
-    // the skip button (top right): in a scene it skips the rest of the scene (the script still runs to its end at once,
-    // so the world is left exactly as it should be); in a conversation it moves on to the next line
-    const press = (e) => { e.stopPropagation(); e.preventDefault(); const D = game.dialogue; if (this.avatarHeld) return;
-      if (D?.active) { if (D._skipRes) { D._skipRes._t0 = 0; D._skipRes(true); } else game.voice.stop(); return; }
-      this.skip(); };
+    // the skip button (top right): only in a conversation - one you chose to have, or a quest's talk - where it moves
+    // on to the next line. Story scenes (the sea, the attack, the Avatar State…) can never be skipped.
+    // Taps are spaced out: a burst of taps moves on one line at a time (it used to cut the voice off for good)
+    const press = (e) => { e.stopPropagation(); e.preventDefault(); const D = game.dialogue, now = performance.now();
+      if (!this._skipShown || now - (this._lastPress || 0) < 600) return; this._lastPress = now;
+      if (D?.active && D._skipRes) { D._skipRes._t0 = 0; D._skipRes(true); } };
     this.skipEl.addEventListener('pointerdown', (e) => e.stopPropagation(), true);
     this.skipEl.addEventListener('touchstart', (e) => e.stopPropagation(), { capture: true, passive: true });
     this.skipEl.onclick = press;
@@ -101,7 +102,7 @@ export class Cinema {
     const C = g.cam.cine; if (!C) return; C.pos.copy(pos); C.look.copy(look); C.hard = true; C.fov = S.fov2 ? lerp(S.fov, S.fov2, k) : S.fov;
   }
   update(dt) {
-    const D = this.game.dialogue, show = !this.avatarHeld && ((this.active && !this.lock && !this.skipping) || (!!D?.active && !!D._skipRes));   // (not while answers are on offer)
+    const D = this.game.dialogue, show = !this.avatarHeld && !this.active && !!D?.active && !!D._skipRes;   // conversations only (not while answers are on offer, never in a story scene)
     if (show !== this._skipShown) { this._skipShown = show; this.skipEl.classList.toggle('show', show); }
     if (!this.active) return; this._applyShot(dt); this.onUpdate?.(dt); }
   // a camera position relative to an actor: right / up / forward of where they face

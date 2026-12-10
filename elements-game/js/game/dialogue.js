@@ -97,7 +97,7 @@ export class Voice {
       c.onended = () => end(false); c.onerror = () => end(true);
       c.muted = false; c.volume = Math.min(1, (opts.volume ?? 1) * this.game.audio.vol.master * 1.1); c.src = src;
       const p = c.play(); if (p?.then) p.then(() => { started = true; this._clipOk = true; }).catch(() => end(true)); else started = true;
-      if (boom) [[0.74, 0.09, 0.55], [0.86, 0.16, 0.45]].forEach(([r, d, v]) => { try { const a = new Audio(src); a.preservesPitch = a.webkitPreservesPitch = false; a.playbackRate = r; a.volume = c.volume * v; echoes.push(a); setTimeout(() => { if (!over) a.play()?.catch?.(() => {}); }, d * 1000); } catch (e) { /* one voice is enough */ } });
+      // (no extra audio elements for the deep voice: on an iPhone a second sound element can take the sound away from the game)
     });
   }
   _speakTTS(actor, line, { volume = 1, interrupt = true, boom = false } = {}) {

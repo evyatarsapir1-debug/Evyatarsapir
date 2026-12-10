@@ -26,6 +26,12 @@ export class Audio {
     this._ambience();
     this._musicInit();
     this.ready = true;
+    // the iPhone stops the game's sound by itself (a call, another app, the screen locked, a voice clip starting) and
+    // it never came back: every touch, and coming back to the game, starts it again
+    const wake = () => { if (this.ctx && this.ctx.state !== 'running' && !document.hidden) { try { this.ctx.resume(); } catch (e) { /* */ } } };
+    for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) addEventListener(ev, wake, { capture: true, passive: true });
+    document.addEventListener('visibilitychange', wake); addEventListener('focus', wake); addEventListener('pageshow', wake);
+    c.onstatechange = () => { if (c.state !== 'running') setTimeout(wake, 300); };
   }
   applyVolumes() {
     if (!this.ctx) return;
