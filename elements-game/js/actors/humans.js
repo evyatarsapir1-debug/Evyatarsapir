@@ -952,6 +952,11 @@ export class Character {
         reach(this.arm.L, T(chest, 0.38 + Math.cos(a + 1) * 0.08, -0.05 + Math.sin(a + 1) * 0.22, -0.18 - Math.cos(a) * 0.12), poleL, w);
         break;
       }
+      case 'brace': {    // walking into a gale: one forearm up before the face, the other arm back for balance, buffeted
+        const a = P.amt ?? 1, tb = performance.now() * 0.011, j = Math.sin(tb) * 0.04 + Math.sin(tb * 2.3) * 0.025;
+        reach(this.arm.R, T(chest, 0.27 + j, 0.24 + j * 0.5, 0.04), poleR, w * a); reach(this.arm.L, T(chest, -0.12 - j, -0.32, -0.38), poleL, w * a);
+        break;
+      }
       case 'shield': {   // forearms raised in front
         reach(this.arm.R, T(chest, 0.35, 0.2, 0.08), poleR, w); reach(this.arm.L, T(chest, 0.35, 0.2, -0.08), poleL, w);
         break;

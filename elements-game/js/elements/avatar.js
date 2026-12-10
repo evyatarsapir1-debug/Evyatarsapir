@@ -160,9 +160,9 @@ export class AvatarState {
     const P = g.particles, at = p.pos.clone().add(_v.set(0, 1, 0));
     P.emit({ pos: p.pos.clone().add(_v.set(0, 0.2, 0)), count: 90, radius: 0.5, spread: 0.1, radial: 14, life: [0.4, 0.9], size: [0.5, 0.1], color: 0x8fd0ff, intensity: 3, alpha: [1, 0], sprite: 'glow', add: true, drag: 3 });
     P.emit({ pos: p.pos.clone(), count: 46, radius: 0.6, radial: 9, life: [0.8, 1.6], size: [1, 3.2], color: 0xd8e4f0, alpha: [0.45, 0], sprite: 'dust', drag: 2.5 });
-    P.emit({ pos: at.clone().add(_v.set(0, 0.6, 0)), count: 3, life: [0.4, 0.6], size: [0.8, 4.2], color: 0x9fd8ff, intensity: 2.4, alpha: [0.9, 0], sprite: 'ring', add: true });
+    P.emit({ pos: at.clone(), count: 3, life: [0.45, 0.7], size: [2.3, 5.6], color: 0x9fd8ff, intensity: 2.4, alpha: [0.8, 0], sprite: 'ring', add: true });   // round the body (it starts wider than him), never across the face
     // pillar of light
-    P.emit({ pos: p.pos.clone().add(_v.set(0, 0.5, 0)), count: 50, radius: 0.35, spread: 0.05, vel: new THREE.Vector3(0, 14, 0), life: [0.35, 0.7], size: [0.12, 1.4], color: 0xbfe6ff, intensity: 3.5, alpha: [1, 0], sprite: 'streak', add: true, drag: 0.5 });
+    P.emit({ pos: p.pos.clone().add(_v.set(0, 0.5, 0)), count: 50, radius: 0.8, spread: 0.05, vel: new THREE.Vector3(0, 14, 0), life: [0.35, 0.7], size: [0.12, 1.4], color: 0xbfe6ff, intensity: 3.5, alpha: [1, 0], sprite: 'streak', add: true, drag: 0.5 });
     // a wind vortex rising round the body
     P.emit({ pos: p.pos.clone().add(_v.set(0, 0.3, 0)), count: 60, radius: 1.3, spread: 0.05, vel: new THREE.Vector3(0, 3.5, 0), life: [0.6, 1.1], size: [0.06, 0.7], color: 0xffffff, alpha: [0.6, 0], sprite: 'streak', swirl: 10, swirlC: p.pos.clone(), drag: 0.6 });
     g.vegetation.push(p.pos.x, p.pos.z, 9, 1); g.magic.shake(0.6, p.pos); g.audio.play('airBlast', p.pos);
@@ -222,8 +222,8 @@ export class AvatarState {
     [eL, eR].forEach((e, i) => {
       const pe = e.clone().addScaledVector(fwd, 0.03).addScaledVector(up, 0.003);
       this.eyes[i].position.copy(pe); const ek = clamp(Wk ? Wk.eyes : k, 0, 1), shut = (p.char.eyesClosed || 0) > 0.5;
-      this.eyes[i].scale.set(0.053 * (0.9 + 0.1 * ek), 0.036 * (0.9 + 0.1 * ek), 1); this.eyes[i].material.opacity = Math.min(1, ek * 1.6) * Math.min(1, face * 1.5);   /* the whole eye covered in a soft, even light */ this.eyes[i].visible = !fp && !shut && ek > 0.02 && face > 0.01;
-      this.flares[i].position.copy(pe); this.flares[i].scale.set(0.11 * ek * (0.9 + 0.1 * pulse), 0.03 * ek, 1); this.flares[i].material.opacity = 0.5 * ek * face;   /* light pouring out of the eyes */ this.flares[i].visible = !fp && ek > 0.02 && face > 0.01 && (p.char.eyesClosed || 0) <= 0.5;
+      const dm = clamp(cam.distanceTo(pe) / 3.2, 1, 3.4);   /* far away (a wide shot, up in the sky) the light still fills the eyes */ this.eyes[i].scale.set(0.056 * dm * (0.9 + 0.1 * ek), 0.038 * dm * (0.9 + 0.1 * ek), 1); this.eyes[i].material.opacity = Math.min(1, ek * 1.6) * Math.min(1, face * 1.5);   /* the whole eye covered in a soft, even light */ this.eyes[i].visible = !fp && !shut && ek > 0.02 && face > 0.01;
+      this.flares[i].position.copy(pe); this.flares[i].scale.set(0.11 * dm * ek * (0.9 + 0.1 * pulse), 0.03 * dm * ek, 1); this.flares[i].material.opacity = 0.5 * ek * face;   /* light pouring out of the eyes */ this.flares[i].visible = !fp && ek > 0.02 && face > 0.01 && (p.char.eyesClosed || 0) <= 0.5;
     });
     // ---- light on the face and body ----
     this.faceLight.position.copy(eyes).addScaledVector(fwd, 0.25); this.faceLight.intensity = 0.25 * inten;

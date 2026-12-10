@@ -450,6 +450,9 @@ export class Saga {
     const g = this.game, ch = this.ch;
     // soldier bodies are loaded now (loading during play stalls the game)
     await Promise.all(['Military_Male_01', 'Police_Male_01', 'Police_Male_02', 'Police_Male_03', 'Security_Male_01'].map((b) => g.humans.load(b).catch(() => {})));
+    // and one soldier, dressed, stands hidden under the ground until the loading screen's full draw (_warmAll) has built
+    // his shaders - the first soldiers of a fight used to freeze the frame while theirs were compiled
+    if (!this._warmSoldier) try { const p = g.player.pos.clone(); p.y -= 60; const w = await Soldier.create(g, p, { tag: 'warm', passive: true }); dress(w.char, 'fire', 'officer'); w.char.root.position.copy(p); this._warmSoldier = w; } catch (e) { /* */ }
     for (const o of SAGA_CAST) {
       if (o.era === 'past' && ch > 0) continue;
       try {
@@ -1909,13 +1912,7 @@ export const SCENES = {
     await c.say(hero, 'WE WILL NOT FORGIVE THIS!', 'אנחנו לא נסלח על זה!', { anim: null, boom: true });
     // it wakes by itself: no button, nobody asked it
     c.mood('epic');
-    if (A) A.wake(2.6, true); else g.audio.play('avatarOn', hero.pos);
-    { const f = V(Math.sin(hero.yaw), 0, Math.cos(hero.yaw)); c.shot(hero.pos.clone(), hero.pos.clone(), { follow: hero, off: f.clone().multiplyScalar(1.15).setY(1.5), dur: 30, fov: 32 }); c.shotK.look = V(0, -0.02, 0); }
-    await c.say(hero, 'They took everything!', 'הם לקחו הכול!', { anim: null, hold: 0.1, boom: true });
-    await c.wait(1.6);
-    // he rises: a storm of wind round him, the light in his eyes and on his arrows
-    hero.scripted = true; hero.char.pose = { kind: 'stomp', k: 0, dur: 1.2, hold: true }; hero.char.eyesClosed = 0;
-    let lift = 0, top = 7, down = false; const ctr = V(M.x, gy, M.z + 2.7);
+    let lift = 0, top = 7, down = false, rising = false, gale = 0; const ctr = V(M.x, gy, M.z + 2.7);
     // a sphere of spinning air round him, lit from within
     const orbM = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.75, 0.9, 1.25), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
     const orb = new THREE.Mesh(new THREE.SphereGeometry(1.6, 24, 16), orbM); g.scene.add(orb);
@@ -1928,12 +1925,32 @@ export const SCENES = {
     const funnel = [0, 1].map((i) => { const tex = tw.clone(); tex.needsUpdate = true; tex.repeat.set(3 + i, 2);
       const m = new THREE.Mesh(new THREE.CylinderGeometry(4.6 - i * 1.2, 1.4 - i * 0.4, top + 5, 40, 1, true), new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(0.85, 0.95, 1.2), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
       m.position.set(ctr.x, gy + (top + 5) / 2 - 0.2, ctr.z); g.scene.add(m); return m; });
+    // Mira and Naor caught in the gale: leaning hard into it, a forearm up before the face, the other arm back for
+    // balance, buffeted and shoved back a step at a time (they can hardly stand, let alone walk)
+    const pals = [R, T].filter(Boolean);
+    for (const n of pals) { n.char.pose = { kind: 'brace', k: 0, dur: 0.5, hold: true, amt: 0 }; n.char.footIK = true; n._gust = 0; }
+    const struggle = (dt) => {
+      const want = down ? Math.max(0, (lift - 0.15) / 0.85) : rising ? 1 : 0.75;
+      gale += (want - gale) * Math.min(1, dt * (want > gale ? 2.5 : 1.2));
+      for (const n of pals) { const ch = n.char, away = n.pos.clone().sub(ctr).setY(0), d = away.length() || 1; away.multiplyScalar(1 / d);
+        if (!n._walk) n.yaw = Math.atan2(-away.x, -away.z);   // face the storm
+        n._gust = Math.max(0, n._gust - dt); if (gale > 0.4 && n._gust <= 0 && Math.random() < dt * 0.8) n._gust = 0.5;   // a blast: shoved back
+        const shove = n._gust > 0 ? Math.sin((n._gust / 0.5) * Math.PI) : 0, tb = performance.now() * 0.009 + (n === R ? 0 : 2);
+        ch.leanK = gale * (0.3 + Math.sin(tb) * 0.03) - shove * 0.12 * gale;   // into the wind; a blast straightens them up
+        if (ch.pose?.kind === 'brace') ch.pose.amt = Math.min(1, gale * 1.4) * (n._talk ? 0.55 : 1);
+        const back = (shove * 1.1 * gale + (n._walk ? 0 : 0.05 * gale)) * dt; if (d < 9) { n.pos.addScaledVector(away, back); n.pos.y = g.collision.groundAt(n.pos.x, n.pos.z, n.pos.y + 1); }
+        if (n._walk) { const to = n._walk.clone().sub(n.pos).setY(0), L = to.length(); if (L < 0.1) { n._walk = null; n.heldSpeed = 0; }
+          else { to.multiplyScalar(1 / L); n.yaw = Math.atan2(to.x, to.z); const sp = (0.55 + 0.25 * Math.sin(tb * 0.7)) * (1 - shove * 0.9); n.pos.addScaledVector(to, Math.min(L, sp * dt)); n.pos.y = g.collision.groundAt(n.pos.x, n.pos.z, n.pos.y + 1); n.heldSpeed = sp * 1.4; } }
+        if (gale > 0.3 && Math.random() < dt * 6 * gale) g.particles.emit({ pos: n.pos.clone().setY(n.pos.y + 0.05), count: 1, radius: 0.3, vel: away.clone().multiplyScalar(3).setY(0.3), life: [0.5, 0.9], size: [0.4, 1.0], color: 0xd8dde4, alpha: [0.3, 0], sprite: 'dust', drag: 1.5 });
+      }
+    };
     c.onUpdate = (dt) => {
       { const ee = lift * lift * (3 - 2 * lift); funnel.forEach((m, i) => { m.rotation.y += dt * (i ? -5.5 : 3.6); m.material.map.offset.y += dt * (0.5 + i * 0.4); m.material.opacity = (i ? 0.32 : 0.42) * ee; m.scale.set(0.7 + 0.3 * ee, Math.max(0.05, ee), 0.7 + 0.3 * ee); m.position.y = gy + (top + 5) / 2 * Math.max(0.05, ee) - 0.2; });
         if (Math.random() < 0.7 * ee) g.particles.emit({ pos: ctr.clone().setY(gy + 0.4), count: 2, radius: 1.6, vel: V(0, 4 + 3 * ee, 0), velSpread: 0.6, life: [1.2, 2.2], size: [0.12, 0.08], color: Math.random() < 0.5 ? 0x8a9a4a : 0xb08a50, alpha: [0.95, 0], sprite: 'leaf', swirl: 7, swirlC: ctr.clone(), drag: 0.2, rotV: 6 }); }
       const A2 = g.avatar; if (A2 && !down) { if (!A2.active && !A2.waking && !A2._closing) A2.begin(); A2.charge = 100; }
-      lift = down ? Math.max(0, lift - dt * 0.55) : Math.min(1, lift + dt * 0.32);
-      const e = lift * lift * (3 - 2 * lift); hero.pos.set(ctr.x, gy + top * e + Math.sin(performance.now() / 600) * 0.08 * e, ctr.z); hero.vel?.set(0, 0, 0);
+      lift = down ? Math.max(0, lift - dt * 0.55) : rising ? Math.min(1, lift + dt * 0.32) : 0;
+      struggle(dt);
+      const e = lift * lift * (3 - 2 * lift); if (rising) hero.pos.set(ctr.x, gy + top * e + Math.sin(performance.now() / 600) * 0.08 * e, ctr.z); hero.vel?.set(0, 0, 0);
       orb.position.copy(hero.pos).setY(hero.pos.y + 0.9); orb.rotation.y += dt * 4; orbM.opacity = 0.16 * e * (0.85 + 0.15 * Math.sin(performance.now() / 90)); orb.scale.setScalar(0.8 + 0.4 * e); orbL.position.copy(orb.position); orbL.intensity = 6 * e;
       if (Math.random() < 0.9 * e) g.particles.emit({ pos: orb.position, count: 3, radius: 1.7 * orb.scale.x, spread: 0.02, life: [0.3, 0.6], size: [0.05, 0.5], color: 0xffffff, alpha: [0.6, 0], sprite: 'streak', swirl: 14, swirlC: orb.position.clone(), drag: 0.2 });
       if (!down || lift > 0.2) {
@@ -1943,6 +1960,18 @@ export const SCENES = {
         c.shake(0.08 * e);
       }
     };
+    if (A) A.wake(2.6, true); else g.audio.play('avatarOn', hero.pos);
+    // the state takes him on the ground first: seen whole, from a step back, so the light and the wind are round him
+    // (not across his face); a few seconds like this - and then he rises
+    { const f = V(Math.sin(hero.yaw), 0, Math.cos(hero.yaw)), sd = V(f.z, 0, -f.x); c.shot(hero.pos.clone(), hero.pos.clone(), { follow: hero, off: f.clone().multiplyScalar(3.3).addScaledVector(sd, 0.9).setY(1.25), dur: 30, fov: 40 }); c.shotK.look = V(0, -0.5, 0); }
+    await c.wait(2.7); hero.char.eyesClosed = 0;
+    await c.say(hero, 'They took everything!', 'הם לקחו הכול!', { anim: null, hold: 0.1, boom: true });
+    // the two of them in it: the courtyard a storm, Mira and Naor bent double into the wind behind their arms
+    if (R) { const toH = ctr.clone().sub(R.pos).setY(0).normalize(), sd = V(toH.z, 0, -toH.x);
+      c.shot(R.pos.clone().addScaledVector(sd, -3.2).addScaledVector(toH, 0.6).setY(R.pos.y + 1.1), R.pos.clone().setY(R.pos.y + 1.0), { to: R.pos.clone().addScaledVector(sd, -2.8).addScaledVector(toH, 0.9).setY(R.pos.y + 1.0), dur: 4, fov: 46 }); }
+    await c.wait(2.2);
+    // he rises: a storm of wind round him, the light in his eyes and on his arrows
+    hero.scripted = true; hero.char.pose = { kind: 'stomp', k: 0, dur: 1.2, hold: true }; hero.char.eyesClosed = 0; rising = true;
     c.shot(ctr.clone().add(V(-5, 1.2, 7)), ctr.clone().setY(gy + 3), { to: ctr.clone().add(V(-7, 2, 10)), lookTo: ctr.clone().setY(gy + top + 1), dur: 6, fov: 48 });
     g.audio.play('airBlast', ctr); await c.wait(1.2); g.audio.play('thunder');
     await c.wait(2.2);
@@ -1955,8 +1984,12 @@ export const SCENES = {
     c.shot(ctr.clone().add(V(3, 0.6, 5)), hero.pos.clone().setY(hero.pos.y + 1.2), { to: ctr.clone().add(V(4, 1.2, 7)), dur: 6, fov: 42 });
     await c.wait(2.4);
     // Mira walks into the wind
-    if (R) { R.placeAt(ctr.clone().add(V(1.6, 0, 2.4)), Math.PI * 1.1);
-      ots(R, 1.6);
+    if (R) { R._walk = ctr.clone().add(V(1.6, 0, 2.4)); R._walk.y = R.pos.y;
+      { const toH = ctr.clone().sub(R.pos).setY(0).normalize(), sd = V(toH.z, 0, -toH.x), mid = R.pos.clone().lerp(R._walk, 0.5);
+        c.shot(mid.clone().addScaledVector(sd, 3.6).addScaledVector(toH, -1.2).setY(R.pos.y + 1.2), R.pos.clone().setY(R.pos.y + 1.0), { follow: R, off: sd.clone().multiplyScalar(3.4).addScaledVector(toH, -1.6).setY(1.2), dur: 9, fov: 44 }); c.shotK.look = V(0, -0.45, 0); }
+      for (let i = 0; i < 70 && R._walk; i++) await c.wait(0.1);
+      if (R._walk) { R.placeAt(R._walk, R.yaw); R._walk = null; R.heldSpeed = 0; }
+      R._talk = true; ots(R, 1.6);
       await c.say(R, 'Arin! Listen to me! I know you are hurting. Sefa was your family. She loved you.', 'ארין! תקשיב לי! אני יודעת שכואב לך. ספה הייתה המשפחה שלך. היא אהבה אותך.', { anim: null });
       await c.say(R, 'But you are not alone. You still have a family. Naor and me… we are your family now.', 'אבל אתה לא לבד. עדיין יש לך משפחה. נאור ואני… אנחנו המשפחה שלך עכשיו.', { anim: null }); }
     if (T) await c.say(T, 'Yeah! Even if I am the annoying part of the family. Every family has one!', 'כן! גם אם אני החלק המעצבן של המשפחה. בכל משפחה יש אחד!', { anim: null });
@@ -1969,7 +2002,7 @@ export const SCENES = {
     await c.wait(1.4);
     c.shot(ctr.clone().add(V(-4, 1.6, 6)), ctr.clone().setY(gy + 1.4), { to: ctr.clone().add(V(-3, 1.3, 4.5)), dur: 6, fov: 44 });
     await c.wait(2.6);
-    c.onUpdate = null; hero.pos.y = gy; hero.scripted = false; hero.char.pose = null; hero.char.browUp = 0; orb.removeFromParent(); orb.geometry.dispose(); orbL.removeFromParent(); for (const m of funnel) { m.removeFromParent(); m.geometry.dispose(); m.material.map.dispose(); m.material.dispose(); }
+    c.onUpdate = null; hero.pos.y = gy; hero.scripted = false; hero.char.pose = null; hero.char.browUp = 0; for (const n of pals) { n.char.leanK = 0; n.char.pose = null; n.heldSpeed = 0; n._walk = null; n._talk = false; } orb.removeFromParent(); orb.geometry.dispose(); orbL.removeFromParent(); for (const m of funnel) { m.removeFromParent(); m.geometry.dispose(); m.material.map.dispose(); m.material.dispose(); }
     hero.char.play('crouch', 0.3);
     if (T) { T.placeAt(ctr.clone().add(V(-1.6, 0, 2.2)), Math.PI * 0.85); }
     if (T) { c.closeUp(T, hero); await c.say(T, 'Arin… What was that?', 'ארין… מה זה היה?', { face: 'concern' }); }

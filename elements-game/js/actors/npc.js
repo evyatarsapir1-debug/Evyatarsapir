@@ -91,7 +91,7 @@ export class NPC {
   update(dt, player) {
     if (this.offstage) return;   // not part of the story's present moment (another era / not arrived yet)
     const g = this.game, ch = this.char;
-    if (this.held) { ch.root.position.copy(this.pos); ch.root.rotation.y = this.yaw; ch.speed = 0; ch.grounded = true; ch.vy = 0; ch.vel = this.vel.set(0, 0, 0); ch.update(dt, g.camera); return; }   // a scene carries them (standing in a boat)
+    if (this.held) { ch.root.position.copy(this.pos); ch.root.rotation.y = this.yaw; ch.speed = this.heldSpeed || 0; ch.grounded = true; ch.vy = 0; ch.vel = this.vel.set(0, 0, 0); ch.update(dt, g.camera); return; }   // a scene carries them (standing in a boat)
     this.reactT -= dt; this.barkCD -= dt;
     if (this.downed) { this._downUpdate(dt); return; }
     if (this.hidden) { this.wait -= dt; if (this.wait < 0) this._next(); return; }
