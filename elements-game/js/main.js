@@ -652,7 +652,9 @@ class Game {
   }
   _companionContext(dt) {
     const c = this.companion || {}, p = this.player.pos; if (!c.inParty && !this.companion2?.inParty) return; c.bark ||= () => {};
-    banter(this, dt);
+    // (the companions no longer chat among themselves or remark on the road: they speak in the story's scenes and
+    //  when Arin talks to them)
+    return;
     this._ctxT = (this._ctxT || 0) - dt; if (this._ctxT > 0) return; this._ctxT = 3;
     if (Math.hypot(p.x - PL.lake.x, p.z - PL.lake.z) < PL.lake.r + 8) c.bark('lake');
     if (this.water.fallBase.distanceTo(p) < 40) c.bark('falls');

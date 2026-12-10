@@ -1897,11 +1897,21 @@ export const SCENES = {
     await c.say(hero, 'She told me to go. She stayed and held the door, so I could fly away. And I left her.', 'היא אמרה לי ללכת. היא נשארה והחזיקה את הדלת, כדי שאוכל לעוף. ואני עזבתי אותה.');
     c.closeUp(hero, null, -1); hero.char.browUp = 1;
     await c.say(hero, 'They did this. The Fire Nation. They burned my home, they killed my people, they took her…', 'הם עשו את זה. אומת האש. הם שרפו לי את הבית, הם הרגו את האנשים שלי, הם לקחו אותה…', { anim: null });
+    // the voice changes first: deep and loud, many voices at once - every master before him speaking through him -
+    // thunder overhead, the wind rising round the courtyard; then the state takes him
+    c.mood('tension'); hero.char.play(null, 0.4);
+    g.audio.play('thunder', null, 0.55); g.sky.flash = 0.5; c.shake(0.35);
+    { const f = V(Math.sin(hero.yaw), 0, Math.cos(hero.yaw)); c.shot(hero.pos.clone(), hero.pos.clone(), { follow: hero, off: f.clone().multiplyScalar(1.4).setY(1.45), dur: 8, fov: 36 }); c.shotK.look = V(0, -0.03, 0); }
+    const gust = (n) => g.particles.emit({ pos: hero.pos.clone().setY(hero.pos.y + 0.3), count: n, radius: 3.5, spread: 0.1, vel: V(0, 2.5, 0), life: [0.6, 1.2], size: [0.06, 0.8], color: 0xeef6ff, alpha: [0.45, 0], sprite: 'streak', swirl: 9, swirlC: hero.pos.clone(), drag: 0.4 });
+    gust(40); hero.char.setTattooGlow?.(0.35);
+    await c.say(hero, 'Fire Nation… You took our home. You took our people.', 'אומת האש… לקחתם לנו את הבית. לקחתם לנו את האנשים.', { anim: null, boom: true });
+    g.audio.play('thunder', null, 0.7); g.sky.flash = 0.8; c.shake(0.55); gust(70); hero.char.setTattooGlow?.(0.7);
+    await c.say(hero, 'WE WILL NOT FORGIVE THIS!', 'אנחנו לא נסלח על זה!', { anim: null, boom: true });
     // it wakes by itself: no button, nobody asked it
-    c.mood('epic'); hero.char.play(null, 0.4);
+    c.mood('epic');
     if (A) A.wake(2.6, true); else g.audio.play('avatarOn', hero.pos);
     { const f = V(Math.sin(hero.yaw), 0, Math.cos(hero.yaw)); c.shot(hero.pos.clone(), hero.pos.clone(), { follow: hero, off: f.clone().multiplyScalar(1.15).setY(1.5), dur: 30, fov: 32 }); c.shotK.look = V(0, -0.02, 0); }
-    await c.say(hero, 'They took everything!', 'הם לקחו הכול!', { anim: null, hold: 0.1 });
+    await c.say(hero, 'They took everything!', 'הם לקחו הכול!', { anim: null, hold: 0.1, boom: true });
     await c.wait(1.6);
     // he rises: a storm of wind round him, the light in his eyes and on his arrows
     hero.scripted = true; hero.char.pose = { kind: 'stomp', k: 0, dur: 1.2, hold: true }; hero.char.eyesClosed = 0;

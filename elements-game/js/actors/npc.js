@@ -173,6 +173,7 @@ export class Companion extends NPC {
   join() { this.inParty = true; this.o.stay = false; this.mode = 'follow'; }
   leave() { this.unseat(); this.inParty = false; this.mode = 'idle'; }
   bark(kind) {
+    return;   // companions speak only in scenes and when spoken to (no unprompted remarks)
     const L = this.barks[kind]; if (!L || !this.inParty) return;
     const now = performance.now(); if (now - (this.lastBark[kind] || 0) < 25000 || this.game.dialogue.active) return;
     this.lastBark[kind] = now; this.say(pick(L));

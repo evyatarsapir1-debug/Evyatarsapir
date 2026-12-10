@@ -85,18 +85,22 @@ export class Voice {
     return new Promise((res) => {
       const c = this.clip, ch = actor?.char; let over = false, started = false;
       this._clipBusy = true; if (ch) { ch.speaking = true; ch.lipAmp = env ? 0 : null; }
-      const lip = env && ch ? setInterval(() => { const i = Math.floor(c.currentTime * 20); ch.lipAmp = started ? (+env[i] || 0) / 9 : 0; }, 40) : 0;
+      const lip = env && ch ? setInterval(() => { const i = Math.floor(c.currentTime * 20); /* (the recording's own time, at any playback speed) */ ch.lipAmp = started ? (+env[i] || 0) / 9 : 0; }, 40) : 0;
+      const boom = !!opts.boom, rate = boom ? 0.8 : 1, echoes = [];
+      try { c.preservesPitch = c.webkitPreservesPitch = !boom; c.playbackRate = rate; } catch (e) { /* */ }
       const end = (fallback) => { if (over) return; over = true; clearTimeout(guard); clearInterval(lip); c.onended = c.onerror = null; this._clipBusy = false;
+        for (const a of echoes) { try { a.pause(); } catch (e) { /* */ } } try { c.playbackRate = 1; c.preservesPitch = c.webkitPreservesPitch = true; } catch (e) { /* */ }
         if (ch) { ch.speaking = false; ch.lipAmp = null; }
         if (fallback && !started) this._speakTTS(actor, line, opts).then(res); else res(); };
-      const guard = setTimeout(() => end(!started), (dur || 6) * 1000 + 4000);
+      const guard = setTimeout(() => end(!started), (dur || 6) * 1000 / rate + 4000);
       this._cancelRes = () => { try { c.pause(); } catch (e) { /* */ } end(false); };
       c.onended = () => end(false); c.onerror = () => end(true);
       c.muted = false; c.volume = Math.min(1, (opts.volume ?? 1) * this.game.audio.vol.master * 1.1); c.src = src;
       const p = c.play(); if (p?.then) p.then(() => { started = true; this._clipOk = true; }).catch(() => end(true)); else started = true;
+      if (boom) [[0.74, 0.09, 0.55], [0.86, 0.16, 0.45]].forEach(([r, d, v]) => { try { const a = new Audio(src); a.preservesPitch = a.webkitPreservesPitch = false; a.playbackRate = r; a.volume = c.volume * v; echoes.push(a); setTimeout(() => { if (!over) a.play()?.catch?.(() => {}); }, d * 1000); } catch (e) { /* one voice is enough */ } });
     });
   }
-  _speakTTS(actor, line, { volume = 1, interrupt = true } = {}) {
+  _speakTTS(actor, line, { volume = 1, interrupt = true, boom = false } = {}) {
     const g = this.game, hero = actor === g.player;
     // the hero is a twelve-year-old: a young voice, high and quick (a girl's voice for a heroine)
     const V = hero ? (g.state?.hero?.gender === 'female' ? { g: 'f', pitch: 1.35, rate: 1.06, idx: 0, kid: true } : { g: 'm', pitch: 1.6, rate: 1.08, idx: 0, kid: true }) : (actor?.voice || {});
@@ -117,7 +121,7 @@ export class Voice {
       const vf = voice && /samantha|victoria|karen|moira|tessa|fiona|zira|susan|serena|allison|ava|kate|libby|sonia|hazel|aria|jenny|emma|amy|nicky|martha|catherine|female/i.test(voice.name);
       let pitch = V.pitch ?? 1; if (voice && gen === 'f' && !vf) pitch *= 1.35; if (voice && gen === 'm' && vf && !V.kid) pitch *= 0.7;
       u.pitch = Math.max(0.1, Math.min(2, pitch));
-      if (hero && g.avatar?.k > 0.5) { u.pitch *= 0.7; u.rate *= 0.9; }   // the Avatar State deepens the hero's voice
+      if (hero && (g.avatar?.k > 0.5 || boom)) { u.pitch *= boom ? 0.45 : 0.7; u.rate *= boom ? 0.8 : 0.9; }   // the Avatar State deepens the hero's voice
       u.volume = Math.min(1, volume * g.audio.vol.master * 1.1);
       // a line always lasts at least its reading time: on iPhone the speech engine sometimes reports an error or an
       // end at once (or the retry below cancels the first try), and the scene then raced through the lines unheard

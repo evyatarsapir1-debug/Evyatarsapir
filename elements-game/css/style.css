@@ -459,3 +459,5 @@ body.touch #elBar { left: calc(max(24px, env(safe-area-inset-left, 0px)) + 150px
 #bcast .bc-card { position: absolute; left: 0; right: 0; top: 38%; text-align: center; color: #fff; font: 700 15px/1.4 system-ui, sans-serif; text-shadow: 0 1px 4px #000; opacity: 0; transition: opacity 0.6s; direction: rtl; }
 #bcast .bc-card.show { opacity: 1; }
 @media (max-width: 900px) { #bcast { width: 54vw; } }
+/* the Avatar's voice in the subtitles: larger, cold blue light */
+#cineSub.boom .sh, #cineSub.boom .se { font-size: 1.22em; font-weight: 700; color: #d8efff; letter-spacing: 0.02em; text-shadow: 0 0 10px rgba(90, 180, 255, 0.95), 0 0 22px rgba(60, 140, 255, 0.7), 0 2px 3px #000; }

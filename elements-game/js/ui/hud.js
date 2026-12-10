@@ -175,7 +175,7 @@ export class HUD {
   _foeBars() {
     const g = this.game, L = $('#dmgLayer'); if (!L) return;
     const pool = this._fb ||= []; let n = 0;
-    if (!document.body.classList.contains('cinematic') && g.state.phase === 'playing') {
+    if (this.showFoeBars && !document.body.classList.contains("cinematic") && g.state.phase === "playing") {   // (off: no bars over the soldiers - the fight should look real)
       const cam = g.camera, W = innerWidth, H = innerHeight, v = this._fbV ||= g.player.pos.clone();
       for (const e of g.enemies) {
         if (!e.alive || !e.maxHp) continue;
@@ -341,6 +341,7 @@ export class HUD {
   hurt(k) { const el = $('#hurtFlash'); el.style.opacity = Math.min(1, 0.4 + k * 3); clearTimeout(this._ht); this._ht = setTimeout(() => el.style.opacity = 0, 250); }
   flash(what) { $(what === 'energy' ? '.vbar.en' : '.vbar.hp').animate?.([{ boxShadow: 'none' }, { boxShadow: '0 0 12px #fff' }, { boxShadow: 'none' }], { duration: 400, iterations: 2 }); }
   damage(pos, n, el) {
+    if (!this.showFoeBars) return;   // (no floating numbers either: the hit itself shows it - the flinch, the sparks, the sound)
     const v = pos.clone().project(this.game.camera); if (v.z > 1) return;
     const d = document.createElement('div'); d.className = 'dmg'; d.textContent = Math.round(n);
     d.style.color = { water: '#8fd0ff', fire: '#ffb070', earth: '#c8e090', air: '#ffffff' }[el] || '#fff';

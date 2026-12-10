@@ -117,10 +117,11 @@ export class Cinema {
     if (this.skipping) return;
     const g = this.game, name = who === g.player ? g.state.hero.name : who?.nameEn || who?.name || '';
         const F = (t) => g.dialogue._fmt(t); this.subEl.innerHTML = `${name ? `<div class="sn">${name}</div>` : ''}${he ? '' : `<div class="se">${F(en)}</div>`}<div class="sh">${F(he || '')}</div>`; this.subEl.classList.add('show');
+    this.subEl.classList.toggle('boom', !!o.boom);   // the Avatar's voice: many voices at once
     (this.speakers ||= new Set()).add(who);
     if (who?.char && who !== g.player && o.anim !== null) who.char.play(o.anim || 'talk', 0.4);
     if (who?.char) { who.char.smile = o.face === 'smile' ? 1 : 0; who.char.browUp = o.face === 'surprised' || o.face === 'concern' ? 1 : 0; }
-    await Promise.race([g.voice.speak(who || NARRATOR, en, { he: F(he || '') }).then(() => this.wait(o.hold ?? 0.35)), this._tap()]);
+    await Promise.race([g.voice.speak(who || NARRATOR, en, { he: F(he || ''), boom: o.boom }).then(() => this.wait(o.hold ?? 0.35)), this._tap()]);
     g.voice.stop(); this.subEl.classList.remove('show');
     if (who?.char && who !== g.player && o.anim !== null && !o.keep) who.char.play(null, 0.5);
   }
