@@ -23,19 +23,20 @@ import { loadAvatar, loadClips } from './people/loader.js';
 import { WEAPONS } from './game/weapons.js';
 
 const $ = (id) => document.getElementById(id);
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 const SKEY = 'specops_settings_v1', PKEY = 'specops_progress_v1';
 
 class Game {
   constructor() {
-    this.settings = { quality: 'high', sens: 1, vol: 0.8, voice: true, fov: 72, ...JSON.parse(localStorage.getItem(SKEY) || '{}') };
-    const P = JSON.parse(localStorage.getItem(PKEY) || '{}');
+    this.settings = { quality: 'high', sens: 1, vol: 0.8, voice: true, fov: 72, ...JSON.parse(store.get(SKEY) || '{}') };
+    const P = JSON.parse(store.get(PKEY) || '{}');
     this.progress = { xp: 0, done: {}, unlocks: {}, ...P };
     this.loadout = { primary: 'carbine', optic: 'reddot', secondary: 'pistol', uniform: 'acu', ...(P.loadout || {}) };
     this.state = 'loading'; this.time = 0; this.actors = []; this.agents = []; this.flags = {}; this.stats = { kills: 0 };
     this.init().catch((e) => { console.error(e); $('loadText').textContent = 'שגיאה בטעינה: ' + e.message; });
   }
-  saveSettings() { localStorage.setItem(SKEY, JSON.stringify(this.settings)); this.audio.setVolume(this.settings.vol); }
-  saveProgress() { this.progress.loadout = this.loadout; localStorage.setItem(PKEY, JSON.stringify(this.progress)); }
+  saveSettings() { store.set(SKEY, JSON.stringify(this.settings)); this.audio.setVolume(this.settings.vol); }
+  saveProgress() { this.progress.loadout = this.loadout; store.set(PKEY, JSON.stringify(this.progress)); }
   async step(pct, text) { $('loadFill').style.width = pct + '%'; $('loadText').textContent = text; await new Promise((r) => setTimeout(r, 20)); }
   async init() {
     const q = this.quality = window.__test ? 'low' : this.settings.quality;
