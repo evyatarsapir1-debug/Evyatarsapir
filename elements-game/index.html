@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f16">
+<title>ELEMENTS — קול ארבעת היסודות</title>
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }
+</script>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<!-- loading -->
+<div id="loading" class="screen show">
+  <div class="logo"><span class="e-w">E</span><span class="e-f">L</span><span class="e-e">E</span><span class="e-a">M</span>ENTS</div>
+  <div class="sub">קול ארבעת היסודות</div>
+  <div class="bar"><i id="loadBar"></i></div>
+  <div id="loadText" class="hint">טוען את העולם…</div>
+</div>
+
+<!-- title -->
+<div id="title" class="screen">
+  <div class="logo big"><span class="e-w">E</span><span class="e-f">L</span><span class="e-e">E</span><span class="e-a">M</span>ENTS</div>
+  <div class="sub">קול ארבעת היסודות · מסע מאסטר ארבעת היסודות</div>
+  <div class="menu-col">
+    <button id="btnContinue" class="mbtn">המשך משחק</button>
+    <button id="btnNew" class="mbtn primary">משחק חדש</button>
+    <button id="btnSettings" class="mbtn">הגדרות</button>
+    <button id="btnCredits" class="mbtn">קרדיטים</button>
+  </div>
+  <div class="foot">WASD תנועה · עכבר מצלמה · לחיצה כוח · R מיוחד · מספרים לבחירת כשף · רווח קפיצה · Shift ריצה · E דיבור</div>
+</div>
+
+<!-- character creator -->
+<div id="creator" class="screen">
+  <div class="cr-panel">
+    <h2>יצירת דמות</h2>
+    <label>שם</label><input id="crName" maxlength="16" value="Arin">
+    <label>דמות</label><div class="seg" id="crGender"><button data-v="male" class="on">גבר</button><button data-v="female">אישה</button></div>
+    <label>פנים ושיער</label><div class="picker"><button class="arr" data-k="head" data-d="-1">‹</button><span id="crHead">1</span><button class="arr" data-k="head" data-d="1">›</button></div>
+    <label>בגדים</label><div class="picker"><button class="arr" data-k="body" data-d="-1">‹</button><span id="crBody">1</span><button class="arr" data-k="body" data-d="1">›</button></div>
+    <label>צבע הגלימה</label><div class="swatches" id="crCape"></div>
+    <label>גובה</label><input id="crHeight" type="range" min="160" max="195" value="178"><span id="crHeightV" class="small">178 ס״מ</span>
+    <label>יסוד התחלתי</label>
+    <div class="elements" id="crEl"></div>
+    <div id="crElDesc" class="eldesc"></div>
+    <button id="crStart" class="mbtn primary">התחל את המסע</button>
+    <button id="crBack" class="mbtn ghost">חזרה</button>
+  </div>
+  <div class="cr-hint">גרור/י כדי לסובב את הדמות</div>
+</div>
+
+<!-- HUD -->
+<div id="hud">
+  <div id="compass"><div id="compassStrip"></div><div id="compassMark">◆</div></div>
+  <div id="minimapWrap"><canvas id="minimap" width="180" height="180"></canvas><div id="clock"></div></div>
+  <div id="tracker"><div class="tq"></div><div class="to"></div></div>
+  <div id="vitals">
+    <div class="vrow"><span class="vi">❤</span><div class="vbar hp"><i></i></div></div>
+    <div class="vrow"><span class="vi">✦</span><div class="vbar en"><i></i></div></div>
+    <div class="vrow st"><div class="vbar sta"><i></i></div></div>
+  </div>
+  <div id="bottomBar">
+    <div class="barTop"><div id="elements"></div><div id="modeChip"></div></div>
+    <div id="hotbar"></div>
+    <div id="spellbar"><div class="sb-vit"><i class="sb-hp"></i><i class="sb-en"></i></div><div class="sb-row"></div><div class="sb-name"></div></div>
+  </div>
+  <div id="actBtns"><button id="btnFly" class="act sp2 fy" style="display:none"><span class="ai">🕊</span><span class="al">תעופה</span><span class="ak">V</span><span class="cd"></span></button><button id="btnAirB" class="act gl ab" style="display:none"><span class="ai">〰</span><span class="al">להבי רוח</span><span class="ak">F</span><span class="cd"></span></button><button id="btnGlider" class="act gl"><span class="ai">🪁</span><span class="al">דאון</span><span class="sw" title="גלילה: שמאלה מקל · ימינה דאון · לחיצה לגב (F)"><i data-m="staff"></i><i data-m="back" class="on"></i><i data-m="open"></i></span></button><button id="btnElement" class="act el"><span class="ai">🌪️</span><span class="al">יסוד</span><span class="ak">Tab</span></button><button id="btnShield" class="act sh"><span class="ai">🌀</span><span class="al">מגן</span><span class="ak">Q</span></button><button id="btnAir4" class="act sp2" style="display:none"><span class="ai">🌊</span><span class="al">גל אוויר</span><span class="ak">X</span><span class="cd"></span></button><button id="btnSpecial" class="act sp2"><span class="ai">✦</span><span class="al">מיוחד</span><span class="ak">R</span><span class="cd"></span></button><button id="btnPower" class="act pw"><span class="ai">✦</span><span class="al">כוח</span><span class="ak">לחיצה</span><span class="cd"></span><span class="dots"><i></i><i></i><i></i><i></i></span></button></div>
+  <div id="elBar"><div id="elBtns"></div><i class="sep"></i><button id="btnAvatar" class="act av"><span class="ring"></span><span class="ai">◈</span><span class="al">אווטאר</span><span class="ak">T</span></button><button id="btnSphere" class="act orb" style="display:none"><span class="ring"></span><span class="ai">◉</span><span class="al">יסודות</span><span class="ak">G</span></button></div>
+  <div id="guide"><div class="garr">➤</div><div class="gtxt"><div class="gt"></div><div class="gd"></div></div></div>
+  <div id="modeMeter"><div class="ring"><div class="in"><span class="mv">100</span><span class="ml"></span></div></div></div>
+  <div id="crosshair"><i></i></div>
+  <div id="prompt"></div>
+  <div id="toasts"></div>
+  <div id="banner"><div class="b1"></div><div class="b2"></div></div>
+  <div id="qbanner"><div class="q0"></div><div class="q1"></div><div class="q2"></div></div>
+  <div id="combo"></div>
+  <div id="subtitle"></div>
+  <div id="trialClock"></div>
+  <div id="dmgLayer"></div>
+  <div id="hurtFlash"></div>
+  <button id="menuBtn" class="round">☰</button>
+  <button id="btnBison" title="ביזון (B)"><span>🦬</span><small>B</small></button>
+  <div id="bisonCmds"><div class="bh">🦬 הביזון <span class="bs"></span></div><button data-c="come"><b>1</b>בוא אליי</button><button data-c="wait"><b>2</b>חכה כאן</button><button data-c="follow"><b>3</b>בוא אחריי</button><button data-c="leave"><b>4</b>לך</button><button data-c="dismount" class="dm">רד/י מהביזון</button></div>
+</div>
+
+<!-- letterbox + dialogue -->
+<div id="letterbox"><i class="top"></i><i class="bot"></i></div>
+<div id="dialogue">
+  <div class="d-name"></div>
+  <div class="d-en"></div>
+  <div class="d-he"></div>
+  <div class="d-choices"></div>
+  <div class="d-next">▼ רווח / לחיצה להמשך</div>
+</div>
+
+<!-- cinema: fade, title cards, skip -->
+<div id="cineFade"></div>
+<div id="titleCard"><div class="t1"></div><div class="t2"></div><div class="t3"></div></div>
+<button id="skipCine" dir="ltr">Skip ⏭</button>
+<div id="cineSub"></div>
+
+<!-- pause menu -->
+<div id="menu" class="screen">
+  <div class="menu-box">
+    <div class="tabs" id="tabs">
+      <button data-t="map" class="on">מפה</button><button data-t="quests">משימות ויומן</button><button data-t="skills">עץ יכולות</button>
+      <button data-t="inv">מלאי וציוד</button><button data-t="party">חברים</button><button data-t="settings">הגדרות</button><button data-t="system">שמירה</button>
+    </div>
+    <div class="tab-body" id="tabBody"></div>
+    <button class="close" id="menuClose">✕</button>
+  </div>
+</div>
+
+<!-- element choice (story) -->
+<div id="choose" class="screen">
+  <h2>הקמע מתעורר</h2>
+  <p>יסוד שני עונה לך. איזה יסוד תבחר/י ללמוד?</p>
+  <div class="elements big" id="chooseEls"></div>
+</div>
+
+<!-- ability wheel -->
+<div id="wheel"><div class="wbg"></div><div class="ws"></div><div class="wc"></div><div class="wh">הזז/י את העכבר לבחירה · שחרר/י Tab</div></div>
+
+<!-- touch controls -->
+<div id="touch">
+  <div id="joy"><div id="joyKnob"></div></div>
+  <div id="tbtns">
+    <button data-b="jump" class="tb">⤒<small>קפיצה</small></button>
+    <button data-b="sprint" class="tb">⇧<small>ריצה</small></button>
+  </div>
+</div>
+
+<div id="credits" class="screen">
+  <div class="menu-box narrow">
+    <h2>קרדיטים</h2>
+    <p>ELEMENTS — עולם, סיפור, דמויות ועיצוב מקוריים.</p>
+    <p>מנוע: Three.js (MIT). דמויות אנושיות: Microsoft Rocketbox Avatar Library (MIT).</p>
+    <p>כל הטקסטורות, הצמחייה, המבנים, האפקטים, הסאונד והמוזיקה נוצרים בקוד בזמן הטעינה.</p>
+    <p>דיבוב: מנוע הדיבור של הדפדפן (קולות באנגלית).</p>
+    <button class="mbtn" onclick="document.getElementById('credits').classList.remove('show')">סגור</button>
+  </div>
+</div>
+
+<script>
+// a weak connection can break the first download of the game's code: show it and try again by itself
+// (after the connection returns when the device is offline), a few times before asking for a tap
+window.__bootFail = function () {
+  var t = document.getElementById('loadText'), n = 1; try { n = +(sessionStorage.getItem('bootTry') || 0) + 1; sessionStorage.setItem('bootTry', n); } catch (e) { }
+  if (n > 6) { t.textContent = 'לא מצליח להתחבר. בדוק את האינטרנט ולחץ כאן כדי לנסות שוב'; t.style.cursor = 'pointer'; t.onclick = function () { try { sessionStorage.removeItem('bootTry'); } catch (e) { } location.reload(); }; return; }
+  var go = function () { location.reload(); };
+  if (navigator.onLine === false) { t.textContent = 'אין חיבור לאינטרנט · ממתין שהחיבור יחזור…'; addEventListener('online', go, { once: true }); }
+  else { t.textContent = 'החיבור חלש · מנסה שוב…'; setTimeout(go, 1500 * n); }
+};
+</script>
+<script type="module" src="js/main.js" onerror="__bootFail()"></script>
+</body>
+</html>
