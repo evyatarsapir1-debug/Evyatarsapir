@@ -15,7 +15,7 @@ export class HUD {
   }
   show(v) { this.el.classList.toggle('show', v); }
   objective(title, text) { $('oTitle').textContent = title; $('oText').textContent = text; }
-  prompt(html) { if (this._p !== html) { $('prompt').innerHTML = html; this._p = html; } }
+  prompt(html) { if (this.G.input.touch) html = html.replace('<b>F</b>', '<b>פעולה</b>'); if (this._p !== html) { $('prompt').innerHTML = html; this._p = html; } }
   toast(t, sub = '', dur = 3) { $('toast').innerHTML = t + (sub ? `<small>${sub}</small>` : ''); $('toast').style.opacity = 1; this.toastT = dur; }
   hitmark(kill) { const e = $('hitmark'); e.className = kill ? 'kill' : ''; e.style.opacity = 1; this.hitT = kill ? 0.45 : 0.2; this.G.audio.hit(); }
   hurt(from) { this.dmg = Math.min(1, this.dmg + 0.45); }

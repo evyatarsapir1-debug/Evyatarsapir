@@ -19,6 +19,7 @@ import { MISSION_CLASSES } from './game/missions.js';
 import { Nav } from './ai/nav.js';
 import { HUD } from './ui/hud.js';
 import { Menu, UNIFORMS } from './ui/menu.js';
+import { Touch } from './ui/touch.js';
 import { loadAvatar, loadClips } from './people/loader.js';
 import { WEAPONS } from './game/weapons.js';
 
@@ -72,7 +73,9 @@ class Game {
     this.playerProxy = { isPlayer: true, team: 'blue', pos: this.player.pos, get dead() { return G.player.dead; }, chest: (o = new THREE.Vector3()) => o.set(this.player.pos.x, this.player.pos.y + this.player.eye - 0.35, this.player.pos.z), get speed() { return G.player.hSpeed; } };
     const G = this;
     this.ballistics = new Ballistics(this); this.fx = new FX(this.scene); this.radio = new Radio(this); this.hud = new HUD(this);
-    this.menu = new Menu(this);
+    this.menu = new Menu(this); this.touch = new Touch(this);
+    $('howGo').onclick = () => this.showHowTo(false);
+    $('pHelp').onclick = () => { $('pause').classList.remove('show'); window.speechSynthesis?.resume(); this.showHowTo(true); };
     this.toast = (t, s) => this.hud.toast(t, s);
     await this.step(100, 'מוכן.');
     addEventListener('resize', () => this.resize());
@@ -116,7 +119,18 @@ class Game {
     $('loading').classList.remove('show'); this.hud.show(true);
     this.hud.cine(true, def.title, def.timeName); setTimeout(() => this.hud.cine(false), 4200);
     this.playerActive = true; this.state = 'playing';
-    if (!window.__test) this.input.lock();
+    if (!window.__test) this.showHowTo(true);
+  }
+  // the "how to play" card: what this mission is about, step by step, for touch or keyboard
+  showHowTo(on) {
+    if (!on) { $('howto').classList.remove('show'); if (this.state === 'howto') { this.state = 'playing'; this.input.lock(); } return; }
+    const d = this.missionDef, H = d?.howto; if (!H) { this.input.lock(); return; }
+    const t = this.input.touch ? 0 : 1, pick = (x) => Array.isArray(x) ? x[t] : x;
+    $('howTitle').textContent = d.title + ' — מה עושים כאן';
+    $('howGoal').textContent = H.goal;
+    $('howSteps').innerHTML = H.steps.map((x) => `<li>${pick(x)}</li>`).join('');
+    $('howKeys').innerHTML = t ? '<span><b>Esc</b> — עצירה ורשימת כל המקשים</span>' : '<span>הכפתור <b>?</b> למעלה מראה את ההסבר הזה שוב · <b>❚❚</b> עוצר את המשחק</span>';
+    this.input.unlock(); this.state = 'howto'; $('howto').classList.add('show');
   }
   missionEnd(win, why) {
     const G = this, d = this.missionDef, s = this.player;
@@ -136,7 +150,7 @@ class Game {
   onPlayerDeath() { this.hud.toast('נפגעת', 'המשימה נכשלה', 4); this.mission?.fail('נפגעת אנושות.'); }
   // test helper: a free camera view of the world (tests/shot.mjs)
   look(x, y, z, tx, ty, tz, time) { if (time) this.sky.set(time); this.state = 'look'; this.menu.hide(); this.vm.root.visible = false; this.camera.position.set(x, y, z); this.camera.lookAt(tx, ty, tz); this.sky.update(0, this.camera.position); this.render(0); }
-  toMenu() { this.clearMission(); this.state = 'menu'; this.hud.show(false); ['pause', 'result'].forEach((i) => $(i).classList.remove('show')); this.input.unlock(); this.sky.set('morning'); this.menu.show(); }
+  toMenu() { this.clearMission(); this.state = 'menu'; this.hud.show(false); ['pause', 'result', 'howto'].forEach((i) => $(i).classList.remove('show')); this.input.unlock(); this.sky.set('morning'); this.menu.show(); }
   pause(on, silent) {
     if (on) { if (this.state !== 'playing') return; this.state = 'paused'; $('pause').classList.add('show'); window.speechSynthesis?.pause(); }
     else { $('pause').classList.remove('show'); if (this.state === 'paused') this.state = 'playing'; window.speechSynthesis?.resume(); if (!silent) this.input.lock(); }
@@ -189,7 +203,8 @@ class Game {
     this.time += dt;
     if (this.state === 'menu' || this.state === 'loading') this.menuFrame(dt);
     else if (this.state === 'playing' || this.state === 'result') this.playFrame(this.state === 'playing' ? dt : dt * 0.25);
-    else if (this.state === 'paused' || this.state === 'starting') { this.render(0); }
+    else if (this.state === 'paused' || this.state === 'starting' || this.state === 'howto') { this.render(0); }
+    this.touch?.update();
     this.input.endFrame();
   }
   menuFrame(dt) {

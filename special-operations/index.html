@@ -102,7 +102,7 @@
 
 <!-- pause / result -->
 <div id="pause" class="screen dim">
-  <div class="box"><h2>השהיה</h2><button id="pResume" class="primary">המשך</button><button id="pRestart">התחל משימה מחדש</button><button id="pQuit">יציאה לתפריט</button>
+  <div class="box"><h2>השהיה</h2><button id="pResume" class="primary">המשך</button><button id="pRestart">התחל משימה מחדש</button><button id="pHelp">איך משחקים</button><button id="pQuit">יציאה לתפריט</button>
     <div class="keys">
       <b>מקשים</b>
       <span>WASD — תנועה · Shift — ריצה · C — כריעה · Z — שכיבה · Space — קפיצה</span>
@@ -113,6 +113,7 @@
   </div>
 </div>
 <div id="result" class="screen dim"><div class="box"><h2 id="rTitle"></h2><div id="rText"></div><div id="rStats"></div><button id="rNext" class="primary">המשך</button><button id="rRetry">שוב</button><button id="rMenu">תפריט</button></div></div>
+<div id="howto" class="screen dim"><div class="box howto"><h2 id="howTitle">איך משחקים</h2><div id="howGoal"></div><ol id="howSteps"></ol><div id="howKeys" class="keys"></div><button id="howGo" class="primary">הבנתי — למשימה</button></div></div>
 <div id="clickToPlay" class="screen dim"><div class="box"><h2>לחץ כדי לחזור למשחק</h2></div></div>
 
 <script type="module" src="js/main.js"></script>

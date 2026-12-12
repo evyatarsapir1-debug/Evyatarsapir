@@ -3,6 +3,8 @@ export class Input {
   constructor(canvas) {
     this.keys = new Set(); this.pressed = new Set(); this.mx = 0; this.my = 0; this.buttons = 0; this.clicks = new Set(); this.wheel = 0;
     this.canvas = canvas; this.locked = false;
+    this.joyX = 0; this.joyY = 0;   // analog stick (touch): x right, y down, -1..1
+    this.touch = matchMedia('(pointer: coarse)').matches || ('ontouchstart' in window && navigator.maxTouchPoints > 0);
     addEventListener('keydown', (e) => { if (e.repeat) return; this.keys.add(e.code); this.pressed.add(e.code); if (['Tab', 'Space'].includes(e.code) && this.locked) e.preventDefault(); });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('mousemove', (e) => { if (this.locked) { this.mx += e.movementX; this.my += e.movementY; } });
@@ -13,8 +15,12 @@ export class Input {
     document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === canvas; if (!this.locked) { this.keys.clear(); this.buttons = 0; } this.onLock?.(this.locked); });
     addEventListener('blur', () => { this.keys.clear(); this.buttons = 0; });
   }
-  lock() { try { const p = this.canvas.requestPointerLock({ unadjustedMovement: true }); p?.catch?.(() => this.canvas.requestPointerLock()); } catch (e) { this.canvas.requestPointerLock(); } }
-  unlock() { if (document.pointerLockElement) document.exitPointerLock(); }
+  lock() { if (this.touch) { this.locked = true; this.onLock?.(true); return; } try { const p = this.canvas.requestPointerLock({ unadjustedMovement: true }); p?.catch?.(() => this.canvas.requestPointerLock()); } catch (e) { this.canvas.requestPointerLock(); } }
+  unlock() { if (this.touch) { this.locked = false; this.keys.clear(); this.buttons = 0; this.joyX = this.joyY = 0; return; } if (document.pointerLockElement) document.exitPointerLock(); }
+  // synthetic input from the on-screen controls
+  press(code) { this.keys.add(code); this.pressed.add(code); }
+  release(code) { this.keys.delete(code); }
+  tap(code) { this.pressed.add(code); }
   down(code) { return this.keys.has(code); }
   hit(code) { return this.pressed.has(code); }
   mouse(b) { return (this.buttons & (1 << b)) !== 0; }

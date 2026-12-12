@@ -49,7 +49,7 @@ export class Player {
     if (I.hit('KeyZ')) this.setStance(this.stance === 2 ? 0 : 2);
     if (I.hit('Space')) { if (this.stance > 0) this.setStance(0); else if (this.grounded) { this.vel.y = 4.6; this.grounded = false; } }
     // ---- move
-    const f = (I.down('KeyW') ? 1 : 0) - (I.down('KeyS') ? 1 : 0), s = (I.down('KeyD') ? 1 : 0) - (I.down('KeyA') ? 1 : 0);
+    const f = THREE.MathUtils.clamp((I.down('KeyW') ? 1 : 0) - (I.down('KeyS') ? 1 : 0) - I.joyY, -1, 1), s = THREE.MathUtils.clamp((I.down('KeyD') ? 1 : 0) - (I.down('KeyA') ? 1 : 0) + I.joyX, -1, 1);
     this.strafe = s;
     const wantSprint = I.down('ShiftLeft') && f > 0 && this.stance === 0 && !this.ads && this.stamina > 0.05;
     if (wantSprint && this.reloadT > 0 && this.cur) { /* sprinting keeps reloading */ }
@@ -97,7 +97,7 @@ export class Player {
     const G = this.game, I = G.input, W = this.W, A = this.ammo[this.cur], vm = G.vm;
     this.fireT -= dt; this.boltT -= dt;
     // switch
-    const want = I.hit('Digit1') ? 0 : I.hit('Digit2') ? 1 : (I.wheel ? (this.inv.indexOf(this.cur) + 1) % 2 : -1);
+    const want = I.hit('Digit1') ? 0 : I.hit('Digit2') ? 1 : (I.wheel && !I.mouse(2) ? (this.inv.indexOf(this.cur) + 1) % 2 : -1);
     if (want >= 0 && this.inv[want] && this.inv[want] !== this.cur && !G.ordersOpen) { this.cur = this.inv[want]; this.reloadT = 0; this.mode = 0; vm.equip(this.cur); this.fireT = 0.45; this.zoomIdx = 0; return; }
     if (I.hit('KeyB')) { this.mode = (this.mode + 1) % W.modes.length; G.audio.click(1800, 0.2); }
     // reload
