@@ -563,7 +563,11 @@ class Game {
     P.sum += realDt; P.n++; P.t += realDt; if (P.t < 2.5) return;
     const avg = P.sum / P.n; P.t = P.sum = P.n = 0;
     // only ever step down (changing the resolution reallocates buffers, which itself stalls), and rarely
-    let pr = P.pr; if (avg > 0.045 && (P.last = (P.last || 0) + 1) >= 2) { pr = Math.max(Math.min(this.input?.isTouch ? 1.2 : 1, P.max), pr - 0.1); /* never below 1x (1.4x on phones): lower than that the picture turns blurry */ P.last = 0; } else if (avg <= 0.045) P.last = 0;
+    // phones aim for a smooth ~35 fps and step down sooner (after one slow window, by a bigger step); once the
+    // resolution is at its floor (1x), effects are shed (Post.lighten)
+    const touch = !!this.input?.isTouch, slow = touch ? 0.029 : 0.045, need = touch ? 1 : 2;
+    let pr = P.pr; if (avg > slow && (P.last = (P.last || 0) + 1) >= need) { P.last = 0; const floor = Math.min(1, P.max);
+      if (pr > floor + 0.01) pr = Math.max(floor, pr - (touch ? 0.15 : 0.1)); else if (touch && !P.done) P.done = !this.post.lighten?.(); } else if (avg <= slow) P.last = 0;
     if (Math.abs(pr - P.pr) > 0.01) { P.pr = pr; this.renderer.setPixelRatio(pr); this.post.resize(); }
   }
   // phones and tablets: people's textures at half size (512 → 256) — a quarter of the memory; without it a phone
@@ -591,8 +595,9 @@ class Game {
     try { this._liteTextures(); } catch (e) { this._liteOff = true; }
     if (!this.__fixedDt) this._adapt(Math.min(0.25, real));
     if (this.__fixedDt) dt = this.__fixedDt;
-    // a slow frame never slows the game down (no "slow motion"): the world catches up in extra steps without drawing
-    else { let rem = Math.min(0.15, real); while (rem > 0.05) { this.__noRender = true; this.tick(0.04); rem -= 0.04; } this.__noRender = false; dt = rem; }
+    // a slow frame never slows the game down (no "slow motion"): the world catches up in an extra step without drawing
+    // (one at most - several extra steps on an already-slow phone made the next frame slower still: a stutter spiral)
+    else { let rem = Math.min(0.09, real); while (rem > 0.05) { this.__noRender = true; this.tick(0.04); rem -= 0.04; } this.__noRender = false; dt = rem; }
     this.tick(dt);
   }
   tick(dt) {

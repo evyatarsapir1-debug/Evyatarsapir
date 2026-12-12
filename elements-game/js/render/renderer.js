@@ -48,7 +48,7 @@ export function createRenderer(canvas, quality) {
     else RENDER.msaa = Math.min(RENDER.msaa, gl.getParameter(gl.MAX_SAMPLES) || 0); if (matchMedia('(pointer: coarse)').matches) RENDER.msaa = Math.min(RENDER.msaa, 2); }
   // phones have dense screens: rendering at 1x CSS pixels looks blurry there, so they get more pixels
   // (an iPhone screen is 3x: 2x keeps it sharp; the frame-rate guard in main.js steps it down if the phone struggles)
-  const coarse = matchMedia('(pointer: coarse)').matches, pr = coarse ? { low: 1.2, medium: 1.6, high: 2.0 }[quality] || 1.6 : Q.pixelRatio;   /* phones: a full-resolution HDR picture with 4x MSAA used so much memory that iPhones closed the page */
+  const coarse = matchMedia('(pointer: coarse)').matches, pr = coarse ? { low: 1.1, medium: 1.4, high: 1.8 }[quality] || 1.4 : Q.pixelRatio;   /* phones: a full-resolution HDR picture with 4x MSAA used so much memory that iPhones closed the page */
   renderer.setPixelRatio(Math.min(devicePixelRatio, pr));
   renderer.setSize(innerWidth, innerHeight);
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = coarse ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;   // phones: the soft filter costs too much
@@ -81,5 +81,8 @@ export class Post {
     this._fx(r.getDrawingBufferSize(new THREE.Vector2()));
   }
   setCamera(cam) { this.render.camera = cam; }
-  draw() { if (this.coarse && (this.frameN++ & 1) === 0) this.renderer.shadowMap.needsUpdate = true; this.composer.render(); }
+  // a phone that can't keep up sheds effects one step at a time (after the resolution is already at its floor):
+  // 1 - shadows redrawn every 3rd frame, 2 - no bloom glow, 3 - shadows every 4th frame
+  lighten() { this.light = (this.light || 0) + 1; if (this.light === 2 && this.bloom) this.bloom.enabled = false; return this.light <= 3; }
+  draw() { if (this.coarse && (this.frameN++ % (this.light >= 3 ? 4 : this.light >= 1 ? 3 : 2)) === 0) this.renderer.shadowMap.needsUpdate = true; this.composer.render(); }
 }
