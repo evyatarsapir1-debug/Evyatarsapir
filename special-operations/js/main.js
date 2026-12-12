@@ -20,6 +20,7 @@ import { Nav } from './ai/nav.js';
 import { HUD } from './ui/hud.js';
 import { Menu, UNIFORMS } from './ui/menu.js';
 import { Touch } from './ui/touch.js';
+import { Grenades } from './game/grenades.js';
 import { loadAvatar, loadClips } from './people/loader.js';
 import { WEAPONS } from './game/weapons.js';
 
@@ -73,7 +74,7 @@ class Game {
     this.playerProxy = { isPlayer: true, team: 'blue', pos: this.player.pos, get dead() { return G.player.dead; }, chest: (o = new THREE.Vector3()) => o.set(this.player.pos.x, this.player.pos.y + this.player.eye - 0.35, this.player.pos.z), get speed() { return G.player.hSpeed; } };
     const G = this;
     this.ballistics = new Ballistics(this); this.fx = new FX(this.scene); this.radio = new Radio(this); this.hud = new HUD(this);
-    this.menu = new Menu(this); this.touch = new Touch(this);
+    this.menu = new Menu(this); this.touch = new Touch(this); this.grenades = new Grenades(this);
     $('howGo').onclick = () => this.showHowTo(false);
     $('pHelp').onclick = () => { $('pause').classList.remove('show'); window.speechSynthesis?.resume(); this.showHowTo(true); };
     this.toast = (t, s) => this.hud.toast(t, s);
@@ -102,7 +103,7 @@ class Game {
   // -------------------------------------------------------------------------------------------- missions
   clearMission() {
     for (const a of this.actors) a.dispose(); this.actors = []; this.agents = [];
-    if (this.mission?.heli) this.scene.remove(this.mission.heli); this.mission?.heliSnd?.stop();
+    if (this.mission?.heli) this.scene.remove(this.mission.heli); this.mission?.heliSnd?.stop(); this.mission?.dispose?.(); this.grenades?.clear(); this.shake = 0;
     this.mission = null; this.leader = null; this.commander = false; this.radio.clear(); this.ballistics.list = []; this.flags = {};
   }
   async startMission(def, role) {
@@ -223,13 +224,14 @@ class Game {
     if (I.hit('PageUp')) { P.zero = Math.min(800, (P.zero || 300) + 50); this.audio.click(2200, 0.2); }
     if (I.hit('PageDown')) { P.zero = Math.max(100, (P.zero || 300) - 50); this.audio.click(2000, 0.2); }
     if (I.hit('KeyN')) this.post.U.uNV.value = this.post.U.uNV.value ? 0 : 1;
-    if (I.hit('KeyG') && window.__dev) this.god = !this.god;
+    if (I.hit('KeyK') && window.__dev) this.god = !this.god;
     P.update(dt);
+    if (this.shake > 0.01) { const k = this.shake * 0.03; this.camera.rotateX((Math.random() - 0.5) * k); this.camera.rotateY((Math.random() - 0.5) * k); this.shake = Math.max(0, this.shake - dt * 1.6); }
     this.orders(); this.updateBreach();
     for (const a of this.agents) a.update(dt);
     const cp = this.camera.position;
     for (const h of this.actors) h.update(dt, h.pos.distanceTo(cp) > 70);
-    this.ballistics.update(dt);
+    this.ballistics.update(dt); this.grenades.update(dt);
     this.mission?.update(dt);
     this.radio.update(dt);
     this.hud.update(dt);
@@ -242,7 +244,6 @@ class Game {
     this.audio.setListener(cp.x, cp.y, cp.z, P.yaw);
     // heartbeat when hurt
     if (P.health < 35 && !P.dead && (this._hb = (this._hb || 0) - dt) < 0) { this._hb = 0.9; this.audio.heartbeat(1 - P.health / 35); }
-    if (P.health < 100 && this.time - P.lastHurt > 6 && !P.dead) P.health = Math.min(100, P.health + dt * 4);
     this.render(dt);
   }
   render(dt) {

@@ -36,8 +36,8 @@ export class Menu {
       $('missionList').innerHTML = MISSIONS.filter((m) => !m.free).map((m) => {
         const locked = m.unlockAfter && !G.progress.done[m.unlockAfter];
         return `<div class="mission ${locked ? 'locked' : ''}" data-id="${m.id}"><div class="num">${m.n}</div><div><div class="t">${m.title}</div><div class="d">${m.place} · ${m.timeName}</div>${G.progress.done[m.id] ? '<div class="done">✓ הושלמה</div>' : ''}</div><div class="tag">${locked ? '🔒 נעולה' : m.tag}</div></div>`;
-      }).join('') + `<div class="mission locked"><div class="num">03</div><div><div class="t">משמר העיר</div><div class="d">ימ"מ — סיור, מחסום וחילוץ בני ערובה בעיר (שוטר) · בשלב הבא</div></div><div class="tag">🔒 שלב 6</div></div>
-        <div class="mission locked"><div class="num">04</div><div><div class="t">עוף 6</div><div class="d">הטסת מסוק, הכנסה ותמיכה אווירית (טייס) · בשלב הבא</div></div><div class="tag">🔒 שלב 6</div></div>`;
+      }).join('') + `<div class="mission locked"><div class="num">04</div><div><div class="t">משמר העיר</div><div class="d">ימ"מ — סיור, מחסום וחילוץ בני ערובה בעיר (שוטר) · בשלב הבא</div></div><div class="tag">🔒 שלב 6</div></div>
+        <div class="mission locked"><div class="num">05</div><div><div class="t">עוף 6</div><div class="d">הטסת מסוק, הכנסה ותמיכה אווירית (טייס) · בשלב הבא</div></div><div class="tag">🔒 שלב 6</div></div>`;
       $('missionList').querySelectorAll('.mission[data-id]').forEach((e) => e.onclick = () => { const m = MISSIONS.find((x) => x.id === e.dataset.id); if (!(m.unlockAfter && !G.progress.done[m.unlockAfter])) this.brief(m); });
     }
     if (what === 'loadout') this.loadout();

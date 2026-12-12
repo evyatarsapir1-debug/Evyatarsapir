@@ -41,7 +41,7 @@ export class HUD {
     } else { $('oDist').textContent = ''; mk.style.display = 'none'; }
     // ammo
     const W = P.W, A = P.ammo[P.cur];
-    if (W && A) { $('aName').textContent = W.short; $('aMag').textContent = A.mag; $('aRes').textContent = '/ ' + A.res; $('aMode').textContent = P.reloadT > 0 ? 'טוען...' : W.modes[P.mode] + (W.type === 'sniper' ? `  ·  ZERO ${P.zero || 300}m` : ''); }
+    if (W && A) { $('aName').textContent = W.short; $('aMag').textContent = A.mag; $('aRes').textContent = '/ ' + A.res; $('aMode').textContent = P.reloadT > 0 ? 'טוען...' : W.modes[P.mode] + (W.type === 'sniper' ? `  ·  ZERO ${P.zero || 300}m` : '') + (P.grenades ? `  ·  GRENADE ×${P.grenades}` : ''); }
     $('hFill').style.width = `${P.health}%`; $('hFill').style.background = P.health < 35 ? '#d2483c' : '#e8e4d8';
     // crosshair: hidden when aiming, spread with movement
     const cr = $('cross'), sp = 6 + Math.min(1, P.hSpeed / 4) * 14 + (P.stance === 0 ? 4 : 0) + (P.grounded ? 0 : 12);

@@ -24,6 +24,7 @@ export class Touch {
       <button data-a="crouch" class="t-p" style="right:198px;bottom:14px">כריעה</button>
       <button data-a="jump" class="t-p" style="right:198px;bottom:62px">קפיצה</button>
       <button data-a="switch" class="t-p" style="right:198px;bottom:110px">החלף נשק</button>
+      <button data-a="nade" class="t-p" style="right:30px;bottom:198px">רימון</button>
       <button data-a="use" class="t-use" style="right:276px;bottom:100px">פעולה</button>
       <button data-a="breath" class="t-scope" style="right:276px;bottom:14px">נשימה</button>
       <button data-a="zoom" class="t-p t-scope" style="right:362px;bottom:14px">זום</button>
@@ -77,6 +78,7 @@ export class Touch {
       case 'crouch': I.tap('KeyC'); break;
       case 'prone': I.tap('KeyZ'); break;
       case 'use': I.tap('KeyF'); break;
+      case 'nade': I.tap('KeyG'); break;
       case 'orders': I.tap('KeyT'); break;
       case 'zoom': I.wheel += 1; break;
       case 'zup': I.tap('PageUp'); break;

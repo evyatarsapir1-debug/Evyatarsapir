@@ -24,7 +24,7 @@ export class Player {
     this.yaw = yaw; this.pitch = 0; this.stance = 0; this.eye = EYE[0]; this.health = 100; this.dead = false; this.stamina = 1; this.breath = 1;
     this.inv = [loadout.primary, loadout.secondary]; this.ammo = {};
     for (const id of this.inv) { const W = WEAPONS[id]; this.ammo[id] = { mag: W.mag, res: W.reserve }; }
-    this.cur = this.inv[0]; this.mode = 0; this.reloadT = 0; this.boltT = 0; this.kills = this.shots = this.hits = 0;
+    this.cur = this.inv[0]; this.mode = 0; this.reloadT = 0; this.boltT = 0; this.kills = this.shots = this.hits = 0; this.grenades = 3; this.lastHurt = -99;
     this.game.vm.equip(this.cur);
   }
   get W() { return WEAPONS[this.cur]; }
@@ -39,6 +39,15 @@ export class Player {
     const G = this.game, I = G.input, ph = G.physics, W = this.W, sens = (G.settings.sens || 1) * 0.0022;
     this.landedK = 0;
     if (this.dead) { this.eye = damp(this.eye, 0.25, 3, dt); this.updateCamera(dt); return; }
+    // health comes back after a few seconds out of fire
+    if (this.health < 100 && G.time - (this.lastHurt ?? -99) > 4.5) this.health = Math.min(100, this.health + 18 * dt);
+    // frag grenade (G)
+    if (I.hit('KeyG') && this.grenades > 0 && !G.ordersOpen && G.grenades && (this.nadeT ?? 0) <= G.time) {
+      this.grenades--; this.nadeT = G.time + 1.0;
+      const cp = Math.cos(this.pitch), d = new THREE.Vector3(-Math.sin(this.yaw) * cp, Math.sin(this.pitch), -Math.cos(this.yaw) * cp);
+      G.grenades.throw(new THREE.Vector3(this.pos.x, this.pos.y + this.eye - 0.1, this.pos.z).addScaledVector(d, 0.5), d);
+      G.hud.toast('רימון!', `נשארו ${this.grenades}`, 1.2);
+    }
     // ---- look
     const zoomK = this.ads ? G.camera.fov / this.fov : 1;
     let dx = I.mx * sens * zoomK, dy = I.my * sens * zoomK;

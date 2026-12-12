@@ -22,6 +22,7 @@ export class World {
     this.buildBase(B);
     this.buildVillage(B);
     this.buildDesert(B, quality);
+    this.buildDepot(B);
     B.finish();
     this.scatter(quality);
   }
@@ -293,13 +294,105 @@ export class World {
     const L = PLACES.lz, ly = heightAt(L.x, L.z);
     for (const [dx, dz] of [[-6, -6], [6, -6], [-6, 6], [6, 6]]) B.box('red', L.x + dx, ly + 0.03, L.z + dz, 1.2, 0.04, 0.6, 0, { collide: false });
   }
+  // --------------------------------------------------------------------------------------- the weapons depot
+  // An enemy logistics compound east of the road: a walled yard with two guard towers, trucks, containers and
+  // crates for cover, and a big warehouse (shelving rows, an armoury cage with weapons on tables, an office,
+  // the ammunition cache) that you get into by blowing its door.
+  buildDepot(B) {
+    const { x: X, z: Z } = PLACES.depot, S = this.spots;
+    const WX = 44, WZ = 34, WH = 2.8;
+    // perimeter: concrete wall, main gate south (toward the base), a vehicle gate north
+    B.wall('concrete', X - WX, Z + WZ, X + WX, Z + WZ, 0, WH, 0.35, [{ at: WX, w: 7, h: WH }]);
+    B.wall('concrete', X - WX, Z - WZ, X + WX, Z - WZ, 0, WH, 0.35, [{ at: WX + 22, w: 6, h: WH }]);
+    B.wall('concrete', X - WX, Z - WZ, X - WX, Z + WZ, 0, WH, 0.35);
+    B.wall('concrete', X + WX, Z - WZ, X + WX, Z + WZ, 0, WH, 0.35);
+    for (const k of [-1, 1]) { B.box('concreteDark', X + k * 4.1, 1.8, Z + WZ, 1.0, 3.6, 1.0, 0, { uv: 1 }); B.box('concreteDark', X + 22 + k * 3.6, 1.8, Z - WZ, 0.9, 3.6, 0.9, 0, { uv: 1 }); }
+    B.box('red', X - 3.2, 3.2, Z + WZ + 0.5, 1.6, 0.6, 0.05, 0, { collide: false });   // warning sign at the gate
+    // the gate barrier and a sandbag post outside it
+    B.box('yellow', X + 1.2, 1.0, Z + WZ + 1.6, 5.2, 0.12, 0.12, 0, { collide: false });
+    P.sandbagWall(B, X - 9, Z + WZ + 4, X - 5, Z + WZ + 4, 3, 0); P.sandbagWall(B, X + 5, Z + WZ + 4, X + 9, Z + WZ + 4, 3, 0);
+    // guard towers in two corners
+    P.guardTower(B, X - WX + 4, Z + WZ - 4, Math.PI); P.guardTower(B, X + WX - 4, Z - WZ + 4, 0);
+    S.depotTowers = [{ x: X - WX + 4, z: Z + WZ - 4, y: 4.3 }, { x: X + WX - 4, z: Z - WZ + 4, y: 4.3 }];
+    // the warehouse
+    const hx0 = X - 15, hx1 = X + 15, hz0 = Z - 18, hz1 = Z, H = 6.6;
+    B.box('concreteDark', X, 0.06, (hz0 + hz1) / 2, 30.4, 0.12, 18.4, 0, { uv: 3 });
+    const hi = (at) => ({ at, w: 2.0, h: 0.8, sill: 4.6, frame: 'metalDark' });
+    // south wall: the personnel door (breached) and the big roller door (shut)
+    B.wall('container', hx0, hz1, hx1, hz1, 0, H, 0.3, [{ at: 6, w: 1.3, h: 2.3 }, { at: 19, w: 5, h: 4.6 }, hi(2), hi(12), hi(27)], { uv: 2.4 });
+    B.box('containerG', X + 4, 2.3, hz1, 5.0, 4.6, 0.12, 0, { uv: 2, pmat: 'metal' });           // roller door, shut
+    for (let i = 0; i < 9; i++) B.box('metalDark', X + 4, 0.3 + i * 0.5, hz1 + 0.08, 5.0, 0.04, 0.03, 0, { collide: false });
+    B.box('yellow', X + 4, 4.75, hz1 + 0.2, 5.4, 0.3, 0.3, 0, { collide: false });
+    B.wall('container', hx0, hz0, hx1, hz0, 0, H, 0.3, [hi(4), hi(15), hi(26)], { uv: 2.4 });
+    B.wall('container', hx0, hz0, hx0, hz1, 0, H, 0.3, [hi(5), hi(13)], { uv: 2.4 });
+    B.wall('container', hx1, hz0, hx1, hz1, 0, H, 0.3, [hi(5), hi(13)], { uv: 2.4 });
+    for (const [wx, wz, w, d] of [[X - 9, hz1, 2, 0.03], [X + 1, hz1, 2, 0.03], [X + 12, hz1, 2, 0.03], [X - 11, hz0, 2, 0.03], [X, hz0, 2, 0.03], [X + 11, hz0, 2, 0.03]]) B.box('glass', wx, 5.0, wz, w, 0.8, d, 0, { collide: false });
+    // roof with trusses and hanging lamps
+    B.box('metalDark', X, H + 0.15, (hz0 + hz1) / 2, 31, 0.3, 19, 0, { uv: 4 });
+    for (let i = 0; i < 6; i++) { const tx = hx0 + 2.5 + i * 5; B.box('metalDark', tx, H - 0.35, (hz0 + hz1) / 2, 0.2, 0.5, 18, 0, { collide: false }); }
+    for (const [lx, lz] of [[-9, -12], [0, -12], [9, -12], [-9, -5], [0, -5], [9, -5]]) B.box('lamp', X + lx, H - 0.7, Z + lz, 1.4, 0.06, 0.3, 0, { collide: false });
+    this.depotLights = [[X - 6, -6], [X + 7, -6], [X, -13]].map(([lx, lz]) => { const L = new THREE.PointLight(0xffd9a0, 18, 22, 1.6); L.position.set(lx, H - 1, Z + lz); L.visible = false; this.scene.add(L); return L; });   // switched on by the depot mission only
+    // the door: a frame, the door panel itself is the mission's (it gets blown)
+    S.depotDoor = { x: hx0 + 6, y: 0, z: hz1, ox: 0, oz: 1, w: 1.3, h: 2.3 };
+    B.box('metalDark', hx0 + 6, 2.38, hz1, 1.5, 0.16, 0.4, 0, { collide: false });
+    // interior: the armoury cage in the north-west corner (fence + door gap), weapon tables inside
+    const cx0 = hx0 + 0.2, cx1 = hx0 + 9, cz0 = hz0 + 0.2, cz1 = hz0 + 7;
+    B.wall('metalDark', cx0, cz1, cx1, cz1, 0, 2.6, 0.06, [{ at: 6.5, w: 1.4, h: 2.3 }], { uv: 1 });
+    B.wall('metalDark', cx1, cz0, cx1, cz1, 0, 2.6, 0.06, [], { uv: 1 });
+    for (let i = 0; i < 12; i++) B.box('black', cx0 + 0.4 + i * 0.75, 1.3, cz1 + 0.04, 0.03, 2.5, 0.03, 0, { collide: false });
+    S.depotWeapons = [];
+    for (const [tx, tz, id] of [[cx0 + 2.0, cz0 + 1.4, 'tavor'], [cx0 + 4.6, cz0 + 1.4, 'dmr'], [cx0 + 7.2, cz0 + 1.4, 'carbine']]) {
+      B.box('wood', tx, 0.85, tz, 2.0, 0.08, 0.9, 0, { uv: 1 }); for (const [a, b] of [[-0.9, -0.38], [0.9, -0.38], [-0.9, 0.38], [0.9, 0.38]]) B.box('metalDark', tx + a, 0.42, tz + b, 0.06, 0.84, 0.06, 0, { collide: false });
+      B.physics.add(tx, 0.45, tz, 1.0, 0.45, 0.45, 0, { mat: 'wood' });
+      S.depotWeapons.push({ x: tx, z: tz, y: 0.9, id });
+    }
+    // gun racks on the cage's back wall (decor) and ammo crates inside
+    for (let i = 0; i < 3; i++) { const rx = cx0 + 1.5 + i * 3; B.box('wood', rx, 1.0, cz0 + 0.25, 2.2, 0.08, 0.3, 0, { collide: false }); B.box('wood', rx, 1.8, cz0 + 0.25, 2.2, 0.08, 0.3, 0, { collide: false }); for (let k = 0; k < 6; k++) B.box('black', rx - 0.9 + k * 0.36, 1.4, cz0 + 0.32, 0.06, 1.0, 0.05, 0.12, { collide: false }); }
+    S.depotAmmo = [{ x: cx0 + 2, z: cz1 - 1.0 }, { x: hx1 - 3, z: hz1 - 2.5 }];
+    for (const a of S.depotAmmo) P.ammoBoxes(B, a.x, a.z, 0);
+    // office in the north-east corner
+    const ox0 = hx1 - 8, oz1 = hz0 + 6;
+    B.wall('plasterW', ox0, hz0 + 0.2, ox0, oz1, 0, 3.0, 0.15, [{ at: 4, w: 1.0, h: 2.1 }]);
+    B.wall('plasterW', ox0, oz1, hx1 - 0.2, oz1, 0, 3.0, 0.15, [{ at: 3.5, w: 1.2, h: 0.9, sill: 1.0, frame: 'metalDark' }]);
+    B.box('wood', hx1 - 4, 0.75, hz0 + 2.5, 2.2, 0.06, 1.0, 0, { uv: 1 }); B.physics.add(hx1 - 4, 0.38, hz0 + 2.5, 1.1, 0.38, 0.5, 0, { mat: 'wood' });
+    B.box('screen', hx1 - 4, 1.05, hz0 + 2.2, 0.6, 0.38, 0.04, 0, { collide: false }); B.box('map', hx1 - 0.3, 1.8, hz0 + 3, 0.04, 1.2, 1.8, 0, { collide: false });
+    // shelving rows across the hall (cover), loaded with crates
+    for (const rz of [hz0 + 9.5, hz0 + 13.2]) for (const [r0, r1] of [[hx0 + 3, hx0 + 11], [hx0 + 14, hx1 - 3]]) {
+      const L = r1 - r0, mx = (r0 + r1) / 2;
+      for (let i = 0; i <= Math.round(L / 2.5); i++) for (const k of [-0.45, 0.45]) B.box('yellow', r0 + i * (L / Math.round(L / 2.5)), 1.4, rz + k, 0.08, 2.8, 0.08, 0, { collide: false });
+      for (const y of [0.15, 1.2, 2.25]) B.box('metal', mx, y, rz, L, 0.06, 1.0, 0, { collide: false, uv: 1 });
+      B.physics.add(mx, 1.4, rz, L / 2, 1.4, 0.5, 0, { mat: 'metal', pen: 0.3 });
+      for (let i = 0; i < L / 1.1; i++) for (const y of [0.18, 1.23, 2.28]) if (Math.sin(i * 7.1 + y * 13 + rz) > -0.3) B.box(Math.sin(i * 3 + y) > 0.2 ? 'wood' : 'olive', r0 + 0.6 + i * 1.1, y + 0.3, rz + Math.sin(i + y) * 0.1, 0.9, 0.6, 0.75, Math.sin(i * 5) * 0.1, { collide: false, uv: 1 });
+    }
+    // the ammunition cache: the mission blows it up
+    S.depotCache = { x: X + 5, z: hz1 - 3.2 };
+    for (let i = 0; i < 8; i++) P.crate(B, S.depotCache.x - 2.4 + (i % 4) * 1.3, S.depotCache.z - 0.5 + Math.floor(i / 4) * 0.95, 1, 0, 0);
+    for (let i = 0; i < 4; i++) P.crate(B, S.depotCache.x - 1.8 + i * 1.3, S.depotCache.z, 0.9, 0.05, 0.8);
+    for (let i = 0; i < 4; i++) B.box('red', S.depotCache.x - 2.4 + i * 1.3, 0.55, S.depotCache.z + 0.95, 0.5, 0.25, 0.02, 0, { collide: false });
+    for (let i = 0; i < 5; i++) P.barrel(B, hx1 - 1.2, hz1 - 6 - i * 0.75, i % 2 ? 'olive' : 'red');
+    // the yard: trucks, containers, pallets, barrels, sandbags - cover all the way from the gate to the door
+    P.pickup(B, X - 20, Z + 12, 0.4, 'white'); P.pickup(B, X + 18, Z + 20, -0.3, 'tan');
+    P.container(B, X - 30, Z - 8, Math.PI / 2, 'containerG'); P.container(B, X - 30, Z + 2, Math.PI / 2, 'containerR');
+    P.container(B, X + 28, Z + 6, 0.1, 'containerB'); P.container(B, X + 30, Z - 20, Math.PI / 2, 'container');
+    for (const [px, pz] of [[X - 8, Z + 16], [X - 6, Z + 17.2], [X + 9, Z + 9], [X + 26, Z + 26], [X - 34, Z + 24], [X - 14, Z + 25]]) P.crate(B, px, pz, 1, Math.random() * 0.6);
+    for (const [px, pz] of [[X + 10, Z + 22], [X + 10.8, Z + 22.6], [X - 24, Z - 22], [X - 23.2, Z - 21.4], [X + 36, Z - 6]]) P.barrel(B, px, pz, Math.random() < 0.5 ? 'olive' : 'red');
+    P.sandbagWall(B, X - 4, Z + 7, X + 2, Z + 7, 3, 0); P.sandbagWall(B, X + 12, Z + 14, X + 16, Z + 12, 3, 0);
+    P.generator(B, X - 17, Z - 3, 0.2); P.pallet(B, X + 21, Z + 2, 0.3); P.pallet(B, X + 22, Z + 3.5, 0.1);
+    P.floodlight(B, X - 40, Z + 30, -0.8, this.lights); P.floodlight(B, X + 40, Z - 30, 2.4, this.lights);
+    S.depotGate = { x: X, z: Z + WZ }; S.depotNorthGate = { x: X + 22, z: Z - WZ };
+    S.depotStart = { x: X - 18, z: Z + WZ + 70, yaw: Math.atan2(18, -70) + Math.PI };
+    S.depotExfil = { x: X - 60, z: Z + WZ + 40 };
+    S.depotYard = [[X - 20, Z + 18], [X + 15, Z + 18], [X - 24, Z - 14], [X + 22, Z - 10], [X - 6, Z + 24], [X + 34, Z + 14], [X - 34, Z + 12]];
+    S.depotInside = [[X - 4, Z - 2.5], [X + 10, Z - 6], [X - 8, Z - 11.5], [X + 8, Z - 11.5], [hx1 - 4, hz0 + 3.5], [hx0 + 4, hz0 + 4], [X + 1, Z - 15.5]];
+    S.depotRect = { x0: hx0, x1: hx1, z0: hz0, z1: hz1 };
+  }
   // rocks, shrubs and grass scattered on the terrain (instanced)
   scatter(quality) {
     const S = this.scene, r = rng(99);
     const nRock = { low: 500, medium: 900, high: 1400, ultra: 2000 }[quality] || 900;
     const nBush = { low: 700, medium: 1400, high: 2400, ultra: 3600 }[quality] || 1400;
     const nGrass = { low: 1500, medium: 4000, high: 8000, ultra: 14000 }[quality] || 4000;
-    const avoid = (x, z) => (Math.abs(x) < 92 && Math.abs(z) < 82) || Math.hypot(x - PLACES.village.x, z - PLACES.village.z) < 112 || Math.hypot(x - PLACES.ridge.x, z - PLACES.ridge.z) < 9;
+    const avoid = (x, z) => (Math.abs(x) < 92 && Math.abs(z) < 82) || Math.hypot(x - PLACES.village.x, z - PLACES.village.z) < 112 || Math.hypot(x - PLACES.ridge.x, z - PLACES.ridge.z) < 9 || (Math.abs(x - PLACES.depot.x) < 60 && Math.abs(z - PLACES.depot.z) < 50);
     // rocks: deformed icosahedra
     const rg = new THREE.IcosahedronGeometry(1, 2), p = rg.attributes.position;
     for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(p, i); const n = 0.75 + Math.sin(v.x * 3.1) * 0.12 + Math.sin(v.y * 4.7 + 1) * 0.1 + Math.sin(v.z * 5.3) * 0.08; v.multiplyScalar(n); v.y *= 0.65; p.setXYZ(i, v.x, v.y, v.z); }

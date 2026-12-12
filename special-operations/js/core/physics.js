@@ -18,6 +18,8 @@ export class Physics {
     }
     return b;
   }
+  // take a box out of the world (a breached door): it stays in the hash but can no longer be hit or stood on
+  remove(b) { if (b) { b.y = -1e5; b.hy = 0.01; } }
   near(x0, z0, x1, z1, out = []) {
     out.length = 0; const C = this.cell, seen = (this._seen = (this._seen || 0) + 1);
     for (let i = Math.floor(Math.min(x0, x1) / C); i <= Math.floor(Math.max(x0, x1) / C); i++) for (let j = Math.floor(Math.min(z0, z1) / C); j <= Math.floor(Math.max(z0, z1) / C); j++) {

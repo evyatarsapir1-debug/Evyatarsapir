@@ -63,6 +63,14 @@ export class Audio {
     // mechanical click for your own weapon
     if (self) { const k = this._src(0.03, 3200, 2000, 'bandpass', 4); this._env(k, t0 + 0.01, 0.001, 0.25, 0.04, this.master); }
   }
+  // an explosion: the shot model at a much bigger size, plus a long low rumble
+  boom(x, y, z, big = 1) {
+    if (!this.ctx) return; const C = this.ctx, d = this.dist(x, y, z), t0 = C.currentTime + d / 343, out = this._pan(x, y, z);
+    this.shot('sniper', x, y, z); this.shot('dmr', x + 1, y, z);
+    const n = C.createBufferSource(); n.buffer = this.noise; n.loop = true; const lp = C.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260;
+    n.connect(lp); this._env(lp, t0, 0.01, 2.4 * big, 2.4, out); n.start(t0); n.stop(t0 + 3);
+    const o = C.createOscillator(); o.frequency.setValueAtTime(70, t0); o.frequency.exponentialRampToValueAtTime(24, t0 + 1.2); this._env(o, t0, 0.005, 1.6 * big, 1.3, out); o.start(t0); o.stop(t0 + 1.5);
+  }
   // a bullet passing close by: supersonic snap + whizz
   snap(x, y, z) {
     if (!this.ctx) return; const out = this._pan(x, y, z), t = this.ctx.currentTime;

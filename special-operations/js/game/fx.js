@@ -16,7 +16,7 @@ function holeTex() {
   for (let i = 0; i < 8; i++) { const a = Math.random() * 6.28; x.strokeStyle = 'rgba(20,16,12,0.5)'; x.lineWidth = 1; x.beginPath(); x.moveTo(32, 32); x.lineTo(32 + Math.cos(a) * (10 + Math.random() * 16), 32 + Math.sin(a) * (10 + Math.random() * 16)); x.stroke(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
-const COLORS = { sand: 0xc7a77c, rock: 0xa89478, concrete: 0xb8b4aa, plaster: 0xd2b98e, wood: 0x8a6a48, metal: 0x9a9a9a, cloth: 0x6f6a50, flesh: 0x6a0c08, glass: 0xdddddd, smoke: 0x8a8580 };
+const COLORS = { sand: 0xc7a77c, rock: 0xa89478, concrete: 0xb8b4aa, plaster: 0xd2b98e, wood: 0x8a6a48, metal: 0x9a9a9a, cloth: 0x6f6a50, flesh: 0x6a0c08, glass: 0xdddddd, smoke: 0x8a8580, fire: 0xffa040, soot: 0x2a2724 };
 
 export class FX {
   constructor(scene) {
@@ -90,6 +90,14 @@ export class FX {
     const m = this.shells.length > 40 ? this.shells.shift().m : new THREE.Mesh(this.shellGeo, this.shellMat);
     m.position.copy(p); m.castShadow = false; this.scene.add(m); this.shells.push({ m, v: v.clone(), t: 3, spin: new THREE.Vector3(Math.random() * 20, Math.random() * 20, 0) });
   }
+  // a blast: fireball, flying dust and soot, sparks, a big flash
+  explosion(p, big = 1) {
+    this.flash(p, 3.5 * big, true);
+    this.puff(p.x, p.y + 0.5, p.z, 'fire', Math.round(14 * big), 0.9 * big, 7 * big, 0.5, 1.2);
+    this.puff(p.x, p.y + 0.6, p.z, 'soot', Math.round(18 * big), 1.3 * big, 4.5 * big, 3.2, 1.4);
+    this.puff(p.x, p.y + 0.2, p.z, 'sand', Math.round(14 * big), 1.0 * big, 7 * big, 2.0, 0.6);
+    for (let i = 0; i < 26 * big; i++) this.sparks.push({ p: p.clone(), v: new THREE.Vector3((Math.random() - 0.5) * 22, Math.random() * 14, (Math.random() - 0.5) * 22), t: 0.4 + Math.random() * 0.5 });
+  }
   flash(p, scale = 1, light = true) {
     const s = new THREE.Sprite(this.flashMat); s.position.copy(p); s.scale.setScalar(0.5 * scale); this.scene.add(s); this.flashes.push({ s, t: 0.05 });
     if (light) { this.flashLight.position.copy(p); this.flashLight.intensity = 25; }
@@ -97,6 +105,7 @@ export class FX {
   }
   update(dt, heightAt, fog) {
     const M = this.pMesh.material.uniforms; if (fog) { M.fogColor.value.copy(fog.color); M.fogDensity.value = fog.density; }
+    if (!(dt > 0)) return;   // a still frame (paused): nothing moves, nothing ages
     for (let k = 0; k < this.N; k++) {
       if (this.pCol[k * 4 + 3] <= 0) continue;
       const L = this.pLife; L[k * 2] += dt; const t = L[k * 2] / L[k * 2 + 1];

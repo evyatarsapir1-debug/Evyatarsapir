@@ -8,6 +8,7 @@ import { Teammate, Enemy, Hostage } from '../ai/agents.js';
 import { TEAM, HQ, PILOT, bearing } from './unit.js';
 import { PLACES } from '../world/terrain.js';
 import { helicopter, spinHeli } from '../world/props.js';
+import { WEAPONS, buildWeapon } from './weapons.js';
 
 export const MISSIONS = [
   { id: 'hawk', n: '01', code: 'OP. SWORD OF DAWN — 01 / HAWK EYE', title: 'עין הנץ', place: 'רכס אל־נסר, 380 מ׳ מכפר סאחל', time: 'dawn', timeName: 'עלות השחר, 05:12',
@@ -34,6 +35,18 @@ export const MISSIONS = [
       steps: [['הזז את <b>הצד השמאלי של המסך</b> כדי ללכת (עד הסוף קדימה = ריצה), וגרור בצד הימני כדי להסתכל.', '<b>W A S D</b> ללכת, <b>Shift</b> לרוץ, העכבר להסתכל.'], 'לך לכיוון היהלום הצהוב ◇ — הוא תמיד מראה לאן הולכים עכשיו, עם המרחק.',
         ['<b>ירי</b> לירות, <b>כוונת</b> לכוון במדויק, <b>טעינה</b> כשנגמרים הכדורים.', '<b>כפתור שמאלי</b> לירות, <b>ימני</b> לכוון, <b>R</b> לטעון.'], ['כשמגיעים לחטוף לוחצים <b>פעולה</b> כדי לשחרר אותו. כמפקד — <b>פקודות</b> נותן הוראות לצוות.', 'כשמגיעים לחטוף לוחצים <b>F</b> כדי לשחרר אותו. כמפקד — <b>T</b> ואז 1–5 נותן הוראות לצוות.'],
         'הובילו אותו לנקודת החילוץ — המסוק נוחת כשכולם שם.'] } },
+  { id: 'depot', n: '03', code: 'OP. IRON CACHE — 03 / DEPOT', title: 'מחסן הנשק', place: 'מחסן נשק של האויב, ממזרח לכביש', time: 'dusk', timeName: 'שקיעה, 18:40', roles: ['soldier'], tag: 'פשיטה',
+    text: `מודיעין איתר מחסן נשק גדול ממזרח לכביש: חצר מוקפת חומה, שני מגדלי שמירה ומבנה מחסן ענק. משם מגיע הנשק לחוליות בכפר.
+
+אתה מוביל את צוות עקרב: נקו את החצר, פרצו את דלת המחסן עם מטען, נקו את האולם, קחו מה שצריך מכלוב הנשק — והשמידו את מאגר התחמושת. 45 שניות לצאת לפני הפיצוץ.`,
+    obj: ['נקה את החצר', 'פרוץ למחסן עם מטען', 'נקה את המחסן', 'השמד את מאגר התחמושת וצא'],
+    howto: { goal: 'פשיטה מהירה: אתה והצוות פורצים למחסן נשק של האויב, מנקים אותו ומפוצצים אותו.',
+      steps: [['הזז את <b>הצד השמאלי של המסך</b> כדי ללכת (עד הסוף קדימה = ריצה), גרור בצד הימני כדי להסתכל — גם למעלה ולמטה.', '<b>W A S D</b> ללכת, <b>Shift</b> לרוץ, <b>Space</b> לקפוץ, העכבר להסתכל.'],
+        ['<b>ירי</b> לירות, <b>כוונת</b> לכוון, <b>טעינה</b>, <b>רימון</b> לזרוק רימון (יש 3). אחרי כמה שניות בלי פגיעות — החיים חוזרים.', 'כפתור שמאלי לירות, ימני לכוון, <b>R</b> לטעון, <b>G</b> לזרוק רימון (יש 3), <b>C</b> כריעה. אחרי כמה שניות בלי פגיעות — החיים חוזרים.'],
+        'לך לכיוון היהלום הצהוב ◇. קודם החצר — תוריד את השומרים במגדלים ובשער, תשתמש במכולות ובטנדרים כמחסה.',
+        ['ליד דלת המחסן לחץ <b>פעולה</b> — מטען פריצה. התרחק, בום, והצוות נכנס איתך.', 'ליד דלת המחסן לחץ <b>F</b> — מטען פריצה. התרחק, בום, והצוות נכנס איתך.'],
+        ['בפנים: בכלוב הנשק (פינה שמאלית אחורית) <b>פעולה</b> ליד שולחן = נשק חדש, ליד ארגז = תחמושת ורימונים.', 'בפנים: בכלוב הנשק (פינה שמאלית אחורית) <b>F</b> ליד שולחן = נשק חדש, ליד ארגז = תחמושת ורימונים.'],
+        'בסוף — מטען על ערימת הארגזים עם הסימון האדום, ויש לך 45 שניות לברוח לנקודת האיסוף!'] } },
   { id: 'base', n: '—', code: 'FOB GIDEON', title: 'בסיס גדעון — סיור חופשי', place: 'בסיס גדעון', time: 'morning', timeName: 'בוקר, 09:40', roles: ['soldier'], tag: 'חופשי', free: true,
     text: 'הבסיס של היחידה. סייר בין האוהלים, חדר המבצעים, מגרש הרכבים ומנחת המסוקים. חברי הצוות כאן - גש ודבר איתם (F). מטווח בצפון־מזרח הבסיס לתרגול ירי.', obj: ['סייר בבסיס', 'דבר עם חברי הצוות'],
     howto: { goal: 'סיור חופשי בבסיס — אין אויבים, אפשר ללמוד את השליטה בנחת.',
@@ -307,6 +320,138 @@ export class Breach extends Mission {
   }
 }
 
+// ======================================================================= 03 THE DEPOT (soldier) - fast raid
+// You lead three men into an enemy weapons depot: clear the yard, blow the warehouse door, clear the hall,
+// grab what you like from the armoury, set the charge on the ammunition cache and get out before it goes.
+export class Depot extends Mission {
+  async start() {
+    const G = this.G, W = G.world, S = W.spots, st = S.depotStart;
+    G.player.spawn(st.x, st.z, Math.atan2(-(S.depotGate.x - st.x), -(S.depotGate.z - st.z)), G.loadoutFor(this.role));
+    G.sky.set('dusk');
+    W.depotLights?.forEach((l) => (l.visible = true));
+    // the door that gets blown
+    const D = S.depotDoor;
+    this.door = new THREE.Mesh(new THREE.BoxGeometry(D.w, D.h, 0.08), new THREE.MeshStandardMaterial({ color: 0x4f5a4c, roughness: 0.55, metalness: 0.6 }));
+    this.door.position.set(D.x, D.h / 2, D.z); this.door.castShadow = this.door.receiveShadow = true; G.scene.add(this.door);
+    this.doorBox = G.physics.add(D.x, D.h / 2, D.z, D.w / 2, D.h / 2, 0.1, 0, { mat: 'metal' });
+    // real weapons lying on the armoury tables
+    this.guns = S.depotWeapons.map((w) => { const g = buildWeapon(w.id, false).group; g.position.set(w.x, w.y + 0.04, w.z); g.rotation.set(0, Math.PI / 2 + 0.15, Math.PI / 2, 'YXZ'); g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); G.scene.add(g); return { ...w, g }; });
+    // the team: you lead
+    const sx = st.x, sz = st.z;
+    await this.spawnTeam([TEAM[0], TEAM[1], TEAM[2]], [[sx - 2, sz + 2], [sx + 2, sz + 2.5], [sx, sz + 4]]);
+    this.team.forEach((a, i) => { a.order = 'follow'; a.slot = i; });
+    G.commander = true; G.leader = null; this.leaderAgent = this.team[0];
+    // the enemy: towers, gate, yard, and the hall
+    const jobs = [], X = PLACES.depot.x, Z = PLACES.depot.z;
+    for (const t of S.depotTowers) jobs.push(this.spawnEnemy(t.x, t.z, { roof: true, y: t.y, view: 120, kind: 'guard', gesture: 'look', face: t.z > Z ? 0 : Math.PI, weapon: 'carbine' }));
+    const g = S.depotGate;
+    jobs.push(this.spawnEnemy(g.x - 2.5, g.z - 2, { kind: 'guard', gesture: 'talk', face: 0 }));
+    jobs.push(this.spawnEnemy(g.x + 2.2, g.z - 2.6, { kind: 'guard', gesture: 'look', face: 0 }));
+    jobs.push(this.spawnEnemy(X - 30, Z + 20, { kind: 'patrol', patrol: [[X - 30, Z + 20], [X - 30, Z - 22], [X + 30, Z - 22], [X + 30, Z + 20]], view: 70 }));
+    for (const [yx, yz] of S.depotYard) jobs.push(this.spawnEnemy(yx, yz, { kind: 'guard', gesture: Math.random() < 0.5 ? 'talk' : 'look' }));
+    this.outside = await Promise.all(jobs);
+    this.inside = await Promise.all(S.depotInside.map(([ix, iz]) => this.spawnEnemy(ix, iz, { kind: 'guard', view: 30, gesture: Math.random() < 0.5 ? 'nervous' : 'look', face: 0 })));
+    this.setObj('התקרב למחסן הנשק ופרוץ לחצר', [{ pos: new THREE.Vector3(g.x, 0, g.z) }]);
+    this.later(1.2, () => this.say(HQ, 'עקרב, כאן נשר. המחסן מולכם, 70 מטר. כ־20 חמושים, שני מגדלי שמירה. היכנסו, נקו והשמידו את מאגר התחמושת. נשר, סוף.'));
+    this.later(8, () => this.say(this.team[0].who, 'אנחנו אחריך. תתחיל מהמגדלים — הם רואים הכי רחוק.'));
+  }
+  dispose() {
+    const G = this.G; G.world.depotLights?.forEach((l) => (l.visible = false));
+    if (this.door) G.scene.remove(this.door); G.physics.remove(this.doorBox);
+    for (const g of this.guns || []) G.scene.remove(g.g);
+  }
+  takeWeapon(id) {
+    const G = this.G, P = G.player, W = WEAPONS[id];
+    G.vm.addWeapon(id, { primary: id, optic: W.optic });
+    P.inv[0] = id; P.ammo[id] = { mag: W.mag, res: W.reserve }; P.cur = id; P.mode = 0; P.reloadT = 0; P.zoomIdx = 0; G.vm.equip(id);
+    G.hud.toast(W.name, 'נשק חדש', 2);
+  }
+  blowDoor() {
+    const G = this.G, D = G.world.spots.depotDoor, p = new THREE.Vector3(D.x, 1.1, D.z);
+    G.scene.remove(this.door); G.physics.remove(this.doorBox); this.door = null;
+    G.grenades.explode(p, 'player', 0.8, 5);
+    for (const e of this.inside) e.hear(p, 60);
+    this.breach.phase = 'enter'; this.breach.t0 = G.time;
+    this.say(this.team[0].who, 'פריצה! פריצה! נכנסים!', { pri: true });
+    this.later(9, () => { for (const a of this.team) { if (a.dead) continue; a.order = 'follow'; a.breach = null; } });
+    this.phase = 3; this.setObj('נקה את המחסן', this.inside);
+  }
+  tick(dt) {
+    const G = this.G, P = G.player, S = G.world.spots, D = S.depotDoor, near = (p, r) => Math.hypot(P.pos.x - p.x, P.pos.z - p.z) < r;
+    let prompt = '';
+    // 0 -> 1: in the fight for the yard
+    if (this.phase === 0 && (near(S.depotGate, 30) || this.outside.some((e) => !e.dead && e.target))) {
+      this.phase = 1; this.setObj('נקה את החצר', this.outside);
+      this.say(this.team[0].who, 'מגע! מגע! תפסו מחסה ותורידו אותם!', { pri: true });
+    }
+    // 1 -> 2: yard (nearly) clear, or you are already at the door
+    if (this.phase === 1 && (this.outside.filter((e) => !e.dead).length <= 1 || near(D, 6))) {
+      this.phase = 2; this.setObj('הנח מטען פריצה על דלת המחסן', [{ pos: new THREE.Vector3(D.x, 0, D.z + 0.6) }]);
+      this.say(this.team[0].who, 'החצר נקייה. לדלת של המחסן — שים מטען ונפרוץ ביחד.');
+    }
+    // 2: plant the breaching charge
+    if (this.phase === 2 && near({ x: D.x, z: D.z + 0.6 }, 2.4)) {
+      prompt = '<b>F</b> הנח מטען פריצה';
+      if (G.input.hit('KeyF')) {
+        this.phase = 2.5; prompt = '';
+        const team = this.team.filter((a) => !a.dead);
+        this.breach = { door: D, team, phase: 'stack', ready: new Set(), t0: 0 };
+        team.forEach((a) => { a.order = 'breach'; a.breach = this.breach; a.goal = null; });
+        this.say(this.team[1].who, 'מטען מונח! התרחקו מהדלת!', { pri: true });
+        G.audio.mech('magIn');
+        this.setObj('התרחק מהדלת! פיצוץ בעוד 4 שניות', null);
+        [3, 2, 1].forEach((n, i) => this.later(1 + i, () => G.hud.toast(String(n), 'התרחק מהדלת', 0.9)));
+        this.later(4, () => this.blowDoor());
+      }
+    }
+    // 3: clear the hall; then the cache
+    if (this.phase === 3 && this.inside.every((e) => e.dead)) {
+      this.phase = 4; const c = S.depotCache;
+      this.setObj('הנח מטען על מאגר התחמושת', [{ pos: new THREE.Vector3(c.x, 0, c.z + 1.4) }]);
+      this.say(this.team[0].who, 'המחסן נקי! קח מה שאתה רוצה מהכלוב — ואז מטען על התחמושת.');
+    }
+    if (this.phase === 4 && near({ x: S.depotCache.x, z: S.depotCache.z + 1.4 }, 2.6)) {
+      prompt = '<b>F</b> הנח מטען על התחמושת (45 שניות)';
+      if (G.input.hit('KeyF')) {
+        this.phase = 5; prompt = ''; this.boomT = this.t + 45; G.audio.mech('magIn');
+        this.say(this.team[0].who, 'מטען מופעל! 45 שניות! כולם החוצה, לנקודת האיסוף!', { pri: true });
+        this.team.forEach((a) => { a.order = 'follow'; a.script = null; });
+        this.later(6, () => this.reinforceDepot());
+      }
+    }
+    if (this.phase === 5) {
+      const left = Math.max(0, Math.ceil(this.boomT - this.t)), E = S.depotExfil;
+      if (left !== this._left) { this._left = left; this.setObj(`צא לנקודת האיסוף — פיצוץ בעוד ${left} שניות`, [{ pos: new THREE.Vector3(E.x, 0, E.z) }]); if (left <= 5 && left > 0) G.audio.click(1500, 0.3, 0.05); }
+      if (this.t >= this.boomT) this.blowCache();
+    }
+    if (this.phase === 6 && near(S.depotExfil, 14)) { this.phase = 7; this.say(HQ, 'עקרב, ראינו את הפיצוץ מכאן. המחסן הושמד. עבודה מעולה — חזרו הביתה.'); this.later(4, () => this.win('מחסן הנשק הושמד וכל הצוות יצא.')); }
+    // anytime: the armoury tables and the ammo boxes
+    if (this.phase >= 3 && !prompt) {
+      for (const w of this.guns) if (near(w, 1.6) && P.inv[0] !== w.id) { prompt = `<b>F</b> קח ${WEAPONS[w.id].name}`; if (G.input.hit('KeyF')) this.takeWeapon(w.id); break; }
+      if (!prompt) for (const a of S.depotAmmo) if (near(a, 1.8)) { prompt = '<b>F</b> מלא תחמושת ורימונים'; if (G.input.hit('KeyF')) { for (const id of P.inv) P.ammo[id].res = WEAPONS[id].reserve; P.grenades = Math.max(P.grenades, 4); G.hud.toast('תחמושת מלאה', '4 רימונים', 1.5); G.audio.mech('magIn'); } break; }
+    }
+    G.hud.prompt(prompt);
+  }
+  async reinforceDepot() {
+    const G = this.G, N = G.world.spots.depotNorthGate, jobs = [];
+    for (let i = 0; i < 6; i++) jobs.push(this.spawnEnemy(N.x + rnd(-3, 3), N.z - 20 - i * 2, { kind: 'guard', acc: 0.8 }));
+    const L = await Promise.all(jobs);
+    for (const e of L) { e.alert = 1; e.noise = G.player.pos.clone(); e.goTo(PLACES.depot.x + rnd(-20, 20), PLACES.depot.z + rnd(0, 25), 4); e.mode = 'combat'; e.lastSeen = G.player.pos.clone(); e.lastSeenT = G.time; }
+    this.say(HQ, 'עקרב, שני טנדרים עם חמושים נכנסים מהשער הצפוני! צאו משם!', { pri: true });
+  }
+  blowCache() {
+    const G = this.G, c = G.world.spots.depotCache, p = new THREE.Vector3(c.x, 1, c.z);
+    this.phase = 6;
+    G.grenades.explode(p, 'player', 2.2, 16);
+    // the roof goes: fireballs above the warehouse, secondary blasts, then a column of black smoke
+    G.fx.explosion(p.clone().setY(8), 2.5);
+    [0.5, 1.1, 1.8, 2.6, 3.5].forEach((t, i) => this.later(t, () => { const q = p.clone().add(new THREE.Vector3(rnd(-8, 8), i % 2 ? rnd(0, 2) : rnd(7, 10), rnd(-6, 4))); G.fx.explosion(q, 1.6); G.audio.boom(q.x, q.y, q.z, 1.2); G.shake = Math.max(G.shake || 0, 0.6); }));
+    for (let i = 0; i < 40; i++) this.later(1 + i * 0.6, () => { G.fx.puff(p.x + rnd(-5, 5), 8 + rnd(0, 3), p.z + rnd(-4, 4), 'soot', 5, 3.2, 1.2, 9, 2.4); if (i < 25) G.fx.puff(p.x + rnd(-4, 4), 7.5, p.z + rnd(-3, 3), 'fire', 3, 1.6, 1.5, 0.9, 2.5); });
+    const E = G.world.spots.depotExfil; this.setObj('הגע לנקודת האיסוף', [{ pos: new THREE.Vector3(E.x, 0, E.z) }]);
+    this.say(this.team.find((a) => !a.dead)?.who || HQ, 'וואו! זה היה גדול! לנקודת האיסוף!', { pri: true });
+  }
+}
+
 // ======================================================================= FOB free roam
 export class BaseRoam extends Mission {
   async start() {
@@ -335,4 +480,4 @@ const TALK = {
   yoni: ['...', 'המקלע נקי. אני נקי. אנחנו מוכנים.', 'תשמור על הגב של שועל. הוא רץ מהר מדי.'],
   omer: ['רוח של 3 קשר ממערב הבוקר. בערב זה יתהפך — תזכור את זה כשאתה על הרכס.', 'מכיר את החוק? טווח, רוח, נשימה. בדיוק בסדר הזה.', 'בין משמרות אני פותר תרגילים באינפי. מרגיע אותי.'],
 };
-export const MISSION_CLASSES = { hawk: HawkEye, dawn: Breach, base: BaseRoam };
+export const MISSION_CLASSES = { hawk: HawkEye, dawn: Breach, depot: Depot, base: BaseRoam };
