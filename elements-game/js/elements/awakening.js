@@ -41,7 +41,7 @@ export class FourVoices {
         else if (i == 2) { float w = 0.1 * sqrt(max(0.0, 1.0 - smoothstep(-0.14, 0.17, e.y))); m = ln(abs(e.x + 0.02 * sin(e.y * 24.0 - uT * 5.0)) - w, 0.012) * smoothstep(0.17, 0.13, abs(e.y)); }
         else { float rr = length(e), sp = fract(atan(e.y, e.x) / 6.28318 - rr * 9.0 + uT * 0.35); m = smoothstep(0.17, 0.0, abs(sp - 0.5)) * smoothstep(0.17, 0.13, rr); }
         g = (g + m * 1.25) * gap * sweep + 0.1 * sweep * smoothstep(0.25, 0.9, r);
-        g += uOpen * 1.6 * exp(-pow((r - (1.0 - uOpen)) * 9.0, 2.0));              // a ring of light racing outwards
+        g += uOpen * 1.6 * exp(-pow((r - (1.0 - uOpen)) * 9.0, 2.0)) * lit;        // a ring of light racing outwards (only in the quarters that answered)
         gl_FragColor = vec4(mix(c, vec3(1.0), 0.18 * m) * g * 1.7 * uK, 1.0); }` }));
     this.seal.renderOrder = 4;
     // the veils: one open bell of light, its four coloured bands winding upwards
