@@ -137,10 +137,12 @@ export class HUD {
         if (airC) { setBtn($('#btnPower'), 'air_push'); setBtn($('#btnSpecial'), 'air_vortex'); if (b4) setBtn(b4, 'air_wave'); 
           $('#btnPower .ai').textContent = '💨'; $('#btnPower .al').textContent = 'הדיפה'; $('#btnSpecial .ai').textContent = '🌪'; $('#btnSpecial .al').textContent = 'מערבולת'; if (b4) b4.querySelector('.ai').textContent = '🌊'; if (bb) bb.querySelector('.ai').textContent = '〰'; } }
       { // flight on its own button above the glider slot, for every element (in air's normal mode it is the Special button)
-        const fb = $('#btnFly'), show = !!P.el.air?.learned && (P.active !== 'air' || airC || (pl.flying && P.activeMode === 'special'));
+        const fb = $('#btnFly'), show = !!P.el.air?.learned;   // (air too: flight is no longer on the bottom row, see below)
         if (fb) { fb.style.display = show ? '' : 'none'; if (show) { setBtn(fb, 'flight'); fb.querySelector('.ai').textContent = pl.flying ? '⬇' : '🕊'; fb.querySelector('.al').textContent = pl.flying ? 'נחיתה' : 'תעופה'; } } }
       const gs = pl.glider?.state, gOpen = gs === 'open' || gs === 'draw' || gs === 'staff' || gs === 'unfold';
       if (gOpen) { $('#btnPower').style.setProperty('--c', '#e8b45a'); $('#btnPower .ai').textContent = '🪁'; $('#btnSpecial').style.setProperty('--c', '#e8b45a'); $('#btnSpecial .ai').textContent = '↻'; $('#btnSpecial .al').textContent = 'התחמקות'; $('#btnSpecial').classList.remove('locked'); }
+      // air's own Special slot was flight - it stays on its own button above the glider, so the bottom row has no flight button
+      if (sid === 'flight' && !airC && !gOpen) $('#btnSpecial').style.display = 'none'; else if ($('#btnSpecial').style.display === 'none') $('#btnSpecial').style.display = '';
       const gb = $('#btnGlider'); if (gb) { gb.classList.toggle('on', gOpen); const gm = pl.glider?.mode || 'back'; if (!gb.classList.contains('drag')) gb.querySelector('.al').textContent = gm === 'staff' ? 'מקל' : gm === 'open' ? 'פתוח' : 'דאון'; gb.querySelectorAll('.sw i').forEach((d) => d.classList.toggle('on', d.dataset.m === gm)); }
       if (av) { const b0 = $('#btnAvatar'), aw = av.available; if (b0.style.display !== (aw ? '' : 'none')) b0.style.display = aw ? '' : 'none'; const cl = !av.active && av.called; b0.classList.toggle('call', cl);
         let hn = this._avHint; if (!hn && cl) { hn = this._avHint = document.createElement('div'); hn.id = 'avHint'; hn.textContent = 'לחץ/י כאן — מצב אווטאר! ⬇'; document.body.appendChild(hn); }

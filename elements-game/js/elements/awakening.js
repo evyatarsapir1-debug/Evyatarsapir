@@ -68,6 +68,8 @@ export class FourVoices {
   meshes() { return [this.seal, this.veil, this.stones]; }
   begin(pos) {
     this.lit = [0, 0, 0, 0]; this.rung = 0; this.k = 0; this.burst = 9; this.on = true; this.t = 0; for (const s of this.S) { s.y = 0; s.v = 0; }
+    // only the elements the hero has really learned answer (at first: air alone) - no stones, no fire, no water he cannot bend
+    const L = this.game.progress?.el; this.has = VOICES.map((V) => !L || !!L[V.el]?.learned); if (!this.has.some(Boolean)) this.has[3] = true;
     this.place(pos); this.game.audio.play('gong', pos, 0.6);
   }
   place(pos) {
@@ -81,8 +83,9 @@ export class FourVoices {
     const g = this.game, P = g.particles; if (!this.on) this.begin(pos); if (!this.at || pos.distanceTo(this.at) > 0.05) this.place(pos);
     this.k = Math.max(this.k, clamp(w * 1.5, 0, 1));
     VOICES.forEach((V, i) => {
-      const s0 = 0.05 + i * 0.17; this.lit[i] = clamp((w - s0) / 0.24, 0, 1);
-      if (w >= s0 && this.rung === i) {   // this voice answers: its note, and its element rising from its own quarter
+      const s0 = 0.05 + i * 0.17; this.lit[i] = this.has?.[i] === false ? 0 : clamp((w - s0) / 0.24, 0, 1);
+      if (w >= s0 && this.rung === i && this.has?.[i] === false) this.rung++;   // a voice he does not have stays silent
+      else if (w >= s0 && this.rung === i) {   // this voice answers: its note, and its element rising from its own quarter
         this.rung++; const a = -(i + 0.5) / 4 * Math.PI * 2 + Math.PI, at = new THREE.Vector3(pos.x + Math.cos(a) * R * 0.66, this.y + 0.1, pos.z + Math.sin(a) * R * 0.66);
         if (g.audio.ready) { g.audio._tone?.({ type: 'triangle', f: V.f, dur: 2.6, vol: 0.09, attack: 0.05, pos: at }); g.audio._tone?.({ type: 'sine', f: V.f * 2.01, dur: 1.8, vol: 0.035, attack: 0.1, delay: 0.06, pos: at }); } g.audio.play(V.snd, at, 0.7);
         P.emit({ pos: at, count: 16, spread: 0.35, velSpread: 0.6, vel: new THREE.Vector3(0, 2.6, 0), life: [0.5, 1.0], size: V.el === 'fire' ? [0.55, 0.1] : V.el === 'earth' ? [0.09, 0.05] : [0.14, 0.3], color: V.el === 'earth' ? 0x9a8a6a : V.c, intensity: V.el === 'earth' ? 1 : 2, alpha: [0.9, 0], sprite: V.sprite, add: V.el === 'fire', gravity: V.el === 'air' ? -1 : 4, swirl: V.el === 'air' ? 8 : 1.5, swirlC: pos });
@@ -91,7 +94,7 @@ export class FourVoices {
     });
     this._w = w;
   }
-  open() { if (!this.on) return; this.burst = 0; this.lit = [1, 1, 1, 1]; this.k = 1; for (const s of this.S) s.v = rand(3, 6); }
+  open() { if (!this.on) return; this.burst = 0; this.lit = (this.has || [1, 1, 1, 1]).map((h) => (h ? 1 : 0)); this.k = 1; for (const s of this.S) s.v = rand(3, 6); }
   stop() { this.on = false; }   // broken off (the hero fell)
   update(dt, active, pos) {
     if (!this.on && this.k < 0.004) { if (this.seal.visible) for (const m of this.meshes()) m.visible = false; return; }
@@ -102,7 +105,7 @@ export class FourVoices {
     const at = this.at; this.seal.scale.setScalar(R * (1 + 0.5 * U.uOpen.value)); this.seal.visible = this.k > 0.004;
     this.veil.visible = this.on && open < 1; this.veil.position.set(pos.x, this.y, pos.z);
     // the stones: they tremble, lift and circle; at the burst they are flung out and fall back
-    const lift = this.burst < 9 ? 0 : clamp(((this._w || 0) - 0.35) / 0.6, 0, 1); this.stones.visible = (lift > 0.01 || this.burst < 1.1) && this.on;
+    const lift = this.burst < 9 ? 0 : clamp(((this._w || 0) - 0.35) / 0.6, 0, 1); this.stones.visible = (lift > 0.01 || this.burst < 1.1) && this.on && this.has?.[1] !== false;   // stones only for an earth bender
     if (this.stones.visible) {
       this.S.forEach((s, i) => {
         if (this.burst < 9) { s.v -= 13 * dt; s.y = Math.max(0, s.y + s.v * dt); } else s.y = damp(s.y, lift * s.h + Math.sin(this.t * 2 + i) * 0.05 * lift, 3, dt);

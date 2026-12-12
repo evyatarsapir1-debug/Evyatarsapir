@@ -143,9 +143,9 @@ export class AvatarState {
       P.emit({ pos: at, count: 1, vel, life: [0.55, 0.75], size: [0.03, 0.11], color: 0x7fc8ff, intensity: 2.2 + auraK, alpha: [0, 0.9 * auraK], sprite: 'glow', add: true, exact: true }); }
     // the inner light: a soft pulse at the chest growing stronger
     if (auraK > 0.05 && Math.random() < 0.35) P.emit({ pos: mid, count: 1, life: [0.25, 0.4], size: [0.35 * auraK, 0.9 * auraK], color: 0x9fd8ff, intensity: 1.2 + 1.5 * auraK, alpha: [0.35 * auraK, 0], sprite: 'glow', add: true, exact: true });
-    // the wind: pale streaks rising round the body, dust stirred at the feet
+    // the wind: pale streaks rising round the body (no dust, no earth: only air)
     if (windK > 0.02 && Math.random() < 0.7) P.emit({ pos: base.clone().add(_v.set(0, 0.2, 0)), count: 2, radius: 0.9 + windK * 0.5, spread: 0.05, vel: new THREE.Vector3(0, 1.2 + 2.2 * windK, 0), life: [0.5, 0.9], size: [0.04, 0.45], color: 0xe8f4ff, alpha: [0.35 * windK, 0], sprite: 'streak', swirl: 6 + 6 * windK, swirlC: base.clone(), drag: 0.6 });
-    if (!W.scripted && windK > 0.3 && W.n++ % 20 === 0) { g.vegetation?.push?.(base.x, base.z, 3 + 4 * windK, 0.4 * windK); if (Math.random() < 0.5) P.emit({ pos: base.clone(), count: 6, radius: 0.5, radial: 3, life: [0.6, 1.1], size: [0.5, 1.6], color: 0xd8e4f0, alpha: [0.25 * windK, 0], sprite: 'dust', drag: 2.5 }); }
+    if (!W.scripted && windK > 0.3 && W.n++ % 20 === 0) { g.vegetation?.push?.(base.x, base.z, 3 + 4 * windK, 0.4 * windK); }
     g.cam && (g.cam.shake = Math.max(g.cam.shake || 0, 0.04 * windK));
     if (w >= 1) { this.waking = null; this._boom(W.scripted); }
   }
@@ -163,7 +163,6 @@ export class AvatarState {
     g.cam.shake = Math.max(g.cam.shake, 0.45); g.flash = Math.max(g.flash, 0.45); this.k = Math.max(this.k, 0.35); this.reveal = Math.max(this.reveal, 0.4);
     const P = g.particles, at = p.pos.clone().add(_v.set(0, 1, 0));
     P.emit({ pos: p.pos.clone().add(_v.set(0, 0.2, 0)), count: 90, radius: 0.5, spread: 0.1, radial: 14, life: [0.4, 0.9], size: [0.5, 0.1], color: 0x8fd0ff, intensity: 3, alpha: [1, 0], sprite: 'glow', add: true, drag: 3 });
-    P.emit({ pos: p.pos.clone(), count: 46, radius: 0.6, radial: 9, life: [0.8, 1.6], size: [1, 3.2], color: 0xd8e4f0, alpha: [0.45, 0], sprite: 'dust', drag: 2.5 });
     P.emit({ pos: at.clone(), count: 3, life: [0.45, 0.7], size: [2.3, 5.6], color: 0x9fd8ff, intensity: 2.4, alpha: [0.8, 0], sprite: 'ring', add: true });   // round the body (it starts wider than him), never across the face
     // pillar of light
     P.emit({ pos: p.pos.clone().add(_v.set(0, 0.5, 0)), count: 50, radius: 0.8, spread: 0.05, vel: new THREE.Vector3(0, 14, 0), life: [0.35, 0.7], size: [0.12, 1.4], color: 0xbfe6ff, intensity: 3.5, alpha: [1, 0], sprite: 'streak', add: true, drag: 0.5 });
