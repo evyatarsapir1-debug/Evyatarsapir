@@ -27,6 +27,7 @@ import { Particles } from './elements/particles.js';
 import { Magic } from './elements/magic.js';
 import { Progress } from './elements/progress.js';
 import { AvatarState } from './elements/avatar.js';
+import { Detail } from './render/detail.js';
 import { dress } from './actors/attire.js';
 import { Guard } from './elements/guard.js';
 import { ELEMENTS, ORDER, ABILITIES } from './elements/defs.js';
@@ -68,18 +69,16 @@ class Game {
   saveSettings() { try { localStorage.setItem('elements_settings', JSON.stringify(this.settings)); } catch {} }
   async step(p, text) { this._realP = p; if (!this._pacing) this._showPct(p); if (text) $('#loadText').textContent = text; await new Promise((r) => setTimeout(r, 16)); }
   // the loading bar with a percentage under it
-  _showPct(p) { $('#loadBar').style.width = p + '%'; let e = document.getElementById('loadPct'); if (!e) { e = document.createElement('div'); e.id = 'loadPct'; e.style.cssText = 'margin-top:12px;font:600 22px/1 system-ui,sans-serif;color:#f3ead8;letter-spacing:1px;direction:ltr'; $('#loadBar').parentElement.after(e); } e.textContent = Math.round(p) + '%'; }
-  // entering the world: the percentage climbs at a set pace (1 → 10 → 20 … → 90), waits at 90 until everything is
-  // really loaded (and at least 4 seconds), then 100 and in
+  _showPct(p) { $('#loadBar').style.width = p + '%'; $('#loading').style.setProperty('--p', p); let e = document.getElementById('loadPct'); if (!e) { e = document.createElement('div'); e.id = 'loadPct'; e.style.cssText = 'margin-top:12px;font:600 22px/1 system-ui,sans-serif;color:#f3ead8;letter-spacing:1px;direction:ltr'; $('#loadBar').parentElement.after(e); } e.textContent = Math.round(p) + '%'; }
+  // entering the world: the percentage glides after the real progress (never standing still, never past 95 before the
+  // world is ready) and the moment everything is loaded it goes to 100 and in - no waiting on a fixed timetable
   _paceLoad() {
-    const K = [[0, 1], [2, 10], [5, 20], [7, 30], [12, 40], [18, 50], [22, 60], [28, 70], [31, 80], [35, 90]], t0 = performance.now();
-    this._pacing = true; this._loadDone = false; this._showPct(1);
+    this._pacing = true; this._loadDone = false; this._realP = 0; this._showPct(1);
     return new Promise((res) => {
-      let at90 = 0;
+      let p = 1;
       const tick = () => {
-        const t = (performance.now() - t0) / 1000; let p = 90;
-        for (let i = 1; i < K.length; i++) if (t < K[i][0]) { const [a, pa] = K[i - 1], [b, pb] = K[i]; p = pa + (pb - pa) * (t - a) / (b - a); break; }
-        if (p >= 90) { at90 ||= performance.now(); if (this._loadDone && performance.now() - at90 >= 4000) { this._showPct(100); this._pacing = false; return setTimeout(res, 350); } }
+        if (this._loadDone) { this._showPct(100); this._pacing = false; return setTimeout(res, 250); }
+        const goal = Math.min(95, (this._realP || 0) + 28); p += Math.max(0, goal - p) * 0.035;
         this._showPct(Math.floor(p)); setTimeout(tick, 100);
       };
       tick();
@@ -157,7 +156,8 @@ class Game {
   // ---------------- title & creator ----------------
   _title() {
     this.state.phase = 'title'; $('#title').classList.add('show');
-    this.cam.setOrbit(new THREE.Vector3(PL.lake.x - 30, 6, PL.lake.z - 20), 95, 26);
+    // the Windmere Sanctum adrift on its clouds against the setting sun; the island stands clear of the menu
+    { const S = PL.sanctum, a = 0.95, wide = innerWidth > innerHeight, off = wide ? 44 : 0; this.cam.setOrbit(new THREE.Vector3(S.x, wide ? 66 : 56, S.z), wide ? 225 : 300, wide ? 34 : 44); Object.assign(this.cam.orbit, { a, home: a, sway: 0.07, look: new THREE.Vector3(S.x + Math.cos(a) * off, wide ? 62 : 56, S.z - Math.sin(a) * off) }); const O = this.cam.orbit; this.cam.pos.set(O.center.x + Math.sin(a) * O.r, O.center.y + O.h, O.center.z + Math.cos(a) * O.r); this.cam.look.copy(O.look); this.cam.fov = 40; }
     $('#btnContinue').disabled = !this.save.exists();
     $('#btnContinue').onclick = () => { this.audio.start(); this.continueGame(); };
     // one fixed hero (Arin, the Keeper's foundling): New Game goes straight into the world
@@ -246,12 +246,19 @@ class Game {
   async _playIntro() {
     let sub = document.getElementById('loadSub');
     if (!sub) { sub = document.createElement('div'); sub.id = 'loadSub'; sub.style.cssText = 'margin:22px auto 0;max-width:min(680px,88vw);min-height:3.2em;font:500 19px/1.5 system-ui,sans-serif;color:#fff;text-align:center;direction:rtl;text-shadow:0 1px 3px #000;transition:opacity .35s'; ($('#loadPct') || $('#loadBar').parentElement).after(sub); }
+    this._introSkip = false;
     for (const L of INTRO) {
-      if (!$('#loading').classList.contains('show')) break;
-      sub.style.opacity = 0; await new Promise((r) => setTimeout(r, 250)); sub.textContent = L.he; sub.style.opacity = 1;
+      if (this._introSkip || !$('#loading').classList.contains('show')) break;
+      sub.style.opacity = 0; await new Promise((r) => setTimeout(r, 250)); if (this._introSkip) break; sub.textContent = L.he; sub.style.opacity = 1;
       await this.voice.speak(NARRATOR, L.en); await new Promise((r) => setTimeout(r, 400));
     }
     sub.style.opacity = 0;
+  }
+  // the world is ready while the narrator is still talking: a button lets the player in at once (or they listen to the end)
+  _startButton(told) {
+    const b = document.createElement('button'); b.id = 'btnEnter'; b.className = 'mbtn primary'; b.textContent = 'המשחק מוכן · התחל לשחק'; b.style.cssText = 'margin-top:18px;min-width:220px;font-weight:700;touch-action:manipulation';
+    $('#loading').appendChild(b); $('#loadText').textContent = '';
+    return Promise.race([told, new Promise((r) => { b.onclick = r; })]).then(() => { this._introSkip = true; this.voice.stop(); b.remove(); const s = document.getElementById('loadSub'); if (s) s.textContent = ''; });
   }
   async _enterWorld(intro = false) {
     $('#loading').classList.add('show'); const paced = this._paceLoad(); const told = intro ? this._playIntro().catch(() => {}) : null; await this.step(30, 'מכין את הגיבור/ה…');
@@ -271,7 +278,7 @@ class Game {
     await this.step(60, 'אנשי לומנריץ׳ מתעוררים…');
     await this._spawnCast();
     this._warmAll();
-    await this.step(100, 'כמעט מוכן…'); if (told) await told; this._loadDone = true; await paced;
+    await this.step(100, 'כמעט מוכן…'); this._loadDone = true; await paced; if (told) await this._startButton(told);
     $('#loading').classList.remove('show'); this.hud.show(true); document.body.classList.add('playing');
     this.state.phase = 'playing'; this.input.wantLock = true; this.input.requestLock();
     this.cam.mode = 'follow'; this.cam.orbit = null; this.sky.weatherTimer = rand(200, 400);
@@ -534,7 +541,7 @@ class Game {
       // the night's hollows: their shaders compiled now, so the first ones that come out at dusk do not freeze the frame
       const hw = ['wisp', 'stalker'].map((k) => new Hollow(this, k, this.player.pos.clone().add(new THREE.Vector3(0, -55, 0))));
       const bz = this.bison; if (bz) { bz.root.visible = true; bz.root.position.copy(this.player.pos).add(new THREE.Vector3(0, -60, 0)); }
-      const av = this.avatar, keep = [...Object.values(av.lines), ...Object.values(av.glows), ...Object.values(av.arrows)].map((r) => r.mesh).concat(av.eyes, av.flares, av.orbs.map((o) => o.m), this.guard.meshes(), (this.birds || []).map((b) => b.m), this.sky.rainPts ? [this.sky.rainPts] : []);   // birds / rain are hidden at times: compile them now too
+      const av = this.avatar, keep = [...Object.values(av.lines), ...Object.values(av.glows), ...Object.values(av.arrows)].map((r) => r.mesh).concat(av.eyes, av.flares, av.orbs.map((o) => o.m), av.voices.meshes(), this.guard.meshes(), (this.birds || []).map((b) => b.m), this.sky.rainPts ? [this.sky.rainPts] : []);   // birds / rain are hidden at times: compile them now too
       for (const o of keep) o.visible = true; if (this.player.char.cap) this.player.char.setTattooGlow(0.01);
       this.renderer.compile(this.scene, this.camera);
       this.avatar.k = 1; this.avatar.reveal = 1; this.avatar.active = true; this.avatar.update(0.016); this.post.draw(); this.avatar.active = false; this.avatar.k = 0; this.avatar.reveal = 0;   // a real draw uploads every texture now, not on the first use
@@ -547,7 +554,7 @@ class Game {
   // villager walking out at dawn, a house behind you, a reflection) and that frame froze.
   _pinPrograms() { for (const pr of this.renderer.info.programs || []) if (!pr.__pin) { pr.__pin = 1; pr.usedTimes++; } }
   _warmAll() {
-    const shown = [], culled = [];
+    this.detail?.showAll(); const shown = [], culled = []; try { this._liteTextures(true); } catch (e) { /* */ }   // phones: shrink first, so the big versions are never uploaded
     try {
       this.scene.traverse((o) => { if (!o.visible) { shown.push(o); o.visible = true; } if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; } });
       this.renderer.compile(this.scene, this.camera);
@@ -562,22 +569,29 @@ class Game {
     if (this.state.phase !== 'playing') return; const P = this._perf ||= { t: 0, sum: 0, n: 0, pr: this.renderer.getPixelRatio(), max: this.renderer.getPixelRatio() };
     P.sum += realDt; P.n++; P.t += realDt; if (P.t < 2.5) return;
     const avg = P.sum / P.n; P.t = P.sum = P.n = 0;
+    // phones: below ~43 pictures a second (after the third step: ~27) for two checks in a row, one step lighter each time (never back up, so it does
+    // not jump about): fewer pixels, then less grass and rarer shadows, then fewer pixels again, then no glow pass
+    if (this.input?.isTouch) {
+      if (avg < ((P.tier || 0) < 3 ? 0.023 : 0.037)) { P.last = 0; return; } if ((P.last = (P.last || 0) + 1) < 2) return; P.last = 0;
+      const px = (v) => { v = Math.min(v, P.pr); if (P.pr - v > 0.01) { P.pr = v; this.renderer.setPixelRatio(v); this.post.resize(); } };
+      P.tier = (P.tier || 0) + 1;
+      if (P.tier === 1) px(1.35); else if (P.tier === 2) { this.vegetation.thin(0.72); this.post.shadowEvery = 5; } else if (P.tier === 3) px(1.15); else if (P.tier === 4) { if (this.post.bloom) this.post.bloom.enabled = false; this.vegetation.thin(0.5); } else if (P.tier === 5) px(1);
+      return;
+    }
     // only ever step down (changing the resolution reallocates buffers, which itself stalls), and rarely
-    // phones aim for a smooth ~35 fps and step down sooner (after one slow window, by a bigger step); once the
-    // resolution is at its floor (1x), effects are shed (Post.lighten)
-    const touch = !!this.input?.isTouch, slow = touch ? 0.029 : 0.045, need = touch ? 1 : 2;
-    let pr = P.pr; if (avg > slow && (P.last = (P.last || 0) + 1) >= need) { P.last = 0; const floor = Math.min(1, P.max);
-      if (pr > floor + 0.01) pr = Math.max(floor, pr - (touch ? 0.15 : 0.1)); else if (touch && !P.done) P.done = !this.post.lighten?.(); } else if (avg <= slow) P.last = 0;
+    let pr = P.pr; if (avg > 0.045 && (P.last = (P.last || 0) + 1) >= 2) { pr = Math.max(Math.min(this.input?.isTouch ? 1.2 : 1, P.max), pr - 0.1); /* never below 1x (1.4x on phones): lower than that the picture turns blurry */ P.last = 0; } else if (avg <= 0.045) P.last = 0;
     if (Math.abs(pr - P.pr) > 0.01) { P.pr = pr; this.renderer.setPixelRatio(pr); this.post.resize(); }
   }
   // phones and tablets: people's textures at half size (512 → 256) — a quarter of the memory; without it a phone
   // runs out of memory in the busy scenes (the temple battle, the sea) and the browser closes the game
-  _liteTextures() {
+  // (a couple of pictures at a time: shrinking many in one frame froze the game for a moment; `all` = behind a loading screen)
+  _liteTextures(all = false) {
     if (this._liteOff) return; if (this._liteT === undefined) { this._liteOff = !(/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform))); this._liteT = 0; if (this._liteOff) return; }
-    if ((this._liteT -= 1) > 0) return; this._liteT = 45;
-    this.scene.traverse((o) => { if (!o.isSkinnedMesh && !o.userData.liteTex) return;
+    if (!all && (this._liteT -= 1) > 0) return; this._liteT = 45; let left = all ? Infinity : 2;
+    this.scene.traverse((o) => { if (left <= 0 || (!o.isSkinnedMesh && !o.userData.liteTex)) return;
       for (const m of [o.material].flat()) { if (!m) continue; for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'alphaMap']) { const t = m[k], im = t?.image, mx = k === 'map' && /_head|_opacity/.test(m.name || '') ? 512 : 256; if (!im || t.userData.lite || !(im.width > mx)) continue;
-        t.userData.lite = true; try { const c = document.createElement('canvas'), sc = 256 / Math.max(im.width, im.height); c.width = Math.max(1, Math.round(im.width * sc)); c.height = Math.max(1, Math.round(im.height * sc)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); t.image = c; t.needsUpdate = true; } catch (e) { /* keep it */ } } } });
+        if (left-- <= 0) { this._liteT = 6; return; }
+        t.userData.lite = true; try { t.dispose(); /* the big version leaves the graphics memory */ const c = document.createElement('canvas'), sc = 256 / Math.max(im.width, im.height); c.width = Math.max(1, Math.round(im.width * sc)); c.height = Math.max(1, Math.round(im.height * sc)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); t.image = c; t.needsUpdate = true; } catch (e) { /* keep it */ } } } });
   }
   frame() {
     try { this._frame(); } catch (e) { this._oops('frame', e); try { if (!this.__noRender) this.post.draw(); } catch (e2) { /* */ } }
@@ -595,9 +609,11 @@ class Game {
     try { this._liteTextures(); } catch (e) { this._liteOff = true; }
     if (!this.__fixedDt) this._adapt(Math.min(0.25, real));
     if (this.__fixedDt) dt = this.__fixedDt;
-    // a slow frame never slows the game down (no "slow motion"): the world catches up in an extra step without drawing
-    // (one at most - several extra steps on an already-slow phone made the next frame slower still: a stutter spiral)
-    else { let rem = Math.min(0.09, real); while (rem > 0.05) { this.__noRender = true; this.tick(0.04); rem -= 0.04; } this.__noRender = false; dt = rem; }
+    // a slow frame never slows the game down (no "slow motion"): the world catches up in extra steps without drawing
+    // (phones: one extra step at most - three of them made a slow moment even slower, and the next one slower still)
+    else { let rem = Math.min(this.input?.isTouch ? 0.09 : 0.15, real); try { while (rem > 0.05) { this.__noRender = true; this.tick(0.04); rem -= 0.04; } } finally { this.__noRender = false; } dt = rem; }
+    // behind the loading screen nothing is drawn: the phone's whole strength goes into loading
+    if (this._pacing && this.state.phase !== 'playing') { this.__noRender = true; try { this.tick(dt); } finally { this.__noRender = false; } return; }
     this.tick(dt);
   }
   tick(dt) {
@@ -608,11 +624,13 @@ class Game {
     // the view (as last drawn) for "is it on screen?" tests by the cheap-update logic
     { const c = this.camera; (this._pvm ||= new THREE.Matrix4()).multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); (this.viewFrustum ||= new THREE.Frustum()).setFromProjectionMatrix(this._pvm); }
     const I = this.input, playing = this.state.phase === 'playing' && this.player;
+    const raw = dt;   // real time passed, before pausing / slow motion
     if (this.paused) dt = 0;
     dt *= this.timeScale || 1;
     // a blow that lands freezes the world for a split second (the hit is felt), never inside a story scene
-    if (this.hitStop > 0) { this.hitStop -= real; if (!this.cinema?.active) dt *= 0.07; }
+    if (this.hitStop > 0) { this.hitStop -= Math.max(raw, 0.004); if (!this.cinema?.active) dt *= 0.07; }
     const focus = playing ? this.player.pos : this.cam.orbit ? this.cam.orbit.center : this.camera.position;
+    if (this.state.phase === 'title') this.sky.time = 17.6;   // the opening keeps its golden hour
     this.sky.update(dt, focus);
     this.renderer.toneMappingExposure = damp(this.renderer.toneMappingExposure, this.sky.exposure || 0.55, 2, Math.max(dt, 0.016));
     this.water.update(dt);
@@ -663,6 +681,7 @@ class Game {
     // post effects
     this.flash = Math.max(0, this.flash - dt * 2);
     const G = this.post.grade.uniforms; G.uFlash.value = Math.max(this.flash, this.sky.flash * 0.25); G.uHurt.value = playing ? clamp(1 - this.player.hp / 40, 0, 0.8) : 0;
+    if (playing && this.input.isTouch) this._g('detail', () => (this.detail ||= new Detail(this)).update(raw));
     if (!this.__noRender) { this.post.draw(); this.broadcast?.draw(); }
     I.endFrame();
   }

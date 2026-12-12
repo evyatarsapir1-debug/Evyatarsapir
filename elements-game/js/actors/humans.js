@@ -16,6 +16,12 @@ import { clamp, lerp, damp } from '../core/util.js';
 const BASE = './assets/people/web/';
 // phones and tablets: people's textures at half size, from the start (a quarter of the memory; a phone closes the game otherwise)
 export const LITE = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
+// Models, pictures and materials used by more than one character: each belongs to the model it came from, which counts the
+// living people made of it. A soldier who falls frees only what was his alone; what others still wear stays in the
+// graphics memory (freeing it made the game send it all again at once: a freeze at every defeat).
+const OWNER = new WeakMap(), KEEP = {};
+export const keepShared = (r) => { if (r) OWNER.set(r, KEEP); return r; };
+const own = (T, r) => { if (r && !OWNER.has(r)) { OWNER.set(r, T); T.res.push(r); } return r; };
 export function shrinkTex(t, max = 256) {
   const im = t?.image; if (!im || t.userData.lite || !(im.width > max)) return; t.userData.lite = true;
   try { const c = document.createElement('canvas'), sc = max / Math.max(im.width, im.height); c.width = Math.max(1, Math.round(im.width * sc)); c.height = Math.max(1, Math.round(im.height * sc)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); t.image = c; t.needsUpdate = true; } catch (e) { /* keep it */ }
@@ -277,6 +283,8 @@ export class Humans {
       });
       const hb = new THREE.Box3().setFromObject(g.scene), h = (hb.max.y - hb.min.y) * 0.01;
       const T = { scene: g.scene, female: name.includes('Female'), k: h > 1 ? 1 / h : 1 };
+      T.users = 0; T.res = []; T.painted = new Map();
+      g.scene.traverse((o) => { if (!o.isMesh) return; own(T, o.geometry); for (const m of [o.material].flat()) { if (!m) continue; for (const k in m) if (m[k]?.isTexture) own(T, m[k]); own(T, m); } });
       this.tpl.set(name, T); return T;
     });
     p.catch(() => this.pending.delete(name));   // a download that failed is tried afresh the next time someone needs it
@@ -298,7 +306,7 @@ export class Character {
     const T = H.tpl.get(body), model = skeletonClone(T.scene), root = new THREE.Group();
     this.height = opts.height || (T.female ? 1.68 : 1.8);
     model.scale.setScalar(0.01 * T.k * this.height); root.add(model);
-    this.root = root; this.model = model; this.female = T.female;
+    this.root = root; this.model = model; this.female = T.female; this._tpls = [...new Set([T, H.tpl.get(head)])]; for (const t of this._tpls) t.users++;
     if (head !== body) this._swapHead(head);
     this.mixer = new THREE.AnimationMixer(model);
     const g = H.tpl.get(head).female ? 1 : 0; this.g = g;
@@ -577,6 +585,9 @@ export class Character {
     const bootTop = lf.y + (lc.y - lf.y) * 0.62, v = new THREE.Vector3(), si = new THREE.Vector4(), sw = new THREE.Vector4();
     this.model.traverse((m) => {
       if (!m.isSkinnedMesh || !m.visible) return; const mat = [m.material].flat()[0]; if (!/_body/.test(mat?.name || '') || !mat.map?.image) return;
+      // the same clothes were painted before (soldiers all wear the same): use that picture, painting takes a long moment
+      const T = sleeveless ? null : this.H.tpl.get(this.body), pk = [mat.name, mat.map.image.width, shirt, pants, boots, skinC].join(), had = T && OWNER.get(mat.map) === T && T.painted.get(pk);
+      if (had) { m.material = mat.clone(); m.material.map = had; m.material.needsUpdate = true; return; }
       const img = mat.map.image, W = img.width, H = img.height, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.drawImage(img, 0, 0);
       const g = m.geometry, uv = g.attributes.uv, idx = g.index; if (!uv || !idx) return;
       const bones = m.skeleton.bones, cls = new Uint8Array(g.attributes.position.count);
@@ -612,7 +623,7 @@ export class Character {
       // bare arms: the cloth wrinkles in the normal map go flat there
       let nTex = null;
       if (sleeveless && mat.normalMap?.image) { const ni = mat.normalMap.image, nc = document.createElement('canvas'); nc.width = ni.width; nc.height = ni.height; const nx = nc.getContext('2d'); nx.drawImage(ni, 0, 0); nx.globalCompositeOperation = 'source-over'; const tmp = document.createElement('canvas'); tmp.width = nc.width; tmp.height = nc.height; const tx = tmp.getContext('2d'); tx.drawImage(masks[4], 0, 0, nc.width, nc.height); tx.globalCompositeOperation = 'source-in'; tx.fillStyle = 'rgb(128,128,255)'; tx.fillRect(0, 0, nc.width, nc.height); nx.drawImage(tmp, 0, 0); nTex = new THREE.CanvasTexture(nc); nTex.flipY = mat.normalMap.flipY; nTex.colorSpace = mat.normalMap.colorSpace; }
-      const t2 = new THREE.CanvasTexture(c); t2.colorSpace = mat.map.colorSpace; t2.flipY = mat.map.flipY; t2.anisotropy = 8;
+      const t2 = new THREE.CanvasTexture(c); t2.colorSpace = mat.map.colorSpace; t2.flipY = mat.map.flipY; t2.anisotropy = 8; if (T && OWNER.get(mat.map) === T) { T.painted.set(pk, own(T, t2)); if (LITE) t2.userData.lite = true; }
       m.material = mat.clone(); m.material.map = t2; if (nTex) m.material.normalMap = nTex; m.material.needsUpdate = true;
     });
   }
@@ -710,11 +721,13 @@ export class Character {
   addTo(scene) { scene.add(this.root); if (this.cape) scene.add(this.cape.mesh); if (this.mantle) scene.add(this.mantle.mesh); }
   removeFrom(scene) { scene.remove(this.root); if (this.cape) scene.remove(this.cape.mesh); if (this.mantle) scene.remove(this.mantle.mesh); }
   // gone for good: free its GPU memory too (painted clothes, cloned heads, capes) — phones run out of memory otherwise.
-  // (A resource shared with another character is simply uploaded again when that one is next drawn.)
+  // (What other living characters share stays; the last one of his kind takes the shared things with him.)
   dispose() {
+    if (this._gone) return; this._gone = true; const last = []; for (const t of this._tpls) if (--t.users <= 0) { t.users = 0; last.push(t); }
     this.root.removeFromParent(); this.cape?.mesh.removeFromParent(); this.mantle?.mesh.removeFromParent();
-    const seen = new Set(), free = (o) => { if (!o || seen.has(o)) return; seen.add(o); o.dispose?.(); };
-    const each = (o) => { free(o.geometry); if (o.skeleton) free(o.skeleton);
+    const seen = new Set(), free = (o) => { if (!o || seen.has(o) || OWNER.has(o)) return; seen.add(o); o.dispose?.(); };
+    for (const t of last) for (const r of t.res) r.dispose?.();
+    const each = (o) => { if (o.isSprite) return; free(o.geometry); if (o.skeleton) free(o.skeleton);
       for (const m of o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []) { for (const k in m) { const t = m[k]; if (t && t.isTexture) free(t); } free(m); } };
     this.root.traverse(each); if (this.cape) this.cape.mesh.traverse(each); if (this.mantle) this.mantle.mesh.traverse(each);
   }

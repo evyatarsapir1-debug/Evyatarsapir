@@ -7,6 +7,7 @@
 //    body in flight. The cloth billows and flutters with speed (in the vertex shader).
 // The flight model, the combat moves and the button live in the player (player.js); this file is the object itself.
 import * as THREE from 'three';
+import { mergeParts } from '../core/mergeparts.js';
 import { reach } from './humans.js';
 import { clamp, damp, lerp } from '../core/util.js';
 
@@ -90,6 +91,7 @@ export class Glider {
     };
     mkPanel(1, false); mkPanel(-1, false); mkPanel(1, true); mkPanel(-1, true);
     root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+    mergeParts(root, (o) => o.material === clothMat || o.geometry.parameters?.radiusTop === 1);   // (the cloth and the ribs are reshaped as it opens)
     game.scene.add(root);
     this._fold(0); this.lastWing = -1;
   }

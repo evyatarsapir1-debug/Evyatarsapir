@@ -14,6 +14,7 @@
 // with a seat for each of you.
 import * as THREE from 'three';
 import { RENDER } from '../render/renderer.js';
+import { mergeParts } from '../core/mergeparts.js';
 import { clamp, damp, dampAngle, angleDiff, lerp, smoothstep } from '../core/util.js';
 
 const SC = 1.28;                           // the whole animal is modelled in "model metres" and scaled up by this
@@ -117,7 +118,9 @@ function hairMaterial(U) {
 }
 // deform a sphere: fn(p, unit, o) moves the vertex (p), returns its colour and may set o.f (the fur length there).
 // polesZ: the sphere's poles point forward / back (hidden where the neck and tail join, not on the back)
+const PHONE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 function blob(seg, fn, polesZ = false) {
+  if (PHONE) seg = Math.max(14, Math.round(seg * 0.74));   // phones: about half the triangles (every fur layer draws them again)
   const g = new THREE.SphereGeometry(1, seg, Math.round(seg * 0.66)); if (polesZ) g.rotateX(Math.PI / 2);
   const P = g.attributes.position, col = new Float32Array(P.count * 3), fl = new Float32Array(P.count), u = new THREE.Vector3(), p = new THREE.Vector3(), o = {};
   for (let i = 0; i < P.count; i++) { u.fromBufferAttribute(P, i); p.copy(u); o.f = 1; const c = fn(p, u, o); P.setXYZ(i, p.x, p.y, p.z); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; fl[i] = o.f; }
@@ -384,6 +387,8 @@ export class Bison {
     this.reins = [new Rope(leather), new Rope(leather)]; for (const r of this.reins) root.add(r.mesh);
     this.reinA = [new THREE.Vector3(0.76, -0.3, 0.6), new THREE.Vector3(-0.76, -0.3, 0.6)]; this.reinB = [new THREE.Vector3(0.28, topAt(0.28, 1.1) + 0.32, 1.1), new THREE.Vector3(-0.28, topAt(-0.28, 1.1) + 0.32, 1.1)];
     root.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
+    { const moving = new Set([...this.lids, ...this.reins.map((r) => r.mesh)]); mergeParts(root, (o) => moving.has(o)); this.torso = null; }
+    this._lod = 0; this._shells = new Set([...shellM]);
 
     // ---- state ----
     this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.vy = 0; this.yaw = 0; this.air = false;
@@ -391,6 +396,12 @@ export class Bison {
     this.rider = null; this.pitch = 0; this.roll = 0; this.landT = 0; this.callT = 0; this.flapSnd = 0; this.stepSnd = [0, 0, 0, 0];
     this.solid = { type: 'c', x: 0, z: 0, r: 2.1, y0: 0, y1: 0, tag: 'bison' };
     root.visible = false; game.scene.add(root);
+  }
+  // how much of him is drawn: 0 all; 1 without the fine layers of fur; 2 only the large parts; 3 nothing (out of the picture)
+  lod(n) {
+    if (n === this._lod) return; this._lod = n;
+    this.root.traverse((o) => { if (!o.isMesh) return; if (o.userData.lodR === undefined) { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); o.userData.lodR = o.geometry.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis(); }
+      const off = n === 3 || (n >= 1 && (this._shells.has(o.material) || o.userData.lodR < 0.25)) || (n === 2 && o.userData.lodR < 0.7); if (off) o.layers.disable(0); else o.layers.enable(0); });
   }
   get present() { return this.mode !== 'away'; }
   get grounded() { return !this.air; }

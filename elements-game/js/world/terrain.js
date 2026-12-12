@@ -143,9 +143,18 @@ vec3 triRockN(vec3 p, vec3 n, float sc){ vec3 w = pow(abs(n), vec3(4.0)); w /= (
     for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), z = pos.getZ(i); pos.setY(i, this.heightAt(x, z)); path[i] = pathWeight(x, z); }
     geo.setAttribute('aPath', new THREE.BufferAttribute(path, 1));
     geo.computeVertexNormals();
-    const m = this.mesh = new THREE.Mesh(geo, this.material);
-    m.receiveShadow = true; m.castShadow = true; m.name = 'terrain';
-    this.scene.add(m);
+    // drawn as 8 x 8 blocks that share the same vertices: only the blocks in view are drawn (and only the ones near you
+    // in the shadow map) instead of the whole valley, twice, every frame. The ground itself is exactly the same.
+    const g = this.mesh = new THREE.Group(), B = 8, src = geo.index.array, P = pos.array, v = new THREE.Vector3(); g.name = 'terrain';
+    for (let bj = 0; bj < B; bj++) for (let bi = 0; bi < B; bi++) {
+      const i0 = Math.round(bi * seg / B), i1 = Math.round((bi + 1) * seg / B), j0 = Math.round(bj * seg / B), j1 = Math.round((bj + 1) * seg / B), idx = new Uint32Array((i1 - i0) * (j1 - j0) * 6), box = new THREE.Box3();
+      for (let j = j0, o = 0; j < j1; j++, o += (i1 - i0) * 6) idx.set(src.subarray((j * seg + i0) * 6, (j * seg + i1) * 6), o);
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) box.expandByPoint(v.fromArray(P, (j * (seg + 1) + i) * 3));
+      const b = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'uv', 'aPath']) b.setAttribute(k, geo.attributes[k]);
+      b.setIndex(new THREE.BufferAttribute(idx, 1)); b.boundingBox = box; b.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+      const m = new THREE.Mesh(b, this.material); m.receiveShadow = true; m.castShadow = true; m.name = 'terrain'; g.add(m);
+    }
+    this.scene.add(g);
   }
   // distant mountains out to the horizon (same shader, analytic heights)
   _ring() {

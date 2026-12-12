@@ -17,7 +17,7 @@ export class Magic {
     this.game = game; this.fx = []; this.zones = []; this.lights = [];
     const scene = game.scene;
     for (let i = 0; i < (matchMedia('(pointer: coarse)').matches ? 2 : 4); i++) { const l = new THREE.PointLight(0xff8030, 0, 16, 2); l.userData.busy = false; scene.add(l); this.lights.push(l); }
-    const q = game.settings.quality, trans = q !== 'low';
+    const q = game.settings.quality, trans = q !== 'low' && !matchMedia('(pointer: coarse)').matches;   // see-through refraction draws the whole world a second time while any of it is in view: never on phones
     this.time = 0;
     this.U = { uTime: { value: 0 } };
     const wobble = (m, amp = 0.08) => {

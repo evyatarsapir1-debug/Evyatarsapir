@@ -11,6 +11,7 @@
 // The arrows on the arms and the backs of the hands are tattoos: always there in a dark blue, blazing in the state.
 import * as THREE from 'three';
 import { clamp, damp, rand } from '../core/util.js';
+import { FourVoices } from './awakening.js';
 
 const BLUE = new THREE.Color(0.55, 1.9, 4.2);   // HDR: blooms
 const DUR = 28, COOL = 20;                       // seconds of state on a full charge / until it can be entered again after it ends
@@ -87,6 +88,7 @@ export class AvatarState {
     ];
     this.orbs[2].m.scale.setScalar(0.09);
     for (const o of this.orbs) { o.m.visible = false; s.add(o.m); }
+    this.voices = new FourVoices(game);   // the seal and the four veils of the awakening
     this._hide();
   }
   get player() { return this.game.player; }
@@ -119,7 +121,7 @@ export class AvatarState {
   //   to count) - kept apart from the button so the player's own choice is never touched by a scene
   wake(dur = 5.5, scripted = false) {
     const g = this.game, p = this.player; if (this.active || this.waking || this._closing || !p) return;
-    this.waking = { t: 0, dur: Math.max(0.3, dur), scripted, n: 0 }; if (!scripted) p.char.eyesClosed = 0;
+    this.waking = { t: 0, dur: Math.max(0.3, dur), scripted, n: 0 }; if (!scripted) p.char.eyesClosed = 0; this.voices.begin(p.pos);
     g.audio.play('glide', p.pos); g.audio._tone?.({ type: 'sine', f: 82, f2: 164, dur: dur + 0.6, vol: 0.07, attack: dur * 0.8, pos: p.pos });
   }
   _wakeTick(rdt) {
@@ -130,7 +132,8 @@ export class AvatarState {
     // gathers, the wind rises - and only at the very end the eyes fill with light
     const tatK = ss(0, 0.3), armK = ss(0.15, 0.55), auraK = ss(0.3, 0.85), windK = ss(0.5, 1), eyesK = ss(0.16, 0.32);   // the eyes: about a second after the arrow
     W.eyes = eyesK; W.tat = tatK; W.arm = armK;
-    if (p.dead) { this.waking = null; return; }
+    if (p.dead) { this.waking = null; this.voices.stop(); if (g.cam) g.cam.push = 0; return; }
+    this.voices.gather(w, rdt, p.pos); if (!W.scripted) g.cam.push = ss(0.1, 1);   // the camera draws slowly nearer
     const P = g.particles, base = p.pos, mid = base.clone().add(_v.set(0, 1.05, 0));
     // blue energy gathering from the air and drawn into the body
     const nE = auraK * 3.2 * (W.scripted ? 1 : 0.8);
@@ -155,7 +158,8 @@ export class AvatarState {
   }
   _boom(scripted = false) {
     const g = this.game, p = this.player; this.waking = null; this.active = true; this.intro = 1.6; this.t = 0; this.charge = 100; this.cool = 0; if (!scripted) p.char.eyesClosed = 0;   // (a scene opens the eyes itself, when it chooses)
-    g.audio.play('avatarOn', p.pos);
+    g.audio.play('avatarOn', p.pos); this.voices.open(); g.cam.push = 0;
+    if (!scripted) { g.cam.fov += 16; if ((g.timeScale || 1) === 1) { g.timeScale = 0.4; this._slow = 0.5; } }   // the lens leaps back, and for half a second the world hangs still
     g.cam.shake = Math.max(g.cam.shake, 0.45); g.flash = Math.max(g.flash, 0.45); this.k = Math.max(this.k, 0.35); this.reveal = Math.max(this.reveal, 0.4);
     const P = g.particles, at = p.pos.clone().add(_v.set(0, 1, 0));
     P.emit({ pos: p.pos.clone().add(_v.set(0, 0.2, 0)), count: 90, radius: 0.5, spread: 0.1, radial: 14, life: [0.4, 0.9], size: [0.5, 0.1], color: 0x8fd0ff, intensity: 3, alpha: [1, 0], sprite: 'glow', add: true, drag: 3 });
@@ -188,6 +192,7 @@ export class AvatarState {
     this.t += dt; this.intro = Math.max(0, this.intro - dt);
     if (this._cine > 0) { this._cine -= rdt; const ch = p.char, hd = ch.bones.head.getWorldPosition(new THREE.Vector3()); if (g.cam.cine) g.cam.cine.look.copy(hd).add(_v.set(0, -0.1, 0)); if (this._cine <= 0 && g.cam.mode === 'cine' && !g.dialogue?.active) g.cam.endCine(); }
     if (this.waking) this._wakeTick(rdt);
+    this.voices.update(rdt, this.active, p.pos);
     if (this._closing > 0) { this._closing -= rdt; if (this._closing <= 0) { this._closing = 0; if (!p.dead) this._boom(); else p.char.eyesClosed = 0; } }
     if (this.active) { this.charge = Math.max(0, this.charge - dt * 100 / DUR); if (this.charge <= 0) this.end(); }
     else { this.cool = Math.max(0, this.cool - dt); this.charge = 100 * (1 - this.cool / COOL); }

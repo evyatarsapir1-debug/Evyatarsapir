@@ -49,6 +49,8 @@ export class Soldier {
       if (!opts.quiet) impact(g, this.center, hd, el);
       if (src?.isPlayer && d > 0) g.cam.shake = Math.max(g.cam.shake || 0, Math.min(0.22, 0.06 + d * 0.004));
       if (src?.isPlayer && d > 0) { const heavy = k > 5 || d >= 25, last = this.hp <= 0; g.hitStop = Math.max(g.hitStop || 0, last ? 0.13 : heavy ? 0.085 : 0.04);
+        g.cam.fov -= last ? 5 : heavy ? 3.5 : 1.2;   // the lens punches in with the blow and springs back
+        if (last || heavy) blowRing(g, this.center, el, last);
         if (last || heavy) g.cam.shake = Math.max(g.cam.shake || 0, last ? 0.35 : 0.26);
         if ((heavy || last) && (this._grunt || 0) < this.t) { this._grunt = this.t + 1.2; g.audio.play('hurt', this.center, 0.8); } }
     }
@@ -144,6 +146,13 @@ export class Soldier {
 // a ball of fire thrown by the Host (also used by the scenes): flies straight, burns whoever it touches, bursts on walls
 // where a blow lands: a burst that belongs to the element (embers and smoke, a splash, chips of stone and dust, a
 // ring of blown dust) and a short flash of light for fire
+// a heavy blow: a crisp ring in the element's own colour and a spray of bright splinters
+const RING = { fire: 0xff9040, water: 0x7fd0ff, ice: 0xbfe8ff, earth: 0xc8b080, air: 0xf4f8ff };
+function blowRing(g, at, el, last) {
+  const P = g.particles, c = RING[el] ?? 0xffffff;
+  P.emit({ pos: at, count: last ? 2 : 1, life: [0.22, 0.34], size: [0.3, last ? 4.2 : 2.8], color: c, intensity: 1.8, alpha: [0.8, 0], sprite: 'ring', add: true, exact: true });
+  P.emit({ pos: at, count: last ? 16 : 9, spread: 0.1, radial: last ? 9 : 6, life: [0.18, 0.4], size: [0.1, 0.02], color: c, intensity: 2.6, alpha: [1, 0], sprite: 'spark', add: true, drag: 4, gravity: 5 });
+}
 export function impact(g, at, dir, el) {
   const P = g.particles, d = dir || new THREE.Vector3(0, 0, 1), fw = d.clone().setY(0.3).normalize();
   if (el === 'fire') {

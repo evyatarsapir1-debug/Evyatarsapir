@@ -81,8 +81,5 @@ export class Post {
     this._fx(r.getDrawingBufferSize(new THREE.Vector2()));
   }
   setCamera(cam) { this.render.camera = cam; }
-  // a phone that can't keep up sheds effects one step at a time (after the resolution is already at its floor):
-  // 1 - shadows redrawn every 3rd frame, 2 - no bloom glow, 3 - shadows every 4th frame
-  lighten() { this.light = (this.light || 0) + 1; if (this.light === 2 && this.bloom) this.bloom.enabled = false; return this.light <= 3; }
-  draw() { if (this.coarse && (this.frameN++ % (this.light >= 3 ? 4 : this.light >= 1 ? 3 : 2)) === 0) this.renderer.shadowMap.needsUpdate = true; this.composer.render(); }
+  draw() { if (this.coarse && this.frameN++ % (this.shadowEvery || 3) === 0)this.renderer.shadowMap.needsUpdate = true; this.composer.render(); }
 }

@@ -157,7 +157,7 @@ void main() {
         if (d < near) { if (cn[vi] < I.nearW.instanceMatrix.count) { I.nearW.setMatrixAt(cn[vi], m4); I.nearL.setMatrixAt(cn[vi], m4); cn[vi]++; } }
         else if (cf[vi] < I.farW.instanceMatrix.count) { I.farW.setMatrixAt(cf[vi], m4); I.farL.setMatrixAt(cf[vi], m4); cf[vi]++; }
       } }
-    P.forEach((I, vi) => { I.nearW.count = I.nearL.count = cn[vi]; I.farW.count = I.farL.count = cf[vi]; for (const m of [I.nearW, I.nearL, I.farW, I.farL]) m.instanceMatrix.needsUpdate = true; });
+    P.forEach((I, vi) => { I.nearW.count = I.nearL.count = cn[vi]; I.farW.count = I.farL.count = cf[vi]; for (const m of [I.nearW, I.nearL, I.farW, I.farL]) { const a = m.instanceMatrix; a.clearUpdateRanges(); if (m.count) { a.addUpdateRange(0, m.count * 16); a.needsUpdate = true; } } });   // only the trees in use are sent (the full pools are ~5 MB: a hitch every 25 m)
   }
   // everything the player can see is loaded around this point (used while a far journey is being prepared)
   ready(pos) { if (Math.abs(pos.x) > WORLD_HALF || Math.abs(pos.z) > WORLD_HALF) { const t = this.tiles.get(Math.floor((pos.x + OUTER_HALF) / TILE) * 64 + Math.floor((pos.z + OUTER_HALF) / TILE)); if (!t?.mesh) return false; } for (const t of this.tiles.values()) { const d = Math.hypot(t.x0 + TILE / 2 - pos.x, t.z0 + TILE / 2 - pos.z); if (d < 400 && !t.mesh) return false; } return true; }

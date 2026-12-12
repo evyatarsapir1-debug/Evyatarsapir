@@ -361,7 +361,7 @@ export class Village {
     // the altar with the cracked heartstone (dark until the quest restores it)
     const alt = new THREE.Mesh(boxGeo(3, 1.2, 1.8, 1.2), M.stone); alt.position.set(S.x, y + 1.1, S.z); alt.rotation.y = 0.3; this.add(alt);
     this.col.addBox(S.x, S.z, 1.5, 0.9, 0.3, y, y + 1.7, 'altar');
-    this.heartMat = new THREE.MeshPhysicalMaterial({ color: 0x302838, emissive: 0x6a3cff, emissiveIntensity: 0.15, roughness: 0.1, metalness: 0.1, transmission: 0.3, thickness: 0.5 });
+    this.heartMat = new THREE.MeshPhysicalMaterial({ color: 0x302838, emissive: 0x6a3cff, emissiveIntensity: 0.15, roughness: 0.1, metalness: 0.1 });   // (no refraction: this one small gem made the whole world be drawn twice whenever the shrine was anywhere in view)
     const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.6, 0), this.heartMat); crystal.scale.set(0.8, 1.5, 0.8); crystal.position.set(S.x, y + 2.8, S.z); this.add(crystal);
     this.heart = crystal; this.spots.shrine = new THREE.Vector3(S.x, y + 0.5, S.z + 5);
   }

@@ -28,10 +28,10 @@ export class CameraRig {
       if (input.mouse.wheel) this.distWant = clamp(this.distWant + input.mouse.wheel * 0.5, 1.4, 9);
     }
     if (this.mode === 'orbit' && this.orbit) {
-      const O = this.orbit; if (input && (input.mouse.dx || input.touch.lookDX)) O.auto = false;
-      if (O.auto) O.a += dt * 0.15; else O.a = -this.yaw;
+      const O = this.orbit; if (O.sway) { O.t = (O.t || 0) + dt; O.a = O.home + Math.sin(O.t * 0.09) * O.sway; } else if (input && (input.mouse.dx || input.touch.lookDX)) O.auto = false;
+      if (O.sway) { /* a slow, composed drift */ } else if (O.auto) O.a += dt * 0.15; else O.a = -this.yaw;
       const p = _v.set(O.center.x + Math.sin(O.a) * O.r, O.center.y + O.h, O.center.z + Math.cos(O.a) * O.r);
-      this.pos.lerp(p, 1 - Math.exp(-dt * 6)); this.look.lerp(O.center, 1 - Math.exp(-dt * 6));
+      this.pos.lerp(p, 1 - Math.exp(-dt * 6)); this.look.lerp(O.look || O.center, 1 - Math.exp(-dt * 6));
       this.cam.position.copy(this.pos); this.cam.lookAt(this.look); this._fov(dt, 40); return;
     }
     if (this.mode === 'cine' && this.cine) {
@@ -55,7 +55,7 @@ export class CameraRig {
     const fh = player.pos.y + (player.char?.height || 1.8) * 0.88 - swim + this.rideK * 1.5;
     this.focus.x = damp(this.focus.x, player.pos.x, 18, dt); this.focus.z = damp(this.focus.z, player.pos.z, 18, dt); this.focus.y = damp(this.focus.y, fh, 9, dt);
     if (this.focus.distanceTo(player.pos) > 8) this.focus.set(player.pos.x, fh, player.pos.z);
-    this.dist = damp(this.dist, lerp(this.distWant, 2.3, this.aimK) + this.rideK * 7, 8, dt);
+    this.dist = damp(this.dist, lerp(this.distWant, 2.3, this.aimK) * (1 - 0.2 * (this.push || 0)) + this.rideK * 7, 8, dt);
     const cp = Math.cos(this.pitch), dir = _d.set(Math.sin(this.yaw) * cp, Math.sin(this.pitch), Math.cos(this.yaw) * cp);   // from focus towards camera
     const right = _r.set(-Math.cos(this.yaw), 0, Math.sin(this.yaw));
     const shoulder = lerp(0.35, 0.65, this.aimK);
@@ -69,7 +69,7 @@ export class CameraRig {
     this.look.copy(pivot).addScaledVector(dir, -10);
     this.cam.lookAt(this.look);
     this.pos.copy(this.cam.position);
-    this._fov(dt, 62 + player.speedFov - this.aimK * 8);
+    this._fov(dt, 62 + player.speedFov - this.aimK * 8 - (this.push || 0) * 9);
     this._shake(dt);
   }
   dir(out = new THREE.Vector3()) { return this.cam.getWorldDirection(out); }

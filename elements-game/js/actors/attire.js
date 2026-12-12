@@ -5,6 +5,7 @@
 // Throne). Leaders, teachers, warriors and townsfolk of the same people look related but never the same.
 // All designs are original.
 import * as THREE from 'three';
+import { keepShared } from './humans.js';
 
 // ---- palettes: culture -> role -> colours + pieces ----
 export const ATTIRE = {
@@ -48,7 +49,7 @@ export const ATTIRE = {
 
 // ---- shared geometry and materials ----
 const GEO = {}, MAT = new Map();
-const geo = (k, f) => GEO[k] ||= f();
+const geo = (k, f) => GEO[k] ||= keepShared(f());
 function mat(color, kind = 'cloth') {
   const key = kind + color; if (MAT.has(key)) return MAT.get(key);
   const o = { color, roughness: 0.85, metalness: 0 };
@@ -56,7 +57,7 @@ function mat(color, kind = 'cloth') {
   if (kind === 'metal') Object.assign(o, { roughness: 0.35, metalness: 0.85 });
   if (kind === 'armor') Object.assign(o, { roughness: 0.55, metalness: 0.45 });
   if (kind === 'straw') Object.assign(o, { roughness: 0.95 });
-  const m = new THREE.MeshStandardMaterial(o); if (kind === 'fur') m.userData.fur = true; MAT.set(key, m); return m;
+  const m = new THREE.MeshStandardMaterial(o); if (kind === 'fur') m.userData.fur = true; keepShared(m); MAT.set(key, m); return m;
 }
 // a lumpy fur ring (a torus whose surface is broken up so it reads as fur, not a tube)
 function furRing(R, r) {

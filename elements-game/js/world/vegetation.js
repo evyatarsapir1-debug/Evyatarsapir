@@ -11,6 +11,9 @@ import { pathWeight } from './terrain.js';
 import { QUALITY } from '../render/renderer.js';
 
 const NZ = new Simplex(777);
+const PHONE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+// only the instances in use are sent to the graphics chip
+const sendUsed = (m) => { const a = m.instanceMatrix; a.clearUpdateRanges(); if (m.count) { a.addUpdateRange(0, m.count * 16); a.needsUpdate = true; } };
 export const windUniforms = { uTime: { value: 0 }, uWind: { value: 0.4 }, uPlayer: { value: new THREE.Vector3(0, -999, 0) }, uPush: { value: new THREE.Vector4(0, 0, 0, 0) } };
 
 export class Vegetation {
@@ -26,13 +29,14 @@ export class Vegetation {
   // ---------------- grass ----------------
   _grass() {
     const q = this.game.settings.quality;
-    const R = q === 'high' ? 48 : q === 'medium' ? 36 : 24, sp = q === 'high' ? 0.42 : q === 'medium' ? 0.5 : 0.68;
+    // phones: a smaller, slightly sparser field with simpler blades (about a seventh of the triangles; it fades out the same way)
+    const R = PHONE ? (q === 'high' ? 36 : q === 'medium' ? 29 : 20) : q === 'high' ? 48 : q === 'medium' ? 36 : 24, sp = PHONE ? (q === 'high' ? 0.5 : q === 'medium' ? 0.58 : 0.72) : q === 'high' ? 0.42 : q === 'medium' ? 0.5 : 0.68, SEG = PHONE ? 2 : 4;
     const n = Math.floor((R * 2) / sp); this.grassR = R; this.grassSp = sp;
     // one clump: 5 curved, tapered blades
     const blade = [], r = mulberry32(5);
     for (let b = 0; b < 5; b++) {
       const a = r() * Math.PI * 2, ox = Math.cos(a) * r() * 0.18, oz = Math.sin(a) * r() * 0.18, rot = r() * Math.PI, h = 0.28 + r() * 0.34, w = 0.03 + r() * 0.018, lean = (r() - 0.5) * 0.4;
-      const seg = 4, base = blade.length / 7;
+      const seg = SEG;
       for (let s = 0; s <= seg; s++) {
         const t = s / seg, ww = w * (1 - t * 0.92), y = h * t, bend = lean * t * t;
         for (const side of [-1, 1]) {
@@ -43,11 +47,13 @@ export class Vegetation {
     }
     const verts = blade.length / 7, pos = new Float32Array(verts * 3), uv = new Float32Array(verts * 2), nrm = new Float32Array(verts * 3), idx = [];
     for (let i = 0; i < verts; i++) { pos.set(blade.slice(i * 7, i * 7 + 3), i * 3); uv.set([blade[i * 7 + 3], blade[i * 7 + 4]], i * 2); nrm.set([blade[i * 7 + 5], 0.6, blade[i * 7 + 6]], i * 3); }
-    for (let b = 0; b < 5; b++) for (let s = 0; s < 4; s++) { const k = b * 10 + s * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+    for (let b = 0; b < 5; b++) for (let s = 0; s < SEG; s++) { const k = b * (SEG + 1) * 2 + s * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
     const geo = new THREE.InstancedBufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3)); geo.setIndex(idx);
-    const off = new Float32Array(n * n * 2); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) off.set([i - n / 2, j - n / 2], (j * n + i) * 2);
-    geo.setAttribute('aCell', new THREE.InstancedBufferAttribute(off, 2)); geo.instanceCount = n * n;
+    // clumps from the middle outwards, without the corners of the square (grass there is always invisible)
+    const cells = []; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = i - n / 2, y = j - n / 2, d = Math.hypot(x, y); if (d * sp < R + sp * 2) cells.push([x, y, d]); }
+    cells.sort((a, b) => a[2] - b[2]); this._cellD = Float32Array.from(cells, (c) => c[2] * sp); const off = new Float32Array(cells.length * 2); cells.forEach((c, i) => { off[i * 2] = c[0]; off[i * 2 + 1] = c[1]; });
+    geo.setAttribute('aCell', new THREE.InstancedBufferAttribute(off, 2)); geo.instanceCount = cells.length;
     geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
     const T = this.game.terrain;
     const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, side: THREE.DoubleSide });
@@ -98,6 +104,8 @@ export class Vegetation {
     const m = this.grass = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.receiveShadow = true; m.renderOrder = 1;
     this.game.scene.add(m);
   }
+  // a phone that cannot keep up: the field of grass gets smaller (k = part of its full radius)
+  thin(k) { const R = this.grassR * k, g = this.grass.geometry; let n = this._cellD.findIndex((d) => d > R + this.grassSp * 2); if (n < 0) n = this._cellD.length; g.instanceCount = n; this.grassU.uR.value = R; }
   // ---------------- trees ----------------
   _branchGeo(segs) {   // segs: [{a:Vector3, b:Vector3, r0, r1}]
     const parts = [];
@@ -265,7 +273,7 @@ export class Vegetation {
         if (d < near) { I.nearW.setMatrixAt(ni, m4); I.nearL.setMatrixAt(ni, m4); ni++; } else { I.farW.setMatrixAt(fi, m4); I.farL.setMatrixAt(fi, m4); fi++; }
       }
       I.nearW.count = I.nearL.count = ni; I.farW.count = I.farL.count = fi;
-      for (const m of [I.nearW, I.nearL, I.farW, I.farL]) m.instanceMatrix.needsUpdate = true;
+      for (const m of [I.nearW, I.nearL, I.farW, I.farL]) sendUsed(m);
     }
   }
   // ---------------- rocks & bushes ----------------
@@ -287,7 +295,7 @@ export class Vegetation {
         .replace('#include <map_fragment>', 'vec3 tw = pow(abs(vTN), vec3(4.0)); tw /= tw.x + tw.y + tw.z; vec4 tc = texture2D(map, vTP.zy) * tw.x + texture2D(map, vTP.xz) * tw.y + texture2D(map, vTP.xy) * tw.z; diffuseColor *= tc;')
         .replace('#include <normal_fragment_maps>', '');
     };
-    this.rockGeos = [0, 1, 2, 3].map((i) => this._rockGeo(900 + i));
+    this.rockGeos = [0, 1, 2, 3].map((i) => this._rockGeo(900 + i, PHONE ? 2 : 3));
     const want = Math.round(700 * this.Q.trees), lists = [[], [], [], []];
     for (let k = 0; k < want * 6 && lists.flat().length < want; k++) {
       const x = (rnd() * 2 - 1) * 450, z = (rnd() * 2 - 1) * 450;
@@ -300,7 +308,7 @@ export class Vegetation {
     this.rocks = lists.map((L, i) => {
       const m = new THREE.InstancedMesh(this.rockGeos[i], this.rockMat, Math.max(1, L.length)), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
       L.forEach((r, j) => { e.set(r.tilt, r.rot, r.tilt * 0.5); q.setFromEuler(e); m4.compose(new THREE.Vector3(r.x, r.y, r.z), q, new THREE.Vector3(r.s, r.s, r.s)); m.setMatrixAt(j, m4); if (r.s > 0.7) g.collision.addCircle(r.x, r.z, r.s * 0.9, r.y - 1, r.y + r.s * 0.6, 'rock'); });
-      m.castShadow = true; m.receiveShadow = true; g.scene.add(m); return m;
+      m.castShadow = true; m.receiveShadow = true; g.scene.add(m); this._near(m, L.map((r) => [r.x, r.z, r.s > 2 ? 420 : 60 + r.s * 110])); return m;
     });
   }
   _bushes() {
@@ -317,7 +325,14 @@ export class Vegetation {
     }
     const m = new THREE.InstancedMesh(geo, this.variants[0].leafMat, list.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion();
     list.forEach((b, i) => { q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), b[4]); m4.compose(new THREE.Vector3(b[0], b[1] - 0.1, b[2]), q, new THREE.Vector3(b[3], b[3], b[3])); m.setMatrixAt(i, m4); });
-    m.castShadow = true; m.receiveShadow = true; g.scene.add(m); this.bushes = m;
+    m.castShadow = true; m.receiveShadow = true; g.scene.add(m); this.bushes = m; this._near(m, list.map((b) => [b[0], b[2], 130]));
+  }
+  // phones: of the stones and bushes of the whole valley only those near enough to be seen are drawn ([x, z, how far])
+  _near(mesh, at) { if (!PHONE) return; mesh.frustumCulled = false; (this._nearL ||= []).push({ mesh, at, all: mesh.instanceMatrix.array.slice() }); }
+  _nearUpdate(cam) {
+    for (const { mesh, at, all } of this._nearL || []) { const A = mesh.instanceMatrix.array; let n = 0;
+      for (let i = 0; i < at.length; i++) { const p = at[i]; if (Math.hypot(p[0] - cam.x, p[1] - cam.z) > p[2]) continue; for (let k = 0; k < 16; k++) A[n * 16 + k] = all[i * 16 + k]; n++; }
+      mesh.count = n; sendUsed(mesh); }
   }
   update(dt, cam, player) {
     windUniforms.uTime.value += dt;
@@ -325,7 +340,7 @@ export class Vegetation {
     if (player) windUniforms.uPlayer.value.copy(player);
     const p = windUniforms.uPush.value; p.w = Math.max(0, p.w - dt * 0.8);
     this.grassU.uCenter.value.set(cam.x, cam.z);
-    this.lodTimer -= dt; if (this.lodTimer < 0) { this.lodTimer = 0.6; this._lod(cam); }
+    this.lodTimer -= dt; if (this.lodTimer < 0) { this.lodTimer = 0.6; const L = this._lodAt; if (!L || Math.hypot(cam.x - L.x, cam.z - L.z) > 5) { this._lodAt = { x: cam.x, z: cam.z }; this._lod(cam); this._nearUpdate(cam); } }   // (standing still: nothing to redo)
   }
   // a spell flattens the grass around a point for a moment
   push(x, z, r, k = 1) { windUniforms.uPush.value.set(x, z, r, k); }
