@@ -151,3 +151,24 @@ button.primary { background: linear-gradient(90deg, rgba(214,177,94,.32), rgba(2
 #result .box { min-width: 460px; } #rStats { font-size: 14px; color: var(--dim); line-height: 1.8; margin: 8px 0 12px; }
 #rText { font-size: 15px; line-height: 1.6; }
 #clickToPlay { cursor: pointer; }
+
+/* every screen scrolls up/down when its content is taller than the window (small windows, phones, the artifact pane) */
+.screen { overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; }
+.screen.dim, #briefing, #loading { align-items: flex-start; justify-content: flex-start; }
+.screen.dim > *, #briefing > *, #loading > * { margin: auto; flex-shrink: 0; }
+#menu { flex-wrap: wrap; align-content: flex-start; }
+.menu-side { flex-shrink: 0; }
+.panel { max-height: none; overflow: visible; margin-bottom: 40px; }
+.box { max-width: 94vw; min-width: min(380px, 94vw); }
+#result .box { min-width: min(460px, 94vw); }
+.screen::-webkit-scrollbar { width: 10px; } .screen::-webkit-scrollbar-thumb { background: rgba(214,177,94,.45); }
+.screen::-webkit-scrollbar-track { background: rgba(0,0,0,.3); }
+@media (max-width: 900px) {
+  #menu { flex-direction: column; flex-wrap: nowrap; }
+  .menu-side { width: 100%; padding: 28px 22px 10px; gap: 14px; }
+  .menu-foot { margin-top: 8px; }
+  .panel { width: auto; margin: 10px 16px 30px; padding: 20px; align-self: stretch; }
+  .loadout, .unit, .brief-body { grid-template-columns: 1fr; }
+  .brief-wrap { padding: 22px; margin: 20px auto !important; }
+  .settings label { flex-wrap: wrap; } .settings select, .settings input[type=range] { width: 100%; }
+}
