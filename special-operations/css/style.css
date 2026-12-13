@@ -189,14 +189,15 @@ body.touch #hud #orders { bottom: auto; top: 64px; } body.touch #hud #orders div
 #touch button:active, #touch button.on { background: rgba(214,177,94,.45); border-color: var(--acc); }
 #touch .t-big { width: 96px; height: 96px; font-size: 18px; font-weight: 600; background: rgba(150,40,30,.42); border-color: rgba(255,180,160,.6); }
 #touch .t-s { width: 48px; height: 48px; font-size: 16px; }
-#touch .t-p { width: 70px; height: 42px; border-radius: 21px; font-size: 13px; }
+#touch .t-p { width: 82px; height: 42px; border-radius: 21px; font-size: 13px; }
+#touch .t-m { width: 64px; height: 64px; font-size: 13px; }
 #touch .t-use.hot { width: 80px; height: 80px; }
 #touch .t-use { display: none; } #touch .t-use.hot { display: block; background: rgba(214,177,94,.5); border-color: var(--acc); }
 #touch .t-scope { display: none; } #touch.scoped .t-scope { display: block; }
 #tStick { position: absolute; width: 124px; height: 124px; margin: -62px 0 0 -62px; border-radius: 50%; border: 2px solid rgba(255,255,255,.3); background: rgba(0,0,0,.15); display: none; pointer-events: none; }
 #tStick.on { display: block; }
 #tStick i { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px; border-radius: 50%; background: rgba(255,255,255,.4); }
-/* the stick's home hint when it is not held */
-#touch::before { content: 'גרור כאן ללכת'; position: absolute; left: 8%; bottom: 22%; width: 110px; height: 110px; border-radius: 50%; border: 2px dashed rgba(255,255,255,.22); color: rgba(255,255,255,.45); font-size: 12px; display: flex; align-items: center; justify-content: center; text-align: center; pointer-events: none; }
 body.touch #squadHud { bottom: auto; top: 70px; }
-body.touch #health { right: auto; left: 50%; transform: translateX(-50%); bottom: auto; top: 50px; } body.touch #health .h-bar { width: 140px; }
+body.touch #health { right: auto; left: 26px; bottom: 10px; top: auto; transform: none; } body.touch #health .h-bar { width: 120px; } body.touch #ammo { bottom: 30px; }
+body.touch #radio { right: auto; left: 50%; transform: translateX(-50%); top: 52px; width: min(420px, 52vw); gap: 4px; } body.touch #radio > * { font-size: 12px; }
+#touch.scoped .t-noscope { display: none; }

@@ -14,22 +14,21 @@ export class Touch {
     const el = this.el = document.createElement('div'); el.id = 'touch';
     el.innerHTML = `
       <div id="tStick"><i></i></div>
-      <button data-a="pause" class="t-s" style="left:12px;top:10px">❚❚</button>
-      <button data-a="help" class="t-s" style="left:68px;top:10px">?</button>
-      <button data-a="orders" class="t-p" style="left:124px;top:14px">פקודות</button>
-      <button data-a="fire" class="t-big" style="right:16px;bottom:16px">ירי</button>
-      <button data-a="aim" style="right:122px;bottom:14px">כוונת</button>
-      <button data-a="reload" style="right:30px;bottom:122px">טעינה</button>
-      <button data-a="prone" class="t-p" style="right:122px;bottom:94px">שכיבה</button>
-      <button data-a="crouch" class="t-p" style="right:198px;bottom:14px">כריעה</button>
-      <button data-a="jump" class="t-p" style="right:198px;bottom:62px">קפיצה</button>
-      <button data-a="switch" class="t-p" style="right:198px;bottom:110px">החלף נשק</button>
-      <button data-a="nade" class="t-p" style="right:30px;bottom:198px">רימון</button>
-      <button data-a="use" class="t-use" style="right:276px;bottom:100px">פעולה</button>
-      <button data-a="breath" class="t-scope" style="right:276px;bottom:14px">נשימה</button>
-      <button data-a="zoom" class="t-p t-scope" style="right:362px;bottom:14px">זום</button>
-      <button data-a="zup" class="t-s t-scope" style="right:362px;bottom:62px">+</button>
-      <button data-a="zdn" class="t-s t-scope" style="right:414px;bottom:62px">−</button>`;
+      <button data-a="pause" class="t-s" style="left:14px;top:12px">❚❚</button>
+      <button data-a="help" class="t-s" style="left:72px;top:12px">?</button>
+      <button data-a="orders" class="t-p" style="left:130px;top:15px">פקודות</button>
+      <button data-a="zdn" class="t-s t-scope" style="left:130px;top:12px">−</button>
+      <button data-a="zup" class="t-s t-scope" style="left:188px;top:12px">+</button>
+      <button data-a="fire" class="t-big" style="right:20px;bottom:20px">ירי</button>
+      <button data-a="aim" class="t-m" style="right:140px;bottom:33px">כוונת</button>
+      <button data-a="nade" class="t-m" style="right:112px;bottom:118px">רימון</button>
+      <button data-a="reload" class="t-m" style="right:37px;bottom:150px">טעינה</button>
+      <button data-a="jump" class="t-p t-noscope" style="right:234px;bottom:28px">קפיצה</button>
+      <button data-a="prone" class="t-p t-noscope" style="right:234px;bottom:82px">שכיבה</button>
+      <button data-a="switch" class="t-p t-noscope" style="right:234px;bottom:136px">החלף נשק</button>
+      <button data-a="use" class="t-use" style="right:328px;bottom:96px">פעולה</button>
+      <button data-a="breath" class="t-m t-scope" style="right:330px;bottom:24px">נשימה</button>
+      <button data-a="zoom" class="t-p t-scope" style="right:410px;bottom:36px">זום</button>`;
     document.body.appendChild(el);
     this.stick = { id: null, x: 0, y: 0 }; this.looks = new Map(); this.aim = false;
     const R = 62;   // stick radius in px
@@ -75,7 +74,6 @@ export class Touch {
       case 'aim': this.aim = !this.aim; break;
       case 'reload': I.tap('KeyR'); break;
       case 'jump': I.tap('Space'); break;
-      case 'crouch': I.tap('KeyC'); break;
       case 'prone': I.tap('KeyZ'); break;
       case 'use': I.tap('KeyF'); break;
       case 'nade': I.tap('KeyG'); break;
@@ -103,6 +101,6 @@ export class Touch {
     this.el.classList.toggle('scoped', !!scoped);
     this.el.querySelector('[data-a=aim]').classList.toggle('on', this.aim);
     this.el.querySelector('[data-a=use]').classList.toggle('hot', !!$('prompt').textContent.trim());
-    this.el.querySelector('[data-a=orders]').style.display = G.commander || G.missionDef?.free ? '' : 'none';
+    this.el.querySelector('[data-a=orders]').style.display = (G.commander || G.missionDef?.free) && !scoped ? '' : 'none';
   }
 }

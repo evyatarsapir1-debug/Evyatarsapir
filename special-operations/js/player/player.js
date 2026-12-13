@@ -15,7 +15,7 @@ export class Player {
     this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3();
     this.yaw = 0; this.pitch = 0; this.stance = 0; this.eye = EYE[0]; this.lean = 0; this.leanK = 0;
     this.health = 100; this.stamina = 1; this.breath = 1; this.grounded = true; this.stepPhase = 0; this.hSpeed = 0;
-    this.recoilP = 0; this.recoilY = 0; this.land = 0; this.dead = false; this.fov = 72; this.zoomIdx = 0;
+    this.recoilP = 0; this.recoilY = 0; this.kickP = 0; this.kickY = 0; this.land = 0; this.dead = false; this.fov = 72; this.zoomIdx = 0;
     this.ammo = {}; this.inv = []; this.cur = null; this.fireT = 0; this.boltT = 0; this.reloadT = 0; this.mode = 0;
     this.lookDelta = { x: 0, y: 0 }; this.shade = 0; this.lastHurt = 0; this.kills = 0; this.shots = 0; this.hits = 0;
   }
@@ -155,11 +155,10 @@ export class Player {
     const G = this.game, cam = G.camera, W = this.W;
     this.eye = damp(this.eye, EYE[this.stance], 9, dt);
     this.land = damp(this.land, 0, 5, dt);
-    // recoil: applied to the view, then mostly recovers
-    const rp = this.recoilP * Math.min(1, dt * 22), ry = this.recoilY * Math.min(1, dt * 22); this.pitch += rp; this.yaw += ry; this.recoilP -= rp; this.recoilY -= ry;
-    this.recoilAcc = (this.recoilAcc || 0) + rp;
-    // after the burst most of the climb comes back down (the shooter's own correction)
-    if (this.fireT < -0.08 && this.recoilAcc > 0) { const r = Math.min(this.recoilAcc, dt * 0.6); this.pitch -= r * 0.75; this.recoilAcc -= r; }
+    // recoil: a kick that springs back - the view always returns to where you were aiming, so a long burst
+    // does not climb away (on a phone you cannot pull the aim down while firing)
+    this.kickP = (this.kickP || 0) + this.recoilP; this.kickY = (this.kickY || 0) + this.recoilY; this.recoilP = this.recoilY = 0;
+    const back = 1 - Math.exp(-dt * (this.fireT > -0.05 ? 9 : 14)); this.kickP -= this.kickP * back; this.kickY -= this.kickY * back;
     // scope sway: a slow drift while scoped (holding breath steadies it), more when tired
     let swX = 0, swY = 0;
     if (this.ads && W && (W.type === 'sniper' || W.type === 'dmr')) {
@@ -173,7 +172,7 @@ export class Player {
     // block leaning into walls
     if (Math.abs(this.lean) > 0.05) { const h = G.physics.ray(this.pos.x, this.pos.y + this.eye, this.pos.z, Math.sign(this.lean) * Math.cos(this.yaw), 0, -Math.sign(this.lean) * Math.sin(this.yaw), Math.abs(leanX) + 0.2); if (h) _v.multiplyScalar(Math.max(0, (h.t - 0.2) / Math.abs(leanX))); }
     cam.position.set(this.pos.x + _v.x, this.pos.y + this.eye - this.land * 0.12 + Math.abs(Math.sin(ph)) * 0.025 * bob, this.pos.z + _v.z);
-    _e.set(this.pitch + swY, this.yaw + swX, leanRoll + Math.sin(ph) * 0.004 * bob, 'YXZ'); cam.quaternion.setFromEuler(_e);
+    _e.set(this.pitch + swY + this.kickP, this.yaw + swX + this.kickY, leanRoll + Math.sin(ph) * 0.004 * bob, 'YXZ'); cam.quaternion.setFromEuler(_e);
     // field of view: aim zoom, sniper scope magnification, wider when sprinting
     let fov = G.settings.fov || 72;
     if (this.ads && W) fov = W.type === 'sniper' ? fov / W.zoom[this.zoomIdx] : W.optic === 'acog' || G.loadout?.optic === 'acog' && this.cur === G.loadout.primary ? fov / 2.2 : fov / 1.25;
