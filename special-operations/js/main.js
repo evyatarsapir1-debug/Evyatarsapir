@@ -30,7 +30,7 @@ const SKEY = 'specops_settings_v1', PKEY = 'specops_progress_v1';
 
 class Game {
   constructor() {
-    this.settings = { quality: 'high', sens: 1, vol: 0.8, voice: true, fov: 72, ...JSON.parse(store.get(SKEY) || '{}') };
+    this.settings = { quality: (matchMedia('(pointer: coarse)').matches ? 'medium' : 'high'), sens: 1, vol: 0.8, voice: true, fov: 72, ...JSON.parse(store.get(SKEY) || '{}') };
     const P = JSON.parse(store.get(PKEY) || '{}');
     this.progress = { xp: 0, done: {}, unlocks: {}, ...P };
     this.loadout = { primary: 'carbine', optic: 'reddot', secondary: 'pistol', uniform: 'acu', ...(P.loadout || {}) };
@@ -44,7 +44,8 @@ class Game {
     const q = this.quality = window.__test ? 'low' : this.settings.quality;
     const canvas = $('view');
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, q === 'ultra' ? 2 : q === 'low' ? 1 : 1.5));
+    this.prMax = Math.min(devicePixelRatio, q === 'ultra' ? 2 : q === 'low' ? 1 : 1.5); this.pr = this.prMax;
+    this.renderer.setPixelRatio(this.pr);
     this.renderer.setSize(innerWidth, innerHeight);
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -102,6 +103,7 @@ class Game {
   }
   // -------------------------------------------------------------------------------------------- missions
   clearMission() {
+    for (const a of this.agents) if (a.glint) this.scene.remove(a.glint);
     for (const a of this.actors) a.dispose(); this.actors = []; this.agents = [];
     if (this.mission?.heli) this.scene.remove(this.mission.heli); this.mission?.heliSnd?.stop(); this.mission?.dispose?.(); this.grenades?.clear(); this.shake = 0;
     this.mission = null; this.leader = null; this.commander = false; this.radio.clear(); this.ballistics.list = []; this.flags = {};
@@ -130,7 +132,7 @@ class Game {
     $('howTitle').textContent = d.title + ' — מה עושים כאן';
     $('howGoal').textContent = H.goal;
     $('howSteps').innerHTML = H.steps.map((x) => `<li>${pick(x)}</li>`).join('');
-    $('howKeys').innerHTML = t ? '<span><b>Esc</b> — עצירה ורשימת כל המקשים</span>' : '<span>הכפתור <b>?</b> למעלה מראה את ההסבר הזה שוב · <b>❚❚</b> עוצר את המשחק</span>';
+    $('howKeys').innerHTML = t ? '<span><b>Esc</b> — עצירה ורשימת כל המקשים</span>' : '<span><b>❚❚</b> למעלה עוצר את המשחק · שם גם "איך משחקים" — ההסבר הזה שוב</span>';
     this.input.unlock(); this.state = 'howto'; $('howto').classList.add('show');
   }
   missionEnd(win, why) {
@@ -197,8 +199,20 @@ class Game {
   // -------------------------------------------------------------------------------------------- frame
   loop() {
     requestAnimationFrame(() => this.loop());
-    const now = performance.now(), dt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
+    const now = performance.now(), raw = (now - this.last) / 1000, dt = Math.min(0.05, raw); this.last = now;
     this.frame(dt);
+    this.adapt(raw);
+  }
+  // dynamic resolution: when frames get slow (phones, big fights, explosions) render fewer pixels, and go back
+  // up when there is room - the game keeps moving smoothly instead of stuttering
+  adapt(raw) {
+    if (this.state !== 'playing' || !(raw > 0) || raw > 0.5) return;
+    this.ft = this.ft ? this.ft * 0.95 + raw * 0.05 : raw;
+    if ((this.adaptT = (this.adaptT || 0) + raw) < 1.5) return; this.adaptT = 0;
+    let pr = this.pr;
+    if (this.ft > 1 / 40) pr = Math.max(0.55, pr - 0.15); else if (this.ft < 1 / 56) pr = Math.min(this.prMax, pr + 0.1);
+    if (Math.abs(pr - this.pr) < 0.01) return;
+    this.pr = pr; this.renderer.setPixelRatio(pr); this.post.composer.setPixelRatio?.(pr); this.resize();
   }
   frame(dt) {
     this.time += dt;

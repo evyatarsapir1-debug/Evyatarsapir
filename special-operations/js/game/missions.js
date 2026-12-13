@@ -44,6 +44,7 @@ export const MISSIONS = [
       steps: [['הזז את <b>הצד השמאלי של המסך</b> כדי ללכת (עד הסוף קדימה = ריצה), גרור בצד הימני כדי להסתכל — גם למעלה ולמטה.', '<b>W A S D</b> ללכת, <b>Shift</b> לרוץ, <b>Space</b> לקפוץ, העכבר להסתכל.'],
         ['<b>ירי</b> לירות, <b>כוונת</b> לכוון, <b>טעינה</b>, <b>רימון</b> לזרוק רימון (יש 3). אחרי כמה שניות בלי פגיעות — החיים חוזרים.', 'כפתור שמאלי לירות, ימני לכוון, <b>R</b> לטעון, <b>G</b> לזרוק רימון (יש 3), <b>C</b> כריעה. אחרי כמה שניות בלי פגיעות — החיים חוזרים.'],
         'לך לכיוון היהלום הצהוב ◇. קודם החצר — תוריד את השומרים במגדלים ובשער, תשתמש במכולות ובטנדרים כמחסה.',
+        'זהירות, צלפים! אחד על גג המחסן ואחד על דיונה מצפון־מזרח. כשצלף מכוון עליך רואים <b>נצנוץ לבן</b> בעדשה — יש לך שתי שניות לזוז למחסה או לירות בו.',
         ['ליד דלת המחסן לחץ <b>פעולה</b> — מטען פריצה. התרחק, בום, והצוות נכנס איתך.', 'ליד דלת המחסן לחץ <b>F</b> — מטען פריצה. התרחק, בום, והצוות נכנס איתך.'],
         ['בפנים: בכלוב הנשק (פינה שמאלית אחורית) <b>פעולה</b> ליד שולחן = נשק חדש, ליד ארגז = תחמושת ורימונים.', 'בפנים: בכלוב הנשק (פינה שמאלית אחורית) <b>F</b> ליד שולחן = נשק חדש, ליד ארגז = תחמושת ורימונים.'],
         'בסוף — מטען על ערימת הארגזים עם הסימון האדום, ויש לך 45 שניות לברוח לנקודת האיסוף!'] } },
@@ -51,7 +52,7 @@ export const MISSIONS = [
     text: 'הבסיס של היחידה. סייר בין האוהלים, חדר המבצעים, מגרש הרכבים ומנחת המסוקים. חברי הצוות כאן - גש ודבר איתם (F). מטווח בצפון־מזרח הבסיס לתרגול ירי.', obj: ['סייר בבסיס', 'דבר עם חברי הצוות'],
     howto: { goal: 'סיור חופשי בבסיס — אין אויבים, אפשר ללמוד את השליטה בנחת.',
       steps: [['הזז את <b>הצד השמאלי של המסך</b> כדי ללכת (עד הסוף קדימה = ריצה), וגרור בצד הימני כדי להסתכל.', '<b>W A S D</b> ללכת, <b>Shift</b> לרוץ, העכבר להסתכל.'], 'היכנס לחדר המבצעים (הבניין הגדול עם הדלת בצד המזרחי), לאוהלים ולמנחת המסוק.',
-        ['גש לחבר צוות ולחץ <b>פעולה</b> כדי לדבר איתו.', 'גש לחבר צוות ולחץ <b>F</b> כדי לדבר איתו.'], ['נסה <b>ירי</b>, <b>כוונת</b>, <b>טעינה</b>, <b>כריעה</b>, <b>שכיבה</b> ו<b>קפיצה</b>.', 'נסה ירי (כפתור שמאלי), כוונת (ימני), R טעינה, C כריעה, Z שכיבה, Space קפיצה.']] } },
+        ['גש לחבר צוות ולחץ <b>פעולה</b> כדי לדבר איתו.', 'גש לחבר צוות ולחץ <b>F</b> כדי לדבר איתו.'], ['נסה <b>ירי</b>, <b>כוונת</b>, <b>טעינה</b>, <b>רימון</b>, <b>שכיבה</b> ו<b>קפיצה</b>.', 'נסה ירי (כפתור שמאלי), כוונת (ימני), R טעינה, C כריעה, Z שכיבה, Space קפיצה.']] } },
 ];
 export const ROLES = {
   sniper: { name: 'צלף', desc: 'M24 עם כוונת 6x/12x, עמדה על הרכס, חיפוי לצוות', primary: 'sniper', secondary: 'pistol' },
@@ -164,6 +165,22 @@ export class Mission {
     // the village hears it
     for (const e of this.enemies) if (!e.dead && e.pos.distanceTo(a.pos) < 30) e.hear(a.pos, 30);
   }
+  // an enemy sniper has started lining up a shot: someone calls it out once, with the direction
+  onSniper(a) {
+    const G = this.G, P = G.player, d = Math.round(a.pos.distanceTo(P.pos) / 10) * 10, dir = bearing(P.pos.x, P.pos.z, a.pos.x, a.pos.z);
+    const who = this.spotter?.who || this.team.find((t) => !t.dead)?.who || HQ;
+    this.say(who, `צלף! ${dir}, בערך ${d} מטר — חפש את הנצנוץ של הכוונת!`, { pri: true, local: !!this.spotter });
+    G.hud.toast('צלף!', `${dir} · ${d} מ׳ — חפש נצנוץ`, 2.5);
+  }
+  // a counter-sniper turns up on the roof furthest north of the village
+  async villageSniper() {
+    const W = this.G.world, r = W.vill.roofs.slice().sort((a, b) => a.z - b.z)[0], R = PLACES.ridge;
+    this.counter = await this.spawnSniper(r.x, r.z, r.y - 0.15, { face: Math.atan2(R.x - r.x, R.z - r.z) });
+    return this.counter;
+  }
+  async spawnSniper(x, z, y, o = {}) {
+    return this.spawnEnemy(x, z, { roof: true, y, view: 420, kind: 'guard', weapon: 'sniper', acc: 4, react: 1.2, gesture: 'look', ...o });
+  }
   onTeamDeath(a) {
     this.say(HQ, `${a.M.short} נפגע אנוש.`, { pri: true });
     const alive = this.team.filter((t) => !t.dead && !t.offTeam).length;
@@ -242,6 +259,7 @@ export class HawkEye extends Mission {
     }
   }
   async breachIn() {
+    this.later(18, () => this.villageSniper().then(() => this.say(this.spotter?.who || HQ, 'רגע... תנועה על גג בצפון הכפר. יש שם צלף. מצא אותו לפני שהוא מוצא אותנו.', { local: !!this.spotter })));
     const G = this.G, door = G.world.spots.hvtDoor, gate = G.world.spots.hvtGate;
     this.phase = 1; this.setObj('כסה על הצוות בזמן הפריצה', this.ground);
     G.alertNoise(new THREE.Vector3(gate.x, 5, gate.z), 60);
@@ -303,7 +321,7 @@ export class Breach extends Mission {
       this.later(6, () => { if (!this.lookouts[1].dead) this.lookouts[1].h.die(new THREE.Vector3(1, 0, 0), this.owl.h, 'head'); G.audio.shot('sniper', this.owl.pos.x, this.owl.pos.y + 1, this.owl.pos.z); this.say(this.owl.who, 'שני התצפיתנים למטה. הדרך פתוחה.'); });
       this.later(9, () => this.setObj('הגע לשער המתחם', [{ pos: new THREE.Vector3(gate.x + gate.ox * 3, 0, gate.z + gate.oz * 3) }]));
     }
-    if (this.phase === 1 && near(gate, 12)) { this.phase = 2; this.setObj('פרוץ לבית וחלץ את החטוף (F ליד החטוף)', [{ pos: new THREE.Vector3(door.x, 0, door.z) }]); this.say(this.ground[0].who, 'אנחנו בשער. נכנסים איתך.'); for (const a of this.ground) { a.order = 'follow'; } }
+    if (this.phase === 1 && near(gate, 12)) { this.later(25, () => this.villageSniper()); this.phase = 2; this.setObj('פרוץ לבית וחלץ את החטוף (F ליד החטוף)', [{ pos: new THREE.Vector3(door.x, 0, door.z) }]); this.say(this.ground[0].who, 'אנחנו בשער. נכנסים איתך.'); for (const a of this.ground) { a.order = 'follow'; } }
     if (this.phase === 2 && this.hostage.state === 'captive' && P.pos.distanceTo(this.hostage.pos) < 2.2) G.hud.prompt('<b>F</b> שחרר את ד"ר מור');
     if (this.phase === 2 && this.hostage.state === 'captive' && P.pos.distanceTo(this.hostage.pos) < 2.2 && G.input.hit('KeyF')) {
       this.hostage.state = 'follow'; this.hostage.leader = P; this.phase = 3; G.hud.prompt('');
@@ -350,6 +368,7 @@ export class Depot extends Mission {
     jobs.push(this.spawnEnemy(X - 30, Z + 20, { kind: 'patrol', patrol: [[X - 30, Z + 20], [X - 30, Z - 22], [X + 30, Z - 22], [X + 30, Z + 20]], view: 70 }));
     for (const [yx, yz] of S.depotYard) jobs.push(this.spawnEnemy(yx, yz, { kind: 'guard', gesture: Math.random() < 0.5 ? 'talk' : 'look' }));
     this.outside = await Promise.all(jobs);
+    this.snipers = await Promise.all([this.spawnSniper(X - 9, Z - 15, 6.9, { face: 0 }), this.spawnSniper(X + 95, Z - 75, null, { face: Math.atan2(-95, 75 + 70) })]);
     this.inside = await Promise.all(S.depotInside.map(([ix, iz]) => this.spawnEnemy(ix, iz, { kind: 'guard', view: 30, gesture: Math.random() < 0.5 ? 'nervous' : 'look', face: 0 })));
     this.setObj('התקרב למחסן הנשק ופרוץ לחצר', [{ pos: new THREE.Vector3(g.x, 0, g.z) }]);
     this.later(1.2, () => this.say(HQ, 'עקרב, כאן נשר. המחסן מולכם, 70 מטר. כ־20 חמושים, שני מגדלי שמירה. היכנסו, נקו והשמידו את מאגר התחמושת. נשר, סוף.'));

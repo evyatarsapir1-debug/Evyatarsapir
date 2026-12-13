@@ -47,6 +47,16 @@ check('cache blows up', await g(() => __game.mission.phase === 6));
 
 await g(() => { const G = __game, E = G.world.spots.depotExfil, P = G.player; G.vm.root.visible = true; P.pos.set(E.x, 0, E.z); __sim(6); });
 check('exfil -> mission won', await g(() => __game.state === 'result' || __game.mission?.done), await g(() => __game.state));
+// dune sniper: glints first, fires only after ~2.6 s, a hit hurts but is not instant death
+const sn = await g(() => { const G = __game, S = G.mission.snipers[1], P = G.player; if (!S || S.dead) return null; S.snipeT = 0; S.target = null; S.warned = false;
+  for (const a of G.agents) if (a !== S && a.team === 'red') a.update = () => {};
+  P.dead = false; P.health = 100; G.god = false; P.pos.set(S.pos.x - 45, 0, S.pos.z + 40); P.stance = 0;
+  let firstGlint = -1, firstHit = -1, minH = 100; __sim(8, (g, i) => { if (firstGlint < 0 && S.glint?.visible) firstGlint = i; if (firstHit < 0 && P.health < 100) firstHit = i; minH = Math.min(minH, P.health); });
+  G.god = true; return { firstGlint, firstHit, minH: Math.round(minH), st: S.snipeT, ammo: S.ammo, mag: S.W.mag, eye: S.h.eyePos(new P.pos.constructor()).toArray().map(Math.round), pp: P.pos.toArray().map(Math.round), tg: !!S.target, d: Math.round(S.pos.distanceTo(P.pos)), state: S.state, done: !!G.mission.done }; });
+check('enemy sniper glints before he shoots', sn && sn.firstGlint >= 0 && (sn.firstHit < 0 || sn.firstHit - sn.firstGlint >= 60), JSON.stringify(sn));
+check('a sniper hit is not instant death', sn && sn.minH > 25, JSON.stringify(sn));
+await g(() => { const G = __game, S = G.mission.snipers[1], P = G.player; if (!S || S.dead) return; P.dead = false; P.health = 100; P.pos.set(S.pos.x - 45, 0, S.pos.z + 40); const e = S.h.eyePos(new P.pos.constructor()); const d = e.sub(P.pos).setY(e.y - P.pos.y - P.eye); P.yaw = Math.atan2(-d.x, -d.z); P.pitch = Math.atan2(d.y, Math.hypot(d.x, d.z)); S.snipeT = 1.5; __sim(0.1); window.__gl = { v: S.glint.visible, s: S.glint.scale.x }; });
+await shot('dp9-glint');
 console.log(errors.length ? 'ERRORS:\n' + [...new Set(errors)].slice(0, 10).join('\n') : 'no page errors');
 console.log(`${results.filter(Boolean).length}/${results.length} passed`);
 await browser.close(); process.exit(results.every(Boolean) && !errors.length ? 0 : 1);

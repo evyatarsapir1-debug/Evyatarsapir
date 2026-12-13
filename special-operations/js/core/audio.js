@@ -24,10 +24,10 @@ export class Audio {
   }
   _pan(x, y, z) {
     const C = this.ctx, p = C.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = 4; p.rolloffFactor = 0.9; p.maxDistance = 3000;
-    p.positionX.value = x; p.positionY.value = y; p.positionZ.value = z; p.connect(this.master); return p;
+    if (!Number.isFinite(x + y + z)) x = y = z = 0; p.positionX.value = x; p.positionY.value = y; p.positionZ.value = z; p.connect(this.master); return p;
   }
   setListener(x, y, z, yaw) {
-    if (!this.ctx) return; const L = this.ctx.listener, t = this.ctx.currentTime;
+    if (!this.ctx || !Number.isFinite(x + y + z + yaw)) return; const L = this.ctx.listener, t = this.ctx.currentTime;
     this.listener = { x, y, z, yaw };
     if (L.positionX) { L.positionX.setValueAtTime(x, t); L.positionY.setValueAtTime(y, t); L.positionZ.setValueAtTime(z, t); L.forwardX.setValueAtTime(-Math.sin(yaw), t); L.forwardY.setValueAtTime(0, t); L.forwardZ.setValueAtTime(-Math.cos(yaw), t); L.upX.setValueAtTime(0, t); L.upY.setValueAtTime(1, t); L.upZ.setValueAtTime(0, t); }
     else { L.setPosition(x, y, z); L.setOrientation(-Math.sin(yaw), 0, -Math.cos(yaw), 0, 1, 0); }
@@ -131,9 +131,9 @@ export class Audio {
     } else {
       const o = C.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 55; const f = C.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 260; o.connect(f).connect(g); o.start(); nodes.push(o);
     }
-    return { set: (x, y, z, lv) => { const t = C.currentTime; out.positionX.setValueAtTime(x, t); out.positionY.setValueAtTime(y, t); out.positionZ.setValueAtTime(z, t); g.gain.setTargetAtTime(lv, t, 0.2); }, stop: () => { for (const n of nodes) try { n.stop(); } catch (e) { } g.disconnect(); } };
+    return { set: (x, y, z, lv) => { if (!Number.isFinite(x + y + z + lv)) return; const t = C.currentTime; out.positionX.setValueAtTime(x, t); out.positionY.setValueAtTime(y, t); out.positionZ.setValueAtTime(z, t); g.gain.setTargetAtTime(lv, t, 0.2); }, stop: () => { for (const n of nodes) try { n.stop(); } catch (e) { } g.disconnect(); } };
   }
   hit() { if (!this.ctx) return; const o = this.ctx.createOscillator(), t = this.ctx.currentTime; o.frequency.value = 1900; this._env(o, t, 0.001, 0.06, 0.05, this.master); o.start(t); o.stop(t + 0.06); }
   hurt() { if (!this.ctx) return; const n = this._src(0.25, 300, 120, 'lowpass', 1); this._env(n, this.ctx.currentTime, 0.005, 0.6, 0.25, this.master); }
-  heartbeat(v) { if (!this.ctx) return; const t = this.ctx.currentTime; for (const d of [0, 0.22]) { const o = this.ctx.createOscillator(); o.frequency.setValueAtTime(70, t + d); o.frequency.exponentialRampToValueAtTime(40, t + d + 0.12); this._env(o, t + d, 0.01, 0.4 * v, 0.15, this.master); o.start(t + d); o.stop(t + d + 0.2); } }
+  heartbeat(v) { if (!this.ctx || !(v > 0)) return; const t = this.ctx.currentTime; for (const d of [0, 0.22]) { const o = this.ctx.createOscillator(); o.frequency.setValueAtTime(70, t + d); o.frequency.exponentialRampToValueAtTime(40, t + d + 0.12); this._env(o, t + d, 0.01, 0.4 * v, 0.15, this.master); o.start(t + d); o.stop(t + d + 0.2); } }
 }

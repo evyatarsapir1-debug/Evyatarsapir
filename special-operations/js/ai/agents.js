@@ -8,6 +8,13 @@ import { WEAPONS } from '../game/weapons.js';
 import { line, bearing } from '../game/unit.js';
 
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _c = new THREE.Vector3();
+// the flash of an enemy scope catching the light: the warning that a sniper is aiming at you
+let GLINT_MAT = null;
+function glintSprite() {
+  if (!GLINT_MAT) { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.15, 'rgba(255,250,220,0.9)'); g.addColorStop(1, 'rgba(255,240,200,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); x.fillStyle = 'rgba(255,255,255,0.8)'; x.fillRect(0, 31, 64, 2); x.fillRect(31, 0, 2, 64);
+    GLINT_MAT = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, sizeAttenuation: false }); }
+  const s = new THREE.Sprite(GLINT_MAT); s.scale.setScalar(0.05); s.renderOrder = 9; return s;
+}
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 export class Agent {
@@ -59,8 +66,9 @@ export class Agent {
     const fov = this.alert > 0.5 ? 1.9 : this.fov;
     if (d > 6 && Math.acos(Math.max(-1, Math.min(1, fx * dx + fz * dz))) > fov) return false;
     // concealment: prone / crouched targets far away are hard to see
-    if (t.isPlayer && this.G.player.stance === 2 && d > 60) return false;
-    if (t.isPlayer && this.G.player.stance === 1 && d > 140) return false;
+    const scoped = this.W.type === 'sniper';
+    if (t.isPlayer && this.G.player.stance === 2 && d > (scoped ? 260 : 60)) return false;
+    if (t.isPlayer && this.G.player.stance === 1 && d > (scoped ? 500 : 140)) return false;
     return this.G.physics.clear(e, tp);
   }
   perceive(dt) {
@@ -82,6 +90,11 @@ export class Agent {
     h.aimAt = tp;
     if (h.aimK < 0.85 || h.speed > 2.2) return;
     this.aimSettle = Math.min(1, this.aimSettle + dt / (0.8 + this.react));
+    if (this.W.type === 'sniper' && this.team === 'red') {   // a sniper lines up the shot: the glint gives him away first
+      this.snipeT = (this.snipeT || 0) + dt; this.glintOn = true;
+      if (!this.warned) { this.warned = true; this.G.mission?.onSniper?.(this); }
+      if (this.snipeT < 2.6) return;
+    }
     if ((this.fireT -= dt) > 0) return;
     if (this.ammo <= 0) { this.reloadT = this.W.reload * 1.2; this.onReload?.(); return; }
     // burst
@@ -94,7 +107,8 @@ export class Agent {
     const miss = (0.25 + d * 0.022) * (1.6 - this.aimSettle) * (1 + tv * 0.25) * (1 + (this.suppress || 0)) / this.acc * (t.isPlayer && this.G.player.stance ? 1.3 : 1);
     const aim = tp.clone().add(_c.set(rnd(-1, 1), rnd(-0.7, 1), rnd(-1, 1)).multiplyScalar(miss));
     const dir = aim.sub(e).normalize();
-    this.G.ballistics.fire({ from: e.clone().addScaledVector(dir, 0.6), dir, W: this.W, owner: this.team, shooter: h, tracerFrom: m, tracer: this.team === 'red' ? 0.3 : 0.2, dmgK: this.team === 'red' ? (this.G.diff?.dmg ?? 1) : 1 });
+    this.G.ballistics.fire({ from: e.clone().addScaledVector(dir, 0.6), dir, W: this.W, owner: this.team, shooter: h, tracerFrom: m, tracer: this.team === 'red' ? 0.3 : 0.2, dmgK: this.team === 'red' ? (this.G.diff?.dmg ?? 1) * (this.W.type === 'sniper' ? (t.isPlayer ? 0.42 : 0.5) : 1) : 1 });
+    if (this.W.type === 'sniper') this.snipeT = 0.9;   // the next shot comes quicker, but not at once
     this.G.fx.flash(m, this.W.type === 'sniper' ? 1.3 : 0.8, true); if (h.gun) h.gun.mflash = 0.05;
     this.G.audio.shot(this.W.sound, m.x, m.y, m.z);
     this.G.alertNoise(m, 160, this);
@@ -123,10 +137,22 @@ export class Agent {
     if (from === 'player' && this.team === 'red' && !this.target) this.lastSeen = this.G.player.pos.clone();
   }
   update(dt) {
+    if (this.glint || (this.W.type === 'sniper' && this.team === 'red')) this.updateGlint(dt);
     if (this.dead) return;
     this.suppress = Math.max(0, (this.suppress || 0) - dt * 0.3);
     this.perceive(dt); this.think(dt); this.steer(dt);
     this.h.wantCrouch = this.stance === 'crouch';
+  }
+  updateGlint(dt) {
+    const G = this.G;
+    if (!this.glint) { this.glint = glintSprite(); G.scene.add(this.glint); }
+    const on = !this.dead && this.glintOn && this.h.aimAt && this.target;
+    this.glintOn = false;
+    if (!on) { this.glint.visible = false; if (!this.target) this.snipeT = 0; if (this.dead && this.glint.parent) G.scene.remove(this.glint); return; }
+    const e = this.h.eyePos(_v), f = this.h.aimAt; _c.copy(f).sub(e).normalize();
+    this.glint.position.copy(e).addScaledVector(_c, 0.55);
+    const k = 0.5 + 0.5 * Math.sin(G.time * 9);
+    this.glint.visible = true; this.glint.scale.setScalar(0.05 + 0.07 * k * Math.min(1, (this.snipeT || 0) / 1.5));
   }
   think() {}
 }
