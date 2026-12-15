@@ -4,8 +4,18 @@
 export class Physics {
   constructor(heightAt) {
     this.heightAt = heightAt;
-    this.boxes = []; this.grid = new Map(); this.cell = 8;
+    this.boxes = []; this.grid = new Map(); this.cell = 8; this.dyn = [];
   }
+  // a moving box (a vehicle): not in the hash, every query looks at the short list; place() moves it
+  addDynamic(o = {}) {
+    const b = { x: 0, y: -1e5, z: 0, hx: o.hx || 1, hy: o.hy || 1, hz: o.hz || 1, c: 1, s: 0, yaw: 0, mat: o.mat || 'metal', pen: 0, walk: false, cover: true, id: -1, tag: o.tag, veh: o.veh, minX: 0, maxX: 0, minZ: 0, maxZ: 0, dyn: true };
+    this.dyn.push(b); return b;
+  }
+  place(b, x, y, z, yaw) {
+    b.x = x; b.y = y; b.z = z; b.yaw = yaw; b.c = Math.cos(yaw); b.s = Math.sin(yaw);
+    const r = Math.hypot(b.hx, b.hz); b.minX = x - r; b.maxX = x + r; b.minZ = z - r; b.maxZ = z + r;
+  }
+  removeDynamic(b) { const i = this.dyn.indexOf(b); if (i >= 0) this.dyn.splice(i, 1); }
   // centre (x, y, z) is the box centre; hx/hy/hz are half sizes; yaw in radians. mat: 'sand' | 'concrete' | 'metal' | 'wood' | 'flesh'...
   add(x, y, z, hx, hy, hz, yaw = 0, o = {}) {
     const b = { x, y, z, hx, hy, hz, c: Math.cos(yaw), s: Math.sin(yaw), yaw, mat: o.mat || 'concrete', pen: o.pen || 0, walk: o.walk !== false, cover: o.cover !== false, id: this.boxes.length, tag: o.tag };
@@ -26,6 +36,8 @@ export class Physics {
       const L = this.grid.get(i * 73856093 ^ j * 19349663); if (!L) continue;
       for (const b of L) if (b._q !== seen) { b._q = seen; out.push(b); }
     }
+    const ax = Math.min(x0, x1), bx = Math.max(x0, x1), az = Math.min(z0, z1), bz = Math.max(z0, z1);
+    for (const b of this.dyn) if (b.maxX >= ax && b.minX <= bx && b.maxZ >= az && b.minZ <= bz) out.push(b);
     return out;
   }
   // ground height under a point: terrain or the top of a walkable box (only tops below y + step)
@@ -50,11 +62,12 @@ export class Physics {
     return c;
   }
   // push a vertical capsule (feet y, height h, radius r) out of every box it overlaps; returns {x, z, hit}
-  resolve(x, z, y, h, r) {
-    let hit = false;
+  resolve(x, z, y, h, r, ignore) {
+    let hit = false; this.lastHit = null;
     for (let it = 0; it < 3; it++) {
       let moved = false;
       for (const b of this.near(x - r, z - r, x + r, z + r, this._nr || (this._nr = []))) {
+        if (b === ignore || (ignore?.has && ignore.has(b))) continue;
         if (y + h <= b.y - b.hy || y + 0.4 >= b.y + b.hy) continue;   // over it (can step up) or under it
         const dx = x - b.x, dz = z - b.z;
         let lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c;
@@ -65,7 +78,7 @@ export class Physics {
           const px = b.hx - Math.abs(lx), pz = b.hz - Math.abs(lz);
           if (px < pz) lx = Math.sign(lx || 1) * (b.hx + r); else lz = Math.sign(lz || 1) * (b.hz + r);
         } else { const d = Math.sqrt(d2), k = (r - d) / d; lx += ox * k; lz += oz * k; }
-        x = b.x + lx * b.c + lz * b.s; z = b.z - lx * b.s + lz * b.c; hit = moved = true;
+        x = b.x + lx * b.c + lz * b.s; z = b.z - lx * b.s + lz * b.c; hit = moved = true; this.lastHit = b;
       }
       if (!moved) break;
     }
@@ -80,7 +93,7 @@ export class Physics {
       const t0 = s * seg, t1 = Math.min(maxT, t0 + seg);
       this.near(ox + dx * t0, oz + dz * t0, ox + dx * t1, oz + dz * t1, list);
       for (const b of list) {
-        if (b === ignore) continue;
+        if (b === ignore || (ignore?.has && ignore.has(b))) continue;
         const px = ox - b.x, pz = oz - b.z;
         const lox = px * b.c - pz * b.s, loz = px * b.s + pz * b.c, loy = oy - b.y;
         const ldx = dx * b.c - dz * b.s, ldz = dx * b.s + dz * b.c, ldy = dy;

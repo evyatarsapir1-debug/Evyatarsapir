@@ -23,8 +23,43 @@ export class World {
     this.buildVillage(B);
     this.buildDesert(B, quality);
     this.buildDepot(B);
+    this.buildAirstrip(B);
     B.finish();
     this.scatter(quality);
+  }
+  // --------------------------------------------------------------------------------------- the airstrip
+  // a runway south of the base: asphalt, painted markings, a hangar, a small control tower and a windsock
+  buildAirstrip(B) {
+    const A = PLACES.airstrip, x0 = A.x - A.len / 2, x1 = A.x + A.len / 2;
+    B.geo('asphalt', new THREE.PlaneGeometry(A.len, A.w).rotateX(-Math.PI / 2), A.x, 0.03, A.z);
+    // edge lines, centre dashes, threshold bars and runway numbers (as bars)
+    for (const k of [-1, 1]) B.geo('white', new THREE.PlaneGeometry(A.len - 4, 0.35).rotateX(-Math.PI / 2), A.x, 0.045, A.z + k * (A.w / 2 - 0.8));
+    for (let x = x0 + 50; x < x1 - 50; x += 30) B.geo('white', new THREE.PlaneGeometry(15, 0.5).rotateX(-Math.PI / 2), x, 0.045, A.z);
+    for (const [xe, k] of [[x0 + 6, 1], [x1 - 6, -1]]) for (let i = -5; i <= 5; i++) if (i) B.geo('white', new THREE.PlaneGeometry(14, 1.1).rotateX(-Math.PI / 2), xe + k * 7, 0.045, A.z + i * 1.9);
+    // taxiway to the apron and the hangar at the west end
+    B.geo('asphalt', new THREE.PlaneGeometry(14, 40).rotateX(-Math.PI / 2), x0 + 40, 0.025, A.z + 33);
+    B.geo('asphalt', new THREE.PlaneGeometry(60, 34).rotateX(-Math.PI / 2), x0 + 40, 0.028, A.z + 66);
+    const hx = x0 + 40, hz = A.z + 78, HW = 26, HD = 20, HH = 8;
+    B.wall('metal', hx - HW / 2, hz + HD / 2, hx + HW / 2, hz + HD / 2, 0, HH, 0.25);
+    B.wall('metal', hx - HW / 2, hz - HD / 2, hx - HW / 2, hz + HD / 2, 0, HH, 0.25);
+    B.wall('metal', hx + HW / 2, hz - HD / 2, hx + HW / 2, hz + HD / 2, 0, HH, 0.25);
+    // curved roof from segments
+    for (let i = 0; i < 10; i++) { const a0 = Math.PI * i / 10, a1 = Math.PI * (i + 1) / 10, am = (a0 + a1) / 2, r = HW / 2;
+      B.geo('metal', new THREE.BoxGeometry(Math.PI * r / 10 * 1.02, 0.12, HD + 0.4), hx + Math.cos(am) * r, HH + Math.sin(am) * 4, hz, 0, 0, am - Math.PI / 2); }
+    this.physics.add(hx, HH + 2.5, hz, HW / 2, 2.5, HD / 2, 0, { mat: 'metal', walk: false });
+    for (let i = 0; i < 3; i++) P.crate(B, hx - 9 + i * 1.5, hz + 6, 1, 0.1);
+    P.barrel(B, hx + 9, hz + 7); P.barrel(B, hx + 9.7, hz + 7.4, 'containerB'); P.generator(B, hx + 8, hz - 5, 0);
+    // control tower
+    const tx = x0 + 80, tz = A.z + 60;
+    B.box('concrete', tx, 4, tz, 4, 8, 4, 0, { uv: 2 });
+    B.box('glass', tx, 9.2, tz, 4.6, 2.4, 4.6, 0, { collide: false }); B.box('concreteDark', tx, 10.5, tz, 5.2, 0.25, 5.2, 0, { collide: false });
+    P.antenna(B, tx + 1.5, tz + 1.5, 6);
+    // windsock
+    B.geo('metalDark', new THREE.CylinderGeometry(0.05, 0.07, 6, 6), x0 + 110, 3, A.z - 22); this.physics.add(x0 + 110, 3, A.z - 22, 0.1, 3, 0.1, 0, { mat: 'metal' });
+    B.geo('stripe', new THREE.CylinderGeometry(0.35, 0.12, 2.6, 10, 1, true).rotateZ(Math.PI / 2), x0 + 111.3, 5.8, A.z - 22);
+    // runway lights
+    for (let x = x0 + 10; x < x1; x += 40) for (const k of [-1, 1]) B.geo('lamp', new THREE.CylinderGeometry(0.08, 0.1, 0.3, 6), x, 0.15, A.z + k * (A.w / 2 + 0.6));
+    this.spots.plane = { x: x0 + 40, z: A.z + 60, yaw: Math.PI };
   }
   // --------------------------------------------------------------------------------------- FOB Gideon
   buildBase(B) {
@@ -79,8 +114,8 @@ export class World {
     // helipad + helicopter
     B.geo('helipad', new THREE.PlaneGeometry(18, 18).rotateX(-Math.PI / 2), 52, 0.04, -24);
     this.heli = P.helicopter(); this.heli.position.set(52, 0.02, -24); this.heli.rotation.y = -0.6; this.scene.add(this.heli);
-    this.physics.add(52, 1.9, -24, 1.5, 1.9, 4, -0.6, { mat: 'metal', walk: false, tag: 'heli' });
-    this.physics.add(52 - Math.sin(-0.6) * 9.5, 2.5, -24 - Math.cos(-0.6) * 9.5, 0.5, 0.6, 3.8, -0.6, { mat: 'metal', walk: false });
+    this.heliBoxes = [this.physics.add(52, 1.9, -24, 1.5, 1.9, 4, -0.6, { mat: 'metal', walk: false, tag: 'heli' }),
+      this.physics.add(52 - Math.sin(-0.6) * 9.5, 2.5, -24 - Math.cos(-0.6) * 9.5, 0.5, 0.6, 3.8, -0.6, { mat: 'metal', walk: false })];
     // sandbag fighting positions & bunkers on the perimeter
     for (const [x, z, a] of [[-40, -69, 0], [40, -69, 0], [79, 0, Math.PI / 2], [-79, 0, -Math.PI / 2]]) {
       const c = Math.cos(a), s = Math.sin(a); P.sandbagWall(B, x - 2 * c, z + 2 * s, x + 2 * c, z - 2 * s, 4);
@@ -392,7 +427,7 @@ export class World {
     const nRock = { low: 500, medium: 900, high: 1400, ultra: 2000 }[quality] || 900;
     const nBush = { low: 700, medium: 1400, high: 2400, ultra: 3600 }[quality] || 1400;
     const nGrass = { low: 1500, medium: 4000, high: 8000, ultra: 14000 }[quality] || 4000;
-    const avoid = (x, z) => (Math.abs(x) < 92 && Math.abs(z) < 82) || Math.hypot(x - PLACES.village.x, z - PLACES.village.z) < 112 || Math.hypot(x - PLACES.ridge.x, z - PLACES.ridge.z) < 9 || (Math.abs(x - PLACES.depot.x) < 60 && Math.abs(z - PLACES.depot.z) < 50);
+    const avoid = (x, z) => (Math.abs(x) < 92 && Math.abs(z) < 82) || Math.hypot(x - PLACES.village.x, z - PLACES.village.z) < 112 || Math.hypot(x - PLACES.ridge.x, z - PLACES.ridge.z) < 9 || (Math.abs(x - PLACES.depot.x) < 60 && Math.abs(z - PLACES.depot.z) < 50) || (Math.abs(x - PLACES.airstrip.x) < PLACES.airstrip.len / 2 + 30 && Math.abs(z - PLACES.airstrip.z) < 30) || (Math.abs(x - PLACES.airstrip.x + PLACES.airstrip.len / 2 - 40) < 40 && z > PLACES.airstrip.z && z < PLACES.airstrip.z + 100) || (x > -26 && x < -12 && z > 70 && z < PLACES.airstrip.z);
     // rocks: deformed icosahedra
     const rg = new THREE.IcosahedronGeometry(1, 2), p = rg.attributes.position;
     for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(p, i); const n = 0.75 + Math.sin(v.x * 3.1) * 0.12 + Math.sin(v.y * 4.7 + 1) * 0.1 + Math.sin(v.z * 5.3) * 0.08; v.multiplyScalar(n); v.y *= 0.65; p.setXYZ(i, v.x, v.y, v.z); }

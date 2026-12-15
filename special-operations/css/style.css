@@ -204,3 +204,39 @@ body.touch #squadHud { bottom: auto; top: 70px; }
 body.touch #health { right: auto; left: 26px; bottom: 10px; top: auto; transform: none; } body.touch #health .h-bar { width: 120px; } body.touch #ammo { bottom: 30px; }
 body.touch #radio { right: auto; left: 50%; transform: translateX(-50%); top: 52px; width: min(420px, 52vw); gap: 4px; } body.touch #radio > * { font-size: 12px; }
 #touch.scoped .t-noscope { display: none; }
+
+/* minimap */
+#minimap { position: absolute; left: 26px; top: 20px; width: 150px; height: 150px; border-radius: 50%; box-shadow: 0 2px 10px rgba(0,0,0,.5); }
+body.touch #minimap { left: 12px; top: 66px; width: 104px; height: 104px; }
+body.touch #squadHud { top: 70px; left: 128px; }
+/* objective marker: on target, or an arrow on the edge of the screen */
+#marker.edge::before { display: none; }
+#marker i { position: absolute; left: -11px; top: -11px; width: 22px; height: 22px; background: #ffd36b; clip-path: polygon(0 0, 100% 50%, 0 100%, 28% 50%); filter: drop-shadow(0 0 2px #000); }
+#marker.edge span { top: 14px; font-weight: 600; }
+#objective.new { animation: objNew 2.2s ease-out; }
+@keyframes objNew { 0% { background: rgba(214,177,94,.55); transform: scale(1.06); } 30% { background: rgba(214,177,94,.25); transform: scale(1); } 100% { background: transparent; } }
+#objective { padding: 4px 8px; border-radius: 4px; }
+/* moving away from the objective */
+#away { position: absolute; top: 58px; left: 50%; transform: translateX(-50%); background: rgba(110,30,20,.62); border: 1px solid rgba(255,140,110,.6); padding: 6px 16px; border-radius: 4px; text-align: center; display: none; text-shadow: 0 1px 2px #000; }
+#away.show { display: block; animation: awayIn .35s ease-out; }
+#away b { display: block; font-size: 14px; } #away span { font-size: 12px; color: #ffd9c8; }
+@keyframes awayIn { from { opacity: 0; transform: translate(-50%, -8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+body.touch #away { top: auto; bottom: 118px; }
+/* the vehicle panel */
+#veh { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); text-align: center; display: none; text-shadow: 0 1px 4px #000; direction: rtl; }
+#hud.inveh #veh { display: block; } #hud.inveh #ammo { display: none; }
+#veh .v-name { font-size: 11px; letter-spacing: 3px; color: var(--acc); }
+#veh .v-speed { font-size: 46px; font-weight: 300; line-height: 1; } #veh .v-speed small { font-size: 13px; color: var(--dim); margin-right: 6px; }
+#veh .v-sub { font-size: 12px; color: #e8e4d8; margin-top: 2px; }
+#veh .v-hull { width: 170px; height: 4px; margin: 6px auto 0; background: rgba(255,255,255,.15); } #veh .v-hull i { display: block; height: 100%; }
+#veh .v-hint { font-size: 11px; color: var(--dim); margin-top: 6px; max-width: 560px; }
+body.touch #veh { bottom: 8px; } body.touch #veh .v-speed { font-size: 34px; }
+/* squad orders as buttons with icons */
+#orders { flex-wrap: wrap; justify-content: center; max-width: 92vw; }
+#orders div i { font-style: normal; color: #58a6ff; margin-left: 6px; }
+body.touch #hud #orders div { padding: 12px 12px; font-size: 14px; border-radius: 6px; min-width: 92px; text-align: center; }
+/* touch: vehicle buttons replace the weapon ones */
+#touch .t-veh { display: none; } #touch.veh .t-veh { display: block; } #touch.veh .t-foot { display: none !important; }
+#touch .t-veh.t-big { background: rgba(40,70,120,.45); border-color: rgba(160,200,255,.6); }
+body.touch #radio { left: calc(50% + 50px); width: min(340px, 42vw); }
+body.touch #squadHud .sq { font-size: 11px; }

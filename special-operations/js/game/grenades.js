@@ -36,7 +36,7 @@ export class Grenades {
   // a blast at p: damage to people in the open within the radius, effects, noise
   explode(p, owner, big = 1, radius = 7.5) {
     const G = this.G;
-    G.fx.explosion(p, big); G.audio.boom(p.x, p.y, p.z, big);
+    G.fx.explosion(p, big); G.audio.boom(p.x, p.y, p.z, big); G.vehicles?.blast(p, radius, big);
     G.alertNoise?.(p, 160);
     const eye = _v.set(p.x, p.y + 0.4, p.z);
     for (const h of G.actors) {

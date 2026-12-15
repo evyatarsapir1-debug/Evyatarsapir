@@ -15,6 +15,7 @@ export const PLACES = {
   road: [[0, -70], [-6, -200], [10, -330], [-4, -460], [20, -540], [36, -585]],
   lz: { x: 200, z: -470 },               // landing zone (exfil)
   depot: { x: 235, z: -240 },            // the enemy weapons depot (raid mission)
+  airstrip: { x: 120, z: 235, len: 760, w: 26 },   // runway south of the base (runs east-west)
 };
 const smooth = (e0, e1, x) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
 function segDist(px, pz, P) {
@@ -52,6 +53,8 @@ export function buildHeights(res) {
     // weapons depot pad
     const dd = Math.max(Math.abs(x - PLACES.depot.x) - 50, Math.abs(z - PLACES.depot.z) - 40, 0);
     h = h + (0 - h) * (1 - smooth(0, 40, dd));
+    // airstrip: a long flat strip
+    { const A = PLACES.airstrip, ad = Math.max(Math.abs(x - A.x) - A.len / 2 - 25, Math.abs(z - A.z) - A.w / 2 - 14, 0); h = h + (0 - h) * (1 - smooth(0, 45, ad)); }
     // village plateau
     const vd = Math.hypot(x - PLACES.village.x, z - PLACES.village.z);
     h = h + (PLACES.village.h - h) * (1 - smooth(PLACES.village.r - 20, PLACES.village.r + 40, vd));

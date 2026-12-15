@@ -43,6 +43,7 @@ export const MISSIONS = [
     howto: { goal: 'פשיטה מהירה: אתה והצוות פורצים למחסן נשק של האויב, מנקים אותו ומפוצצים אותו.',
       steps: [['הזז את <b>הצד השמאלי של המסך</b> כדי ללכת (עד הסוף קדימה = ריצה), גרור בצד הימני כדי להסתכל — גם למעלה ולמטה.', '<b>W A S D</b> ללכת, <b>Shift</b> לרוץ, <b>Space</b> לקפוץ, העכבר להסתכל.'],
         ['<b>ירי</b> לירות, <b>כוונת</b> לכוון, <b>טעינה</b>, <b>רימון</b> לזרוק רימון (יש 3). אחרי כמה שניות בלי פגיעות — החיים חוזרים.', 'כפתור שמאלי לירות, ימני לכוון, <b>R</b> לטעון, <b>G</b> לזרוק רימון (יש 3), <b>C</b> כריעה. אחרי כמה שניות בלי פגיעות — החיים חוזרים.'],
+        'בצד מחכה <b>ג׳יפ</b> — אפשר לנסוע איתו (והצוות עולה איתך). המפה העגולה למעלה מראה אותך, את הצוות (כחול) ואת היעד (צהוב).',
         'לך לכיוון היהלום הצהוב ◇. קודם החצר — תוריד את השומרים במגדלים ובשער, תשתמש במכולות ובטנדרים כמחסה.',
         'זהירות, צלפים! אחד על גג המחסן ואחד על דיונה מצפון־מזרח. כשצלף מכוון עליך רואים <b>נצנוץ לבן</b> בעדשה — יש לך שתי שניות לזוז למחסה או לירות בו.',
         ['ליד דלת המחסן לחץ <b>פעולה</b> — מטען פריצה. התרחק, בום, והצוות נכנס איתך.', 'ליד דלת המחסן לחץ <b>F</b> — מטען פריצה. התרחק, בום, והצוות נכנס איתך.'],
@@ -52,7 +53,9 @@ export const MISSIONS = [
     text: 'הבסיס של היחידה. סייר בין האוהלים, חדר המבצעים, מגרש הרכבים ומנחת המסוקים. חברי הצוות כאן - גש ודבר איתם (F). מטווח בצפון־מזרח הבסיס לתרגול ירי.', obj: ['סייר בבסיס', 'דבר עם חברי הצוות'],
     howto: { goal: 'סיור חופשי בבסיס — אין אויבים, אפשר ללמוד את השליטה בנחת.',
       steps: [['הזז את <b>הצד השמאלי של המסך</b> כדי ללכת (עד הסוף קדימה = ריצה), וגרור בצד הימני כדי להסתכל.', '<b>W A S D</b> ללכת, <b>Shift</b> לרוץ, העכבר להסתכל.'], 'היכנס לחדר המבצעים (הבניין הגדול עם הדלת בצד המזרחי), לאוהלים ולמנחת המסוק.',
-        ['גש לחבר צוות ולחץ <b>פעולה</b> כדי לדבר איתו.', 'גש לחבר צוות ולחץ <b>F</b> כדי לדבר איתו.'], ['נסה <b>ירי</b>, <b>כוונת</b>, <b>טעינה</b>, <b>רימון</b>, <b>שכיבה</b> ו<b>קפיצה</b>.', 'נסה ירי (כפתור שמאלי), כוונת (ימני), R טעינה, C כריעה, Z שכיבה, Space קפיצה.']] } },
+        ['גש לחבר צוות ולחץ <b>פעולה</b> כדי לדבר איתו.', 'גש לחבר צוות ולחץ <b>F</b> כדי לדבר איתו.'], ['נסה <b>ירי</b>, <b>כוונת</b>, <b>טעינה</b>, <b>רימון</b>, <b>שכיבה</b> ו<b>קפיצה</b>.', 'נסה ירי (כפתור שמאלי), כוונת (ימני), R טעינה, C כריעה, Z שכיבה, Space קפיצה.'],
+        ['כלי רכב: ליד הדלת מופיע <b>פעולה</b> — נכנסים. בפנים: המקל נוהג, <b>בלם</b>/<b>למעלה</b>, <b>מצלמה</b>, <b>יציאה</b>. ג׳יפים בחניה בתוך הבסיס, מסוק במנחת, מטוס בשדה התעופה מדרום־מזרח (הסימון במפה מוביל אליהם).', 'כלי רכב: ליד הדלת לחץ <b>F</b>. W/S גז ובלם, A/D הגה, <b>V</b> מצלמה, <b>H</b> צופר, <b>L</b> סירנה. במסוק Space עולה ו־C יורד; במטוס Space מצערת, ואז W להמראה. ג׳יפים בחניה בתוך הבסיס, מסוק במנחת, מטוס בשדה התעופה מדרום־מזרח (הסימון במפה מוביל אליהם).'],
+        ['<b>פקודות</b> לצוות: עקבו, המתינו, התקדמו לנקודה (לאן שאתה מסתכל), התכנסו לידי, חזרו אליי. כשהם עוקבים — הם עולים איתך לרכב.', '<b>T</b> ואז מספר — פקודות לצוות: 1 עקבו · 2 המתינו · 3 התקדמו לנקודה (לאן שאתה מסתכל) · 4 התכנסו לידי · 5 חזרו אליי. כשהם עוקבים — הם עולים איתך לרכב.']] } },
 ];
 export const ROLES = {
   sniper: { name: 'צלף', desc: 'M24 עם כוונת 6x/12x, עמדה על הרכס, חיפוי לצוות', primary: 'sniper', secondary: 'pistol' },
@@ -154,7 +157,7 @@ export class Mission {
   }
   say(who, text, o) { this.G.radio.say(who, text, o); }
   later(sec, fn) { this.events.push({ t: this.t + sec, fn }); }
-  setObj(text, target) { this.obj = text; this.objTarget = target || null; this.G.hud.objective(this.def.title, text); this.G.audio.click(1200, 0.15, 0.06); }
+  setObj(text, target, o = {}) { this.obj = text; this.objTarget = target || null; this.G.hud.objective(this.def.title, text, o.quiet); }
   onEnemyDeath(a, from) {
     const G = this.G;
     if (from === 'player') { G.player.kills++; G.stats.kills++; }
@@ -231,7 +234,7 @@ export class HawkEye extends Mission {
     });
     G.sky.set('dawn');
     // opening
-    this.setObj('תצפת על הכפר והתכונן', null);
+    this.setObj('תצפת על הכפר והתכונן', [{ pos: new THREE.Vector3(PLACES.village.x, PLACES.village.h, PLACES.village.z) }]);
     this.later(1.5, () => this.say(HQ, 'נץ, כאן נשר. צוות עקרב יוצא מהוואדי. אתם העיניים שלהם. נשר, סוף.'));
     this.later(7, () => this.say(owl.who, 'שני תצפיתנים על הגגות בדרום־מזרח הכפר. טווח בערך 360. הכוונת מאופסת ל־350.', { local: true }));
     this.later(14, () => { this.setObj('חסל את שני התצפיתנים על הגגות', this.lookouts); this.say(this.leaderAgent.who, 'נץ, כאן עקרב. נגיע לנקודת ההמתנה בעוד שתי דקות. תנקה לנו את הגגות.'); });
@@ -273,7 +276,7 @@ export class HawkEye extends Mission {
       this.phase = 2; this.exfilT = this.t + 10;
       for (const e of this.enemies) e.hear(new THREE.Vector3(gate.x, 4, gate.z), 400);
       this.later(4, () => this.reinforce(5));
-      this.setObj('הכפר התעורר — חסל איומים על הצוות', null);
+      this.setObj('הכפר התעורר — חסל איומים על הצוות', this.enemies);
     });
   }
   exfil() {
@@ -370,6 +373,8 @@ export class Depot extends Mission {
     this.outside = await Promise.all(jobs);
     this.snipers = await Promise.all([this.spawnSniper(X - 9, Z - 15, 6.9, { face: 0 }), this.spawnSniper(X + 95, Z - 75, null, { face: Math.atan2(-95, 75 + 70) })]);
     this.inside = await Promise.all(S.depotInside.map(([ix, iz]) => this.spawnEnemy(ix, iz, { kind: 'guard', view: 30, gesture: Math.random() < 0.5 ? 'nervous' : 'look', face: 0 })));
+    // a jeep for the way back (or the way in, for the brave)
+    G.vehicles.spawn('jeep', st.x + 7, st.z + 2, Math.atan2(g.x - st.x - 7, g.z - st.z - 2), { mission: true });
     this.setObj('התקרב למחסן הנשק ופרוץ לחצר', [{ pos: new THREE.Vector3(g.x, 0, g.z) }]);
     this.later(1.2, () => this.say(HQ, 'עקרב, כאן נשר. המחסן מולכם, 70 מטר. כ־20 חמושים, שני מגדלי שמירה. היכנסו, נקו והשמידו את מאגר התחמושת. נשר, סוף.'));
     this.later(8, () => this.say(this.team[0].who, 'אנחנו אחריך. תתחיל מהמגדלים — הם רואים הכי רחוק.'));
@@ -418,7 +423,7 @@ export class Depot extends Mission {
         team.forEach((a) => { a.order = 'breach'; a.breach = this.breach; a.goal = null; });
         this.say(this.team[1].who, 'מטען מונח! התרחקו מהדלת!', { pri: true });
         G.audio.mech('magIn');
-        this.setObj('התרחק מהדלת! פיצוץ בעוד 4 שניות', null);
+        this.setObj('התרחק מהדלת! פיצוץ בעוד 4 שניות', [{ pos: new THREE.Vector3(D.x, 0, D.z + 10) }]);
         [3, 2, 1].forEach((n, i) => this.later(1 + i, () => G.hud.toast(String(n), 'התרחק מהדלת', 0.9)));
         this.later(4, () => this.blowDoor());
       }
@@ -440,7 +445,7 @@ export class Depot extends Mission {
     }
     if (this.phase === 5) {
       const left = Math.max(0, Math.ceil(this.boomT - this.t)), E = S.depotExfil;
-      if (left !== this._left) { this._left = left; this.setObj(`צא לנקודת האיסוף — פיצוץ בעוד ${left} שניות`, [{ pos: new THREE.Vector3(E.x, 0, E.z) }]); if (left <= 5 && left > 0) G.audio.click(1500, 0.3, 0.05); }
+      if (left !== this._left) { this._left = left; this.setObj(`צא לנקודת האיסוף — פיצוץ בעוד ${left} שניות`, this._exT ||= [{ pos: new THREE.Vector3(E.x, 0, E.z) }], { quiet: left < 44 }); if (left <= 5 && left > 0) G.audio.click(1500, 0.3, 0.05); }
       if (this.t >= this.boomT) this.blowCache();
     }
     if (this.phase === 6 && near(S.depotExfil, 14)) { this.phase = 7; this.say(HQ, 'עקרב, ראינו את הפיצוץ מכאן. המחסן הושמד. עבודה מעולה — חזרו הביתה.'); this.later(4, () => this.win('מחסן הנשק הושמד וכל הצוות יצא.')); }
@@ -481,7 +486,8 @@ export class BaseRoam extends Mission {
     const L = await this.spawnTeam(TEAM, pos.map((p) => [p[0], p[1], p[2]]));
     L.forEach((a, i) => { a.order = 'hold'; a.holdAt = { x: pos[i][0], z: pos[i][1] }; a.h.gesture = pos[i][3] === 'idle' ? null : pos[i][3]; a.h.faceYaw = pos[i][2]; a.roam = true; });
     this.talked = new Set();
-    this.setObj('סייר בבסיס ודבר עם חברי הצוות (F)', null);
+    this.tt = [L[0]]; this.tried = new Set();
+    this.setObj('סייר בבסיס ודבר עם חברי הצוות (F)', this.tt);
     this.later(1.5, () => this.say(HQ, 'בוקר טוב, בסיס גדעון. תדריך למבצע "חרב השחר" בשעה 2100 בחדר המבצעים.'));
     // practice targets on the range (north-east)
     this.range = [];
@@ -489,8 +495,17 @@ export class BaseRoam extends Mission {
   tick() {
     const G = this.G, P = G.player;
     let near = null; for (const a of this.team) if (a.pos.distanceTo(P.pos) < 2.6) near = a;
-    if (near) { G.hud.prompt(`<b>F</b> דבר עם ${near.M.short}`); if (G.input.hit('KeyF')) { const L = TALK[near.M.id]; const i = (near.talkI = ((near.talkI ?? -1) + 1) % L.length); G.radio.say({ ...near.who }, L[i], { local: true, pri: true }); near.h.lookAt = G.camera.position.clone(); this.talked.add(near.M.id); if (this.talked.size >= 4 && !this.flags.allTalked) { this.flags.allTalked = true; this.setObj('דיברת עם כל הצוות. בחר משימה מהתפריט (Esc) כשתהיה מוכן.'); } } }
+    if (near) { G.hud.prompt(`<b>F</b> דבר עם ${near.M.short}`); if (G.input.hit('KeyF')) { const L = TALK[near.M.id]; const i = (near.talkI = ((near.talkI ?? -1) + 1) % L.length); G.radio.say({ ...near.who }, L[i], { local: true, pri: true }); near.h.lookAt = G.camera.position.clone(); this.talked.add(near.M.id); if (this.talked.size >= 4 && !this.flags.allTalked) { this.flags.allTalked = true; this.setObj('דיברת עם כל הצוות. עכשיו נסה את כלי הרכב: ג׳יפ, מסוק ומטוס (F ליד הדלת)', this.tt); } } }
     else G.hud.prompt('');
+    // the marker always points at the next thing to do: the nearest teammate you haven't talked to, then an untried vehicle
+    const pick = (list) => list.reduce((b, a) => (!b || a.pos.distanceTo(P.pos) < b.pos.distanceTo(P.pos) ? a : b), null);
+    if (P.vehicle) this.tried.add(P.vehicle.type === 'police' || P.vehicle.type === 'mrap' ? 'jeep' : P.vehicle.type);
+    if (!this.flags.allTalked) this.tt[0] = pick(this.team.filter((a) => !this.talked.has(a.M.id))) || this.tt[0];
+    else if (!this.flags.allTried) {
+      const left = G.vehicles.list.filter((v) => !v.dead && !this.tried.has(v.type === 'police' || v.type === 'mrap' ? 'jeep' : v.type));
+      if (!left.length) { this.flags.allTried = true; this.setObj('מוכן. בחר משימה מהתפריט (Esc) כשתרצה.'); G.hud.toast('אימון הושלם', 'נהגת, טסת ודיברת עם הצוות', 3); }
+      else if (!P.vehicle) this.tt[0] = pick(left);
+    }
   }
 }
 const TALK = {

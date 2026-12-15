@@ -49,6 +49,7 @@ export class Ballistics {
           }
           const n = new THREE.Vector3(wh.nx, wh.ny, wh.nz);
           G.fx.impact(p, n, wh.mat); G.audio.impact(wh.mat, p.x, p.y, p.z);
+          if (wh.box?.veh) wh.box.veh.hit(B.W.dmg * B.dmgK);
           if (B.owner === 'player') G.onImpact?.(p);
           return false;
         }

@@ -74,6 +74,9 @@ export class Human {
     if (!this.ready) return;
     const G = this.game, ph = G.physics;
     if (this.dead) { this.updateDeath(dt); return; }
+    if (this.seat) { this.updateSeated(dt); return; }
+    // footsteps you can hear (people near the listener)
+    if (this.speed > 0.6) { const ph0 = this.stepPh || 0; this.stepPh = (ph0 + this.speed * dt / (this.speed > 4 ? 2.6 : 1.5)) % 1; if (Math.floor(ph0 * 2) !== Math.floor(this.stepPh * 2)) { const A = G.audio, L = A.listener, d = Math.hypot(this.pos.x - L.x, this.pos.z - L.z); if (d < 28) A.step(this.pos.y - G.physics.heightAt(this.pos.x, this.pos.z) > 0.12 ? 'concrete' : 'sand', this.pos.x, this.pos.y + 0.05, this.pos.z, (this.crouch > 0.5 ? 0.35 : 0.6) * Math.min(1.3, this.speed / 3)); } }
     // movement toward the wished velocity (AI sets wish)
     const acc = 7;
     this.vel.x = damp(this.vel.x, this.wish.x, acc, dt); this.vel.z = damp(this.vel.z, this.wish.z, acc, dt);
@@ -210,6 +213,18 @@ export class Human {
       if (D.p.y > g) { D.v.y -= 9.8 * dt; D.p.addScaledVector(D.v, dt); if (D.p.y < g) D.p.y = g; }
       this.gun.group.position.copy(D.p); this.gun.group.quaternion.slerp(_q.setFromEuler(new THREE.Euler(0, this.yaw, Math.PI / 2)), Math.min(1, dt * 4));
     }
+  }
+  // sitting in a vehicle: the vehicle places us every frame (pos, seatQ); the sitting clip, no rifle in the hands
+  updateSeated(dt) {
+    this.vel.set(0, 0, 0); this.speed = 0; this.wish.set(0, 0, 0); this.crouch = 0; this.gesture = 'sit'; this.aimK = 0;
+    this.root.position.copy(this.pos); if (this.seatQ) this.root.quaternion.copy(this.seatQ);
+    if (this.gun) this.gun.group.visible = false;
+    this.blend(dt); this.mixer.update(dt); this.root.updateMatrixWorld(true);
+    if (this.talkT > 0) { this.talkT -= dt; if (this.B.jaw) this.B.jaw.rotateZ(Math.max(0, Math.sin(this.game.time * 17) * Math.sin(this.game.time * 5.3)) * 0.2); }
+  }
+  setSeat(q) {
+    if (q) { this.seat = true; this.seatQ = q; this.noHit = true; this.noCollide = true; }
+    else { this.seat = false; this.seatQ = null; this.noHit = false; this.noCollide = false; this.gesture = null; this.root.rotation.set(0, this.yaw, 0); if (this.gun) this.gun.group.visible = this.visible; }
   }
   setVisible(v) { if (this.visible === v) return; this.visible = v; this.root.visible = v; if (this.gun) this.gun.group.visible = v; }
   dispose() { this.game.scene.remove(this.root); if (this.gun) this.game.scene.remove(this.gun.group); this.mixer?.stopAllAction(); }

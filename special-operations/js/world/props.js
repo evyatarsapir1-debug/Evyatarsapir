@@ -232,7 +232,7 @@ export function helicopter() {
   const eng = new THREE.Mesh(rb(1.5, 0.75, 4.2, 0.3), body); eng.position.set(0, 3.55, -0.9); g.add(eng);
   for (const k of [-1, 1]) { const ex = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.25, 0.6, 12), dark); ex.rotation.z = Math.PI / 2; ex.position.set(k * 0.85, 3.6, -2.4); g.add(ex); }
   // side doors (open) + door gunners' guns
-  for (const k of [-1, 1]) { const d = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.6, 1.9), dark); d.position.set(k * 1.42, 1.9, 0.2); g.add(d); }
+  const doors = []; for (const k of [-1, 1]) { const d = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.6, 1.9), dark); d.position.set(k * 1.42, 1.9, 0.2); g.add(d); doors.push(d); }
   // skids
   for (const k of [-1, 1]) {
     const sk = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 6.2, 8), dark); sk.rotation.x = Math.PI / 2; sk.position.set(k * 1.35, 0.06, 0.4); g.add(sk);
@@ -250,7 +250,7 @@ export function helicopter() {
   const grn = red.clone(); grn.material = new THREE.MeshBasicMaterial({ color: 0x20ff40 }); grn.position.x = 1.45; g.add(grn);
   g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   blur.castShadow = false;
-  g.userData = { rotor, trotor, blur, spin: 0 };
+  g.userData = { rotor, trotor, blur, spin: 0, fus, glass: cg, doors, body, dark };
   return g;
 }
 export function spinHeli(h, dt, rpm) {

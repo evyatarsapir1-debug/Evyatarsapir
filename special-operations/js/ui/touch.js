@@ -16,25 +16,31 @@ export class Touch {
       <div id="tStick"><i></i></div>
       <button data-a="pause" class="t-s" style="left:14px;top:12px">❚❚</button>
       <button data-a="orders" class="t-p" style="left:70px;top:15px">פקודות</button>
-      <button data-a="zdn" class="t-s t-scope" style="left:70px;top:12px">−</button>
-      <button data-a="zup" class="t-s t-scope" style="left:126px;top:12px">+</button>
-      <button data-a="fire" class="t-big" style="right:16px;bottom:16px">ירי</button>
-      <button data-a="reload" class="t-m" style="right:33px;bottom:124px">טעינה</button>
-      <button data-a="nade" class="t-m" style="right:33px;bottom:196px">רימון</button>
-      <button data-a="aim" class="t-m" style="right:122px;bottom:30px">כוונת</button>
-      <button data-a="jump" class="t-m t-noscope" style="right:122px;bottom:124px">קפיצה</button>
-      <button data-a="prone" class="t-m t-noscope" style="right:122px;bottom:196px">שכיבה</button>
-      <button data-a="switch" class="t-m t-noscope" style="right:204px;bottom:30px">החלף<br>נשק</button>
-      <button data-a="use" class="t-use" style="right:200px;bottom:110px">פעולה</button>
-      <button data-a="breath" class="t-m t-scope" style="right:204px;bottom:30px">נשימה</button>
-      <button data-a="zoom" class="t-m t-scope" style="right:204px;bottom:110px">זום</button>`;
+      <button data-a="zdn" class="t-s t-scope t-foot" style="left:70px;top:12px">−</button>
+      <button data-a="zup" class="t-s t-scope t-foot" style="left:126px;top:12px">+</button>
+      <button data-a="fire" class="t-big t-foot" style="right:16px;bottom:16px">ירי</button>
+      <button data-a="reload" class="t-m t-foot" style="right:33px;bottom:124px">טעינה</button>
+      <button data-a="nade" class="t-m t-foot" style="right:33px;bottom:196px">רימון</button>
+      <button data-a="aim" class="t-m t-foot" style="right:122px;bottom:30px">כוונת</button>
+      <button data-a="jump" class="t-m t-noscope t-foot" style="right:122px;bottom:124px">קפיצה</button>
+      <button data-a="prone" class="t-m t-noscope t-foot" style="right:122px;bottom:196px">שכיבה</button>
+      <button data-a="switch" class="t-m t-noscope t-foot" style="right:204px;bottom:30px">החלף<br>נשק</button>
+      <button data-a="use" class="t-use t-foot" style="right:200px;bottom:110px">פעולה</button>
+      <button data-a="breath" class="t-m t-scope t-foot" style="right:204px;bottom:30px">נשימה</button>
+      <button data-a="zoom" class="t-m t-scope t-foot" style="right:204px;bottom:110px">זום</button>
+      <button data-a="vmain" class="t-big t-veh" style="right:16px;bottom:16px">בלם</button>
+      <button data-a="valt" class="t-m t-veh" style="right:122px;bottom:30px">צופר</button>
+      <button data-a="vcam" class="t-m t-veh" style="right:33px;bottom:124px">מצלמה</button>
+      <button data-a="vexit" class="t-m t-veh" style="right:33px;bottom:196px">יציאה</button>
+      <button data-a="vextra" class="t-m t-veh" style="right:122px;bottom:124px">סירנה</button>`;
     document.body.appendChild(el);
     this.stick = { id: null, x: 0, y: 0 }; this.looks = new Map(); this.aim = false;
     const R = 62;   // stick radius in px
     el.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       // the squad orders menu (under this layer) takes taps while it is open
-      if (G.ordersOpen) { const o = document.elementsFromPoint(e.clientX, e.clientY).find((n) => n.parentElement?.id === 'orders'); if (o) { I.tap('Digit' + ([...o.parentElement.children].indexOf(o) + 1)); return; } }
+      if (G.ordersOpen) { const items = [...document.querySelectorAll('#orders > div')], o = items.findIndex((n) => { const r = n.getBoundingClientRect(); return e.clientX >= r.left - 4 && e.clientX <= r.right + 4 && e.clientY >= r.top - 4 && e.clientY <= r.bottom + 4; });
+        if (o >= 0) { I.tap('Digit' + (o + 1)); G.audio.ui?.('select'); return; } }
       const b = e.target.closest('button');
       if (b) { this.button(b.dataset.a, true, e); if (b.dataset.a === 'fire') this.looks.set(e.pointerId, { x: e.clientX, y: e.clientY }); return; }
       if (e.clientX < innerWidth * 0.42 && this.stick.id === null) {
@@ -67,9 +73,19 @@ export class Touch {
     if (down && e) this.held.set(e.pointerId, a);
     if (a === 'fire') { if (down) { I.buttons |= 1; I.clicks.add(0); } else I.buttons &= ~1; return; }
     if (a === 'breath') { if (down) I.keys.add('ShiftLeft'); else I.keys.delete('ShiftLeft'); return; }
+    // vehicle controls: the big button and the one beside it are held (brake / climb / throttle), or tapped (horn)
+    if (a === 'vmain' || a === 'valt') {
+      const V = G.vehicles, kind = V.cur?.kind, key = a === 'vmain' ? (kind === 'car' ? 'brake' : 'up') : (kind === 'car' ? null : 'down');
+      if (key) V.btn[key] = down; else if (down) I.tap('KeyH');
+      if (down) G.audio.ui?.('btn'); return;
+    }
     if (!down) return;
     G.audio.init?.();
+    if (['aim', 'orders', 'pause', 'use', 'zoom', 'zup', 'zdn', 'vcam', 'vexit', 'vextra', 'switch'].includes(a)) G.audio.ui?.(a === 'aim' || a === 'vcam' ? 'toggle' : 'btn');
     switch (a) {
+      case 'vcam': I.tap('KeyV'); break;
+      case 'vexit': I.tap('KeyF'); break;
+      case 'vextra': I.tap('KeyL'); break;
       case 'aim': this.aim = !this.aim; break;
       case 'reload': I.tap('KeyR'); break;
       case 'jump': I.tap('Space'); break;
@@ -90,6 +106,18 @@ export class Touch {
     const G = this.G, I = this.I, P = G.player, playing = G.state === 'playing';
     this.el.classList.toggle('show', playing);
     if (!playing) { I.joyX = I.joyY = 0; this.stick.id = null; return; }
+    // in a vehicle: the driving / flying buttons replace the weapon ones
+    const V = G.vehicles, veh = V?.cur;
+    this.el.classList.toggle('veh', !!veh);
+    if (veh) {
+      this.aim = false; I.buttons &= ~4; I.keys.delete('ShiftLeft');
+      const L = { car: ['בלם', 'צופר', veh.D.siren ? 'סירנה' : ''], heli: ['למעלה', 'למטה', ''], plane: ['מצערת<br>+', 'מצערת<br>−', ''] }[veh.kind], key = veh.type;
+      if (this.vkind !== key) { this.vkind = key; const q = (n) => this.el.querySelector(`[data-a=${n}]`); q('vmain').innerHTML = L[0]; q('valt').innerHTML = L[1]; q('vextra').innerHTML = L[2]; q('vextra').style.display = L[2] ? '' : 'none'; }
+      this.el.querySelector('[data-a=vextra]').classList.toggle('on', !!veh.siren);
+      this.el.querySelector('[data-a=orders]').style.display = (G.commander || G.missionDef?.free) ? '' : 'none';
+      return;
+    }
+    if (this.vkind) { this.vkind = null; V.btn.up = V.btn.down = V.btn.brake = false; }
     if (P.reloadT > 0) this.aim = false;
     if (this.aim) I.buttons |= 4; else I.buttons &= ~4;
     // push the stick to the edge (forward) to run - unless aiming, where Shift means hold breath

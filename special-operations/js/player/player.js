@@ -38,15 +38,16 @@ export class Player {
   update(dt) {
     const G = this.game, I = G.input, ph = G.physics, W = this.W, sens = (G.settings.sens || 1) * 0.0022;
     this.landedK = 0;
-    if (this.dead) { this.eye = damp(this.eye, 0.25, 3, dt); this.updateCamera(dt); return; }
     // health comes back after a few seconds out of fire
-    if (this.health < 100 && G.time - (this.lastHurt ?? -99) > 4.5) this.health = Math.min(100, this.health + 18 * dt);
+    if (!this.dead && this.health < 100 && G.time - (this.lastHurt ?? -99) > 4.5) this.health = Math.min(100, this.health + 18 * dt);
+    if (this.vehicle) { this.ads = false; this.sprinting = false; return; }   // driving / flying: the vehicle has the controls and the camera
+    if (this.dead) { this.eye = damp(this.eye, 0.25, 3, dt); this.updateCamera(dt); return; }
     // frag grenade (G)
     if (I.hit('KeyG') && this.grenades > 0 && !G.ordersOpen && G.grenades && (this.nadeT ?? 0) <= G.time) {
       this.grenades--; this.nadeT = G.time + 1.0;
       const cp = Math.cos(this.pitch), d = new THREE.Vector3(-Math.sin(this.yaw) * cp, Math.sin(this.pitch), -Math.cos(this.yaw) * cp);
       G.grenades.throw(new THREE.Vector3(this.pos.x, this.pos.y + this.eye - 0.1, this.pos.z).addScaledVector(d, 0.5), d);
-      G.hud.toast('רימון!', `נשארו ${this.grenades}`, 1.2);
+      G.hud.toast('רימון!', `נשארו ${this.grenades}`, 1.2); G.audio.click(2900, 0.3, 0.03); G.audio.mech('equip');
     }
     // ---- look
     const zoomK = this.ads ? G.camera.fov / this.fov : 1;
@@ -56,7 +57,7 @@ export class Player {
     // ---- stance
     if (I.hit('KeyC') || I.hit('ControlLeft')) this.setStance(this.stance === 1 ? 0 : 1);
     if (I.hit('KeyZ')) this.setStance(this.stance === 2 ? 0 : 2);
-    if (I.hit('Space')) { if (this.stance > 0) this.setStance(0); else if (this.grounded) { this.vel.y = 4.6; this.grounded = false; } }
+    if (I.hit('Space')) { if (this.stance > 0) this.setStance(0); else if (this.grounded) { this.vel.y = 4.6; this.grounded = false; G.audio.step(this.surface(), 0, 0, 0, 1.3, true); } }
     // ---- move
     const f = THREE.MathUtils.clamp((I.down('KeyW') ? 1 : 0) - (I.down('KeyS') ? 1 : 0) - I.joyY, -1, 1), s = THREE.MathUtils.clamp((I.down('KeyD') ? 1 : 0) - (I.down('KeyA') ? 1 : 0) + I.joyX, -1, 1);
     this.strafe = s;

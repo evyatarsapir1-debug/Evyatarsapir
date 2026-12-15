@@ -21,12 +21,23 @@ import { HUD } from './ui/hud.js';
 import { Menu, UNIFORMS } from './ui/menu.js';
 import { Touch } from './ui/touch.js';
 import { Grenades } from './game/grenades.js';
+import { Vehicles } from './game/vehicles.js';
+import { Minimap } from './ui/minimap.js';
 import { loadAvatar, loadClips } from './people/loader.js';
 import { WEAPONS } from './game/weapons.js';
 
 const $ = (id) => document.getElementById(id);
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 const SKEY = 'specops_settings_v1', PKEY = 'specops_progress_v1';
+// what the team answers to each order (a different line each time)
+const ORDER_LINES = {
+  follow: ['עוקבים אחריך.', 'איתך.', 'זזים אחריך, מכסים את הגב.', 'בעקבותיך.'],
+  hold: ['עומדים. מחזיקים עמדה.', 'מחכים כאן.', 'נשארים במקום, מאבטחים.'],
+  move: ['זזים לנקודה.', 'קיבלתי, מתקדמים.', 'בדרך לשם.'],
+  regroup: ['מתכנסים אליך!', 'מעגל סביבך, מאבטחים.', 'אליך, כולם!'],
+  back: ['חוזרים אליך!', 'בדרך אליך, רצים.', 'קיבלתי, חוזרים.'],
+  attack: ['תוקפים! קדימה!', 'יאללה, מסתערים!', 'הולכים עליהם!'],
+};
 
 class Game {
   constructor() {
@@ -76,6 +87,9 @@ class Game {
     const G = this;
     this.ballistics = new Ballistics(this); this.fx = new FX(this.scene); this.radio = new Radio(this); this.hud = new HUD(this);
     this.menu = new Menu(this); this.touch = new Touch(this); this.grenades = new Grenades(this);
+    this.vehicles = new Vehicles(this); this.vehicles.initWorld();
+    this.minimap = new Minimap(this); this.minimap.build();
+    this.uiSounds();
     $('howGo').onclick = () => this.showHowTo(false);
     $('pHelp').onclick = () => { $('pause').classList.remove('show'); window.speechSynthesis?.resume(); this.showHowTo(true); };
     this.toast = (t, s) => this.hud.toast(t, s);
@@ -92,6 +106,23 @@ class Game {
     this.last = performance.now();
     if (!window.__noLoop) this.loop();
   }
+  // every button and choice in the menus answers with its own click
+  uiSounds() {
+    const A = this.audio;
+    document.addEventListener('pointerdown', () => A.init(), { capture: true, passive: true });
+    document.addEventListener('click', (e) => {
+      const t = e.target.closest?.('button, .mission, .lo-opt, .role, select, input, #orders > div'); if (!t || t.closest('#touch')) return;
+      A.init();
+      const id = t.id || '', cl = t.classList;
+      if (cl.contains('locked')) A.ui('error');
+      else if (id === 'bStart' || id === 'howGo' || id === 'rRetry' || id === 'pRestart') A.ui('start');
+      else if (id === 'bBack' || id === 'pQuit' || id === 'rMenu' || id === 'pResume') A.ui('back');
+      else if (cl.contains('lo-opt')) A.ui('equip');
+      else if (cl.contains('mission') || cl.contains('role') || cl.contains('primary')) A.ui('select');
+      else if (t.tagName === 'INPUT' || t.tagName === 'SELECT') A.ui('toggle');
+      else A.ui('click');
+    }, { capture: true });
+  }
   resize() { this.renderer.setSize(innerWidth, innerHeight); for (const c of [this.camera, this.vmCamera]) { c.aspect = innerWidth / innerHeight; c.updateProjectionMatrix(); } this.post.setSize(innerWidth, innerHeight); }
   applyUniform() {
     const tint = UNIFORMS[this.loadout.uniform]?.[1] ?? 0xffffff;
@@ -103,8 +134,10 @@ class Game {
   }
   // -------------------------------------------------------------------------------------------- missions
   clearMission() {
+    this.vehicles?.forceOut(true);
     for (const a of this.agents) if (a.glint) this.scene.remove(a.glint);
     for (const a of this.actors) a.dispose(); this.actors = []; this.agents = [];
+    this.vehicles?.reset(); this.teamMarker = null;
     if (this.mission?.heli) this.scene.remove(this.mission.heli); this.mission?.heliSnd?.stop(); this.mission?.dispose?.(); this.grenades?.clear(); this.shake = 0;
     this.mission = null; this.leader = null; this.commander = false; this.radio.clear(); this.ballistics.list = []; this.flags = {};
   }
@@ -169,24 +202,41 @@ class Game {
     const I = this.input, M = this.mission; if (!M) return;
     if (I.hit('KeyT') && (this.commander || M.def.free)) { this.ordersOpen = !this.ordersOpen; this.hud.orders(this.ordersOpen); }
     if (!this.ordersOpen) return;
+    // in free roam the team was off duty: an order brings them in
+    if (M.def.free) for (const a of M.team) if (a.roam) { a.roam = false; a.h.gesture = null; }
     const team = M.team.filter((a) => !a.dead && !a.offTeam && !a.roam);
-    const pick = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].findIndex((k) => I.hit(k)); if (pick < 0) return;
+    const pick = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7'].findIndex((k) => I.hit(k)); if (pick < 0) return;
     this.ordersOpen = false; this.hud.orders(false);
-    const speak = (t) => team[0] && this.radio.say(team[0].who, t);
-    if (pick === 0) { team.forEach((a) => { a.order = 'follow'; a.script = null; }); speak('עוקבים אחריך.'); }
-    if (pick === 1) { team.forEach((a) => { a.order = 'hold'; a.holdAt = { x: a.pos.x, z: a.pos.z }; a.stop(); }); speak('עומדים. מחזיקים עמדה.'); }
+    this.audio.ui('order');
+    const say = (k) => { const a = team.find((t) => !t.dead); if (a) this.radio.say(a.who, ORDER_LINES[k][Math.floor(Math.random() * ORDER_LINES[k].length)], { local: a.pos.distanceTo(this.player.pos) < 12 }); };
+    if (!team.length) { this.hud.toast('אין צוות זמין', '', 1.5); return; }
+    const V = this.vehicles, P = this.player;
+    // orders that send them somewhere get them out of a vehicle first
+    const out = () => { for (const a of team) { if (a.seatedIn) V.unseat(a); if (a.board) { a.board.seat.res = null; a.board = null; } a.breach = null; a.returning = false; a.script = null; } };
+    this.teamMarker = null;
+    if (pick === 0) { team.forEach((a) => { a.order = 'follow'; a.script = null; a.returning = false; }); say('follow'); }
+    if (pick === 1) { out(); team.forEach((a) => { a.order = 'hold'; a.holdAt = { x: a.pos.x, z: a.pos.z }; a.holdRun = false; a.holdFace = null; a.stop(); }); say('hold'); }
     if (pick === 2) {
       const c = this.camera, d = new THREE.Vector3(0, 0, -1).applyQuaternion(c.quaternion), h = this.physics.ray(c.position.x, c.position.y, c.position.z, d.x, d.y, d.z, 200);
       const p = c.position.clone().addScaledVector(d, h ? h.t - 1 : 30);
-      team.forEach((a) => { a.order = 'move'; a.moveTo = { x: p.x, z: p.z }; a.goal = null; }); speak('זזים לנקודה.');
+      out(); team.forEach((a) => { a.order = 'move'; a.moveTo = { x: p.x, z: p.z }; a.goal = null; }); say('move');
+      this.teamMarker = { x: p.x, z: p.z, t: this.time + 20 };
     }
-    if (pick === 3) { team.forEach((a) => { a.order = 'attack'; }); speak('תוקפים! קדימה!'); }
-    if (pick === 4) {
+    if (pick === 3) {   // a tight ring around you, facing out
+      out(); const n = team.length;
+      team.forEach((a, i) => { const ang = P.yaw + Math.PI + (i + 0.5) / n * Math.PI * 2, r = 2.4; a.order = 'hold'; a.holdAt = { x: P.pos.x - Math.sin(ang) * r, z: P.pos.z - Math.cos(ang) * r }; a.holdRun = true; a.holdFace = Math.atan2(-Math.sin(ang), -Math.cos(ang)); a.goal = null; });
+      say('regroup');
+    }
+    if (pick === 4) { team.forEach((a) => { if (a.board) { a.board.seat.res = null; a.board = null; } a.order = 'follow'; a.script = null; a.breach = null; a.moveTo = null; a.returning = true; a.goal = null; }); say('back'); }
+    if (pick === 5) { out(); team.forEach((a) => { a.order = 'attack'; }); say('attack'); }
+    if (pick === 6) {
+      out();
       const houses = this.world.vill.compounds.flatMap((c) => c.houses), P = this.player.pos;
       const H = houses.reduce((b, h) => (!b || Math.hypot(h.door.x - P.x, h.door.z - P.z) < Math.hypot(b.door.x - P.x, b.door.z - P.z) ? h : b), null);
-      if (!H || Math.hypot(H.door.x - P.x, H.door.z - P.z) > 30) { speak('אין דלת קרובה לפריצה.'); return; }
+      const sp = (t) => this.radio.say(team[0].who, t);
+      if (!H || Math.hypot(H.door.x - P.x, H.door.z - P.z) > 30) { sp('אין דלת קרובה לפריצה.'); return; }
       const B = { door: H.door, team, phase: 'stack', ready: new Set(), t0: 0 };
-      team.forEach((a) => { a.order = 'breach'; a.breach = B; a.goal = null; }); speak('נערמים על הדלת.');
+      team.forEach((a) => { a.order = 'breach'; a.breach = B; a.goal = null; }); sp('נערמים על הדלת.');
       this.breachOp = B;
     }
   }
@@ -215,7 +265,7 @@ class Game {
     this.pr = pr; this.renderer.setPixelRatio(pr); this.post.composer.setPixelRatio?.(pr); this.resize();
   }
   frame(dt) {
-    this.time += dt;
+    this.time += dt; this.dt = dt; this.frameNo = (this.frameNo || 0) + 1;
     if (this.state === 'menu' || this.state === 'loading') this.menuFrame(dt);
     else if (this.state === 'playing' || this.state === 'result') this.playFrame(this.state === 'playing' ? dt : dt * 0.25);
     else if (this.state === 'paused' || this.state === 'starting' || this.state === 'howto') { this.render(0); }
@@ -240,6 +290,7 @@ class Game {
     if (I.hit('KeyN')) this.post.U.uNV.value = this.post.U.uNV.value ? 0 : 1;
     if (I.hit('KeyK') && window.__dev) this.god = !this.god;
     P.update(dt);
+    this.vehicles.update(dt);
     if (this.shake > 0.01) { const k = this.shake * 0.03; this.camera.rotateX((Math.random() - 0.5) * k); this.camera.rotateY((Math.random() - 0.5) * k); this.shake = Math.max(0, this.shake - dt * 1.6); }
     this.orders(); this.updateBreach();
     for (const a of this.agents) a.update(dt);
@@ -247,15 +298,25 @@ class Game {
     for (const h of this.actors) h.update(dt, h.pos.distanceTo(cp) > 70);
     this.ballistics.update(dt); this.grenades.update(dt);
     this.mission?.update(dt);
+    this.vehicles.afterMission();
     this.radio.update(dt);
     this.hud.update(dt);
-    this.vm.root.visible = !P.dead;
+    this.minimap.update(dt);
     if (this.vm.ready) { this.vm.update(dt, P.vmState()); this.vm.light(this.sky, this.camera.quaternion, P.shade); }
+    if (P.dead || P.vehicle) this.vm.root.visible = false;   // no gun in your hands at the wheel (or when down)
     // suppression: blur/desaturate a little while bullets snap past
     P.suppress = Math.max(0, (P.suppress || 0) - dt * 0.5);
     this.post.U.uHurt.value = Math.max(this.hud.dmg * 0.8, (1 - P.health / 100) * 0.35, P.suppress * 0.3);
     this.post.U.uFlash.value = Math.max(0, this.post.U.uFlash.value - dt * 0.6);
-    this.audio.setListener(cp.x, cp.y, cp.z, P.yaw);
+    { const d = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion); this.audio.setListener(cp.x, cp.y, cp.z, Math.atan2(-d.x, -d.z)); }
+    // the space you are in: rooms echo short and bright, a closed vehicle muffles the world outside
+    if ((this.envT = (this.envT || 0) - dt) < 0) {
+      this.envT = 0.25; const ph = this.physics; let n = 0;
+      const up = ph.ray(cp.x, cp.y, cp.z, 0, 1, 0, 9) ? 1 : 0;
+      for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (ph.ray(cp.x, cp.y, cp.z, x, 0, z, 9, P.vehicle?.box)) n++;
+      const V = P.vehicle, inVeh = V && this.vehicles.camMode === 'cockpit';
+      this.audio.setEnv(inVeh ? 0 : up * Math.min(1, n / 3), inVeh && V.type !== 'jeep');
+    }
     // heartbeat when hurt
     if (P.health < 35 && !P.dead && (this._hb = (this._hb || 0) - dt) < 0) { this._hb = 0.9; this.audio.heartbeat(1 - P.health / 35); }
     this.render(dt);

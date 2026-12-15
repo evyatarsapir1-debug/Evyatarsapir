@@ -24,7 +24,7 @@ export class Radio {
     this.cur = m; const dur = m.o.dur || Math.max(2.2, m.text.length * 0.068); this.t = dur;
     const name = m.who.call ? `${m.who.name} (${m.who.call})` : m.who.name;
     if (!m.o.local) {
-      G.audio.squelch(false);
+      G.audio.squelch(false); G.audio.radioBed?.(dur);
       const d = document.createElement('div'); d.className = 'rmsg' + (m.who.hq ? ' hq' : ''); d.innerHTML = `<b>${name}:</b>${m.text}`;
       this.el.appendChild(d); while (this.el.children.length > 4) this.el.firstChild.remove();
       setTimeout(() => d.classList.add('out'), (dur + 5) * 1000); setTimeout(() => d.remove(), (dur + 6) * 1000);

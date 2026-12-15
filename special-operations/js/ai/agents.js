@@ -54,8 +54,8 @@ export class Agent {
   // ---------------------------------------------------------------- senses
   hostiles() {
     const G = this.G, out = [];
-    if (this.team === 'red') { if (!G.player.dead && G.playerActive) out.push(G.playerProxy); for (const a of G.actors) if (!a.dead && a.team === 'blue') out.push(a); }
-    else for (const a of G.actors) if (!a.dead && a.team === 'red' && !a.surrendered) out.push(a);
+    if (this.team === 'red') { if (!G.player.dead && G.playerActive) out.push(G.playerProxy); for (const a of G.actors) if (!a.dead && a.team === 'blue' && !a.seat) out.push(a); }
+    else for (const a of G.actors) if (!a.dead && a.team === 'red' && !a.surrendered && !a.seat) out.push(a);
     return out;
   }
   canSee(t, range = this.view) {
@@ -67,9 +67,10 @@ export class Agent {
     if (d > 6 && Math.acos(Math.max(-1, Math.min(1, fx * dx + fz * dz))) > fov) return false;
     // concealment: prone / crouched targets far away are hard to see
     const scoped = this.W.type === 'sniper';
-    if (t.isPlayer && this.G.player.stance === 2 && d > (scoped ? 260 : 60)) return false;
-    if (t.isPlayer && this.G.player.stance === 1 && d > (scoped ? 500 : 140)) return false;
-    return this.G.physics.clear(e, tp);
+    const inVeh = t.isPlayer && this.G.player.vehicle;
+    if (t.isPlayer && !inVeh && this.G.player.stance === 2 && d > (scoped ? 260 : 60)) return false;
+    if (t.isPlayer && !inVeh && this.G.player.stance === 1 && d > (scoped ? 500 : 140)) return false;
+    return this.G.physics.clear(e, tp, inVeh ? inVeh.box : null);   // in a vehicle: they see (and shoot at) the vehicle
   }
   perceive(dt) {
     if ((this.thinkT -= dt) > 0) return; this.thinkT = rnd(0.2, 0.35);
@@ -110,7 +111,7 @@ export class Agent {
     this.G.ballistics.fire({ from: e.clone().addScaledVector(dir, 0.6), dir, W: this.W, owner: this.team, shooter: h, tracerFrom: m, tracer: this.team === 'red' ? 0.3 : 0.2, dmgK: this.team === 'red' ? (this.G.diff?.dmg ?? 1) * (this.W.type === 'sniper' ? (t.isPlayer ? 0.42 : 0.5) : 1) : 1 });
     if (this.W.type === 'sniper') this.snipeT = 0.9;   // the next shot comes quicker, but not at once
     this.G.fx.flash(m, this.W.type === 'sniper' ? 1.3 : 0.8, true); if (h.gun) h.gun.mflash = 0.05;
-    this.G.audio.shot(this.W.sound, m.x, m.y, m.z);
+    this.G.audio.shot(this.W.sound, m.x, m.y, m.z); this.lastShotT = this.G.time;
     this.G.alertNoise(m, 160, this);
     h.flinch = Math.max(h.flinch, 0.15);
   }
@@ -139,6 +140,7 @@ export class Agent {
   update(dt) {
     if (this.glint || (this.W.type === 'sniper' && this.team === 'red')) this.updateGlint(dt);
     if (this.dead) return;
+    if (this.seatedIn) { this.target = null; this.h.aimAt = null; this.h.wish.set(0, 0, 0); return; }   // riding in a vehicle
     this.suppress = Math.max(0, (this.suppress || 0) - dt * 0.3);
     this.perceive(dt); this.think(dt); this.steer(dt);
     this.h.wantCrouch = this.stance === 'crouch';
@@ -174,13 +176,25 @@ export class Teammate extends Agent {
   onKill() { if (this.G.time - this.lastKillBark > 4 && Math.random() < 0.6) { this.lastKillBark = this.G.time; this.bark('kill', {}, { cool: 3, force: true }); } }
   think(dt) {
     const G = this.G, P = G.player;
+    if (this.board) { this.h.aimAt = null; G.vehicles.boardStep(this); return; }   // getting into your vehicle
     if (this.target) this.shoot(dt); else { this.h.aimAt = null; }
     // the player shooting nearby makes the team look where you look
     if (this.script) { this.runScript(dt); return; }
     const leaderPos = G.leaderPos(), lyaw = G.leaderYaw();
-    if (this.order === 'hold') { if (this.holdAt && !this.path && Math.hypot(this.holdAt.x - this.pos.x, this.holdAt.z - this.pos.z) > 1.5) this.goTo(this.holdAt.x, this.holdAt.z, 2.5); this.stance = this.target || this.alert > 0.5 ? 'crouch' : this.stance; return; }
+    if (this.order === 'hold') {
+      const far = this.holdAt ? Math.hypot(this.holdAt.x - this.pos.x, this.holdAt.z - this.pos.z) : 0;
+      if (this.holdAt && far > (this.holdRun ? 0.7 : 1.5) && (!this.path || this.holdRun)) this.goTo(this.holdAt.x, this.holdAt.z, this.holdRun && far > 2 ? 4.4 : 2.5);
+      if (far < 1 && this.holdFace != null && !this.target) { this.h.faceYaw = this.holdFace; this.stance = 'crouch'; }
+      this.stance = this.target || this.alert > 0.5 || (this.holdRun && far < 1) ? 'crouch' : this.stance; return;
+    }
     if (this.order === 'move' && this.moveTo) { if (!this.goal || Math.hypot(this.goal.x - this.moveTo.x, this.goal.z - this.moveTo.z) > 1) this.goTo(this.moveTo.x + this.slotOff().x * 0.5, this.moveTo.z + this.slotOff().z * 0.5, 3.4); if (this.arrived(1.5)) { this.order = 'hold'; this.holdAt = { x: this.pos.x, z: this.pos.z }; } return; }
     if (this.order === 'breach' && this.breach) { this.doBreach(dt); return; }
+    // ordered back to you: run, don't stop to fight
+    if (this.returning) {
+      const L = G.leaderPos(), d0 = Math.hypot(L.x - this.pos.x, L.z - this.pos.z);
+      if (d0 < 4) this.returning = false;
+      else { if (!this.path || Math.hypot(this.goal.x - L.x, this.goal.z - L.z) > 3) this.goTo(L.x, L.z, 5.2); else this.runSpeed = 5.2; this.stance = 'stand'; return; }
+    }
     // in a fight: take cover near the formation slot, shoot from there
     if (this.target && this.order !== 'attack') {
       if ((this.coverT -= dt) <= 0) { this.coverT = rnd(4, 7); const c = this.findCover(this.target.pos.clone().setY(this.target.pos.y + 1.2), 10); if (c) { this.cover = c; this.goTo(c.x, c.z, 3.8); } }
