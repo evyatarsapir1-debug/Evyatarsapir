@@ -1636,7 +1636,7 @@ export const SCENES = {
       (c) => { c.fairSkin?.(); c.broaden?.(1.3); c.greyHair?.(0.8); dress(c, null, null, { shirt: 0x7a2a18, pants: 0x2a1e18, boots: 0x1e1610, acc: ['sash', 'belt'], beard: 0x8a8680, sash: 0xc89a3a, belt: 0x5a3a1a }); });
     // their faces are lit from within, so they never sink into the shadow of the deck
     const lift = (a, k) => a.char.root.traverse((m) => { if (!m.isMesh || !m.material) return; const L = (Array.isArray(m.material) ? m.material : [m.material]).map((x) => { const y = x.clone(); if (y.emissive) { y.emissive.copy(y.color || new THREE.Color(1, 1, 1)).multiplyScalar(k); if (y.map) y.emissiveMap = y.map; y.emissiveIntensity = 1; } return y; }); m.material = Array.isArray(m.material) ? L : L[0]; });
-    lift(uncle, 0.55); lift(prince, 0.25);
+    lift(uncle, 0.16); lift(prince, 0.1);   // (their skin is fair now: only a touch)
     return [prince, uncle];
   },
   // the beam of light between the sky and the sea when the ice opens
