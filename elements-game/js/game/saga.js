@@ -1630,10 +1630,10 @@ export const SCENES = {
       return { char: c, pos: new THREE.Vector3(), yaw: 0, vel: new THREE.Vector3(), name: o.name, nameEn: o.nameEn, voice: o.voice }; };
     // the exiled prince: head shaved but for one long ponytail, an old burn scar around his left eye
     const prince = await mk('Male_Adult_08', 'Male_Adult_09', { height: 1.76, cape: 0x1a0c0a, capeLen: 1.1, name: 'הנסיך קאלן', nameEn: 'Prince Kaelan', voice: { g: 'm', pitch: 0.92, rate: 1.05, idx: 1 } },
-      (c) => { c.makeBald(false); dress(c, null, null, { shirt: 0x6a1210, pants: 0x141010, boots: 0x0c0a09, acc: ['pauldrons', 'belt', 'topknot', 'scar', 'collar'], collar: 0x3a0c0a, metal: 0xc89a3a, armor: 0x2a1c18, belt: 0xc89a3a, hair: 0x120e0c }); });
+      (c) => { c.fairSkin?.(); c.makeBald(false); dress(c, null, null, { shirt: 0x6a1210, pants: 0x141010, boots: 0x0c0a09, acc: ['pauldrons', 'belt', 'topknot', 'scar', 'collar'], collar: 0x3a0c0a, metal: 0xc89a3a, armor: 0x2a1c18, belt: 0xc89a3a, hair: 0x120e0c }); });
     // his uncle: an old man, grey-bearded and broad, in no hurry at all
     const uncle = await mk('Male_Adult_05', 'Male_Adult_05', { height: 1.7, name: 'הדוד בראם', nameEn: 'Uncle Bram', voice: { g: 'm', pitch: 0.62, rate: 0.84, idx: 3 } },
-      (c) => { c.broaden?.(1.3); c.greyHair?.(0.8); dress(c, null, null, { shirt: 0x7a2a18, pants: 0x2a1e18, boots: 0x1e1610, acc: ['sash', 'belt'], beard: 0x8a8680, sash: 0xc89a3a, belt: 0x5a3a1a }); });
+      (c) => { c.fairSkin?.(); c.broaden?.(1.3); c.greyHair?.(0.8); dress(c, null, null, { shirt: 0x7a2a18, pants: 0x2a1e18, boots: 0x1e1610, acc: ['sash', 'belt'], beard: 0x8a8680, sash: 0xc89a3a, belt: 0x5a3a1a }); });
     // their faces are lit from within, so they never sink into the shadow of the deck
     const lift = (a, k) => a.char.root.traverse((m) => { if (!m.isMesh || !m.material) return; const L = (Array.isArray(m.material) ? m.material : [m.material]).map((x) => { const y = x.clone(); if (y.emissive) { y.emissive.copy(y.color || new THREE.Color(1, 1, 1)).multiplyScalar(k); if (y.map) y.emissiveMap = y.map; y.emissiveIntensity = 1; } return y; }); m.material = Array.isArray(m.material) ? L : L[0]; });
     lift(uncle, 0.55); lift(prince, 0.25);

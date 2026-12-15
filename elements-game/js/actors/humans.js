@@ -359,8 +359,9 @@ export class Character {
     this.lidCaps = [];
     for (const w of [eL, eR]) {
       const m = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshStandardMaterial({ color: 0xd9a27e, roughness: 0.62 }));
-      const at = w.clone().addScaledVector(fwd, r * 0.18); B.head.worldToLocal(at); m.position.copy(at);
-      const hs = B.head.getWorldScale(new THREE.Vector3()).x || 1; m.scale.set(r * 1.18 / hs, r * 1.0 / hs, r * 1.12 / hs);
+      const at = w.clone().addScaledVector(fwd, r * 1.0); B.head.worldToLocal(at); m.position.copy(at);   // the cornea's front is ~2r ahead of the eye bone (where the catchlight sits): the shell reaches just past it
+      const hs = B.head.getWorldScale(new THREE.Vector3()).x || 1; m.scale.set(r * 1.3 / hs, r * 1.05 / hs, r * 1.22 / hs);
+      m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, upW, fwd)).premultiply(B.head.getWorldQuaternion(new THREE.Quaternion()).invert());   // its axes: across, up and out of the face
       m.visible = false; m.frustumCulled = false; B.head.add(m); this.lidCaps.push(m);
     }
   }
@@ -586,7 +587,7 @@ export class Character {
     this.model.traverse((m) => {
       if (!m.isSkinnedMesh || !m.visible) return; const mat = [m.material].flat()[0]; if (!/_body/.test(mat?.name || '') || !mat.map?.image) return;
       // the same clothes were painted before (soldiers all wear the same): use that picture, painting takes a long moment
-      const T = sleeveless ? null : this.H.tpl.get(this.body), pk = [mat.name, mat.map.image.width, shirt, pants, boots, skinC].join(), had = T && OWNER.get(mat.map) === T && T.painted.get(pk);
+      const T = sleeveless || this.fairHands ? null : this.H.tpl.get(this.body), pk = [mat.name, mat.map.image.width, shirt, pants, boots, skinC].join(), had = T && OWNER.get(mat.map) === T && T.painted.get(pk);
       if (had) { m.material = mat.clone(); m.material.map = had; m.material.needsUpdate = true; return; }
       const img = mat.map.image, W = img.width, H = img.height, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.drawImage(img, 0, 0);
       const g = m.geometry, uv = g.attributes.uv, idx = g.index; if (!uv || !idx) return;
@@ -600,15 +601,16 @@ export class Character {
         else if (sleeveless && /UpperArm|Forearm/.test(n)) cls[i] = 5;   // a sleeveless top: bare arms
         else if (/Spine|Clavicle|UpperArm|Forearm/.test(n)) cls[i] = 1;   // long sleeves down to the wrists
         else if (/Neck/.test(n)) cls[i] = 4;   // neck: skin, but the dark collar of the shirt is recoloured
+        else if (this.fairHands && /Hand|Finger/.test(n)) cls[i] = 6;   // a fair-skinned character: the hands in his own fair skin
       }
       // a mask per part, painted triangle by triangle in texture space
-      const masks = [1, 2, 3, 4, 5].map(() => { const k = document.createElement('canvas'); k.width = W; k.height = H; return k; }), Y = (t) => (mat.map.flipY ? 1 - t : t) * H, a = idx.array;
+      const masks = [1, 2, 3, 4, 5, 6].map(() => { const k = document.createElement('canvas'); k.width = W; k.height = H; return k; }), Y = (t) => (mat.map.flipY ? 1 - t : t) * H, a = idx.array;
       for (let t = 0; t < a.length; t += 3) {
         const c0 = cls[a[t]], c1 = cls[a[t + 1]], c2 = cls[a[t + 2]], cc = c0 === c1 || c0 === c2 ? c0 : c1 === c2 ? c1 : 0; if (!cc) continue;
         const mx = masks[cc - 1].getContext('2d'); mx.fillStyle = '#fff'; mx.strokeStyle = '#fff'; mx.lineWidth = 2; mx.beginPath();
         mx.moveTo(uv.getX(a[t]) * W, Y(uv.getY(a[t]))); mx.lineTo(uv.getX(a[t + 1]) * W, Y(uv.getY(a[t + 1]))); mx.lineTo(uv.getX(a[t + 2]) * W, Y(uv.getY(a[t + 2]))); mx.closePath(); mx.fill(); mx.stroke();
       }
-      const D = x.getImageData(0, 0, W, H), px = D.data, cols = [shirt, pants, boots, shirt].map((h) => new THREE.Color(h).convertSRGBToLinear()).concat([(() => { const c = new THREE.Color(skinC), l = c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722; return c.lerp(new THREE.Color(l, l, l), -0.06).multiplyScalar(1.1); })()]); cols[3] = cols[4].clone();   // the neck: bare skin (the dark collar used to be painted in the shirt colour, so the head seemed to sit right on the shoulders)   // skin: converted once; the forehead sample is a touch darker and warmer than it renders on the arm, so the arms get a little more warmth and light to look the same as the head
+      const D = x.getImageData(0, 0, W, H), px = D.data, cols = [shirt, pants, boots, shirt].map((h) => new THREE.Color(h).convertSRGBToLinear()).concat([(() => { const c = new THREE.Color(skinC), l = c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722; return c.lerp(new THREE.Color(l, l, l), -0.06).multiplyScalar(1.1); })()]); cols[3] = cols[4].clone(); cols[5] = cols[4].clone();   // the neck: bare skin (the dark collar used to be painted in the shirt colour, so the head seemed to sit right on the shoulders)   // skin: converted once; the forehead sample is a touch darker and warmer than it renders on the arm, so the arms get a little more warmth and light to look the same as the head
       masks.forEach((mk, ci) => {
         const md = mk.getContext('2d').getImageData(0, 0, W, H).data; let sum = 0, sum2 = 0, n = 0;
         const only = ci === 3 ? (i) => (px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114) / 255 < 0.2 : () => true;   // collar: only the dark fabric
@@ -629,6 +631,21 @@ export class Character {
   }
   // a younger build: slightly larger head for the body (the whole body is scaled down by the height)
   // a sturdier build: wider and deeper, same height
+  // fair skin (a pale northern face): the head texture is lightened toward a fair tone, keeping its own shading, and the
+  // hands are painted in the same tone by recolorOutfit (call before makeBald / dress, so the scalp and neck match)
+  fairSkin(target = 0xf2d6c4) {
+    const T = new THREE.Color(target), tr = (target >> 16) & 255, tg = (target >> 8) & 255, tb = target & 255;   // the texture's own (sRGB) values
+    this.model.traverse((o) => { if (!o.isMesh) return; for (const m of [o.material].flat()) { if (!/_head$/.test(m.name || '') || !m.map?.image || m.userData.fair) continue;
+      try { const img = m.map.image, c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+        const d = x.getImageData(0, 0, c.width, c.height), a = d.data; let r = 0, g = 0, b = 0, n = 0;
+        // the skin's mean colour: warm mid-tone pixels (not hair, not the dark background)
+        for (let i = 0; i < a.length; i += 16) { const R = a[i], G = a[i + 1], B = a[i + 2]; if (R > 70 && R > G && G > B && R - B > 20 && R < 250) { r += R; g += G; b += B; n++; } }
+        if (!n) continue; const kr = Math.min(3, tr / (r / n)), kg = Math.min(3, tg / (g / n)), kb = Math.min(3, tb / (b / n));
+        for (let i = 0; i < a.length; i += 4) { a[i] = Math.min(255, a[i] * kr); a[i + 1] = Math.min(255, a[i + 1] * kg); a[i + 2] = Math.min(255, a[i + 2] * kb); }
+        x.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = m.map.colorSpace; t.flipY = m.map.flipY; t.wrapS = m.map.wrapS; t.wrapT = m.map.wrapT; t.anisotropy = 8;
+        const nm = m.clone(); nm.map = t; nm.userData.fair = 1; if (Array.isArray(o.material)) o.material = o.material.map((q) => q === m ? nm : q); else o.material = nm; } catch (e) { /* keep the tone */ } } });
+    this.skinColor = T.clone(); this.fairHands = true;
+  }
   // grey hair for the old: the hair cards' texture (and the eyebrows/beard drawn with it) washed to silver
   greyHair(k = 0.85) {
     this.model.traverse((o) => { if (!o.isMesh) return; for (const m of [o.material].flat()) { if (!/_opacity/.test(m.name || '') || !m.map?.image || m.userData.grey) continue;
