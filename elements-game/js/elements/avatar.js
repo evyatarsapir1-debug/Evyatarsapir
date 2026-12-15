@@ -183,7 +183,7 @@ export class AvatarState {
     if (!P.el[P.active].learned) P.active = P.start;
     g.hud?.toast(`מצב האווטאר הסתיים — יחזור בעוד ${COOL} שניות`); g.hud?.spellsChanged?.();
   }
-  _hide() { this.player?.char?.setTattooGlow?.(0); for (const r of [this.lines.head, ...Object.values(this.glows), this.arrows.head]) r.visible = false; for (const e of [...this.eyes, ...this.flares]) e.visible = false; for (const o of this.orbs) o.m.visible = false; this.faceLight.intensity = 0; this.bodyLight.intensity = 0; }
+  _hide() { this.player?.char?.setTattooGlow?.(0); if (this.player?.char) this.player.char.avatarLids = false; for (const r of [this.lines.head, ...Object.values(this.glows), this.arrows.head]) r.visible = false; for (const e of [...this.eyes, ...this.flares]) e.visible = false; for (const o of this.orbs) o.m.visible = false; this.faceLight.intensity = 0; this.bodyLight.intensity = 0; }
   update(dt) {
     const g = this.game, p = this.player; if (!p) return;
     const rdt = dt / (g.timeScale || 1);   // real time, unaffected by the slow motion
@@ -226,8 +226,8 @@ export class AvatarState {
     [eL, eR].forEach((e, i) => {
       const pe = e.clone().addScaledVector(fwd, 0.03).addScaledVector(up, 0.003);
       this.eyes[i].position.copy(pe); const ek = clamp(Wk ? Wk.eyes : k, 0, 1), shut = (p.char.eyesClosed || 0) > 0.5;
-      const dm = clamp(cam.distanceTo(pe) / 3.2, 1, 3.4);   /* far away (a wide shot, up in the sky) the light still fills the eyes */ this.eyes[i].scale.set(0.056 * dm * (0.9 + 0.1 * ek), 0.038 * dm * (0.9 + 0.1 * ek), 1); this.eyes[i].material.opacity = Math.min(1, ek * 1.6) * Math.min(1, face * 1.5);   /* the whole eye covered in a soft, even light */ this.eyes[i].visible = !fp && !shut && ek > 0.02 && face > 0.01;
-      this.flares[i].position.copy(pe); this.flares[i].scale.set(0.11 * dm * ek * (0.9 + 0.1 * pulse), 0.03 * dm * ek, 1); this.flares[i].material.opacity = 0.5 * ek * face;   /* light pouring out of the eyes */ this.flares[i].visible = !fp && ek > 0.02 && face > 0.01 && (p.char.eyesClosed || 0) <= 0.5;
+      const dm = clamp(cam.distanceTo(pe) / 3.2, 1, 3.4);   /* far away (a wide shot, up in the sky) the light still fills the eyes */ this.eyes[i].scale.set(0.056 * dm * (0.9 + 0.1 * ek), 0.038 * dm * (0.9 + 0.1 * ek), 1); this.eyes[i].material.opacity = Math.min(1, ek * 1.6) * Math.min(1, face * 1.5);   /* the whole eye covered in a soft, even light */ this.eyes[i].visible = false;   /* the Avatar State: the eyes are covered by the lids (skin) - no eyeball, no pupil; only a thin light along them */ p.char.avatarLids = !fp && ek > 0.35;
+      this.flares[i].position.copy(pe); this.flares[i].scale.set(0.11 * dm * ek * (0.9 + 0.1 * pulse), 0.03 * dm * ek, 1); this.flares[i].material.opacity = 0.3 * ek * face;   /* light pouring out of the eyes */ this.flares[i].visible = !fp && ek > 0.35 && face > 0.01;
     });
     // ---- light on the face and body ----
     this.faceLight.position.copy(eyes).addScaledVector(fwd, 0.25); this.faceLight.intensity = 0.25 * inten;

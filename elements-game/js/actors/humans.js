@@ -1051,6 +1051,12 @@ export class Character {
         reach(this.arm.L, T(sL, 0.2, -0.25, -0.25), poleL, w * 0.8);
         break;
       }
+      case 'rod': {      // a fishing rod held in both hands, low over the side of the boat; P.lift (0..1) jerks it up (a bite)
+        const L = P.lift || 0;
+        reach(this.arm.R, _PT.copy(chest).addScaledVector(aim, 0.34 - 0.1 * L).addScaledVector(r, 0.08).addScaledVector(u, -0.2 + 0.32 * L), poleR, w);
+        reach(this.arm.L, _PT.copy(chest).addScaledVector(aim, 0.18 - 0.08 * L).addScaledVector(r, -0.02).addScaledVector(u, -0.26 + 0.22 * L), poleL, w);
+        break;
+      }
       case 'point': {
         reach(this.arm.R, _PT.copy(sR).addScaledVector(aim, 0.6), poleR, w);
         break;
@@ -1111,9 +1117,9 @@ export class Character {
     // blinking
     this.blinkT -= dt; if (this.blinkT < 0) { this.blinkT = 2 + Math.random() * 4; this.blinkK = 1; }
     this.blinkK = Math.max(0, this.blinkK - dt * 9);
-    const bk = Math.max(Math.sin(Math.min(1, this.blinkK) * Math.PI), this.eyesClosed || 0);
+    const bk = Math.max(Math.sin(Math.min(1, this.blinkK) * Math.PI), this.eyesClosed || 0, this.avatarLids ? 1 : 0);   // (the Avatar State: lids held over the eyes)
     if (this.catch) { const vis = bk < 0.35 && this.root.visible; for (const c of this.catch) c.visible = vis; }
-    if (this.lidCaps) { const on = (this.eyesClosed || 0) > 0.5; if (on && !this._lidCol && this.skinColor) { this._lidCol = 1; for (const m of this.lidCaps) m.material.color.copy(this.skinColor).multiplyScalar(0.94); } for (const m of this.lidCaps) m.visible = on; }   // eyesClosed: held shut (entering the Avatar State)
+    if (this.lidCaps) { const on = (this.eyesClosed || 0) > 0.5 || !!this.avatarLids; if (on && !this._lidCol && this.skinColor) { this._lidCol = 1; for (const m of this.lidCaps) m.material.color.copy(this.skinColor).multiplyScalar(0.94); } for (const m of this.lidCaps) m.visible = on; }   // eyesClosed: held shut (entering the Avatar State)
     // the lids: the upper one comes down ~1.1 cm, the lower one up ~0.3 cm (scaled with the face) - measured once in the
     // lid bone's own parent space, so it shuts properly whatever the head is doing
     if (!this._lid) { this._lid = new Map(); const eL = B.eyeL?.getWorldPosition(new THREE.Vector3()), eR = B.eyeR?.getWorldPosition(new THREE.Vector3());

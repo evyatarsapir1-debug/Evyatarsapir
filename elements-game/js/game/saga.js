@@ -1350,15 +1350,15 @@ export const SCENES = {
     if (!vis) { g.sky.time = 1.6; g.sky.envTimer = 0; g.sky.setWeather('cloudy'); }
     for (const n of saga.past) n.setOffstage(true);
     if (sefa) { sefa.setOffstage(false); sefa.placeAt(s.court, 0); }
-    if (lio) { lio.setOffstage(false); lio.placeAt(s.court.clone().add(V(-2.4, 0, -0.6)), 0.3); }
-    if (oren) { oren.setOffstage(false); oren.placeAt(s.court.clone().add(V(2.4, 0, -0.6)), -0.3); }
-    if (tal) { tal.setOffstage(false); tal.placeAt(s.court.clone().add(V(-5, 0, 0.8)), 0.4); }
-    if (mei) { mei.setOffstage(false); mei.placeAt(s.court.clone().add(V(5, 0, 0.8)), -0.4); }
+    if (lio) { lio.setOffstage(false); lio.placeAt(s.court.clone().add(V(-3.8, 0, -0.4)), 0.3); }
+    if (oren) { oren.setOffstage(false); oren.placeAt(s.court.clone().add(V(3.8, 0, -0.4)), -0.3); }
+    if (tal) { tal.setOffstage(false); tal.placeAt(s.court.clone().add(V(-7.6, 0, 1.4)), 0.4); }
+    if (mei) { mei.setOffstage(false); mei.placeAt(s.court.clone().add(V(7.6, 0, 1.4)), -0.4); }
     const gp = s.gate.clone().setZ(s.gate.z - 5);
     if (varn) { varn.setOffstage(false); varn.placeAt(gp, Math.PI); }
     let foes = [];
     const lite = g.input.isTouch || /iPhone|iPad|Android/i.test(navigator.userAgent);   // phones: a smaller crowd (memory)
-    try { foes = await Promise.race([saga._soldiers(lite ? 8 : 14, 'flash', gp.clone().setZ(gp.z + 4), { passive: true, spread: 7, yaw: Math.PI }), new Promise((r) => setTimeout(() => r([]), 14000))]) || []; } catch (e) { foes = []; }
+    try { foes = await Promise.race([saga._soldiers(lite ? 8 : 14, 'flash', gp.clone().setZ(gp.z + 4), { passive: true, spread: 9, yaw: Math.PI }), new Promise((r) => setTimeout(() => r([]), 14000))]) || []; } catch (e) { foes = []; }
     // more of the Sky Orders: monks and nuns from every hall come to stand in the courtyard
     const extra = [];
     try { await Promise.race([(async () => {
@@ -1367,7 +1367,7 @@ export const SCENES = {
       const have = (n) => g.humans.tpl.has(n); looks = looks.filter((l) => have(l[0])).concat(looks.filter((l) => !have(l[0])));
       if (lite) { const ld = [...g.humans.tpl.keys()].filter((n) => /^(Male|Female)_Adult_\d+$/.test(n)); looks = ld.length >= 4 ? ld.slice(0, 4).map((n, i) => [n, n.startsWith('F') ? 1.65 : 1.76, n.startsWith('M')]) : looks.slice(0, 4); }
       for (let i = 0; i < looks.length; i++) { const [av, h, bald] = looks[i]; const ch = await g.humans.make(av, av, { height: h, cape: 0xe8901c, capeLen: 0.9 }); if (bald) ch.makeBald(false); try { dress(ch, 'air', i % 3 ? 'monk' : 'teacher'); } catch (e) { /* robe */ } ch.addTo(g.scene);
-        const row = i < 4 ? 0 : 1, col = (i % 4) - 1.5, pos = s.court.clone().add(V(col * 3.2, 0, 3.4 + row * 2.6)); pos.y = g.collision.groundAt(pos.x, pos.z, pos.y + 2);
+        const row = i < 4 ? 0 : 1, col = (i % 4) - 1.5 + (row ? 0.5 : 0), pos = s.court.clone().add(V(col * 4.8, 0, 4.6 + row * 4.2));   // spread out, never packed together pos.y = g.collision.groundAt(pos.x, pos.z, pos.y + 2);
         extra.push({ char: ch, pos, yaw: 0, vel: V(0, 0, 0) }); } })(), new Promise((r) => setTimeout(r, 12000))]); } catch (e) { /* fewer monks */ }
     // the old lord who leads the attack: a long white beard, red, black and gold - he has come for the Avatar
     let elder = null; try { elder = await Promise.race([SCENES.makeElder.call(saga), new Promise((r) => setTimeout(() => r(null), 12000))]); } catch (e) { elder = null; }
@@ -1444,7 +1444,43 @@ export const SCENES = {
     c.shot(V(S0.x - 24, B + 14, S0.z + 26), V(S0.x, B + 8, S0.z), { to: V(S0.x - 18, B + 12, S0.z + 20), dur: 6, fov: 50 });
     for (let k = 0; k < 4 && shooters.length; k++) { bolt(shooters[k % shooters.length], g.sanctum.fires[(k + 2) % g.sanctum.fires.length]); await c.wait(0.3); }
     await c.wait(1.2);
-    if (sefa) { c.closeUp(sefa); await c.say(sefa, '(Fly, Arin. Fly far… and live.)', '(עוף, ארין. עוף רחוק… ותחיה.)', { face: 'concern' }); }
+    if (sefa) {
+      c.closeUp(sefa); await c.say(sefa, 'Fly, Arin. Fly far… and live.', 'עוף, ארין. עוף רחוק… ותחיה.', { face: 'concern' });
+      // her last stand: she spins the air into a tornado and rises on it, between the fire and the young ones
+      const base = sefa.pos.clone(), y0 = base.y, T = { on: true, h: 0, t: 0, fall: null, burn: 0 }, prevU = c.onUpdate;
+      sefa.held = true; sefa.heldSpeed = 0; sefa.char.lookTarget = null; sefa.char.pose = { kind: 'raise', k: 0, dur: 1.4, hold: true };
+      g.audio.play('airBlast', base); g.audio.play('glide', base);
+      c.onUpdate = (dt) => { prevU?.(dt); T.t += dt;
+        if (T.on) { T.h = Math.min(3.4, T.h + dt * 1.9);
+          for (let i = 0; i < 4; i++) { const hh = Math.random() * (T.h + 4.5), r = 0.5 + hh * 0.5, a = Math.random() * Math.PI * 2, q = V(base.x + Math.cos(a) * r, y0 + hh, base.z + Math.sin(a) * r);
+            g.particles.emit({ pos: q, count: 2, radius: 0.15, vel: V(0, 2.2, 0), life: [0.45, 0.85], size: [0.08, 1.2], color: 0xeef4ff, alpha: [0.5, 0], sprite: 'streak', swirl: 11, swirlC: V(base.x, q.y, base.z) }); }
+          if (Math.random() < 0.5) g.particles.emit({ pos: base.clone().add(V(0, 0.1, 0)), count: 3, radius: 1.2, radial: 3, life: [0.5, 1], size: [0.5, 1.6], color: 0xcfc8bc, alpha: [0.3, 0], sprite: 'smoke', swirl: 6, swirlC: base, drag: 1.5 }); }
+        if (T.fall) { const F = T.fall; F.v -= 9.8 * dt; sefa.pos.y = Math.max(y0, sefa.pos.y + F.v * dt); F.k = Math.min(1, F.k + dt * 1.5);
+          sefa.char.root.rotation.order = 'YXZ'; sefa.char.root.rotation.x = -F.k * F.k * Math.PI / 2 * 0.97;   // falling backwards, onto the stones
+          if (sefa.pos.y <= y0 + 0.01 && !F.thud) { F.thud = true; g.magic.dust?.(sefa.pos.clone(), 1); g.audio.play('land', sefa.pos, 1); c.shake(0.25); } }
+        else sefa.pos.y = y0 + T.h * 0.85;
+        if (T.burn > 0) { T.burn -= dt; const bp = sefa.pos.clone().add(V(0, T.fall?.thud ? 0.25 : 1.0, 0)); g.particles.emit({ pos: bp, count: 3, radius: T.fall?.thud ? 0.7 : 0.4, spread: 0.3, vel: V(0, 1.8, 0), life: [0.35, 0.7], size: [0.4, 1.2], color: 0xffb050, color1: 0xc0300a, intensity: 3, alpha: [0.9 * Math.min(1, T.burn), 0], sprite: 'flame', add: true, gravity: -2 });
+          if (Math.random() < 0.3) g.particles.emit({ pos: bp, count: 1, radius: 0.4, vel: V(0, 1.5, 0), life: [1.5, 2.5], size: [0.8, 2.6], color: 0x1c1410, alpha: [0.45, 0], sprite: 'smoke', gravity: -0.3 }); } };
+      // the tornado rises, and she with it
+      c.shot(base.clone().add(V(9, 2.2, 7)), base.clone().add(V(0, 2.6, 0)), { to: base.clone().add(V(8, 3.4, 6)), dur: 4, fov: 50 });
+      await c.wait(1.8);
+      // it throws the soldiers back across the courtyard
+      for (const f of foes) if (Math.random() < 0.7) f.hit?.(0, 'air', f.pos.clone().sub(base).setY(0).normalize(), 10, null, { quiet: true });
+      g.audio.play('airBlast', base, 1.2); c.shake(0.4);
+      if (varn) { c.closeUp(varn); await c.say(varn, 'Bring her down! All of you — fire!', 'תורידו אותה! כולכם — אש!', { anim: null, face: 'angry' }); }
+      // every flame in the courtyard at once
+      { const tgt = sefa.pos.clone().setY(sefa.pos.y + 1.2); c.shot(base.clone().add(V(-8, 2.5, 9)), tgt, { to: base.clone().add(V(-6.5, 3, 7.5)), dur: 4, fov: 48 });
+        const all = [varn, ...foes].filter(Boolean);
+        for (let k = 0; k < Math.min(7, all.length); k++) { bolt(all[k], sefa.pos.clone().setY(sefa.pos.y + 1.1)); await c.wait(0.12); } }
+      await c.wait(0.45);
+      // the fire takes her: the tornado breaks apart and she falls
+      T.on = false; T.burn = 2.6; T.fall = { v: 0, k: 0 }; sefa.char.pose = null; c.flash(0.5); c.shake(0.6); g.audio.play('fireWave', sefa.pos); g.audio.play('hurt', sefa.pos);
+      await c.wait(1.6);
+      c.mood(null);
+      c.shot(sefa.pos.clone().add(V(3.2, 1.6, 2.6)), sefa.pos.clone().add(V(0, 0.3, 0)), { to: sefa.pos.clone().add(V(2.8, 1.3, 2.2)), dur: 5, fov: 40 });
+      await c.wait(2.6);
+      c.mood('battle');
+    }
     // the whole army at once: a storm of fire rolls over the courtyard, and the Sky Orders are gone
     { const mid = s.court.clone().lerp(gp, 0.45); c.shot(s.court.clone().add(V(10, 9, 17)), s.court.clone().add(V(0, 1, 1.5)), { to: s.court.clone().add(V(7, 7.5, 14)), dur: 6, fov: 58 });
       for (const f of foes) { f.faceYaw = Math.PI; f.char && (f.char.pose = { kind: 'push', k: 0, dur: 1.6, aim: V(0, 0.05, -1) }); }
@@ -1463,6 +1499,7 @@ export const SCENES = {
     else await c.narrate('The Sanctum burned that night. Arin never knew. He was already far away, over the dark sea.', 'המקדש נשרף באותו לילה. ארין אף פעם לא ידע. הוא כבר היה רחוק, מעל הים החשוך.');
     await c.fade(1, 1.2);
     g.sanctum.burn(0); for (const f of foes) { f.remove?.(); const i = g.enemies.indexOf(f); if (i >= 0) g.enemies.splice(i, 1); }
+    if (sefa) { sefa.held = false; sefa.char.root.rotation.x = 0; sefa.char.root.rotation.order = 'XYZ'; }
     for (const n of [lio, oren, sefa, varn, tal, mei]) { if (n) { n.faceYaw = undefined; n.setOffstage(true); } }
     for (const L of fl) g.magic.freeLight(L); g._visionFire = 0;
     if (elder) { elder.char.root.removeFromParent(); elder.char.cape?.mesh.removeFromParent(); try { elder.char.dispose(); } catch (e) { /* */ } }
@@ -1621,15 +1658,41 @@ export const SCENES = {
     const bdir = stop.clone().sub(from).setY(0).normalize(), byaw = Math.atan2(bdir.x, bdir.z), bside = V(bdir.z, 0, -bdir.x);
     for (const n of [M, N]) { n.setOffstage(false); n.leave?.(); n.held = true; n.char.pose = null; }
     let bk = 0, sail = 0.12, rock = 0;
-    const put = () => { const t = performance.now() / 1000, p = from.clone().lerp(stop, 1 - Math.pow(1 - bk, 2)); p.y = 0.42 + Math.sin(t * 1.3) * 0.08;   // the hull rides on the water
-      boat.position.copy(p); boat.rotation.set(Math.sin(t * 1.1) * 0.03 + rock, byaw, Math.sin(t * 0.9) * 0.04);
-      M.pos.copy(p).addScaledVector(bdir, 1.1).setY(p.y - 0.1); M.yaw = M.faceYaw ?? byaw; N.pos.copy(p).addScaledVector(bdir, -1.2).setY(p.y - 0.1); N.yaw = N.faceYaw ?? byaw; };
+    // (a gentle swell: a big bob made every close-up look as if the heads were nodding; turns are eased, never snapped)
+    const turn = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
+    const put = (dt = 0.016) => { const t = performance.now() / 1000, p = from.clone().lerp(stop, 1 - Math.pow(1 - bk, 2)); p.y = 0.42 + Math.sin(t * 1.3) * 0.035;   // the hull rides on the water
+      boat.position.copy(p); boat.rotation.set(Math.sin(t * 1.1) * 0.015 + rock, byaw, Math.sin(t * 0.9) * 0.02);
+      const e = Math.min(1, dt * 3.5);
+      M.pos.copy(p).addScaledVector(bdir, 1.1).setY(p.y - 0.1); M.yaw = turn(M.yaw ?? byaw, M.faceYaw ?? byaw, e); N.pos.copy(p).addScaledVector(bdir, -1.2).setY(p.y - 0.1); N.yaw = turn(N.yaw ?? byaw, N.faceYaw ?? byaw, e);
+      rodTick(dt); };
+    // Naor's fishing rod: a pole in both hands over the side, a line down into the sea - and, once, a fish on it
+    const rodG = new THREE.Group(), rodM = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.018, 2.1, 6), new THREE.MeshStandardMaterial({ color: 0x6b4a2a, roughness: 0.8 }));
+    rodM.geometry.translate(0, 1.05, 0); rodG.add(rodM);
+    const lineGeo = new THREE.BufferGeometry().setFromPoints([V(), V()]), line = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0xdedede, transparent: true, opacity: 0.7 })); line.frustumCulled = false;
+    const fish = new THREE.Group(); { const fm = new THREE.MeshStandardMaterial({ color: 0x9fb4c4, roughness: 0.3, metalness: 0.55 });
+      const body = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), fm); body.scale.set(0.045, 0.06, 0.15); fish.add(body);
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.09, 4), fm); tail.rotation.x = -Math.PI / 2; tail.position.z = -0.17; tail.scale.set(0.3, 1, 1); fish.add(tail);
+      fish.rotation.order = 'YXZ'; fish.visible = false; }
+    g.scene.add(rodG, line, fish);
+    const R = { on: true, lift: 0, liftT: 0, fish: 0, drop: null, bite: 0, t: 0 };   // fish: 0 none, 1 hanging on the line
+    const rodTick = (dt) => { R.t += dt; if (!R.on) { rodG.visible = line.visible = fish.visible = false; return; }
+      R.lift += ((R.liftT) - R.lift) * Math.min(1, dt * 6); if (N.char.pose?.kind === 'rod') N.char.pose.lift = R.lift;
+      const hand = N.char.handPos('R', V()), out = bside.clone().negate(), dir = bdir.clone().multiplyScalar(0.55).addScaledVector(out, 0.6).add(V(0, 0.35 + 0.75 * R.lift, 0)).normalize();
+      rodG.position.copy(hand); rodG.quaternion.setFromUnitVectors(V(0, 1, 0), dir); rodG.visible = true;
+      const tip = hand.clone().addScaledVector(dir, 2.1), wy = g.terrain.waterAt(tip.x, tip.z) ?? 0.25, bob = R.bite > 0 ? Math.sin(R.t * 30) * 0.06 : 0;
+      let end; if (R.fish === 1) { end = tip.clone().add(V(0, -0.55 - 0.05 * Math.sin(R.t * 9), 0)); fish.visible = true; fish.position.copy(end).add(V(0, -0.16, 0)); fish.rotation.set(Math.PI / 2 - 0.1, R.t * 2.5, Math.sin(R.t * 22) * 0.6); }   // hanging by the mouth, wriggling
+      else end = V(tip.x, wy + bob, tip.z);
+      if (R.drop) { R.drop.v.y -= 9.8 * dt; R.drop.p.addScaledVector(R.drop.v, dt); fish.position.copy(R.drop.p); fish.rotation.x += dt * 9; if (R.drop.p.y < wy) { g.magic.splash(R.drop.p.clone().setY(wy), 0.35); g.audio.play('splash', R.drop.p, 0.5); R.drop = null; fish.visible = false; } }
+      const P = lineGeo.attributes.position; P.setXYZ(0, tip.x, tip.y, tip.z); P.setXYZ(1, end.x, end.y, end.z); P.needsUpdate = true; line.visible = true; };
+    N.char.play(null, 0.2); N.char.pose = { kind: 'rod', k: 0, dur: 0.6, hold: true, lift: 0 };
     M.faceYaw = byaw; N.faceYaw = byaw;
-    c.onUpdate = (dt) => { bk = Math.min(1, bk + dt * sail); rock *= 0.95; put(); };
+    c.onUpdate = (dt) => { bk = Math.min(1, bk + dt * sail); rock *= 0.95; put(dt); };
     put();
     c.shot(B0.clone().addScaledVector(f, -16).addScaledVector(sd, -26).setY(4), stop.clone().setY(1), { to: B0.clone().addScaledVector(f, -12).addScaledVector(sd, -22).setY(3.2), dur: 12, fov: 46 });
     await c.fade(0, 2);
     await c.card('', 'מפרץ קורן · שבט המים הדרומי', '', 3);
+    // a close-up that rides with the boat (camera and face rise and fall together, so the head looks steady)
+    const cu = (a, to, side = 1) => { c.closeUp(a, to, side); const S = c.shotK, from0 = S.from.clone(), look0 = S.look.clone(); c.shot(from0, look0, { follow: a, off: from0.clone().sub(a.pos), dur: 30, fov: S.fov }); c.shotK.look = look0.clone().sub(a.char?.headPos || a.pos); a.char.lookTarget = to?.char?.headPos ? to.char.headPos.clone() : null; };
     // on the way, the two of them talk (and tease) — the camera rides ahead of the canoe, on their faces
     c.shot(M.pos.clone(), M.pos.clone(), { follow: M, off: bdir.clone().multiplyScalar(3.6).addScaledVector(bside, 1.1).add(V(0, 1.45, 0)), dur: 40, fov: 50 }); c.shotK.look = V(0, -0.35, 0);
     M.faceYaw = byaw + 0.35; N.faceYaw = byaw - 0.15;
@@ -1641,32 +1704,52 @@ export const SCENES = {
     M.faceYaw = byaw; N.faceYaw = byaw;
     c.shot(N.pos.clone(), N.pos.clone(), { follow: N, off: bside.clone().multiplyScalar(3.4).addScaledVector(bdir, 1.5).add(V(0, 1.6, 0)), dur: 30, fov: 42 }); c.shotK.look = V(0, -0.1, 0);
     await c.say(N, 'Watch and learn, sister. Today, Naor the Great catches the biggest fish in the southern sea.', 'תסתכלי ותלמדי, אחותי. היום, נאור הגדול תופס את הדג הכי גדול בים הדרומי.', { anim: null });
-    c.closeUp(M, N, 1);
+    cu(M, N, 1);
     await c.say(M, "With what? You've been staring at the water since sunrise.", 'עם מה? אתה בוהה במים מאז הזריחה.', { anim: null, face: 'smile' });
-    c.closeUp(N, M, -1);
+    cu(N, M, -1);
     await c.say(N, "Patience is a hunter's greatest weapon.", 'סבלנות היא הנשק הכי גדול של צייד.', { anim: null });
+    // a bite! the line twitches, he jerks the rod up - and a small silver fish swings out of the sea
+    c.shot(N.pos.clone().addScaledVector(bside, 3.2).addScaledVector(bdir, 2.2).add(V(0, 1.7, 0)), N.pos.clone().addScaledVector(bside, -1.6).add(V(0, 1.2, 0)), { follow: N, off: bside.clone().multiplyScalar(3.2).addScaledVector(bdir, 2.2).add(V(0, 1.7, 0)), dur: 8, fov: 50 }); c.shotK.look = bside.clone().multiplyScalar(-1.4).add(V(0, -0.35, 0));
+    R.bite = 1; g.audio.play('waterSoft', N.pos, 0.5); await c.wait(1.1);
+    R.bite = 0; R.liftT = 1; g.audio.play('splash', N.pos, 0.6); N.char.browUp = 1;
+    { const tip = N.char.handPos('R', V()).addScaledVector(bside, -1.3); g.magic.splash(V(tip.x, g.terrain.waterAt(tip.x, tip.z) ?? 0.25, tip.z), 0.4); }
+    R.fish = 1; await c.wait(0.9);
+    await c.say(N, 'There! A bite! Ha — the first fish of the day!', 'הנה! נשך! הא — הדג הראשון של היום!', { anim: null, face: 'smile' });
+    R.liftT = 0.55;
+    cu(M, N, 1);
+    await c.say(M, "It's smaller than your finger, Naor.", 'הוא קטן מהאצבע שלך, נאור.', { anim: null, face: 'smile' });
     // Mira's way: a ball of water with a fish in it… that bursts over Naor
     c.shot(M.pos.clone().addScaledVector(bside, 4.5).add(V(0, 1.8, 0)), M.pos.clone().setY(M.pos.y + 1.4), { dur: 6, fov: 46 });
     await c.say(M, 'Fine. My way, then.', 'בסדר. אז בדרך שלי.', { anim: null, face: 'smile' });
-    M.char.pose = { kind: 'sweep', k: 0, dur: 1.6, turns: 1 }; g.audio.play('waterCast', M.pos);
-    const ball = M.pos.clone().addScaledVector(bside, 1.4).setY(1.6);
-    for (let i = 0; i < 14; i++) { g.particles.emit({ pos: ball, count: 6, radius: 0.35, spread: 0.1, life: [0.25, 0.45], size: [0.22, 0.08], color: 0x7fd0ff, intensity: 1.6, alpha: [0.9, 0], sprite: 'drop', add: true, swirl: 6, swirlC: ball }); await c.wait(0.08); }
+    // she draws the sea up with both hands: a rope of real water rises beside the boat, arcs over - and comes down on him
+    M.char.pose = { kind: 'lift', k: 0, dur: 1.4 }; g.audio.play('waterCast', M.pos); g.audio.play('waterStream', M.pos, 0.8);
+    { const sea = M.pos.clone().addScaledVector(bside, 1.8); sea.y = (g.terrain.waterAt(sea.x, sea.z) ?? 0.25) + 0.05;
+      g.magic.jet({ owner: M, dur: 0.9, rate: 55, speed: 7.2, w0: 0.09, w1: 0.16, h0: 0.09, h1: 0.15, grow: 0.5, gravity: 6, spread: 0.12, life: 1.7, maxPts: 60, splashK: 0.6, mist: 3, froth: 2,
+        src: () => { const hN = N.pos.clone().setY(N.pos.y + 1.7); return { pos: sea.clone(), dir: hN.sub(sea).setY(0).normalize().multiplyScalar(0.45).add(V(0, 0.9, 0)).normalize() }; } });
+      c.shot(M.pos.clone().addScaledVector(bside, 5.2).addScaledVector(bdir, -1).add(V(0, 2.2, 0)), M.pos.clone().lerp(N.pos, 0.5).setY(M.pos.y + 1.6), { dur: 4, fov: 52 }); }
+    await c.wait(1.25);
     g.audio.play('splash', N.pos, 1.4);
+    // the fish is knocked off the line and drops back into the sea
+    if (R.fish === 1) { R.fish = 0; R.drop = { p: fish.position.clone(), v: bside.clone().multiplyScalar(-1.2).add(V(0, 2.2, 0)) }; } R.liftT = 0;
     g.particles.emit({ pos: N.pos.clone().setY(N.pos.y + 1.6), count: 120, radius: 0.6, spread: 0.5, vel: V(0, 2, 0), velSpread: 4, life: [0.6, 1.2], size: [0.12, 0.3], color: 0xdff4ff, alpha: [0.9, 0], sprite: 'drop', gravity: 12 });
-    c.closeUp(N, null, -1);
+    cu(N, null, -1);
+    N.char.browUp = 0;
     await c.say(N, "Hey! Mira! Every single time! I'm soaked! And the fish got away! Why do you always have to do your weird magic-water thing?!", 'היי! מירה! כל פעם מחדש! אני רטוב לגמרי! והדג ברח! למה את תמיד חייבת לעשות את קסם־המים המוזר שלך?!', { anim: 'nervous', face: 'concern' });
-    c.closeUp(M, null, 1);
-    await c.say(M, "Weird?! It's not weird, it's water magic! You know what, Naor? You are the most immature… annoying… stubborn brother in the whole world!", 'מוזר?! זה לא מוזר, זה קסם מים! אתה יודע מה, נאור? אתה האח הכי ילדותי… מעצבן… עקשן… בכל העולם!', { anim: null, face: 'concern' });
+    cu(M, null, 1);
+    await c.say(M, "Weird?! It's not weird, it's water magic! You know what, Naor? You are the most immature… annoying… stubborn brother in the whole world!", 'מוזר?! זה לא מוזר, זה קסם מים! אתה יודע מה, נאור? אתה האח הכי ילדותי… מעצבן… עקשן… בכל העולם!', { anim: 'talk', face: 'angry' });
     // the angry water flies wide, behind her, and slams into the ice
     M.char.pose = { kind: 'push', k: 0, dur: 1.0, aim: bside.clone().negate().addScaledVector(bdir, 0.6).normalize() }; g.audio.play('waterCast', M.pos);
     const to = B0.clone().setY((S?.center.y || 2.4) + 0.5), fromW = M.pos.clone().setY(M.pos.y + 1.3);
     c.shot(M.pos.clone().addScaledVector(bside, 7).addScaledVector(bdir, -3).add(V(0, 3.2, 0)), fromW.clone().lerp(to, 0.5), { to: M.pos.clone().addScaledVector(bside, 6).addScaledVector(bdir, 2).add(V(0, 3.6, 0)), dur: 4, fov: 54 });
     c.shake(0.3);
-    for (let i = 0; i <= 12; i++) { const pp = fromW.clone().lerp(to, i / 12); pp.y += Math.sin(Math.PI * i / 12) * 2.2; g.particles.emit({ pos: pp, count: 14, radius: 0.5, spread: 0.3, life: [0.35, 0.7], size: [0.4, 0.1], color: 0x8fd8ff, intensity: 1.8, alpha: [0.9, 0], sprite: 'drop', add: true }); await c.wait(0.05); }
+    { const sea = M.pos.clone().addScaledVector(bside, -1.6).addScaledVector(bdir, 0.4); sea.y = (g.terrain.waterAt(sea.x, sea.z) ?? 0.25) + 0.05; g.audio.play('waterStream', M.pos, 1.2);
+      g.magic.jet({ owner: M, dur: 0.6, rate: 70, speed: 25, w0: 0.16, w1: 0.34, h0: 0.15, h1: 0.3, grow: 0.35, gravity: 4, spread: 0.25, life: 1.0, maxPts: 70, splashK: 1.2, mist: 8, froth: 4,
+        src: () => ({ pos: sea.clone(), dir: to.clone().add(V(0, 0.9, 0)).sub(sea).normalize() }) }); }
+    await c.wait(0.7);
     saga.crackSphere(0.35); g.audio.play('crack', to); g.audio.play('splash', to, 1.6); c.shake(0.5); c.flash(0.4);
     g.particles.emit({ pos: to, count: 60, radius: 1.5, radial: 6, life: [0.5, 1.1], size: [0.25, 0.06], color: 0xe8fbff, intensity: 2.2, alpha: [1, 0], sprite: 'crystal', add: true });
     await c.wait(1);
-    c.closeUp(N, M, -1);
+    cu(N, M, -1);
     await c.say(N, '…Uh. Mira? You just… broke an iceberg.', '…אה. מירה? הרגע… שברת קרחון.', { anim: null, face: 'surprised' });
     M.faceYaw = Math.atan2(B0.x - M.pos.x, B0.z - M.pos.z); N.faceYaw = M.faceYaw;
     // the reveal: light inside the ice, a boy, a bison
@@ -1676,9 +1759,9 @@ export const SCENES = {
     await c.say(M, "Naor… there's someone inside. A boy! And — is that a bison?!", 'נאור… יש מישהו בפנים. ילד! ו… זה ביזון?!', { face: 'surprised', anim: null });
     { const cc = S ? S.center.clone() : B0.clone().setY(2.4), dv = hero.pos.clone().sub(cc).setY(0).normalize(); c.shot(cc.clone().addScaledVector(dv, 9.5).setY(cc.y + 1.2), hero.pos.clone().setY(hero.pos.y + 0.9), { to: cc.clone().addScaledVector(dv, 8.2).setY(cc.y + 1.0), dur: 6, fov: 38 }); }
     await c.say(N, "A sky bison? They're extinct! Like, storybook extinct!", 'ביזון שמיים? הם נכחדו! נכחדו כמו בספרי סיפורים!', { anim: null });
-    c.closeUp(M, null, 1);
+    cu(M, null, 1);
     await c.say(M, "He's alive. I can feel his heartbeat in the water. We have to get him out.", 'הוא חי. אני מרגישה את הדופק שלו במים. אנחנו חייבים להוציא אותו.', { face: 'concern', anim: null });
-    c.closeUp(N, null, -1);
+    cu(N, null, -1);
     await c.say(N, 'Get him out?! What if he is a monster? What if he is a very polite monster?', 'להוציא אותו?! מה אם הוא מפלצת? מה אם הוא מפלצת מאוד מנומסת?', { face: 'surprised', anim: null });
     // the two of them in the canoe, from behind, both looking at the ice — and bickering
     { const toI = B0.clone().sub(stop).setY(0).normalize(), sideI = V(toI.z, 0, -toI.x);
@@ -1688,7 +1771,7 @@ export const SCENES = {
     await c.say(N, "Oh, so now you're an expert on monsters? Last week you ran away from a crab.", 'אה, אז עכשיו את מומחית למפלצות? בשבוע שעבר ברחת מסרטן.', { anim: null });
     await c.say(M, 'That crab was huge! And you screamed louder than me!', 'הסרטן הזה היה ענק! ואתה צרחת יותר חזק ממני!', { anim: null, face: 'concern' });
     await c.say(N, "I was screaming to warn you! It's called being brave!", 'צרחתי כדי להזהיר אותך! זה נקרא אומץ!', { anim: null });
-    c.closeUp(M, N, 1);
+    cu(M, N, 1);
     await c.say(M, "Ugh! You're impossible!", 'אוף! אי אפשר איתך!', { anim: null, face: 'concern' });
     // she flicks a splash of water at him… he ducks… and it flies on, into the ice
     c.mood('epic');
@@ -1697,8 +1780,10 @@ export const SCENES = {
       M.faceYaw = Math.atan2(toN.x, toN.z); M.char.pose = { kind: 'push', k: 0, dur: 0.8, aim: toN.clone().setY(0.05) }; g.audio.play('waterCast', M.pos);
       { const mid = hand.clone().lerp(ice, 0.4), side = V(toN.z, 0, -toN.x); c.shot(mid.clone().addScaledVector(bdir, -13).addScaledVector(side, 3).add(V(0, 3.5, 0)), mid, { to: mid.clone().addScaledVector(bdir, -11.5).addScaledVector(side, 2).add(V(0, 3.8, 0)), dur: 4, fov: 60 }); }
       N.char.play('crouch', 0.15);
-      for (let i = 0; i <= 18; i++) { const t = i / 18, a = hand.clone().lerp(headN, t), b2 = headN.clone().lerp(ice, t), pp = a.lerp(b2, t); pp.y += Math.sin(Math.PI * t) * 0.6;
-        g.particles.emit({ pos: pp, count: 16, radius: 0.35, spread: 0.3, life: [0.3, 0.6], size: [0.35, 0.08], color: 0x8fd8ff, intensity: 1.8, alpha: [0.9, 0], sprite: 'drop', add: true }); await c.wait(0.045); }
+      g.audio.play('waterStream', M.pos, 1);
+      g.magic.jet({ owner: M, dur: 0.45, rate: 70, speed: 22, w0: 0.1, w1: 0.26, h0: 0.1, h1: 0.24, grow: 0.35, gravity: 3, spread: 0.3, life: 1.1, maxPts: 70, splashK: 1, mist: 6, froth: 3,
+        src: () => { const h = M.char.handPos('R', V()); return { pos: h, dir: ice.clone().add(V(0, 0.7, 0)).sub(h).normalize() }; } });
+      await c.wait(0.85);
       g.audio.play('splash', ice, 1.6); c.shake(0.6); c.flash(0.4);
       g.particles.emit({ pos: ice, count: 70, radius: 1.8, radial: 7, life: [0.5, 1.1], size: [0.25, 0.06], color: 0xe8fbff, intensity: 2.2, alpha: [1, 0], sprite: 'crystal', add: true }); }
     // the cracks run all through it
@@ -1753,16 +1838,16 @@ export const SCENES = {
       kp.char.browUp = 1; await c.wait(1.2);
       await c.say(kp, 'Uncle! Uncle, wake up! Look — the light!', 'דוד! דוד, תתעורר! תסתכל — האור!', { face: 'surprised', anim: null });
       kp.yaw = syaw + Math.PI * 0.8;
-      c.closeUp(ub, null, 1);
+      cu(ub, null, 1);
       await c.say(ub, 'Hmm? Kaelan, it is very early… and my tea is still too hot.', 'הממ? קאלן, מוקדם מאוד… והתה שלי עדיין חם מדי.', { anim: null });
       c.shot(kp.pos.clone().addScaledVector(toB, -6).addScaledVector(sside, -2.5).setY(kp.pos.y + 2.2), B0.clone().setY(35), { dur: 6, fov: 44 });
       kp.yaw = syaw;
       await c.say(kp, 'A pillar of light, from the sky to the sea. Only one in all the world has such power. It is him — the Master of the Four Elements!', 'עמוד של אור, מהשמיים עד הים. רק לאחד בכל העולם יש כוח כזה. זה הוא — מאסטר ארבעת היסודות!', { anim: null });
-      c.closeUp(ub, null, -1);
+      cu(ub, null, -1);
       await c.say(ub, 'Or a very beautiful sunrise.', 'או זריחה מאוד יפה.', { anim: null, face: 'smile' });
-      c.closeUp(kp, null, 1);
+      cu(kp, null, 1);
       await c.say(kp, 'Finally. A hundred years, and nobody found him. Three years I have searched every ice floe of the south. My father said I could never come home without him.', 'סוף סוף. מאה שנה, ואף אחד לא מצא אותו. שלוש שנים אני מחפש בכל גוש קרח בדרום. אבא שלי אמר שלעולם לא אוכל לחזור הביתה בלעדיו.', { anim: null, face: 'concern' });
-      c.closeUp(ub, null, -1);
+      cu(ub, null, -1);
       await c.say(ub, 'Then before you capture the last hope of the world, my nephew… at least drink your tea.', 'אז לפני שאתה לוכד את התקווה האחרונה של העולם, אחייני… לפחות תשתה את התה שלך.', { anim: null, face: 'smile' });
       c.shot(kp.pos.clone().addScaledVector(toB, 3).addScaledVector(sside, -1.2).setY(kp.pos.y + 1.3), kp.pos.clone().setY(kp.pos.y + 1.6), { to: kp.pos.clone().addScaledVector(toB, 2.4).addScaledVector(sside, -0.9).setY(kp.pos.y + 1.2), dur: 4, fov: 36 });
       kp.char.pose = { kind: 'point', k: 0, dur: 0.6, aim: toB.clone() };
@@ -1782,7 +1867,7 @@ export const SCENES = {
     saga.avatarQuiet(); hero.char.eyesClosed = 1;
     if (!c.black?.on) await c.fade(1, beamOut > 1.9 ? 0.01 : 1.4);
     // on the beach: the siblings pulled him ashore
-    c.onUpdate = null; beam.remove(); boat.removeFromParent();
+    c.onUpdate = null; beam.remove(); boat.removeFromParent(); R.on = false; rodG.removeFromParent(); line.removeFromParent(); fish.removeFromParent(); for (const n of [M, N]) n.char.lookTarget = null; if (N.char.pose?.kind === 'rod') N.char.pose = null;
     for (const n of [M, N]) { n.held = false; n.faceYaw = undefined; }
     hero.char.pose = null; hero.scripted = false; b.scripted = false;
     const G = saga.beach || saga.beachSpot(), inland = f.clone().negate(), yawIn = Math.atan2(f.x, f.z);
