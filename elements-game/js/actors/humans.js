@@ -358,9 +358,9 @@ export class Character {
     // eyeball, fixed to the head (not the eye, which turns), shown only while the eyes are held shut
     this.lidCaps = [];
     for (const w of [eL, eR]) {
-      const m = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshStandardMaterial({ color: 0xd9a27e, roughness: 0.62 }));
-      const at = w.clone().addScaledVector(fwd, r * 1.0); B.head.worldToLocal(at); m.position.copy(at);   // the cornea's front is ~2r ahead of the eye bone (where the catchlight sits): the shell reaches just past it
-      const hs = B.head.getWorldScale(new THREE.Vector3()).x || 1; m.scale.set(r * 1.3 / hs, r * 1.05 / hs, r * 1.22 / hs);
+      const m = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshStandardMaterial({ color: 0xd9a27e, roughness: 0.78 }));
+      const at = w.clone().addScaledVector(fwd, r * 0.95); B.head.worldToLocal(at); m.position.copy(at);   // the cornea's front is ~2r ahead of the eye bone (where the catchlight sits): the shell reaches just past it
+      const hs = B.head.getWorldScale(new THREE.Vector3()).x || 1; m.scale.set(r * 1.32 / hs, r * 1.0 / hs, r * 1.08 / hs);   // flat over the eye, not a bulge
       m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, upW, fwd)).premultiply(B.head.getWorldQuaternion(new THREE.Quaternion()).invert());   // its axes: across, up and out of the face
       m.visible = false; m.frustumCulled = false; B.head.add(m); this.lidCaps.push(m);
     }
@@ -708,6 +708,7 @@ export class Character {
     for (const m of this.skinMats || []) { if (!m.userData.av) { m.userData.av = 1; m.emissive = new THREE.Color(0.18, 0.42, 1); } m.emissiveIntensity = k * 0.035; }
     if (this.cap) { this.cap.material.color.setRGB(1 - 0.42 * k, 1 - 0.24 * k, 1 - 0.04 * k); }
     for (const m of this.skinMats || []) m.color.setRGB(1 - 0.42 * k, 1 - 0.24 * k, 1 - 0.04 * k);
+    if (this.lidCaps && this.skinColor) for (const m of this.lidCaps) m.material.color.copy(this.skinColor).multiplyScalar(0.86).multiply(_lidTint.setRGB(1 - 0.42 * k, 1 - 0.24 * k, 1 - 0.04 * k));   // the lids take the same cool light as the face
   }
   // a high stand collar (red-orange outside, ochre lining) and three toggle buttons down the chest
   addCollar(outer = 0xc4532a, inner = 0xc99a3a) {
@@ -1216,6 +1217,7 @@ export class Character {
 }
 const _F = new THREE.Vector3(), _R = new THREE.Vector3(), _U = new THREE.Vector3(0, 1, 0), _ZERO = new THREE.Vector3(), _AXZ = new THREE.Vector3(0, 0, 1), _eul = new THREE.Euler();
 const FCURL = 1;
+const _lidTint = new THREE.Color();
 let CATCH_MAT = null;   // the direction a finger joint bends to close the hand
 const _PA = new THREE.Vector3(), _PB = new THREE.Vector3(), _PC = new THREE.Vector3(), _PD = new THREE.Vector3(), _PE = new THREE.Vector3(), _PF = new THREE.Vector3(), _PG = new THREE.Vector3(), _PT = new THREE.Vector3(), _PR = new THREE.Vector3(), _PL = new THREE.Vector3(), _PH = new THREE.Vector3(), _PI = new THREE.Vector3(), _PJ = new THREE.Vector3(), _PK = new THREE.Vector3(), _PM = new THREE.Vector3();
 const _CA = new THREE.Vector3(), _CB = new THREE.Vector3(), _CC = new THREE.Vector3(), _CD = new THREE.Vector3(), _CE = new THREE.Vector3(), _CF = new THREE.Vector3(), _CG = new THREE.Vector3(), _CH = new THREE.Vector3(), _CI = new THREE.Vector3();
