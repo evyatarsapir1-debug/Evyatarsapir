@@ -5,6 +5,7 @@
 // fleet of Admiral Kaydrin arrives at dawn. It does: three warships in the fog, soldiers on the quays, and the admiral
 // himself. When he falls, Arin lifts the harbour into one great wave and drives the fleet back out to sea.
 import * as THREE from 'three';
+import { WaterRibbon } from '../elements/waterjet.js';
 import { OUTER } from '../world/layout.js';
 import { Soldier, fireBolt } from '../actors/soldier.js';
 import { dress } from '../actors/attire.js';
@@ -147,18 +148,40 @@ export const CH4_SCENES = {
     if (hero.mount) hero.mount.dismount(true);
     hero.place(p.x, p.z, Math.PI * 0.5);
     if (Na) Na.placeAt(ground(g, C4.train).add(V(3.2, 0, 0.4)), -Math.PI * 0.5);
-    c.orbit(p.clone().setY(p.y + 1.2), 6, 1.4, -0.4, 1.2, { dur: 16, fov: 46 });
+    c.orbit(p.clone().setY(p.y + 1.1), 5, 0.9, -0.3, 0.7, { dur: 16, fov: 46 });
     if (Na) await c.say(Na, 'Feet in the snow. Knees soft. Feel the canal behind you. It is breathing, like you.', 'רגליים בשלג. ברכיים רכות. תרגיש את התעלה מאחוריך. היא נושמת, כמוך.');
-    hero.char.eyesClosed = 1; await c.wait(1.6);
-    const ring = p.clone().setY(p.y + 0.9);
-    for (let i = 0; i < 4; i++) { g.particles.emit({ pos: ring, count: 26, radius: 1.6, vel: V(0, 0.8, 0), life: [1, 1.6], size: [0.08, 0.02], color: 0x9fd8ff, intensity: 2, alpha: [0, 1], sprite: 'glow', add: true, swirl: 3, swirlC: ring.clone(), drag: 0.6 }); await c.wait(0.5); }
+    // she shows it first: the water climbs out of the canal, comes to her hands and goes round her, and he watches
+    const M2 = g.companion, N2 = g.companion2; [[M2, V(1.3, 0, -2.9)], [N2, V(-2.0, 0, -1.3)]].forEach(([n, o]) => { if (!n || n.offstage) return; n.leave?.(); n.placeAt(ground(g, p.clone().add(o)), Math.atan2(-o.x, -o.z)); n.held = true; });
+    c.after(() => { for (const n of [M2, N2]) if (n) { n.held = false; n.join?.(); } });
+    const R1 = new WaterRibbon(g.magic, { w: 0.075, n: 46 }), R2 = new WaterRibbon(g.magic, { w: 0.06, n: 38 }), T = { a: -1, b: -1, mode: '' };
+    // round(who, t): out of the snow behind, up to the hands, then round and round the body, rising and sinking
+    const round = (who, t, r = 0.8) => { const k = Math.min(1, t / 1.5), e = k * k * (3 - 2 * k), an = who.yaw + Math.PI + t * 2.5, rr = r + (1 - e) * 2.2; return V(who.pos.x + Math.sin(an) * rr, who.pos.y + 0.1 + e * (1.0 + 0.28 * Math.sin(t * 2.1)), who.pos.z + Math.cos(an) * rr); };
+    const hands = (who, t) => { if (!who.char.pose || who.char.pose.kind !== 'sweep') who.char.pose = { kind: 'sweep', k: 0, dur: 2.5, hold: true, turns: 1 }; who.char.pose.k = (t * 2.5 / (Math.PI * 2)) % 1 * 0.8 + 0.17; };
+    c.onUpdate = (dt) => {
+      if (Na && T.a >= 0) { T.a += dt; hands(Na, T.a); R1.lead(round(Na, T.a), dt); }
+      if (T.b >= 0) { T.b += dt;
+        if (T.mode === 'try') { hero.char.pose = { kind: 'lift', k: Math.min(0.9, T.b / 1.6), dur: 9, hold: true }; const f = V(Math.sin(hero.yaw), 0, Math.cos(hero.yaw)), k = Math.min(1, T.b / 1.6), j = 0.1 + 0.16 * k; R2.lead(hero.pos.clone().addScaledVector(f, 0.75).add(V(Math.sin(T.b * 9) * j, 0.1 + 1.25 * k + Math.sin(T.b * 13) * j * 0.6, Math.cos(T.b * 11) * j)), dt); }
+        else if (T.mode === 'round') { hands(hero, T.b); R2.lead(round(hero, T.b, 0.72), dt); } }
+    };
+    const mid = Na ? p.clone().lerp(Na.pos, 0.5) : p.clone(), wide = () => c.shot(mid.clone().add(V(-1.2, 1.9, 5.2)), mid.clone().setY(mid.y + 0.95), { to: mid.clone().add(V(0.6, 1.5, 4.4)), dur: 8, fov: 46 });
+    if (Na) { wide(); T.a = 0; g.audio.play('waterStream', Na.pos); await c.wait(2.6); c.shot(c.rel(Na, 0.5, 1.5, 2.5), Na.pos.clone().setY(Na.pos.y + 1.15), { dur: 6, fov: 40 }); await c.wait(2.6); }
+    // now he tries: it comes up trembling - and falls apart all over his friend
+    c.shot(c.rel(hero, 0.9, 1.15, 2.6), hero.pos.clone().setY(hero.pos.y + 0.95), { to: c.rel(hero, 0.6, 1.1, 2.1), dur: 5, fov: 42 });
+    hero.char.eyesClosed = 1; await c.wait(1.1); hero.char.eyesClosed = 0; T.mode = 'try'; T.b = 0; g.audio.play('waterSoft', p); await c.wait(2.1);
+    T.b = -1; const wet = N2 && !N2.offstage ? N2 : null; R2.letGo(wet ? wet.pos.clone().sub(hero.pos).setY(0).multiplyScalar(1.6).setY(3) : null); hero.char.pose = null; hero.char.browUp = 1; g.audio.play('splash', p);
+    if (wet) { await c.wait(0.45); c.shot(c.rel(wet, 0.3, 1.45, 1.9), c.head(wet), { dur: 3, fov: 38 }); const h = wet.char.headPos.clone(); g.magic.splash?.(h, 0.7); wet.char.flinch?.(h.clone().sub(hero.pos).setY(0).normalize(), 0.4); wet.char.browUp = 1; g.audio.play('splash', wet.pos, 0.6); await c.wait(1.5); wet.char.browUp = 0; } else await c.wait(0.8);
+    // again, softer this time - and the water follows his hands
+    hero.char.browUp = 0; c.orbit(p.clone().setY(p.y + 0.95), 2.9, 0.35, hero.yaw - 0.75, 0.8, { dur: 8, fov: 46 }); T.mode = 'round'; T.b = 0; g.audio.play('waterStream', p); await c.wait(3.6);
     c.shot(c.rel(hero, 0.3, 1.0, 1.5), c.head(hero), { fov: 34, to: c.rel(hero, 0.2, 0.95, 1.1), dur: 6 });
     hero.char.eyesClosed = 0; g.audio.play('waterStream', p); c.flash(0.25);
     g.learnFrom?.('water');
     hero.char.setTattooGlow?.(0.3);
     await c.say(hero, 'It moved… the water moved with me. Like it was waiting.', 'זה זז… המים זזו איתי. כאילו הם חיכו.', { face: 'surprised' });
     hero.char.setTattooGlow?.(0);
-    if (Na) { c.closeUp(Na); await c.say(Na, 'It was. Now, the ice pillars. Strike them with water, and only with water. Six good hits.', 'הם חיכו. עכשיו, עמודי הקרח. תכה בהם במים, ורק במים. שש פגיעות טובות.'); }
+    // side by side, the same movement, two ribbons of water
+    if (Na) { wide(); await c.wait(3); T.a = -1; const d = V(0, 1.5, -6); R1.letGo(d); R2.letGo(d); T.b = -1; for (const n of [Na, hero]) n.char.pose = { kind: 'push', k: 0, dur: 0.6 }; g.audio.play('splash', p); await c.wait(0.7); } else R2.letGo();
+    c.onUpdate = null; hero.char.pose = null; R1.remove(); R2.remove();
+    if (Na) { Na.char.pose = null; c.closeUp(Na); await c.say(Na, 'It was. Now, the ice pillars. Strike them with water, and only with water. Six good hits.', 'הם חיכו. עכשיו, עמודי הקרח. תכה בהם במים, ורק במים. שש פגיעות טובות.'); }
     c.after(() => g.hud.banner('המים התעוררו!', 'ארין יכול עכשיו להשתמש במים — החלף/י יסוד והכה/י בעמודי הקרח', 5));
   },
   async nextDay(c, g) {
@@ -406,21 +429,29 @@ export class Ch4 {
       const p = ground(g, at(21 + i * 6, 17 - (i % 2) * 2)), grp = new THREE.Group();
       const m = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.6, 2.2, 7), mat); m.position.y = 1.1; m.castShadow = true; grp.add(m);
       const tip = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.7, 7), mat); tip.position.y = 2.55; grp.add(tip);
+      // the pieces it breaks into: they stand inside the pillar from the start (nothing new is made in the middle of the play)
+      const bits = []; for (let b = 0; b < 9; b++) { const sz = 0.2 + Math.random() * 0.24, q = new THREE.Mesh(this._bitG ||= new THREE.IcosahedronGeometry(1, 0), mat); q.scale.set(sz, sz * (0.8 + Math.random() * 0.8), sz * 0.8); q.position.set((Math.random() - 0.5) * 0.5, 0.3 + b * 0.27, (Math.random() - 0.5) * 0.5); q.visible = false; q.castShadow = true; grp.add(q); bits.push({ m: q, v: new THREE.Vector3(), w: new THREE.Vector3(), on: false, rest: false }); }
       grp.position.copy(p); g.scene.add(grp);
-      const t = { grp, pos: p.clone().setY(p.y + 1.4), center: p.clone().setY(p.y + 1.4), radius: 0.9, cd: 0, wob: 0,
+      const t = { grp, pos: p.clone().setY(p.y + 1.4), center: p.clone().setY(p.y + 1.4), radius: 0.9, cd: 0, wob: 0, n: 0, bits,
         hit: (d, el, dir, k, src) => {
           if (!src?.isPlayer || t.cd > 0) return; t.cd = 0.25; t.wob = 1;
           g.particles.emit({ pos: t.center, count: 24, radius: 0.6, radial: 3, life: [0.4, 0.9], size: [0.06, 0.2], color: 0xe8f6ff, alpha: [1, 0], sprite: 'spark', add: true });
           g.audio.play(el === 'water' ? 'ice' : 'nope', t.pos);
-          if (el === 'water') { g.quests.event('hits', { el }); g.progress.addXP?.('water', 3); }
+          if (el === 'water') { g.quests.event('hits', { el }); g.progress.addXP?.('water', 3);
+            // the first blow knocks its point off, the second breaks it to pieces that fly away from the blow
+            const D = (dir?.clone?.() || t.pos.clone().sub(g.player.pos)).setY(0).normalize(), fly = (b, k2) => { b.on = true; b.m.visible = true; b.v.copy(D).multiplyScalar((2.2 + Math.random() * 3.2) * k2).add(V((Math.random() - 0.5) * 2.4, 2 + Math.random() * 3.2, (Math.random() - 0.5) * 2.4)); b.w.set(Math.random() * 9 - 4.5, Math.random() * 9 - 4.5, Math.random() * 9 - 4.5); };
+            t.n++; g.particles.emit({ pos: t.center, count: 26, radius: 0.4, vel: D.clone().multiplyScalar(2.5).setY(2), velSpread: 2.6, life: [0.5, 0.9], size: [0.12, 0.05], color: 0xd8f0ff, alpha: [0.95, 0.2], sprite: 'drop', gravity: 10, exact: true });
+            if (t.n === 1) { tip.visible = false; for (const b of bits.slice(6)) { b.m.position.y = 2.2 + Math.random() * 0.4; fly(b, 0.8); } }
+            else if (t.n === 2) { m.visible = false; tip.visible = false; for (const b of bits.slice(0, 6)) fly(b, 1); t.radius = 0.01; t.broken = true; g.magic.shake?.(0.25, t.pos); g.audio.play('shatter', t.pos);
+              g.particles.emit({ pos: t.pos.clone().setY(p.y + 0.8), count: 14, radius: 0.5, radial: 2.4, life: [0.7, 1.3], size: [0.5, 2], color: 0xf2f9ff, alpha: [0.4, 0], sprite: 'smoke', drag: 1.6 }); } }
           else if (!this._hint) { this._hint = true; g.hud.toast('רק מים! החלף/י ליסוד המים'); }
         } };
       this.iceT.push(t);
     }
   }
-  iceMarker() { return this.iceT[0]?.center || ground(this.game, C4.train, 1); }
+  iceMarker() { return (this.iceT.find((t) => !t.broken) || this.iceT[0])?.center || ground(this.game, C4.train, 1); }
   clearIce() { for (const t of this.iceT) t.grp.removeFromParent(); this.iceT = []; }
-  targets() { return this.iceT; }
+  targets() { return this.iceT.filter((t) => !t.broken); }
 
   // ---- the prince and his skiff ----
   async prince() {
@@ -496,7 +527,8 @@ export class Ch4 {
   update(dt) {
     const g = this.game, Q = g.quests, pl = g.player;
     for (const a of this.actors) { a.char.root.position.copy(a.pos); a.char.root.rotation.y = a.yaw; a.char.update(dt, g.camera); }
-    for (const t of this.iceT) { t.cd -= dt; if (t.wob > 0) { t.wob = Math.max(0, t.wob - dt * 3); t.grp.rotation.z = Math.sin(t.wob * 20) * 0.06 * t.wob; } }
+    for (const t of this.iceT) { t.cd -= dt; if (t.wob > 0) { t.wob = Math.max(0, t.wob - dt * 3); t.grp.rotation.z = Math.sin(t.wob * 20) * 0.06 * t.wob; }
+      for (const b of t.bits) if (b.on && !b.rest) { b.v.y -= 13 * dt; b.m.position.addScaledVector(b.v, dt); b.m.rotation.x += b.w.x * dt; b.m.rotation.y += b.w.y * dt; b.m.rotation.z += b.w.z * dt; if (b.m.position.y < b.m.scale.y * 0.55 && b.v.y < 0) { b.m.position.y = b.m.scale.y * 0.55; b.v.y *= -0.28; b.v.x *= 0.5; b.v.z *= 0.5; b.w.multiplyScalar(0.45); if (b.v.lengthSq() < 0.25) b.rest = true; } } }
     if (this.fleetShips) { const tt = performance.now() / 1000; this.fleetShips.forEach((s, i) => { if (!g.cinema.active || !Q.done('c4_harbor')) { s.rotation.z = Math.sin(tt * 0.6 + i) * 0.02; } }); }
     const fighting = (Q.is('c4_harbor', 0) || Q.is('c4_harbor', 1)) && !g.cinema.active;
     if (Q.is('c4_harbor', 1) && !g.flag('c4Awoke') && !g.cinema.active && !pl.dead) {

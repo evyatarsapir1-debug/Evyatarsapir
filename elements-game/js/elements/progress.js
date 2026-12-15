@@ -1,7 +1,7 @@
 // Progression: which elements you have awakened, experience and level per element, skill points, learned abilities
 // and their ranks (each rank: more power, cheaper), the four equipped slots per element, unlocked combinations, and
 // mastery counters for the journal.
-import { ABILITIES, ELEMENTS, XP_CURVE, MAX_LEVEL, LOADOUTS, COMBOS, ORDER, MODES, ROLES, TRIALS, LADDER, SPECIAL_OF, UNLOCK_LEVELS } from './defs.js';
+import { ABILITIES, ELEMENTS, XP_CURVE, MAX_LEVEL, LOADOUTS, COMBOS, ORDER, MODES, ROLES, TRIALS, LADDER, SPECIAL_OF, GRAND_OF, UNLOCK_LEVELS } from './defs.js';
 
 export class Progress {
   constructor(game) {
@@ -24,7 +24,7 @@ export class Progress {
     const L = LADDER[e], n = Math.min(L.length, this.el[e].lvl + 2), fresh = [];
     for (let i = 0; i < n; i++) if (!this.known[L[i]]) { this.known[L[i]] = 1; fresh.push(L[i]); }
     if (e === 'air') this.known.air_jump ||= 1;
-    this.known[SPECIAL_OF[e]] ||= 1;
+    this.known[SPECIAL_OF[e]] ||= 1; this.known[GRAND_OF[e]] ||= 1;
     if (!this.selected || !this.known[this.selected]) this.selected = L[0];
     return fresh;
   }
@@ -43,7 +43,8 @@ export class Progress {
   unlockLevel(e) { const i = this.elementOrder.indexOf(e) - 1; return i >= 0 ? UNLOCK_LEVELS[i] : 1; }
   _checkUnlocks() { return; /* elements are now awakened by their teachers along the journey */ const L = this.el[this.start].lvl; for (const e of this.elementOrder.slice(1)) if (!this.el[e].learned && L >= this.unlockLevel(e)) this.learnElement(e); }
   // in the Avatar State every element answers: its first spells are usable even before the element awakens
-  avatarTemp() { const out = []; if (!this.game.avatar?.active) return out; for (const e of this.elementOrder) if (!this.el[e].learned) for (const id of LADDER[e].slice(0, 3)) if (ABILITIES[id].kind !== 'passive') out.push(id); return out; }
+  // (the power makes what he has learned stronger; it does not lend him elements no teacher has shown him yet)
+  avatarTemp() { const out = []; return out; if (!this.game.avatar?.active) return out; for (const e of this.elementOrder) if (!this.el[e].learned) for (const id of LADDER[e].slice(0, 3)) if (ABILITIES[id].kind !== 'passive') out.push(id); return out; }
   canUse(id) { if (id === 'bloodbend' && this.el.water.learned) return true; return !!id && (!!this.known[id] || this.avatarTemp().includes(id) || (id === 'avatar_burst' && !!this.game.avatar?.active)); }
   select(id) { if (!this.canUse(id)) return false; this.selected = id; this.active = ABILITIES[id].el; return true; }
   get learned() { return ORDER.filter((e) => this.el[e].learned); }
@@ -70,6 +71,8 @@ export class Progress {
   }
   // air combat mode (chosen with the Air button; the Normal button returns to the everyday buttons)
   airCombat() { return this.active === 'air' && this.activeMode !== 'special' && !!this.el.air?.learned && this.calm === false; }
+  // the glider belongs to the Normal button only (never with the air powers, another element or the Avatar State)
+  gliderOK() { const g = this.game; return this.active === 'air' && this.calm !== false && !(g.avatar?.active && !g.cinema?.active); }
   get activeMode() { return this.mode[this.active] || 'combat'; }
   setMode(m, el = this.active) { if (!MODES[el][m]) return false; this.mode[el] = m; return true; }
   toggleMode() { return this.setMode(this.activeMode === 'combat' ? 'special' : 'combat'); }

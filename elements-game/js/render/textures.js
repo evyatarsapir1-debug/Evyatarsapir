@@ -85,6 +85,15 @@ export class Textures {
     this.SG = quality === 'low' ? 256 : phone ? 512 : 1024;
     this.cache = {};
   }
+  // the same picture without its own colour, brought to a given mean brightness: a surface that takes any tint truly
+  // (white ice from stone, green or blue glaze from the red tiles)
+  grey(name, mean = 205) {
+    const k = name + ':' + mean; if (this.cache[k]) return this.cache[k];
+    const src = this.get(name).map, im = src.image, c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0);
+    const d = x.getImageData(0, 0, c.width, c.height), a = d.data; let s = 0; for (let i = 0; i < a.length; i += 4) { const v = a[i] * 0.3 + a[i + 1] * 0.59 + a[i + 2] * 0.11; a[i] = v; s += v; }
+    const m = s / (a.length / 4), f = Math.min(1.6, mean / Math.max(20, m)); for (let i = 0; i < a.length; i += 4) { const v = mean + (a[i] - m) * f; a[i] = a[i + 1] = a[i + 2] = v < 0 ? 0 : v > 255 ? 255 : v; a[i + 3] = 255; }
+    x.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = src.wrapS; t.wrapT = src.wrapT; t.repeat.copy(src.repeat); t.colorSpace = src.colorSpace; t.anisotropy = src.anisotropy; t.flipY = src.flipY; return this.cache[k] = t;
+  }
   get(name) { return this.cache[name] ||= this['_' + name](); }
   // ground set: { map, normal } each
   _grass() {
@@ -213,11 +222,11 @@ export class Textures {
     cell(5, () => { g.translate(T / 2, T / 2); g.rotate(0.6); g.fillStyle = 'rgba(255,255,255,1)'; g.beginPath(); g.moveTo(0, -T * 0.4); g.quadraticCurveTo(T * 0.28, 0, 0, T * 0.4); g.quadraticCurveTo(-T * 0.28, 0, 0, -T * 0.4); g.fill(); g.strokeStyle = 'rgba(120,120,120,0.6)'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, -T * 0.4); g.lineTo(0, T * 0.4); g.stroke(); }); // 5 leaf
     cell(6, () => { for (let k = 0; k < 40; k++) { const a = r() * 6.28, d = r() * T * 0.35; g.fillStyle = `rgba(255,255,255,${0.15 + r() * 0.3})`; g.beginPath(); g.arc(T / 2 + Math.cos(a) * d, T / 2 + Math.sin(a) * d, 2 + r() * 8, 0, 6.28); g.fill(); } }); // 6 dust
     cell(7, () => { g.strokeStyle = 'rgba(255,255,255,0.9)'; g.lineWidth = 8; g.filter = 'blur(4px)'; g.beginPath(); g.arc(T / 2, T / 2, T * 0.36, 0, Math.PI * 2); g.stroke(); }); // 7 ring
-    cell(8, () => { g.translate(T / 2, T / 2); g.fillStyle = 'rgba(255,255,255,1)'; for (let k = 0; k < 6; k++) { g.rotate(Math.PI / 3); g.fillRect(-2, 0, 4, T * 0.42); } radial([[0, 'rgba(255,255,255,0.6)'], [0.3, 'rgba(255,255,255,0)']]); }); // 8 snow/ice crystal
+    cell(8, () => { g.translate(T / 2, T / 2); g.fillStyle = 'rgba(255,255,255,1)'; for (let k = 0; k < 6; k++) { g.rotate(Math.PI / 3); g.fillRect(-2, 0, 4, T * 0.42); } g.translate(-T / 2, -T / 2); radial([[0, 'rgba(255,255,255,0.6)'], [0.3, 'rgba(255,255,255,0)']]); }); // 8 snow/ice crystal
     cell(9, () => { g.fillStyle = 'rgba(255,255,255,0.9)'; g.beginPath(); for (let k = 0; k < 7; k++) { const a = k / 7 * 6.28, d = T * (0.25 + r() * 0.15); g.lineTo(T / 2 + Math.cos(a) * d, T / 2 + Math.sin(a) * d); } g.fill(); }); // 9 rock chip
-    cell(10, () => { const gr = g.createLinearGradient(0, 0, 0, T); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(T * 0.46, 0, T * 0.08, T); }); // 10 streak (rain, wind)
+    cell(10, () => { g.translate(T / 2, T / 2); g.scale(0.075, 1); const gr = g.createRadialGradient(0, 0, 0, 0, 0, T / 2); gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(0.45, 'rgba(255,255,255,0.4)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(-T / 2, -T / 2, T, T); }); // 10 streak (rain, wind)
     cell(11, () => { for (let k = 0; k < 6; k++) { g.strokeStyle = `rgba(255,255,255,${0.2 + r() * 0.3})`; g.lineWidth = 2 + r() * 4; g.beginPath(); g.arc(T / 2, T / 2, T * (0.15 + k * 0.05), r() * 6, r() * 6 + 2.5); g.stroke(); } }); // 11 swirl
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t;
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; /* the cells are counted from the top: upside down, flames, glow and smoke came out as empty cells */ t.needsUpdate = true; return t;
   }
   // a tileable water normal map (for the lake and the stream)
   _waterNormal() {

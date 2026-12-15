@@ -10,13 +10,14 @@ import { rand } from '../core/util.js';
 const K = 10, R = K + 1;   // ring segments (one extra vertex closes the seam of the texture)
 const _t = new THREE.Vector3(), _s = new THREE.Vector3(), _u = new THREE.Vector3(), _q = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 
-export function jetMaterial(U) {
+// body: how much of the water's own blue is seen (over bright snow a clear tube of water is lost)
+export function jetMaterial(U, body = 0.1) {
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.FrontSide,
-    uniforms: { uTime: U.uTime, uSun: { value: new THREE.Vector3(0.35, 0.85, 0.4).normalize() } },
+    uniforms: { uBody: { value: body }, uTime: U.uTime, uSun: { value: new THREE.Vector3(0.35, 0.85, 0.4).normalize() } },
     vertexShader: `attribute float aA; attribute float aF; varying vec2 vUv; varying vec3 vN; varying vec3 vV; varying float vA; varying float vF;
       void main(){ vUv = uv; vA = aA; vF = aF; vec4 w = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix) * normal); vV = cameraPosition - w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `uniform float uTime; uniform vec3 uSun; varying vec2 vUv; varying vec3 vN; varying vec3 vV; varying float vA; varying float vF;
+    fragmentShader: `uniform float uBody; uniform float uTime; uniform vec3 uSun; varying vec2 vUv; varying vec3 vN; varying vec3 vV; varying float vA; varying float vF;
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
       void main(){
@@ -33,7 +34,7 @@ export function jetMaterial(U) {
         float streak = n(vec2(c.x * 2.5 + c.y * 9.0, vUv.y * 1.2 - uTime * 0.2) );   // white streaks drawn out along the flow
         float foam = clamp(smoothstep(0.55, 0.85, s2 * 0.5 + s3 * 0.3 + streak * 0.2 + vF * 0.5) * (0.3 + vF * 1.1), 0.0, 1.0);
         col = mix(col, vec3(0.9, 0.96, 1.0), foam);
-        gl_FragColor = vec4(col, clamp((0.42 + fr * 0.4 + foam * 0.55 + sp) * vA, 0.0, 1.0));
+        gl_FragColor = vec4(col, clamp((0.42 + uBody + fr * 0.4 + foam * 0.55 + sp) * vA, 0.0, 1.0));
       }`,
   });
 }
@@ -111,7 +112,7 @@ export class WaterJet {
       _s.crossVectors(_t, _up); if (_s.lengthSq() < 1e-4) _s.set(1, 0, 0); _s.normalize(); _u.crossVectors(_s, _t).normalize();
       const e = Math.min(1, p.age / (o.grow || 0.5));
       let rx = this._w(p), ry = (o.h0 + (o.h1 - o.h0) * e) * (p.land >= 0 ? Math.max(0.15, 1 - p.land * 2.5) : 1);
-      const tip = i === 0 ? 0.35 : i === 1 ? 0.75 : 1; rx *= tip; ry *= tip;   // the rounded front of the water
+      if (this.round) ry = rx; const tip = i === 0 ? 0.35 : i === 1 ? 0.75 : 1; rx *= tip; ry *= tip;   // the rounded front of the water
       const gap = this.gapAt(i);   // two parcels far apart (the source swung round): no water stretched between them
       const fade = (gap ? 0 : 1) * Math.min(1, (life - p.age) / 0.25) * (p.land >= 0 ? Math.max(0, 1 - p.land / 0.35) : 1);
       const foam = Math.min(1, (o.foam || 0) + (i < 2 ? 0.7 : 0) + p.age / life * 0.5 + (p.land >= 0 ? 0.8 : 0));
@@ -127,4 +128,25 @@ export class WaterJet {
     const G = this.g.attributes; for (const k of ['position', 'normal', 'uv', 'aA', 'aF']) G[k].needsUpdate = true;
     this.g.setDrawRange(0, (n - 1) * K * 6);
   }
+}
+
+// a living ribbon of water led by the hand (the lessons): the front goes where it is led and the rest follows its path,
+// thick in front and drawn out to nothing at the tail. let go(), it breaks up and falls
+export class WaterRibbon extends WaterJet {
+  constructor(magic, o = {}) { super(magic, { speed: 1, rate: 1, w0: o.w || 0.085, w1: o.w || 0.085, h0: o.w || 0.085, h1: o.w || 0.085, life: 9, dur: 1e9, foam: 0.02, maxPts: o.n || 34 }); this.round = true; this.mesh.material = magic.mat.ribbon ||= jetMaterial({ uTime: magic.mat.jet.uniforms.uTime }, 0.42); }
+  gapAt() { return false; }
+  _w(p) { const i = this.pts.indexOf(p), k = i / Math.max(1, this.pts.length - 1); return this.o.w0 * (0.02 + 0.98 * Math.sqrt(1 - k * k)) * (1 + 0.16 * Math.sin(this.t * 9 - i * 0.9)); }
+  lead(at, dt) {
+    const g = this.mg.game; this.t += dt; const h = this.pts[0];
+    if (!h || h.p.distanceTo(at) > 0.075) { const d = h ? at.clone().sub(h.p) : new THREE.Vector3(), steps = Math.min(6, Math.max(1, Math.ceil(d.length() / 0.1))); for (let s = 1; s <= steps; s++) this.pts.unshift({ p: h ? h.p.clone().addScaledVector(d, s / steps) : at.clone(), v: d.clone().normalize(), age: 0.6, land: -1, ser: -(this.ser++) }); while (this.pts.length > this.M) this.pts.pop(); }
+    else h.p.copy(at);
+    if (this.pts.length && Math.random() < 0.5) { const p = this.pts[(Math.random() * this.pts.length) | 0]; g.particles.emit({ pos: p.p, count: 1, spread: 0.06, vel: p.v, velSpread: 0.4, life: [0.35, 0.6], size: [0.05, 0.02], color: 0xe6f6ff, alpha: [0.9, 0], sprite: 'drop', gravity: 8, exact: true }); }
+    this._build();
+  }
+  // it comes apart: every bit of it drops and splashes
+  letGo(push = null) {
+    const g = this.mg.game; this.pts.forEach((p, i) => { if (i % 2) return; g.particles.emit({ pos: p.p, count: 3, spread: 0.08, vel: push || _up.clone().multiplyScalar(0.4), velSpread: 0.8, life: [0.6, 1], size: [0.14, 0.06], color: 0xd8f0ff, alpha: [0.95, 0.2], sprite: 'drop', gravity: 11, exact: true }); });
+    if (this.pts[0]) this.mg.splash(this.pts[0].p.clone(), 0.5); this.pts.length = 0; this._build();
+  }
+  remove() { this.mg.game.scene.remove(this.mesh); this.g.dispose(); }
 }

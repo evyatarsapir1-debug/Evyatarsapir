@@ -74,6 +74,14 @@ Object.assign(ABILITIES, {
   wind_blades: { el: 'air', he: 'להבי רוח', en: 'Wind Blades', lvl: 1, cost: 0, cd: 1.3, dmg: 11, kind: 'projectile', pose: 'throw', dur: 0.5, desc: 'שלושה להבי אוויר דקים ומהירים שנזרקים מהידיים לסירוגין ופוגעים מרחוק.' },
   air_wave:    { el: 'air', he: 'גל אוויר', en: 'Great Air Wave', lvl: 1, cost: 0, cd: 9, dmg: 26, kind: 'cone', pose: 'raise', dur: 1.2, desc: 'הדמות אוספת את האוויר סביבה ומשחררת גל רחב ועוצמתי שסוחף את כל האויבים שלפניה קדימה ולצדדים.' },
 });
+// ---- the great powers: one per element, on the button above the special one ----
+Object.assign(ABILITIES, {
+  earth_mountain: { el: 'earth', he: 'מכת ההר', en: 'Falling Mountain', lvl: 1, cost: 0, cd: 0.5, dmg: 62, kind: 'grand', pose: 'raise', dur: 1.5, both: true, desc: 'סלעים נקרעים מהאדמה מכל הצדדים, מתאחדים מעל הראש להר אחד ונופלים על האויב.' },
+  fire_dragon:    { el: 'fire', he: 'נחש האש', en: 'Fire Serpent', lvl: 1, cost: 0, cd: 0.5, dmg: 60, kind: 'grand', pose: 'raise', dur: 1.1, both: true, desc: 'נחש ענק של אש חיה מתפתל סביבך, מזדקף מעל הראש וצולל אל האויב.' },
+  water_arms:     { el: 'water', he: 'זרועות המים', en: 'The Eight Arms', lvl: 1, cost: 0, cd: 0.5, dmg: 24, kind: 'grand', pose: 'raise', dur: 0.9, both: true, desc: 'זרועות של מים צומחות סביבך ומצליפות בכל מי שמתקרב.' },
+  great_tornado:  { el: 'air', he: 'סופת טורנדו', en: 'Great Tornado', lvl: 1, cost: 0, cd: 0.5, dmg: 11, kind: 'grand', pose: 'raise', dur: 1.1, both: true, desc: 'טורנדו בגובה מגדל מתקדם אל האויבים, מרים אבק וסלעים ומעיף אותם לאוויר.' },
+});
+export const GRAND_OF = { air: 'great_tornado', water: 'water_arms', fire: 'fire_dragon', earth: 'earth_mountain' };
 // which mode each ability belongs to
 export const MODES = {
   water: { combat: { he: 'לחימה', glyph: '⚔' }, special: { he: 'ריפוי', glyph: '✚', en: 'Healing' } },

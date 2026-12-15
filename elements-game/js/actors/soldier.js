@@ -14,6 +14,8 @@ export class Soldier {
     const body = o.body || BODIES[(Math.random() * BODIES.length) | 0];
     const ch = await game.humans.make(o.head || body, body, { height: o.height || rand(1.76, 1.88), cape: o.cape, capeLen: o.capeLen });
     ch.recolorOutfit({ shirt: o.shirt ?? 0x6e1410, pants: o.pants ?? 0x18120f, boots: 0x0c0a09 });
+    if (o.prep) try { o.prep(ch); } catch (e) { /* plain uniform */ }
+    if (game.state.phase === 'playing') await game.presend(ch, pos);
     ch.addTo(game.scene);
     return new Soldier(game, ch, pos, o);
   }
@@ -35,12 +37,14 @@ export class Soldier {
   goTo(p, run = false) { this.goal = p.clone(); this.run = run; }
   hit(dmg, el, dir, knock = 0, src, opts = {}) {
     if (!this.alive || this.invuln) return;
-    const d = dmg * (this.armor ?? 1); this.hp -= d; this.aggro = true;   // armor: a boss no ordinary blow can bring down if (src && !this.passive) this.state = 'hunt';
+    const d = dmg * (this.armor ?? 1) * (src?.isPlayer ? 3.8 : 1);   // three good blows put a soldier down (it took eight or ten)
+    this.hp -= d; this.aggro = true;   // armor: a boss no ordinary blow can bring down
+    if (src && !this.passive) this.state = 'hunt';
     const k = el === 'air' ? Math.max(knock, 6) : knock;
     if (k) { this.vel.addScaledVector(dir, k * 0.9); if (k > 5) { this.vy = Math.min(7, 2 + k * 0.35); this.stun = Math.max(this.stun, 0.9); } }
     if (opts.stun || opts.shock) this.stun = Math.max(this.stun, opts.stun || 0.8);
     if (opts.slow || el === 'water' || el === 'earth') this.slow = Math.max(this.slow, opts.slow || 1.2);
-    this.charging = undefined; this.flashT = 0.15;
+    this.charging = undefined; this.atk = null; this.flashT = 0.15;
     // the blow shows on the body: knocked back along it; a heavy one throws him off his feet (he gets up again)
     if (d > 0 || k) {
       const g = this.game, hd = dir && dir.lengthSq() > 1e-6 ? dir : _v3.set(this.pos.x - g.player.pos.x, 0, this.pos.z - g.player.pos.z).normalize();
@@ -48,8 +52,8 @@ export class Soldier {
       if (k > 5 && this.hp > d * 0 && !this.downT) { this.downT = 1.7; this.downDir = hd.clone(); this.stun = Math.max(this.stun, 1.7); }
       if (!opts.quiet) impact(g, this.center, hd, el);
       if (src?.isPlayer && d > 0) g.cam.shake = Math.max(g.cam.shake || 0, Math.min(0.22, 0.06 + d * 0.004));
-      if (src?.isPlayer && d > 0) { const heavy = k > 5 || d >= 25, last = this.hp <= 0; g.hitStop = Math.max(g.hitStop || 0, last ? 0.13 : heavy ? 0.085 : 0.04);
-        g.cam.fov -= last ? 5 : heavy ? 3.5 : 1.2;   // the lens punches in with the blow and springs back
+      if (src?.isPlayer && d > 0) { const heavy = k > 5 || d >= 25, last = this.hp <= 0;   // (no freeze of the picture on a blow any more: on a phone every hit read as a stutter)
+        if (last || heavy) g.cam.fov -= last ? 2.5 : 1.5;   // the lens punches in a touch with the blow and springs back
         if (last || heavy) blowRing(g, this.center, el, last);
         if (last || heavy) g.cam.shake = Math.max(g.cam.shake || 0, last ? 0.35 : 0.26);
         if ((heavy || last) && (this._grunt || 0) < this.t) { this._grunt = this.t + 1.2; g.audio.play('hurt', this.center, 0.8); } }
@@ -61,17 +65,21 @@ export class Soldier {
   }
   die(src) {
     if (!this.alive) return; this.alive = false; this.dieT = 0; const g = this.game;
+    // he falls the way the blow sent him: flung on his back, or pitching forward when it took him from behind
+    this.atk = null; this.char.pose = null; { const v = this.vel, fw = v.x * Math.sin(this.yaw) + v.z * Math.cos(this.yaw), L = Math.hypot(v.x, v.z); this.fallS = fw > 1 ? 1 : -1; if (L > 1) this.yaw = Math.atan2(v.x * this.fallS, v.z * this.fallS); if (L > 9) v.multiplyScalar(9 / L); this.dieX = this.char.root.rotation.x || 0; }
     g.audio.play('hurt', this.center); this.char.play(null); this.char.footIK = false; this.char.root.rotation.order = 'YXZ';
     g.onEnemyKilled?.(this, src);
   }
   remove() { this.alive = false; this.gone = true; this.char.removeFrom(this.game.scene); try { this.char.dispose?.(); } catch (e) { /* */ } if (this.mask) this.game.scene.remove(this.mask); }
-  _targets() { const g = this.game; return [g.player, g.companion?.inParty ? g.companion : null, g.companion2?.inParty ? g.companion2 : null].filter((t) => t && !t.dead && !t.seat); }
+  _targets() { const g = this.game; return [g.player, g.companion?.inParty ? g.companion : null, g.companion2?.inParty ? g.companion2 : null, ...(g.spar && (this._vsMonks ??= Math.random() < 0.6) ? g.spar.F.map((f) => f.a).filter((a) => !a.offstage) : [])].filter((t) => t && !t.dead && !t.seat); }   // (and some of them take on the monks who fight beside him)
   update(dt) {
     const g = this.game, ch = this.char; this.t += dt;
     if (this.gone) return false;
     if (!this.alive) {   // falls back, lies still, then a puff of ash
       this.dieT += dt; const k = Math.min(1, this.dieT / 0.6), e = k * k;
-      ch.root.position.set(this.pos.x, this.pos.y + Math.sin(e * Math.PI / 2) * 0.12, this.pos.z); ch.root.rotation.set(-e * Math.PI / 2 * 0.95, this.yaw, 0);
+      if (this.dieT < 1.6) { const gy = g.collision.groundAt(this.pos.x, this.pos.z, this.pos.y + 0.6); this.vy -= 20 * dt; this.pos.y = Math.max(gy, this.pos.y + this.vy * dt); if (this.pos.y <= gy) this.vy = 0; const fr = Math.exp(-(this.vy ? 0.6 : 5) * dt); this.vel.x *= fr; this.vel.z *= fr; this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt; g.collision.resolve(this.pos, 0.32, 1.7, 0.5); }
+      const X = (this.fallS || -1) * Math.PI / 2 * 0.95, x0 = this.dieX * (this.fallS || -1) > 0 ? this.dieX : 0;
+      ch.root.position.set(this.pos.x, this.pos.y + Math.sin(e * Math.PI / 2) * 0.12, this.pos.z); ch.root.rotation.set(x0 + (X - x0) * e, this.yaw, 0);
       if (k >= 1 && !this.thud) { this.thud = true; g.magic.dust?.(this.pos.clone(), 0.8); g.audio.play('land', this.pos, 0.7); }
       if (this.dieT < 1.2) { ch.speed = 0; ch.grounded = true; ch.update(dt, g.camera); }
       if (this.mask) this._mask();
@@ -93,23 +101,38 @@ export class Soldier {
     if (this.stun > 0) { /* stunned: slide */ }
     else if (this.state === 'hunt' && tgt) {
       const to = _v2.copy(tgt.pos).sub(this.pos).setY(0), d = to.length(); to.normalize();
-      const pref = this.o.melee ? 1.8 : 9;
-      if (d > pref + 2) want.copy(to).multiplyScalar(4.4); else if (d < pref - 3) want.copy(to).multiplyScalar(-2.6); else want.set(-to.z, 0, to.x).multiplyScalar(Math.sin(this.t * 0.6 + this.pos.x) * 2.4);
+      // he fights like a man, not a gun on legs: now keeps off and circles, now presses in close, and changes his mind
+      if ((this.roleT = (this.roleT ?? 0) - dt) < 0) { this.roleT = rand(2.6, 5); this.pref = Math.random() < 0.5 ? rand(3, 4.2) : rand(6.5, 9); this.dirS = Math.random() < 0.5 ? 1 : -1; }
+      const pref = this.o.melee ? 1.8 : this.pref;
+      if (d > pref + 2) want.copy(to).multiplyScalar(4.6); else if (d < pref - 3) want.copy(to).multiplyScalar(-2.6); else want.set(-to.z, 0, to.x).multiplyScalar(this.dirS * clamp(0.4 + Math.sin(this.t * 1.1 + this.pos.x), 0, 1) * 2.5);
       for (const e of g.enemies) if (e !== this && e.alive) { const dd = this.pos.distanceTo(e.pos); if (dd < 2.2) want.add(_v2.copy(this.pos).sub(e.pos).setY(0).normalize().multiplyScalar(2)); }
       if (this.slow > 0) want.multiplyScalar(0.45);
       this.faceYaw = Math.atan2(tgt.pos.x - this.pos.x, tgt.pos.z - this.pos.z);
       this.atkT -= dt;
-      if (this.charging === undefined && this.atkT < 0 && d < 24) { this.charging = 0.55; this.atkTarget = tgt; g.audio.play('fireCast', this.pos, 0.5); }
+      if (this.charging === undefined && !this.atk && this.atkT < 0 && d < 24) {
+        let busy = 0; for (const e of g.enemies) if (e !== this && e.alive && (e.atk || e.charging !== undefined) && e.atkTarget === tgt) busy++;
+        if (busy >= 2) this.atkT = rand(0.3, 0.8);   // two at a time; the others circle and wait for an opening
+        else { const q = Math.random(); this.move = d < 4.6 && q < 0.6 ? 'fan' : q < 0.5 ? 'combo' : q < 0.72 ? 'kick' : 'single'; this.charging = this.move === 'combo' ? 0.38 : 0.5; this.atkTarget = tgt; this.side = 1; g.audio.play('fireCast', this.pos, 0.5); }
+      }
     } else if (this.goal) {
       const to = _v2.copy(this.goal).sub(this.pos).setY(0), d = to.length();
       if (d < 0.6) { this.goal = null; if (this.goalYaw !== undefined) this.faceYaw = this.goalYaw; } else { want.copy(to.normalize()).multiplyScalar(sp); this.faceYaw = Math.atan2(to.x, to.z); }
     }
     if (this.charging !== undefined) {
       this.charging -= dt; want.multiplyScalar(0.2);
-      ch.pose = { kind: 'throw', k: 0.25, dur: 0.6, aim: _v2.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)).clone() };
+      if (ch.pose?.kind !== 'punch' || ch.pose.k > 0.26) ch.pose = { kind: 'punch', k: 0.1, dur: 0.6, side: 1 }; ch.pose.k = Math.min(ch.pose.k, 0.25);   // the fist drawn back at the hip, burning
       this._handPos(); g.particles.emit({ pos: this.hand, count: 2, radius: 0.08, life: [0.15, 0.35], size: [0.5, 0.1], color: 0xffc060, color1: 0xff4010, intensity: 3, alpha: [1, 0], sprite: 'flame', add: true, exact: true });
-      if (this.charging <= 0) { this.charging = undefined; this.atkT = rand(2.2, 3.6); if (this.stun <= 0 && this.atkTarget) this._throw(this.atkTarget); }
+      if (this.charging <= 0) { this.charging = undefined; this.atkT = rand(1.9, 3.4); if (this.stun <= 0 && this.atkTarget) this.atk = { n: this.move === 'combo' ? (Math.random() < 0.5 ? 3 : 2) : 1, i: 0, t: 0 }; }
     }
+    if (this.atk) {   // the blows themselves: one, or a quick left-right(-left), each with a step into it
+      const A = this.atk, fan = this.move === 'fan', kick = fan || this.move === 'kick'; want.multiplyScalar(0.25); A.t -= dt;
+      if (A.hit !== undefined && (A.hit -= dt) < 0) { A.hit = undefined; if (fan) this._fan(this.atkTarget); else this._throw(this.atkTarget, A.n > 1 ? 0.55 : 1, kick); }
+      if (A.t <= 0) {
+        if (A.i >= A.n || this.stun > 0) this.atk = null;
+        else { const s1 = A.i % 2 ? -1 : 1; this.side = s1; A.i++; A.t = kick ? 0.7 : 0.34; A.hit = kick ? 0.24 : 0.13; ch.pose = { kind: kick ? 'kick' : 'punch', k: kick ? 0 : 0.2, dur: kick ? 0.62 : 0.42, side: s1 }; this.vel.x += Math.sin(this.yaw) * 1.8; this.vel.z += Math.cos(this.yaw) * 1.8; }
+      }
+    } else if (this.state === 'hunt' && tgt && this.charging === undefined && !ch.pose && this.stun <= 0 && !this.downT) ch.pose = { kind: 'guard', k: 0, dur: 0.5, hold: true, ph: this.pos.x };
+    else if (ch.pose?.kind === 'guard' && (this.stun > 0 || this.state !== 'hunt')) ch.pose.hold = false;
     this.vel.x = damp(this.vel.x, want.x, this.stun > 0 ? 1.5 : 6, dt); this.vel.z = damp(this.vel.z, want.z, this.stun > 0 ? 1.5 : 6, dt);
     this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt;
     g.collision.resolve(this.pos, 0.32, 1.7, 0.5);
@@ -121,6 +144,7 @@ export class Soldier {
     // animation (cheaper when far and off screen)
     const near = P.pos.distanceTo(this.pos), seen = !g.viewFrustum || near < 8 || g.viewFrustum.intersectsSphere(_sph.set(this.center, 1.3));
     this.skip = (this.skip || 0) + dt; if (!seen && this.skip < 0.2) return true; const sdt = Math.min(this.skip, 0.25); this.skip = 0;
+    if (near > 13 && g.input?.isTouch && (this._half = !this._half)) { this.skip = sdt; return true; }   // far off: every other frame is enough
     ch.root.position.copy(this.pos); ch.root.rotation.y = this.yaw;
     if (this.downT) {   // 0-0.35 s falling back, then lying, the last 0.5 s getting up
       const T = 1.7 - this.downT, fall = Math.min(1, T / 0.35), up = Math.min(1, Math.max(0, (0.5 - this.downT) / 0.5)), e = fall * fall * (1 - up * up * (3 - 2 * up));
@@ -134,12 +158,23 @@ export class Soldier {
     return true;
   }
   _mask() { const h = this.char.bones.head; if (!h) return; h.getWorldPosition(this.mask.position); const q = this.char.root.quaternion; this.mask.quaternion.copy(q); this.mask.position.add(_v.set(0, 0.035, 0.035).applyQuaternion(q)); if (!this.alive) this.mask.quaternion.copy(this.char.root.quaternion); }
-  _handPos() { if (this.char.handPos) this.char.handPos('R', this.hand); else this.hand.copy(this.center).add(_v.set(Math.sin(this.yaw) * 0.5, 0.3, Math.cos(this.yaw) * 0.5)); }
-  _throw(tgt) {
+  _handPos() { if (this.char.handPos) this.char.handPos((this.side || 1) > 0 ? 'R' : 'L', this.hand); else this.hand.copy(this.center).add(_v.set(Math.sin(this.yaw) * 0.5, 0.3, Math.cos(this.yaw) * 0.5)); }
+  // close in: a high kick that throws a low sheet of flame before him
+  _fan(tgt) {
+    const g = this.game, a0 = this.yaw, at = this.pos.clone().setY(this.pos.y + 0.9);
+    for (let i = -3; i <= 3; i++) { const a = a0 + i * 0.17, d = new THREE.Vector3(Math.sin(a), 0.04, Math.cos(a));
+      g.particles.emit({ pos: at.clone().addScaledVector(d, 0.6), count: 4, radius: 0.15, vel: d.clone().multiplyScalar(11), velSpread: 1.4, life: [0.25, 0.5], size: [0.6, 1.5], color: 0xffe0a0, color1: 0xd03008, intensity: 3, alpha: [0.95, 0], sprite: 'flame', add: true, drag: 2.2 }); }
+    g.particles.emit({ pos: at, count: 8, radius: 0.4, vel: new THREE.Vector3(Math.sin(a0) * 5, 1, Math.cos(a0) * 5), velSpread: 2, life: [0.4, 0.9], size: [0.05, 0.02], color: 0xffa040, intensity: 3, alpha: [1, 0], sprite: 'glow', add: true, gravity: 5 });
+    g.audio.play('fireBoom', this.pos, 0.6);
+    for (const t of this._targets()) { const dx = t.pos.x - this.pos.x, dz = t.pos.z - this.pos.z, d = Math.hypot(dx, dz); if (d > 5 || d < 0.01 || (dx * Math.sin(a0) + dz * Math.cos(a0)) / d < 0.72) continue; t.hurt?.((this.o.dmg || 11) * 0.8, 'fire', new THREE.Vector3(dx / d, 0, dz / d)); }
+  }
+  _throw(tgt, k = 1, kick = false) {
     const g = this.game; this._handPos();
     const aimP = tgt.center ? tgt.center.clone() : tgt.pos.clone().setY(tgt.pos.y + 1.1);
     if (tgt.vel) aimP.addScaledVector(tgt.vel, 0.35);
-    fireBolt(g, this.hand.clone(), aimP.sub(this.hand).normalize(), this.o.dmg || 11, this);
+    const dir = aimP.clone().sub(this.hand).normalize(), atMonk = g.spar?.F.some((f) => f.a === tgt);
+    if (atMonk) g.spar.threat(tgt, dir);
+    fireBolt(g, kick ? this.hand.clone().setY(this.pos.y + 1).addScaledVector(dir, 0.5) : this.hand.clone(), dir, (this.o.dmg || 11) * k, this, 17, atMonk ? { target: aimP } : {});
   }
 }
 

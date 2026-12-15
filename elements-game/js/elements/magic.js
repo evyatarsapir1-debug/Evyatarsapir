@@ -8,6 +8,7 @@ import { ABILITIES, COMBOS } from './defs.js';
 import { clamp, rand, lerp } from '../core/util.js';
 import { ELEMENT_COLORS } from '../world/village.js';
 import { WaterJet, jetMaterial } from './waterjet.js';
+import { GRAND, bladeGeo, steelMaps } from './grand.js';
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 const FIRE = { core: 0xffd080, hot: 0xff8a2a, red: 0xc0300a };
@@ -42,7 +43,7 @@ export class Magic {
       bolt: new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 3.5, 6), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }),
       swirl: this._swirlMat(),
       jet: jetMaterial(this.U),   // flowing water streams (see waterjet.js)
-      metal: new THREE.MeshStandardMaterial({ color: 0xb8bcc4, metalness: 1, roughness: 0.22, envMapIntensity: 1.4 }),
+      metal: (() => { const T = steelMaps(); return new THREE.MeshStandardMaterial({ color: 0xe6e9ee, map: T.map, roughnessMap: T.rough, metalness: 1, roughness: 1, envMapIntensity: 1.7 }); })(),   // worked steel (see grand.js)
       metalDark: new THREE.MeshStandardMaterial({ color: 0x5a5e66, metalness: 0.95, roughness: 0.35 }),
       heal: new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 1.8, 2.2), transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }),
       crack: new THREE.MeshStandardMaterial({ map: game.textures.get('crack'), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, roughness: 1 }),
@@ -52,8 +53,8 @@ export class Magic {
     this.blockGeo = new THREE.BoxGeometry(1, 1, 1);
     this.shardGeo = (() => { const g = new THREE.OctahedronGeometry(0.5, 0); g.scale(0.55, 2.2, 0.5); g.translate(0, 0.9, 0); return g; })();
     this.sphere = new THREE.SphereGeometry(1, 32, 24);
-    this.bladeGeo = (() => { const g = new THREE.OctahedronGeometry(0.5, 0); g.scale(0.14, 0.05, 1.1); return g; })();
-    this.plateGeo = new THREE.BoxGeometry(0.5, 0.75, 0.05);
+    this.bladeGeo = bladeGeo();
+    this.plateGeo = new THREE.BoxGeometry(0.5, 0.75, 0.05); this.grandSetup();
   }
   _swirlMat(color = new THREE.Color(1, 1, 1), opacity = 0.5) {
     return new THREE.ShaderMaterial({
@@ -798,7 +799,7 @@ export class Magic {
       this.projectile(c, { el: 'earth', from, dir, speed: 42, dmg: A.dmg * c.power, radius: 0.3, mesh: m, target: aim.target, homing: 6, tags: { metal: true },
         animate: (mm, dt, p) => { mm.lookAt(_v.copy(p.pos).add(p.vel)); },
         trail: (pos) => { if (Math.random() < 0.5) this.P.emit({ pos, count: 1, life: [0.1, 0.25], size: [0.05, 0.6], color: 0xdde8ff, alpha: [0.6, 0], sprite: 'streak', exact: true }); },
-        onHit: (where, tt) => { this.sparks(where, 30, 0xffe0a0); this.audio.play('hit', where); if (tt) tt.hit?.(A.dmg * c.power, 'earth', dir.clone().setY(0).normalize(), 2, c); },
+        onHit: (where, tt) => { this.sparks(where, 30, 0xffe0a0); this.audio.play('hit', where); if (tt) tt.hit?.(A.dmg * c.power, 'earth', dir.clone().setY(0).normalize(), 2, c); else this._stickBlade(where, dir); },
       });
       return;
     }
@@ -812,8 +813,8 @@ export class Magic {
         L.forEach((s, i) => {
           s.t += dt; const a = t * 1.8 + (i / Math.max(1, L.length)) * Math.PI * 2, rad = 1.0;
           const want = c.pos.clone().add(_v.set(Math.cos(a) * rad, 1.35 + Math.sin(t * 2 + i) * 0.12, Math.sin(a) * rad));
-          s.m.position.lerp(want, Math.min(1, dt * (s.t < 0.6 ? 4 : 10))); s.m.lookAt(want.clone().add(new THREE.Vector3(-Math.sin(a), 0, Math.cos(a))));
-          if (s.t < 0.6) s.m.material = s.t < 0.3 ? self.mat.lava : self.mat.metal;
+          s.m.position.lerp(want, Math.min(1, dt * (s.t < 0.6 ? 4 : 10))); s.m.lookAt(_v.copy(s.m.position).add(_v2.set(Math.cos(a) * 0.55, 1, Math.sin(a) * 0.55))); s.m.rotateZ(Math.PI / 2 + Math.sin(s.t * 2.1 + a) * 0.5);   // a crown of blades, points up and out, turning in the light
+          if (s.hot) { const h = 1 - Math.min(1, s.t / 1.1); s.hot.emissiveIntensity = 1.5 * h * h; if (h <= 0) { s.m.material = self.mat.metal; s.hot.dispose(); s.hot = null; } else if (Math.random() < 0.25 * h) self.P.emit({ pos: s.m.position, count: 1, velSpread: 1, life: [0.2, 0.4], size: [0.05, 0.02], color: 0xffb060, intensity: 4, alpha: [1, 0], sprite: 'spark', add: true, gravity: 6, exact: true }); }
         });
         if (L.length) { c._shardIdle = (c._shardIdle || 0) + dt; if (c._shardIdle > 20) { for (const s of L) { g.scene.remove(s.m); self.sparks(s.m.position, 5, 0xffe0a0); } c.shards = []; } } else c._shardIdle = 0;
         return true;
@@ -823,8 +824,15 @@ export class Magic {
   _addShard(c, from) {
     c.shards ||= []; if (c.shards.length >= 10) return;
     const m = new THREE.Mesh(this.bladeGeo, this.mat.metal); m.position.copy(from); m.position.y = this.ground(from.x, from.z); m.castShadow = true; this.game.scene.add(m);
-    c.shards.push({ m, t: 0 }); c._shardIdle = 0;
-    this.sparks(m.position, 8, 0xffd090); this.decal(this.mat.crack, m.position.clone(), 0.9, 5);
+    // the ore is torn out of the ground glowing, and cools to steel on the way up
+    const hot = this.mat.metal.clone(); hot.emissive.setRGB(1, 0.2, 0.02); hot.color.setRGB(0.35, 0.2, 0.16); hot.emissiveIntensity = 1.5; m.material = hot;
+    c.shards.push({ m, t: 0, hot }); c._shardIdle = 0;
+    this.sparks(m.position, 8, 0xffd090); this.decal(this.mat.crack, m.position.clone(), 1.1, 5); this._burstGround(m.position.clone(), 0.28);
+  }
+  // a blade that missed stays stuck in what it struck, then sinks away
+  _stickBlade(at, dir) {
+    const g = this.game, m = new THREE.Mesh(this.bladeGeo, this.mat.metal); m.position.copy(at).addScaledVector(dir, -0.22); m.lookAt(_v.copy(at).add(dir)); m.castShadow = true; g.scene.add(m);
+    let t = 0; this.add({ update(dt) { t += dt; if (t < 0.3) m.rotation.z += Math.sin(t * 60) * 0.02; if (t > 4) m.position.y -= dt * 0.5; if (t > 5.2) { g.scene.remove(m); return false; } return true; } });
   }
   _metal_pull(c, A, aim) {
     const self = this, g = this.game, f = aim.dir.clone().setY(0).normalize();
@@ -1299,14 +1307,15 @@ export class Magic {
   _avatar_burst(c, A) {
     const self = this, g = this.game;
     this.later(0.45, () => {
-      this._ring(c, { ...A, dmg: A.dmg * 0.5 }, 'fire');
-      this._ring(c, { ...A, dmg: A.dmg * 0.5 }, 'earth');
-      const p = c.pos.clone(); this.splash(p.clone().add(_v.set(0, 0.5, 0)), 2);
+      const E = c.isPlayer ? g.progress.el : null, has = (e) => !E || !!E[e]?.learned;   // only what he has learned
+      if (has('fire')) this._ring(c, { ...A, dmg: A.dmg * 0.5 }, 'fire');
+      if (has('earth')) this._ring(c, { ...A, dmg: A.dmg * 0.5 }, 'earth');
+      const p = c.pos.clone(), wet = has('water'); if (wet) this.splash(p.clone().add(_v.set(0, 0.5, 0)), 2);
       // a wave of water rolls outward and a gale throws enemies up
       let t = 0; const hit = new Set();
       this.add({ update(dt) {
         t += dt; const r = 1 + t * 12, n = Math.round(r * 2.5);
-        for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 - t * 2, q = new THREE.Vector3(p.x + Math.cos(a) * r, 0, p.z + Math.sin(a) * r); q.y = self.ground(q.x, q.z) + 0.3; self.P.emit({ pos: q, count: 1, spread: 0.2, vel: new THREE.Vector3(Math.cos(a) * 3, 3, Math.sin(a) * 3), life: [0.4, 0.8], size: [0.14, 0.05], color: 0xdff2ff, alpha: [0.9, 0], sprite: 'drop', gravity: 9, exact: true }); if (i % 3 === 0) self.P.emit({ pos: q.clone().setY(q.y + 0.6), count: 1, spread: 0.3, vel: new THREE.Vector3(-Math.sin(a) * 4, 2, Math.cos(a) * 4), life: [0.3, 0.6], size: [0.06, 0.7], color: 0xffffff, alpha: [0.6, 0], sprite: 'streak', exact: true }); }
+        for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 - t * 2, q = new THREE.Vector3(p.x + Math.cos(a) * r, 0, p.z + Math.sin(a) * r); q.y = self.ground(q.x, q.z) + 0.3; self.P.emit({ pos: q, count: 1, spread: 0.2, vel: new THREE.Vector3(Math.cos(a) * 3, 3, Math.sin(a) * 3), life: [0.4, 0.8], size: wet ? [0.14, 0.05] : [0.12, 0.9], color: 0xdff2ff, alpha: [wet ? 0.9 : 0.6, 0], sprite: wet ? 'drop' : 'streak', gravity: wet ? 9 : 0, exact: true }); if (i % 3 === 0) self.P.emit({ pos: q.clone().setY(q.y + 0.6), count: 1, spread: 0.3, vel: new THREE.Vector3(-Math.sin(a) * 4, 2, Math.cos(a) * 4), life: [0.3, 0.6], size: [0.06, 0.7], color: 0xffffff, alpha: [0.6, 0], sprite: 'streak', exact: true }); }
         for (const tg of self.targets(c.team)) { if (hit.has(tg) || tg.isMonolith) continue; const tp = tg.center || tg.pos; if (Math.hypot(tp.x - p.x, tp.z - p.z) < r) { hit.add(tg); tg.hit?.(A.dmg * c.power * 0.6, 'air', tp.clone().sub(p).setY(0).normalize(), 12, c, { lift: 7 }); } }
         g.vegetation.push(p.x, p.z, r, 1);
         return t < 0.8;
@@ -1383,3 +1392,4 @@ export class Magic {
     this._combos();
   }
 }
+Object.assign(Magic.prototype, GRAND);   // the great powers (grand.js)

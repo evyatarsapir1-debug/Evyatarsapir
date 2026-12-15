@@ -50,7 +50,7 @@ import { clamp, rand, pick, damp } from './core/util.js';
 const $ = (s) => document.querySelector(s);
 Object.assign(DIALOGUES, SAGA_DIALOGUES, REGION_DIALOGUES); Object.assign(QUESTS, SAGA_QUESTS, REGION_QUESTS);   // the saga's conversations and quests join the world's
 // the hero: a boy of about 13-14 - shaved head with an arrow tattoo, orange shirt, yellow trousers, long brown boots, a saffron cape
-const HERO = { name: 'Arin', gender: 'male', head: 'Male_Adult_09', body: 'Male_Adult_09', bodyName: 'גופייה כתומה, גלימה אדומה קצרה מאחור, מכנסיים צהובים ומגפיים חומים', height: 1.42 };
+const HERO = { name: 'Arin', gender: 'male', head: 'Male_Adult_09', body: 'Male_Adult_09', bodyName: 'גופייה כתומה, גלימה אדומה קצרה מאחור, מכנסיים צהובים ומגפיים חומים', height: 1.3 };
 const PL = layout.PLACES;
 
 class Game {
@@ -265,7 +265,7 @@ class Game {
     const H = this.state.hero = { ...HERO, name: this.state.hero?.name || HERO.name };   // the one fixed hero
     if (this.preview) { this.preview.removeFrom(this.scene); this.preview = null; }
     const ch = await this.humans.make(H.head, H.body, { height: H.height, footIK: true });
-    ch.addTo(this.scene); ch.youthful(1.13); ch.makeBald(); ch.recolorOutfit({ shirt: 0xf5921f, pants: 0x8a6a4a, boots: 0x7a2a18, sleeveless: true }); dress(ch, null, null, { acc: ['drape', 'sashTails'], drape: 0xd8681a, sash: 0x8a2e18 }); ch.broaden(1.25); for (const e of [ch.bones.eyeL, ch.bones.eyeR]) e?.scale.setScalar(1.18);   // eyes at a natural size (not bulging)   // orange sleeveless top, no cape
+    ch.addTo(this.scene); ch.youthful(1.27); ch.makeBald(); ch.recolorOutfit({ shirt: 0xf5921f, pants: 0x8a6a4a, boots: 0x7a2a18, sleeveless: true }); dress(ch, null, null, { acc: ['drape', 'sashTails'], drape: 0xd8681a, sash: 0x8a2e18 }); ch.broaden(1.1); for (const e of [ch.bones.eyeL, ch.bones.eyeR]) e?.scale.setScalar(1.26);   // a boy of twelve: small, slim, a child's larger head and eyes   // eyes at a natural size (not bulging)   // orange sleeveless top, no cape
     if (this.player?.glider) this.scene.remove(this.player.glider.root);
     this.player = new Player(this, ch);
     this.player.glider = new Glider(this, this.player);   // folded on the hero's back
@@ -280,7 +280,7 @@ class Game {
     this._warmAll();
     await this.step(100, 'כמעט מוכן…'); this._loadDone = true; await paced; if (told) await this._startButton(told);
     $('#loading').classList.remove('show'); this.hud.show(true); document.body.classList.add('playing');
-    this.state.phase = 'playing'; this.input.wantLock = true; this.input.requestLock();
+    this.state.phase = 'playing'; this.input.wantLock = true; this.input.requestLock(); setTimeout(() => this.voice._warm?.(), 25000);   // (the voices of the rest of the story, quietly in the background)
     this.cam.mode = 'follow'; this.cam.orbit = null; this.sky.weatherTimer = rand(200, 400);
     this.hud.elementChanged(); this.hud.questUpdate();
   }
@@ -537,6 +537,7 @@ class Game {
     try {
       const grp = new THREE.Group(), geo = new THREE.SphereGeometry(0.1, 8, 6);
       for (const m of Object.values(this.magic.mat)) if (m?.isMaterial) { const o = new THREE.Mesh(geo, m); o.position.copy(this.player.pos).add(new THREE.Vector3(0, -50, 0)); grp.add(o); }
+      const gw = this.magic.grandWarm(this.player.pos.clone().add(new THREE.Vector3(0, -52, 0))); grp.add(gw); { const dc = this.magic.mat.crack.clone(), o = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), dc); o.receiveShadow = true; grp.add(o); } grp.traverse((o) => { o.frustumCulled = false; });   // the great powers' rock, ice, steel and wind (never culled: only what is really drawn gets its final shader)
       this.scene.add(grp);
       // the night's hollows: their shaders compiled now, so the first ones that come out at dusk do not freeze the frame
       const hw = ['wisp', 'stalker'].map((k) => new Hollow(this, k, this.player.pos.clone().add(new THREE.Vector3(0, -55, 0))));
@@ -554,28 +555,59 @@ class Game {
   // villager walking out at dawn, a house behind you, a reflection) and that frame froze.
   _pinPrograms() { for (const pr of this.renderer.info.programs || []) if (!pr.__pin) { pr.__pin = 1; pr.usedTimes++; } }
   _warmAll() {
+    this.sanctum?._flames();   // the fire of the night attack: made and compiled now, not when it breaks out
+    this._recallTier(); let props = null; try { props = this.saga?.warmProps?.(); } catch (e) { console.warn('warmProps', e); }   // the ice, the deep water, the canoe, the ship and the pillar of light of the scenes to come
     this.detail?.showAll(); const shown = [], culled = []; try { this._liteTextures(true); } catch (e) { /* */ }   // phones: shrink first, so the big versions are never uploaded
     try {
       this.scene.traverse((o) => { if (!o.visible) { shown.push(o); o.visible = true; } if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; } });
       this.renderer.compile(this.scene, this.camera);
       this.renderer.shadowMap.needsUpdate = true; this.post.draw();
+      // the same people once more as the story's leaders wear them (lit a little from within)
+      const wl = this.saga?._warmSoldier; if (wl?.length && this.saga.warmLook) { for (const w of wl) this.saga.warmLook(w.char); this.renderer.compile(this.scene, this.camera); }
     } catch (e) { console.warn('warmAll', e); }
     for (const o of shown) o.visible = false; for (const o of culled) o.frustumCulled = true;
-    this.renderer.shadowMap.needsUpdate = true; this._pinPrograms();
+    this.renderer.shadowMap.needsUpdate = true; this._pinPrograms(); props?.();
     const ws = this.saga?._warmSoldier; if (ws) { this.saga._warmSoldier = null; for (const w of ws) { if (LITE) w.remove(); else w.char.removeFrom(this.scene); } }   // (phones: freed entirely - memory is short there)   // his shaders are built (and pinned), his textures uploaded and shared: he can go
+  }
+  // one breath: the next frame (or a moment, if the page is in the background)
+  breath() { return new Promise((r) => { let d = 0; const f = () => { if (!d) { d = 1; r(); } }; requestAnimationFrame(f); setTimeout(f, 120); }); }
+  // someone about to step into the game in mid-play: his pictures go to the graphics chip one or two a frame, before he
+  // is shown (a squad's fifty all at once froze the frame the night battle began)
+  async presend(ch, at) {
+    const root = ch.root, seen = new Set(); let n = 0;
+    root.traverse((o) => { for (const m of o.material ? [o.material].flat() : []) for (const k in m) if (m[k]?.isTexture && m[k].image) seen.add(m[k]); });
+    for (const t of seen) { try { if (this.renderer.properties.get(t).__version === t.version) continue; this.renderer.initTexture(t); } catch (e) { continue; } if (++n % 2 === 0) await this.breath(); }
+    if (n % 2) await this.breath();
+    // then his parts (some ten of them) are drawn for the first time two a frame, deep under the ground
+    const parts = []; root.traverse((o) => { if (o.isMesh && o.visible) { o.visible = false; parts.push(o); } });
+    root.position.set(at.x, -80, at.z); this.scene.add(root);
+    for (let i = 0; i < parts.length; i++) { parts[i].visible = true; if (i % 2) await this.breath(); }
+    await this.breath();
+  }
+  // the steps a phone goes down when it cannot keep up. Less grass and rarer shadows cost nothing to switch; a new picture
+  // size makes every screen buffer anew (a visible hitch), so it waits for a moment nobody sees (see _adapt)
+  _tier(n, now = false) {
+    const P = this._perf; P.tier = n; const px = (v) => { v = Math.min(v, P.pr); if (P.pr - v > 0.01) { P.want = v; P.wantT = 0; if (now) this._applyPx(); } };
+    if (n === 1) { this.vegetation.thin(0.72); this.post.shadowEvery = 5; } else if (n === 2) px(1.2); else if (n === 3) { if (this.post.bloom) this.post.bloom.enabled = false; this.vegetation.thin(0.5); } else if (n === 4) px(1);
+  }
+  _applyPx() { const P = this._perf; if (!P.want) return; P.pr = P.want; P.want = 0; this.renderer.setPixelRatio(P.pr); this.post.resize(); }
+  // what this phone needed last time is set behind the loading screen, so play does not begin with the same hitches again
+  // (forgotten after three days, so a slow evening does not lower the picture for good)
+  _recallTier() {
+    if (!this.input?.isTouch || this._perf) return; const pr = this.renderer.getPixelRatio(); this._perf = { t: 0, sum: 0, n: 0, pr, max: pr, tier: 0 };
+    try { const S = JSON.parse(localStorage.getItem('elements_tier') || 'null'); if (S && Date.now() - S.at < 2592e5) for (let i = 1; i <= Math.min(4, S.n); i++) this._tier(i, true); } catch (e) { /* no storage */ }
   }
   // if a device cannot keep up, lower the render resolution a little (and raise it again when it can)
   _adapt(realDt) {
     if (this.state.phase !== 'playing') return; const P = this._perf ||= { t: 0, sum: 0, n: 0, pr: this.renderer.getPixelRatio(), max: this.renderer.getPixelRatio() };
+    if (P.want && ((P.wantT += realDt) > 45 || +(this.cinema?.fadeEl?.style.opacity || 0) === 1 || document.hidden)) { this._applyPx(); P.t = P.sum = P.n = 0; return; }
     P.sum += realDt; P.n++; P.t += realDt; if (P.t < 2.5) return;
     const avg = P.sum / P.n; P.t = P.sum = P.n = 0;
-    // phones: below ~43 pictures a second (after the third step: ~27) for two checks in a row, one step lighter each time (never back up, so it does
-    // not jump about): fewer pixels, then less grass and rarer shadows, then fewer pixels again, then no glow pass
+    // phones: below ~43 pictures a second (after the second step: ~27) for two checks in a row, one step lighter each time
+    // (never back up, so it does not jump about)
     if (this.input?.isTouch) {
-      if (avg < ((P.tier || 0) < 3 ? 0.023 : 0.037)) { P.last = 0; return; } if ((P.last = (P.last || 0) + 1) < 2) return; P.last = 0;
-      const px = (v) => { v = Math.min(v, P.pr); if (P.pr - v > 0.01) { P.pr = v; this.renderer.setPixelRatio(v); this.post.resize(); } };
-      P.tier = (P.tier || 0) + 1;
-      if (P.tier === 1) px(1.35); else if (P.tier === 2) { this.vegetation.thin(0.72); this.post.shadowEvery = 5; } else if (P.tier === 3) px(1.15); else if (P.tier === 4) { if (this.post.bloom) this.post.bloom.enabled = false; this.vegetation.thin(0.5); } else if (P.tier === 5) px(1);
+      if (P.want || (P.tier || 0) >= 4 || avg < ((P.tier || 0) < 2 ? 0.023 : 0.037)) { P.last = 0; return; } if ((P.last = (P.last || 0) + 1) < 2) return; P.last = 0;
+      this._tier((P.tier || 0) + 1); try { localStorage.setItem('elements_tier', JSON.stringify({ n: P.tier, at: Date.now() })); } catch (e) { /* no storage */ }
       return;
     }
     // only ever step down (changing the resolution reallocates buffers, which itself stalls), and rarely
@@ -670,6 +702,7 @@ class Game {
     if (this.hud?.wheelOpen) { this.hud.wheelMove(I.mouse.dx + I.touch.lookDX, I.mouse.dy + I.touch.lookDY); I.mouse.dx = I.mouse.dy = 0; I.touch.lookDX = I.touch.lookDY = 0; }
     this._g('scene', () => this.cinema?.update(dt || 0.016)); this._g('vision', () => this.broadcast?.update(dt || 0.016));
     if (playing && dt > 0) this._g('avatar', () => this.avatar?.update(dt));   // after everything that moves the hero (scenes, the saddle): the arm tattoos sit on the arms as drawn
+    if (playing) this._g('glider', () => this.player.glider?.follow());
     this._g('camera', () => this.cam.update(dt || 0.016, playing ? this.player : null, (playing && !this.uiBlocking && !this.dialogue.active && !this.cinema?.active) || this.state.phase === 'creator' ? I : null));
     if (playing && this.hud) this._g('hud', () => this.hud.update(dt));
     // audio environment
@@ -682,8 +715,18 @@ class Game {
     this.flash = Math.max(0, this.flash - dt * 2);
     const G = this.post.grade.uniforms; G.uFlash.value = Math.max(this.flash, this.sky.flash * 0.25); G.uHurt.value = playing ? clamp(1 - this.player.hp / 40, 0, 0.8) : 0;
     if (playing && this.input.isTouch) this._g('detail', () => (this.detail ||= new Detail(this)).update(raw));
-    if (!this.__noRender) { this.post.draw(); this.broadcast?.draw(); }
+    if (!this.__noRender) { const off = playing && this.input.isTouch ? this._offscreen() : null; try { this.post.draw(); } finally { if (off) for (const r of off) r.visible = true; off && (off.length = 0); } this.broadcast?.draw(); }
     I.endFrame();
+  }
+  // phones: people who are not in the picture are left out of this one drawing (every one of them is some ten pieces, and
+  // each piece used to be sent to the graphics chip on every frame, seen or not), and their moving parts are not sent
+  _offscreen() {
+    const c = this.camera, L = this._offL ||= []; L.length = 0; c.updateMatrixWorld();
+    const F = (this._offF ||= new THREE.Frustum()).setFromProjectionMatrix((this._offM ||= new THREE.Matrix4()).multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)), S = this._offS ||= new THREE.Sphere(new THREE.Vector3(), 3);
+    const far = this.cinema?.active && c.position.distanceTo(this.player.pos) > 170; this.post.holdShadow = !!far;
+    const test = (a) => { const r = a?.char?.root; if (!r || !r.visible) return; S.center.copy(r.position); S.center.y += 1; if (S.center.distanceTo(c.position) > 22 && !F.intersectsSphere(S)) { r.visible = false; L.push(r); } };
+    test(this.player); for (const n of this.npcs) test(n); for (const e of this.enemies) test(e);
+    return L;
   }
   _companionContext(dt) {
     const c = this.companion || {}, p = this.player.pos; if (!c.inParty && !this.companion2?.inParty) return; c.bark ||= () => {};

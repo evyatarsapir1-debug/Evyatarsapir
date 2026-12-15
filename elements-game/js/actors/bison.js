@@ -261,16 +261,17 @@ export class Bison {
       p.set(X, Y, Z); p.add(_v.set(0, -0.3, 0.6)); o.f = 0.22;
       return coat(FACE, p).multiplyScalar(lerp(0.85, 1.1, smoothstep(-0.8, 0.6, u.y)));
     });
-    addFur(muzzle, head);
+    const snout = this.snout = new THREE.Group(); head.add(snout);   // the muzzle, nose and upper lip lift together when the mouth opens wide (they used to hang over it and hide it)
+    addFur(muzzle, snout);
     const noseM = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.09, 0.075, 0.07), roughness: 0.32, metalness: 0, bumpScale: 0.5 });
-    const nose = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 16), noseM); nose.scale.set(0.5, 0.17, 0.08); nose.position.set(0, -0.15, 0.9); nose.rotation.x = -0.4; nose.castShadow = true; head.add(nose);
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 16), noseM); nose.scale.set(0.5, 0.17, 0.08); nose.position.set(0, -0.15, 0.9); nose.rotation.x = -0.4; nose.castShadow = true; snout.add(nose);
     const nostrilM = new THREE.MeshStandardMaterial({ color: 0x050404, roughness: 0.9 });
-    for (const s of [-1, 1]) { const n = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), nostrilM); n.scale.set(0.1, 0.045, 0.04); n.position.set(s * 0.25, -0.175, 0.955); n.rotation.y = s * 0.45; n.rotation.z = s * 0.5; head.add(n); }
+    for (const s of [-1, 1]) { const n = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), nostrilM); n.scale.set(0.1, 0.045, 0.04); n.position.set(s * 0.25, -0.175, 0.955); n.rotation.y = s * 0.45; n.rotation.z = s * 0.5; snout.add(n); }
     // a gentle smile: the line of the mouth under the nose and the cleft of the upper lip
     { const lineM = new THREE.MeshStandardMaterial({ color: 0x1e1512, roughness: 0.8 });
       const smile = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-0.58, -0.36, 0.66), new THREE.Vector3(-0.3, -0.47, 0.86), new THREE.Vector3(0, -0.43, 0.91), new THREE.Vector3(0.3, -0.47, 0.86), new THREE.Vector3(0.58, -0.36, 0.66)]), 24, 0.013, 5);
-      head.add(new THREE.Mesh(smile, lineM));
-      head.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0, -0.22, 0.925), new THREE.Vector3(0, -0.33, 0.93), new THREE.Vector3(0, -0.43, 0.912)]), 8, 0.01, 5), lineM));
+      snout.add(new THREE.Mesh(smile, lineM));
+      snout.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0, -0.22, 0.925), new THREE.Vector3(0, -0.33, 0.93), new THREE.Vector3(0, -0.43, 0.912)]), 8, 0.01, 5), lineM));
       // soft folds of skin across the chin and the throat
       const foldM = new THREE.MeshStandardMaterial({ color: FACE.clone().multiplyScalar(0.7), roughness: 0.9 });
       for (let k = 0; k < 3; k++) { const y = -0.7 - k * 0.1, z = 0.62 - k * 0.12, w = 0.5 + k * 0.06; const f = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-w, y + 0.08, z - 0.22), new THREE.Vector3(-w * 0.5, y, z - 0.03), new THREE.Vector3(0, y - 0.02, z), new THREE.Vector3(w * 0.5, y, z - 0.03), new THREE.Vector3(w, y + 0.08, z - 0.22)]), 20, 0.03, 6); head.add(new THREE.Mesh(f, foldM)); } }
@@ -279,6 +280,14 @@ export class Bison {
     const jaw = this.jaw = new THREE.Group(); jaw.position.set(0, -0.56, 0.4); head.add(jaw);
     const jawG = blob(32, (p, u, o) => { p.set(u.x * 0.6, u.y * 0.16, u.z * 0.36); p.add(_v.set(0, -0.03, 0.26)); o.f = 0.3; return coat(FACE, p).multiplyScalar(0.9); }); addFur(jawG, jaw);
     addHair(jawG, jaw, 40, (p) => (p.y < -0.1 ? 1 : 0), { len: 0.26, w: 0.15, out: 0.4, down: 1, back: 0.3 });   // a short beard under the chin
+    // inside it: a dark red throat that opens up behind the jaw, a broad tongue and blunt grass-eater's teeth, above and
+    // below (shown only while the mouth is really open: a roar, a sneeze)
+    { const mouth = this.mouth = []; const add = (m, par) => { m.visible = false; par.add(m); mouth.push(m); return m; };
+      const throat = add(new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), new THREE.MeshStandardMaterial({ color: 0x3a0c0c, roughness: 0.6, side: THREE.DoubleSide })), head); throat.scale.set(0.5, 0.36, 0.2); throat.position.set(0, -0.8, 0.5); this.throat = throat;
+      const tongue = add(new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), new THREE.MeshStandardMaterial({ color: 0xc0505a, roughness: 0.35 })), jaw); tongue.scale.set(0.3, 0.07, 0.34); tongue.position.set(0, 0.15, 0.28); tongue.rotation.x = -0.12; this.tongue = tongue;
+      const toothM = new THREE.MeshStandardMaterial({ color: 0xe6d9ba, roughness: 0.4 }), box = new THREE.CylinderGeometry(0.82, 1, 2, 7, 1);
+      for (const [par, y, z0] of [[snout, -0.66, 0.6], [jaw, 0.13, 0.2]]) { const T = new THREE.InstancedMesh(box, toothM, 8), M = new THREE.Matrix4(); T.frustumCulled = false;
+        for (let i = 0; i < 8; i++) { const a = (i / 7 - 0.5) * 2.1; M.makeScale(0.066, 0.055, 0.04).setPosition(Math.sin(a) * 0.46, y, z0 + Math.cos(a) * 0.3 - 0.02); T.setMatrixAt(i, M); } add(T, par); } }
     // eyes: big, round and kind - white, a warm brown iris, a big pupil, a wet glint; fur eyelids that blink
     const scleraM = new THREE.MeshStandardMaterial({ color: 0xf2eee6, roughness: 0.3 }), irisM = new THREE.MeshStandardMaterial({ color: 0x2e1a0e, roughness: 0.3 }), pupilM = new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.2 });
     const glintM = new THREE.MeshBasicMaterial({ color: 0xffffff }), corneaM = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.18 });
@@ -520,7 +529,7 @@ export class Bison {
   // a big sneeze at someone (at: a world point - their face)
   sneeze(at) { this.sneezeT = 0; this._snzOut = false; this._snzAt = at ? at.clone() : null; this.game.audio.play('bisonSneeze', this.pos); }
   // a long, loud roar: the head goes up and the jaw opens wide
-  roar(dur = 2.2, loud = 2.2) { this.roarT = this._roarDur = dur; this.game.audio.play('bisonRoar', this.pos, loud); }
+  roar(dur = 3, loud = 2.6) { this.roarT = this._roarDur = dur; this.game.audio.play('bisonRoar', this.pos, loud); }
   takeOff(vy = 8) { if (this.air) return; this.air = true; this.vy = vy; this.landT = 0; this.launchT = 1; this.mouthT = 0.6; this.game.audio.play('bisonFlap', this.pos, 1.4); this._dust(1.2); this.game.collision.removeDynamic(this.solid); }
   land() {
     if (!this.air) return; this.air = false; this.vy = 0; this.landT = 1;
@@ -547,7 +556,7 @@ export class Bison {
     if (force) return;
     const sideV = _v.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw)).multiplyScalar(-3.9);   // off the left side
     if (!this.air) { const x = this.pos.x + sideV.x, z = this.pos.z + sideV.z; pl.place(x, z, this.yaw); g.collision.resolve(pl.pos, 0.36, 1.75, 0.55); pl.grounded = true; pl.state = 'ground'; pl.char.landK = 0.5; }
-    else { this.seatWorld(0, pl.pos); pl.pos.add(sideV.multiplyScalar(0.5)); pl.vel.copy(this.vel); pl.vy = 2; pl.grounded = false; pl.state = 'air'; pl.jumpFrom = null; if (pl.glider) g.hud?.toast('פתח/י את הדאון! (F)'); }
+    else { this.seatWorld(0, pl.pos); pl.pos.add(sideV.multiplyScalar(0.5)); pl.vel.copy(this.vel); pl.vy = 2; pl.grounded = false; pl.state = 'air'; pl.jumpFrom = null; if (pl.glider && g.progress.gliderOK()) g.hud?.toast('פתח/י את הדאון! (F)'); }
     g.audio.play('jump', pl.pos);
   }
   // the rider's controls: on the ground walk / gallop where you steer, jump takes off; in the air fly where you steer,
@@ -557,14 +566,15 @@ export class Bison {
     const T = this.game.terrain; this._ctl = c;
     if (!this.air) {
       if (c.jumpPressed || c.jumpHeld) { this.takeOff(9); return; }   // jump = up into the sky
-      const spd = c.mag > 0.1 ? (c.sprint ? 13 : 6.5) * c.mag : 0;
+      const spd = c.mag > 0.1 ? (c.run ? 17 : c.sprint ? 13 : 6.5) * c.mag : 0;
       if (c.mag > 0.1) { const want = Math.atan2(c.wish.x, c.wish.z), d = angleDiff(this.yaw, want); this.yaw += clamp(d, -1, 1) * Math.min(1, dt * (c.sprint ? 2 : 2.6)); }
       this.gSpeed = damp(this.gSpeed, spd, 2.2, dt);
       this.vel.set(Math.sin(this.yaw) * this.gSpeed, 0, Math.cos(this.yaw) * this.gSpeed);
     } else {
-      const cruise = c.sprint ? 21 : 12.5, spd = c.mag > 0.1 ? cruise * Math.max(0.5, c.mag) : 3;
+      const cruise = c.run ? 31 : c.sprint ? 21 : 12.5, spd = c.mag > 0.1 ? cruise * Math.max(0.5, c.mag) : 3;
       if (c.mag > 0.1) { const want = Math.atan2(c.wish.x, c.wish.z), d = angleDiff(this.yaw, want); this.yaw += clamp(d, -1, 1) * Math.min(1, dt * 1.7); }
-      this.gSpeed = damp(this.gSpeed, spd, 1.1, dt);
+      this.gSpeed = damp(this.gSpeed, spd, c.run ? 1.8 : 1.1, dt);
+      if (c.run && this.gSpeed > 20 && Math.random() < dt * 30) { const r = () => Math.random() - 0.5, d = this.vel.clone().normalize(); this.game.particles.emit({ pos: this.pos.clone().addScaledVector(d, 9).add(new THREE.Vector3(r() * 12, 2 + r() * 7, r() * 12)), count: 1, vel: d.multiplyScalar(-14), life: [0.25, 0.5], size: [0.08, 1.2], color: 0xf2f8ff, alpha: [0.4, 0], sprite: 'streak' }); }   // the wind rushing past
       this.vel.set(Math.sin(this.yaw) * this.gSpeed, 0, Math.cos(this.yaw) * this.gSpeed);
       const vyT = (c.jumpHeld ? 8 : 0) + (c.down ? -9 : 0) + (c.mag > 0.1 ? clamp(-Math.sin(c.camPitch - 0.22) * this.gSpeed * 0.6, -14, 10) : 0);
       this.vy = damp(this.vy, vyT, 2.2, dt);
@@ -595,7 +605,7 @@ export class Bison {
   update(dt) {
     if (!this.present) return;
     const g = this.game, pl = g.player, T = g.terrain, C = g.collision; this.t += dt; this.U.uTime.value += dt;
-    if (this.scripted) { this.root.position.copy(this.pos); this.root.rotation.y = this.yaw; this.animate?.(dt); return; }   // a scene moves it by hand
+    if (this.scripted) { this.root.position.copy(this.pos); this.root.rotation.y = this.yaw; if (!this.still) { const l = this._lp ||= this.pos.clone(), d = Math.max(dt, 1e-3), vx = (this.pos.x - l.x) / d, vz = (this.pos.z - l.z) / d, f = Math.hypot(vx, vz) > 40 ? 0 : 1; this.vel.set(damp(this.vel.x, vx * f, 4, dt), 0, damp(this.vel.z, vz * f, 4, dt)); l.copy(this.pos); this._anim(dt); } return; }   // a scene moves it by hand
     const pp = pl.pos, pd = Math.hypot(pp.x - this.pos.x, pp.z - this.pos.z);
     this.callT -= dt;
     // a conversation or a story scene it has no part in: it keeps out of the picture (see _offstage)
@@ -772,7 +782,7 @@ export class Bison {
     }
     // the downstroke of a strong beat: a whoosh and a puff of wind off the paddle
     const ds = Math.sin(this.beat);
-    if (air && this.thrustK > 0.45) {
+    if (air && this.thrustK > 0.45 && !g.saga?._uw) {
       const down = ds > 0.97;
       if (down && !this.flapSnd) {
         if (this.pos.distanceTo(g.camera.position) < 70) g.audio.play('bisonFlap', this.pos, clamp(this.thrustK, 0.4, 1.2));
@@ -798,15 +808,25 @@ export class Bison {
     // a sneeze (head back drawing breath, then a sharp jerk forward, mouth open) or a roar (head up, jaw wide)
     let hX = 0, jX = 0, hK = 2.8;
     if (this.sneezeT !== undefined) { const s = this.sneezeT += dt;
-      if (s < 0.7) { hX = -0.32 * (s / 0.7); jX = 0.1 * (s / 0.7); hK = 5; }
-      else if (s < 0.95) { hX = 0.38; jX = 0.36; hK = 22;
+      if (s < 0.7) { const n = s / 0.7; hX = -0.42 * n + Math.sin(s * 26) * 0.03 * n; jX = 0.3 * n * n; hK = 8; }
+      else if (s < 0.95) { hX = this._snzAt ? 0.95 : 0.46;   // right down into his face
+        jX = 0.6; hK = 26;
         if (!this._snzOut) { this._snzOut = true; const nose = this.head.localToWorld(new THREE.Vector3(0, -0.15, 1.05)), to = this._snzAt ? this._snzAt.clone().sub(nose) : this.head.localToWorld(new THREE.Vector3(0, -0.4, 3)).sub(nose), L = to.length(); to.normalize();
           const P = g.particles;
           P.emit({ pos: nose, vel: to.clone().multiplyScalar(Math.max(4, L * 2.4)), count: 90, spread: 0.35, velSpread: 0.35, life: [0.4, 0.9], size: [0.25, 1.1], color: 0xf4f8fb, alpha: [0.75, 0], sprite: 'smoke', drag: 2.2 });
-          P.emit({ pos: nose, vel: to.clone().multiplyScalar(Math.max(5, L * 3)).setY(to.y * L * 3 + 1.2), count: 60, spread: 0.2, velSpread: 0.45, life: [0.5, 0.9], size: [0.03, 0.07], color: 0xdff2ff, alpha: [0.9, 0], sprite: 'glow', gravity: 9, drag: 0.6 }); } }
-      else if (s < 1.6) { hX = 0.38 * (1 - (s - 0.95) / 0.65); jX = 0.2 * (1 - (s - 0.95) / 0.65); hK = 6; }
+          P.emit({ pos: nose, vel: to.clone().multiplyScalar(Math.max(5, L * 3)).setY(to.y * L * 3 + 1.2), count: 60, spread: 0.2, velSpread: 0.45, life: [0.5, 0.9], size: [0.03, 0.07], color: 0xdff2ff, alpha: [0.9, 0], sprite: 'glow', gravity: 9, drag: 0.6 });
+          P.emit({ pos: nose, vel: to.clone().multiplyScalar(Math.max(6, L * 3.2)).setY(to.y * L * 3 + 1), count: 70, spread: 0.3, velSpread: 1.6, life: [0.5, 0.95], size: [0.11, 0.05], color: 0xdaf2ff, intensity: 1.2, alpha: [1, 0.1], sprite: 'drop', gravity: 8, drag: 0.5, exact: true }); } }
+      else if (s < 1.6) { hX = (this._snzAt ? 0.6 : 0) * (1 - (s - 0.95) / 0.65) + 0.38 * (1 - (s - 0.95) / 0.65); jX = 0.2 * (1 - (s - 0.95) / 0.65); hK = 6; }
       else { this.sneezeT = undefined; this._snzOut = false; } }
-    if (this.roarT > 0) { this.roarT -= dt; const e = Math.min(1, this.roarT / 0.35, ((this._roarDur || 2) - this.roarT) / 0.3); hX = -0.4 * e; jX = 0.62 * e; hK = 7; }
+    // the blast goes on for a good half second: wet, thick and impossible to miss, a cone from the nostrils into the face
+    if (this.sneezeT > 0.74 && this.sneezeT < 1.3 && this._snzAt) { const n = this.head.localToWorld(new THREE.Vector3(0, -0.2, 1.75)), d = this._snzAt.clone().sub(n), L = Math.max(0.8, d.length()); d.normalize(); const v = Math.max(8, L * 4.5);
+      g.particles.emit({ pos: n, count: 5, spread: 0.22, vel: d.clone().multiplyScalar(v).setY(d.y * v + 0.9), velSpread: 1.5, life: [0.5, 0.9], size: [0.12, 0.2], color: 0xb4cf86, alpha: [0.95, 0.3], sprite: 'drop', gravity: 7, drag: 0.4, exact: true });
+      g.particles.emit({ pos: n, count: 3, spread: 0.25, vel: d.clone().multiplyScalar(v * 0.9), velSpread: 1.1, life: [0.35, 0.65], size: [0.3, 1.5], color: 0xc9d6bd, alpha: [0.5, 0], sprite: 'smoke', drag: 1.2, exact: true }); }
+    if (this.roarT > 0) { this.roarT -= dt; const e = Math.min(1, this.roarT / 0.35, ((this._roarDur || 2) - this.roarT) / 0.3); hX = -0.42 * e + Math.sin(t * 31) * 0.025 * e; jX = (1.12 + Math.sin(t * 24) * 0.05) * e; hK = 9;
+      // the roar itself can be seen: breath and spray torn out of the wide-open mouth
+      if (e > 0.5 && Math.random() < dt * 40) { const m = this.head.localToWorld(new THREE.Vector3(0, -0.5, 1.15)), d = this.head.localToWorld(new THREE.Vector3(0, -0.75, 4)).sub(m).normalize();
+        g.particles.emit({ pos: m, count: 3, spread: 0.25, vel: d.clone().multiplyScalar(11), velSpread: 2, life: [0.35, 0.7], size: [0.25, 1.9], color: 0xeef6fc, alpha: [0.32, 0], sprite: 'smoke', drag: 1.6, exact: true });
+        g.particles.emit({ pos: m, count: 3, spread: 0.3, vel: d.multiplyScalar(13), velSpread: 3, life: [0.4, 0.8], size: [0.05, 0.1], color: 0xe6f4ff, alpha: [0.8, 0], sprite: 'drop', gravity: 7, exact: true }); } }
     this.head.rotation.y = damp(this.head.rotation.y, lookY, 2.6, dt);
     this.head.rotation.x = damp(this.head.rotation.x, hX + (air ? -0.16 + this.pitch * -0.4 : 0.06) + lookX + Math.sin(this.gait * 2) * 0.06 * spk + Math.sin(t * 0.37) * 0.03 - (this.perkT > 0 ? 0.08 : 0), hK, dt);
     this.head.rotation.z = damp(this.head.rotation.z, near ? Math.sin(t * 0.5) * 0.06 + (this.perkT > 0 ? 0.08 : 0) : -this.roll * 0.3, 2, dt);   // a curious tilt
@@ -824,6 +844,7 @@ export class Bison {
     // the jaw
     this.mouthT = Math.max(0, (this.mouthT || 0) - dt);
     this.jaw.rotation.x = damp(this.jaw.rotation.x, Math.max(jX, this.mouthT > 0 ? Math.sin(Math.min(1, this.mouthT / 0.9) * Math.PI) * 0.32 : 0) + breathe * 0.012 + 0.01, jX > 0.3 ? 14 : 8, dt);
+    { const o = clamp((this.jaw.rotation.x - 0.12) / 0.8, 0, 1), on = o > 0.02; if (this.mouth[0].visible !== on) for (const m of this.mouth) m.visible = on; this.jaw.position.y = -0.56 - 0.16 * o; { const r = 0.46 * o, c = Math.cos(r), sn = Math.sin(r), py = -0.1, pz = 0.2; this.snout.rotation.x = -r; this.snout.position.set(0, py - (py * c + pz * sn) + 0.05 * o, pz - (pz * c - py * sn)); } if (on) { this.throat.scale.y = 0.16 + 0.26 * o; this.throat.position.y = -0.64 - 0.2 * o; this.tongue.rotation.x = -0.12 - 0.12 * o + Math.sin(t * 27) * 0.05 * o; } }
     // fur combed back by the wind of flight (and the weather)
     this.U.uWind.value.set((g.sky?.cur?.wind || 0) * 0.6, -0.15, -clamp(sp / 20, 0, 1.4) - 0.08);
     // reins

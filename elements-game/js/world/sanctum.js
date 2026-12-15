@@ -284,37 +284,50 @@ export class Sanctum {
     g.quests.event('interact', { id: 'chime' });
   }
   showRings(on) { for (const r of this.rings) { r.m.visible = on && !r.done; if (!on) r.done = false; } }
-  burn(k) { this.burning = k; if (k > 0) this._flames(); }
+  burn(k) { this.burning = k; if (k > 0) this._flames(); if (this.flameG) this.flameG.visible = k > 0.01; }
   // big living flames over each blaze: crossed sheets of animated fire (noise rising and licking upward, hot white at
-  // the root, orange, then dark red tips), additive, swaying in the wind - plus a flickering light at the worst blazes
+  // the root, orange, then dark red tips), additive, swaying in the wind - plus a flickering light at the worst blazes.
+  // All of them are ONE mesh (they were 99 separate ones, built the moment the attack began: the game froze there and
+  // then ran heavy); it is built behind the loading screen (main.js _warmAll) and only switched on at night.
   _flames() {
     if (this.flameG) return;
-    const g = this.game, mat = this.flameMat = new THREE.ShaderMaterial({
-      uniforms: { uT: { value: 0 }, uK: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
-      vertexShader: 'varying vec2 vU; uniform float uT; void main(){ vU = uv; vec3 p = position; float h = uv.y; p.x += sin(uT * 2.3 + position.y * 0.9 + position.z) * 0.35 * h * h; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }',
+    const g = this.game, lite = !!g.input?.isTouch, NP = lite ? 2 : 3, SX = 3, SY = 8;
+    const mat = this.flameMat = new THREE.ShaderMaterial({
+      uniforms: { uT: { value: 0 }, uK: { value: 0 }, uB: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+      vertexShader: `attribute vec3 aC; attribute vec2 aR; varying vec2 vU; uniform float uT; uniform float uB;
+        void main(){ vU = uv; vec3 p = position; float h = uv.y; p.x += sin(uT * 2.3 + p.y * 0.9) * 0.35 * h * h;
+          float s = 0.55 + 0.45 * min(1.0, uB * 1.4 - mod(aR.y, 5.0) * 0.08); p.x *= s; p.y *= s * (0.92 + 0.12 * sin(uT * 3.1 + aR.y * 1.7));
+          vec3 w = aC + vec3(p.x * cos(aR.x), p.y, -p.x * sin(aR.x)); gl_Position = projectionMatrix * modelViewMatrix * vec4(w, 1.0); }`,
       fragmentShader: `varying vec2 vU; uniform float uT; uniform float uK;
         float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
-        float fbm(vec2 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { v += a * n(p); p *= 2.07; a *= 0.5; } return v; }
+        float fbm(vec2 p){ float v = 0.0, a = 0.5; for (int i = 0; i < ${lite ? 3 : 4}; i++) { v += a * n(p); p *= 2.07; a *= 0.5; } return v; }
         void main(){
           vec2 uv = vU; float y = uv.y, x = (uv.x - 0.5) * 2.0;
-          float t = uT;
-          float f = fbm(vec2(uv.x * 3.2, y * 2.2 - t * 1.9)) * 0.75 + fbm(vec2(uv.x * 7.0 + 3.0, y * 4.5 - t * 3.1)) * 0.35;
           float w = (1.0 - y) * 0.95 + 0.08;                    // the body narrows upward
+          if (abs(x) - 0.405 * (0.4 + y) > w) discard;          // outside any flame: skip the costly noise
+          float t = uT;
+          float f = fbm(vec2(uv.x * 3.2, y * 2.2 - t * 1.9)) * 0.75 + ${lite ? 'n(vec2(uv.x * 7.0 + 3.0, y * 4.5 - t * 3.1)) * 0.32' : 'fbm(vec2(uv.x * 7.0 + 3.0, y * 4.5 - t * 3.1)) * 0.35'};
           float shape = smoothstep(w, w * 0.35, abs(x) + (f - 0.45) * 0.9 * (0.4 + y));
           float body = shape * smoothstep(1.0, 0.25, y + (f - 0.5) * 0.55) * smoothstep(0.0, 0.08, y);
           vec3 col = mix(vec3(1.0, 0.95, 0.7), vec3(1.0, 0.5, 0.12), smoothstep(0.05, 0.45, y + (0.5 - f) * 0.3));
           col = mix(col, vec3(0.55, 0.08, 0.02), smoothstep(0.45, 0.9, y));
-          float a = body * uK;
+          float a = body * uK${lite ? ' * 1.25' : ''};
           if (a < 0.01) discard;
           gl_FragColor = vec4(col * (1.6 - y * 0.6) * a, a);
         }` });
-    const grp = this.flameG = new THREE.Group(); grp.name = 'flames';
+    const pos = [], uvs = [], aC = [], aR = [], idx = [];
     for (const [i, f] of this.fires.entries()) {
       const sz = i % 3 === 0 ? 1.25 : 1, H = 7.5 * sz, W = 5 * sz;
-      for (let k = 0; k < 3; k++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(W, H, 6, 10), mat); m.position.set(f.x + rand(-0.6, 0.6), f.y + H * 0.42, f.z + rand(-0.6, 0.6)); m.rotation.y = k * Math.PI / 3 + i; m.frustumCulled = false; m.renderOrder = 3; grp.add(m); }
+      for (let k = 0; k < NP; k++) {
+        const cx = f.x + rand(-0.6, 0.6), cy = f.y + H * 0.42, cz = f.z + rand(-0.6, 0.6), yaw = k * Math.PI / NP + i, b = pos.length / 3;
+        for (let r = 0; r <= SY; r++) for (let c = 0; c <= SX; c++) { const u = c / SX, v = r / SY; pos.push((u - 0.5) * W, (v - 0.5) * H, 0); uvs.push(u, v); aC.push(cx, cy, cz); aR.push(yaw, i * NP + k); }
+        for (let r = 0; r < SY; r++) for (let c = 0; c < SX; c++) { const q = b + r * (SX + 1) + c; idx.push(q, q + 1, q + SX + 1, q + 1, q + SX + 2, q + SX + 1); }
+      }
     }
-    g.scene.add(grp);
+    const geo = new THREE.BufferGeometry(), F = (a, n) => new THREE.Float32BufferAttribute(a, n);
+    geo.setAttribute('position', F(pos, 3)); geo.setAttribute('uv', F(uvs, 2)); geo.setAttribute('aC', F(aC, 3)); geo.setAttribute('aR', F(aR, 2)); geo.setIndex(idx);
+    const m = this.flameG = new THREE.Mesh(geo, mat); m.name = 'flames'; m.frustumCulled = false; m.renderOrder = 3; m.visible = false; g.scene.add(m);
   }
   update(dt, t) {
     const g = this.game, p = g.player?.pos; if (!p) return;
@@ -329,21 +342,22 @@ export class Sanctum {
       }
     } else if (this.memorial.visible) { this.memorial.rotation.y += dt * 0.4; this.memorialMat.emissiveIntensity = 1.3 + Math.sin(t * 2) * 0.4; }
     for (const r of this.rings) if (r.m.visible) { r.m.rotation.y += dt * 0.6; r.m.material.opacity = 0.55 + Math.sin(t * 3 + r.i) * 0.2; }
-    if (g.sky) { const d = Math.hypot(p.x - this.c.x, p.z - this.c.z), want = this.burning * Math.max(0, Math.min(1, (160 - d) / 80)); g.sky.fireGlow = (g.sky.fireGlow || 0) + (want - (g.sky.fireGlow || 0)) * Math.min(1, dt * 1.5); }
-    if (this.flameG) { const k = this.burning; this.flameG.visible = k > 0.01; this.flameMat.uniforms.uT.value = t; this.flameMat.uniforms.uK.value += (Math.min(1, k * 1.3) - this.flameMat.uniforms.uK.value) * Math.min(1, dt * 0.8);
-      for (const [i, m] of this.flameG.children.entries()) { const s0 = 0.55 + 0.45 * Math.min(1, k * 1.4 - (i % 5) * 0.08); m.scale.set(s0, s0 * (0.92 + 0.12 * Math.sin(t * 3.1 + i * 1.7)), 1); } }
-    if (this.burning > 0) {
-      const P = g.particles;
-      // the glow of each blaze (a soft halo of light over the flames) and embers swirling up in the heat
+    if (g.sky) { const e = g.cinema?.active ? g.camera.position : p, d = Math.hypot(e.x - this.c.x, e.z - this.c.z), want = this.burning * Math.max(0, Math.min(1, (160 - d) / 80)); g.sky.fireGlow = (g.sky.fireGlow || 0) + (want - (g.sky.fireGlow || 0)) * Math.min(1, dt * 1.5); }
+    if (this.flameG) { const k = this.burning, U = this.flameMat.uniforms; this.flameG.visible = k > 0.01; U.uT.value = t; U.uB.value = k; U.uK.value += (Math.min(1, k * 1.3) - U.uK.value) * Math.min(1, dt * 0.8); }
+    if (this.burning > 0 && dt > 0) {
+      // sparks, glow and smoke: so many a second (never more because the frames are slow), full near you and thinner far
+      // away - big soft smoke over 33 roofs at once was what weighed a phone down all through the night battle
+      const P = g.particles, lite = !!g.input?.isTouch, cam = g.camera.position, R = (n, k) => { const x = n * k * dt; return (x | 0) + (Math.random() < x % 1 ? 1 : 0); };
       for (const f of this.fires) {
-        if (Math.random() < 0.25 * this.burning) P.emit({ pos: _v.copy(f).add(new THREE.Vector3(rand(-1, 1), rand(0, 1.2), rand(-1, 1))), count: 1, radius: 0.5, vel: new THREE.Vector3(0, 0.6, 0), life: [0.5, 0.9], size: [7, 9], color: 0xff7a28, intensity: 1.4, alpha: [0.22, 0], sprite: 'glow', add: true, exact: true });
-        if (Math.random() < 0.35 * this.burning) P.emit({ pos: _v.copy(f).add(new THREE.Vector3(rand(-2.5, 2.5), rand(0, 2), rand(-2.5, 2.5))), count: 3, radius: 1.5, vel: new THREE.Vector3(rand(-1.5, 1.5), 5.5, rand(-1.5, 1.5)), velSpread: 2.2, life: [1.2, 2.6], size: [0.09, 0.02], color: 0xffc050, color1: 0xff5010, intensity: 3.5, alpha: [1, 0], sprite: 'glow', add: true, drag: 0.4, gravity: -0.6 });
-      }
-      for (const f of this.fires) {
-        if (Math.random() < 0.8 * this.burning) P.emit({ pos: _v.copy(f).add(new THREE.Vector3(rand(-2, 2), rand(-1, 0.5), rand(-2, 2))), count: 2, radius: 1.2, spread: 0.3, vel: new THREE.Vector3(0, 3, 0), life: [0.5, 1.1], size: [1.8, 0.4], color: 0xffc070, color1: 0xc0300a, intensity: 3, alpha: [1, 0], sprite: 'flame', add: true, gravity: -2 });
-        if (Math.random() < 0.35 * this.burning) P.emit({ pos: _v.copy(f).add(new THREE.Vector3(0, 1.5, 0)), count: 1, radius: 1.5, vel: new THREE.Vector3(rand(-0.5, 0.5), 2.2, rand(-0.5, 0.5)), life: [2.5, 4], size: [2.5, 7], color: 0x1c1410, color1: 0x403630, alpha: [0.55, 0], sprite: 'smoke', drag: 0.5, gravity: -0.4 });
-        if (Math.random() < 0.3 * this.burning) P.emit({ pos: f, count: 2, radius: 2, vel: new THREE.Vector3(0, 4, 0), life: [1, 2], size: [0.12, 0.03], color: 0xffa040, intensity: 3, alpha: [1, 0], sprite: 'glow', add: true, drag: 0.6, gravity: -1 });
+        const d = f.distanceTo(cam), k = this.burning * (lite ? (d < 28 ? 0.55 : d < 55 ? 0.25 : 0.1) : d < 70 ? 0.9 : 0.5);
+        // the glow of each blaze (a soft halo of light over the flames) and embers swirling up in the heat
+        for (let c = R(15, k); c > 0; c--) P.emit({ pos: _v.set(f.x + rand(-1, 1), f.y + rand(0, 1.2), f.z + rand(-1, 1)), count: 1, radius: 0.5, vel: _fv.set(0, 0.6, 0), life: [0.5, 0.9], size: [7, 9], color: 0xff7a28, intensity: 1.4, alpha: [lite ? 0.3 : 0.22, 0], sprite: 'glow', add: true, exact: true });
+        for (let c = R(21, k); c > 0; c--) P.emit({ pos: _v.set(f.x + rand(-2.5, 2.5), f.y + rand(0, 2), f.z + rand(-2.5, 2.5)), count: 3, radius: 1.5, vel: _fv.set(rand(-1.5, 1.5), 5.5, rand(-1.5, 1.5)), velSpread: 2.2, life: [1.2, 2.6], size: [0.09, 0.02], color: 0xffc050, color1: 0xff5010, intensity: 3.5, alpha: [1, 0], sprite: 'glow', add: true, drag: 0.4, gravity: -0.6 });
+        for (let c = R(48, k); c > 0; c--) P.emit({ pos: _v.set(f.x + rand(-2, 2), f.y + rand(-1, 0.5), f.z + rand(-2, 2)), count: 2, radius: 1.2, spread: 0.3, vel: _fv.set(0, 3, 0), life: [0.5, 1.1], size: [1.8, 0.4], color: 0xffc070, color1: 0xc0300a, intensity: 3, alpha: [1, 0], sprite: 'flame', add: true, gravity: -2 });
+        for (let c = R(lite ? 7 : 18, k); c > 0; c--) P.emit({ pos: _v.set(f.x, f.y + 1.5, f.z), count: 1, radius: 1.5, vel: _fv.set(rand(-0.5, 0.5), 2.2, rand(-0.5, 0.5)), life: [2.5, 4], size: [2.5, 7], color: 0x1c1410, color1: 0x403630, alpha: [0.55, 0], sprite: 'smoke', drag: 0.5, gravity: -0.4 });
+        for (let c = R(18, k); c > 0; c--) P.emit({ pos: f, count: 2, radius: 2, vel: _fv.set(0, 4, 0), life: [1, 2], size: [0.12, 0.03], color: 0xffa040, intensity: 3, alpha: [1, 0], sprite: 'glow', add: true, drag: 0.6, gravity: -1 });
       }
     }
   }
 }
+const _fv = new THREE.Vector3();

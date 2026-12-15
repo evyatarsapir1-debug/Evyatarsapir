@@ -56,20 +56,22 @@ export class CameraRig {
     this.focus.x = damp(this.focus.x, player.pos.x, 18, dt); this.focus.z = damp(this.focus.z, player.pos.z, 18, dt); this.focus.y = damp(this.focus.y, fh, 9, dt);
     if (this.focus.distanceTo(player.pos) > 8) this.focus.set(player.pos.x, fh, player.pos.z);
     this.dist = damp(this.dist, lerp(this.distWant, 2.3, this.aimK) * (1 - 0.2 * (this.push || 0)) + this.rideK * 7, 8, dt);
+    // a great power: the camera draws back and looks up a little, so the whole of it is in the picture, then comes home by itself
+    this.wideT = Math.max(0, (this.wideT || 0) - dt); this.wide = damp(this.wide || 0, this.wideT > 0 && !player.mount ? 1 : 0, this.wideT > 0 ? 5 : 2.2, dt); const far = this.dist + this.wide * 1.1;
     const cp = Math.cos(this.pitch), dir = _d.set(Math.sin(this.yaw) * cp, Math.sin(this.pitch), Math.cos(this.yaw) * cp);   // from focus towards camera
     const right = _r.set(-Math.cos(this.yaw), 0, Math.sin(this.yaw));
     const shoulder = lerp(0.35, 0.65, this.aimK);
     const pivot = _p.copy(this.focus).addScaledVector(right, -shoulder);
     // collision: pull the camera in when something is between
-    const free = C.rayBlock(pivot, dir, this.dist + 0.3);
-    const d = Math.min(this.dist, free - 0.2);
+    const free = C.rayBlock(pivot, dir, far + 0.3);
+    const d = Math.min(far, free - 0.2);
     this.cam.position.copy(pivot).addScaledVector(dir, Math.max(0.4, d));
     const gy = g.terrain.heightAt(this.cam.position.x, this.cam.position.z) + 0.35; if (this.cam.position.y < gy) this.cam.position.y = gy;
     const wy = g.terrain.waterAt(this.cam.position.x, this.cam.position.z); if (wy !== null && Math.abs(this.cam.position.y - wy) < 0.25) this.cam.position.y = wy + 0.25;
-    this.look.copy(pivot).addScaledVector(dir, -10);
+    this.look.copy(pivot).addScaledVector(dir, -10); this.look.y += this.wide * 1.9;
     this.cam.lookAt(this.look);
     this.pos.copy(this.cam.position);
-    this._fov(dt, 62 + player.speedFov - this.aimK * 8 - (this.push || 0) * 9);
+    this._fov(dt, 62 + player.speedFov - this.aimK * 8 - (this.push || 0) * 9 + (this.wide || 0) * 13);
     this._shake(dt);
   }
   dir(out = new THREE.Vector3()) { return this.cam.getWorldDirection(out); }

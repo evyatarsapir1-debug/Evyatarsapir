@@ -132,11 +132,15 @@ export class SkySystem {
     // lights
     const moonUp = -sunUp, night = 1 - day;
     const lightDir = sunUp > -0.05 ? this.sunDir : _tmp.copy(this.sunDir).negate();
-    this.sun.position.copy(focus).addScaledVector(lightDir, 250);
+    // the light's box of shadows: as the sun sinks (and the moon rises) the light lies almost flat, and a box 600 m long
+    // swept up half the map - everything in it was drawn again for shadows, just as the dark came down. Low light: a short
+    // box and never flatter than ~12 degrees; high light: the full one
+    const le = Math.abs(lightDir.y), ld = lerp(95, 250, smoothstep(0.2, 0.65, le)), sd = _sd.copy(lightDir); if (sd.y < 0.21) { sd.y = 0.21; sd.normalize(); }
+    const shC = this.sun.shadow.camera, far = Math.round(ld + 110); if (Math.abs(shC.far - far) >= 4) { shC.far = far; shC.updateProjectionMatrix(); this.sun.shadow.bias = -0.24 / (far - 1); }
     // snap the shadow centre to texels to avoid swimming
     const sz = 140 / this.sun.shadow.mapSize.x * 2;
     this.sun.target.position.set(Math.round(focus.x / sz) * sz, Math.round(focus.y / sz) * sz, Math.round(focus.z / sz) * sz);
-    this.sun.position.set(this.sun.target.position.x + lightDir.x * 250, this.sun.target.position.y + lightDir.y * 250, this.sun.target.position.z + lightDir.z * 250);
+    this.sun.position.copy(this.sun.target.position).addScaledVector(sd, ld);
     if (sunUp > -0.05) {
       _c.setRGB(1, lerp(0.55, 0.96, smoothstep(0.0, 0.35, sunUp)), lerp(0.3, 0.9, smoothstep(0.0, 0.4, sunUp)));
       this.sun.color.copy(_c); this.sun.intensity = 3.2 * smoothstep(-0.05, 0.12, sunUp) * C.dim;
@@ -234,4 +238,4 @@ export class SkySystem {
   // values the audio and gameplay read
   env() { return { day: this.dayFactor, rain: this.cur.rain, wind: this.cur.wind, cover: this.cur.cover }; }
 }
-const _tmp = new THREE.Vector3(), _c2 = new THREE.Color();
+const _tmp = new THREE.Vector3(), _sd = new THREE.Vector3(), _c2 = new THREE.Color();

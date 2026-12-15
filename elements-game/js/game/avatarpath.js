@@ -47,7 +47,7 @@ export const AP_DIALOGUES = {
   sage_l2a: { start: 'a', focus: 'sage', nodes: {
     a: line('sage', 'The second lesson is up there, on the very top of the peak. Go. Sit where the storm is loudest, and listen under it.', 'השיעור השני נמצא שם למעלה, בראש הפסגה. לך. שב איפה שהסערה הכי חזקה, ותקשיב למה שמתחתיה.', 'b'),
     b: line('hero', 'And if the storm blows me off?', 'ואם הסערה תעיף אותי?', 'c'),
-    c: line('sage', 'Then you will have learned to fly a little better. Take your bison, or your glider.', 'אז תלמד לעוף קצת יותר טוב. קח את הביזון שלך, או את הדאון.', 'end', { face: 'smile' }),
+    c: line('sage', 'Then you will have learned to fly a little better. Take your bison, or your glider.', 'אז תלמד לעוף קצת יותר טוב. קח את הביזון או את הדאון, ותעלה לבד. החברים יחכו לך כאן.', 'end', { face: 'smile' }),
   } },
   sage_l2: { start: 'a', focus: 'sage', nodes: {
     a: line('sage', 'You came back. And your eyes are different. What did you hear under the storm?', 'חזרת. והעיניים שלך אחרות. מה שמעת מתחת לסערה?', 'b'),
@@ -97,9 +97,9 @@ export const AP_QUESTS = {
   ], onComplete: (g) => g.saga.scene('daysPass').then(() => g.quests.start('c3_l2')) },
   c3_l2: { main: true, chapter: 2, title: 'השיעור השני: הפסגה', titleEn: 'Second Lesson: the Summit', reward: { xp: 60 }, stages: [
     { type: 'talk', npc: 'sage', dlg: 'sage_l2a', text: 'דבר/י עם החכם אֵלוּן', marker: sage },
-    { type: 'reach', r: 14, text: 'עלה/עלי לראש פסגת הנץ (ביזון או דאון) ושב/י בסערה', marker: () => SPOT.summit.clone(), onStart: (g) => { g.sky.setWeather('storm'); g.sky.weatherTimer = 99999; }, onLoad: (g) => { g.sky.setWeather('storm'); g.sky.weatherTimer = 99999; }, onDone: (g) => g.saga.scene('med2'), journal: 'השיעור השני: לשבת בראש הפסגה, בתוך הסערה, ולהקשיב למה שמתחתיה.' },
-    { type: 'talk', npc: 'sage', dlg: 'sage_l2', text: 'חזור/חזרי אל החכם אֵלוּן במנזר הענן', marker: sage },
-  ], onComplete: (g) => g.saga.scene('daysPass').then(() => g.quests.start('c3_l3')) },
+    { type: 'reach', r: 14, text: 'עלה/עלי לבד לראש פסגת הנץ, ושב/י למדיטציה בתוך הסערה', marker: () => SPOT.summit.clone(), onStart: (g) => { solo(g, true); g.sky.setWeather('storm'); g.sky.weatherTimer = 99999; }, onLoad: (g) => { solo(g, true); g.sky.setWeather('storm'); g.sky.weatherTimer = 99999; }, onDone: (g) => g.saga.scene('med2'), journal: 'השיעור השני: לשבת בראש הפסגה, בתוך הסערה, ולהקשיב למה שמתחתיה.' },
+    { type: 'talk', npc: 'sage', dlg: 'sage_l2', text: 'חזור/חזרי אל החכם אֵלוּן במנזר הענן', marker: sage, onLoad: (g) => solo(g, true) },
+  ], onComplete: (g) => { solo(g, false); return g.saga.scene('daysPass').then(() => g.quests.start('c3_l3')); } },
   c3_l3: { main: true, chapter: 2, title: 'השיעור השלישי: הצל', titleEn: 'Third Lesson: the Shadow', reward: { xp: 80, items: { draught: 2 } }, stages: [
     { type: 'talk', npc: 'sage', dlg: 'sage_l3a', text: 'דבר/י עם החכם אֵלוּן', marker: sage, onDone: (g) => g.saga.path.shades() },
     { type: 'kill', tag: 'shade', count: 4, text: 'עמוד/עמדי מול צללי הפחד — בלי מצב האווטאר', marker: (g) => g.saga.nearestFoe('shade'), onLoad: (g) => g.saga.path.shades(), journal: 'השיעור השלישי: הפחד הוא הדלת שדרכה השיטפון נכנס.' },
@@ -121,11 +121,25 @@ export const AP_QUESTS = {
 
 // ---------------- scenes ----------------
 const front = (a, d, y) => { const s = Math.sin(a.yaw), c = Math.cos(a.yaw); return V(s * d, y, c * d); };
+// the summit is climbed alone: the friends stay behind with the Sage until he is back
+export function solo(g, on) {
+  [g.companion, g.companion2].forEach((n, i) => {
+    if (!n || n.offstage) return;
+    if (on) { n.leave(); n.placeAt(V(SPOT.sage.x - 7 - i * 1.7, 0, SPOT.sage.z + 1.5 + i * 0.9), Math.atan2(PK.x - SPOT.sage.x, PK.z - SPOT.sage.z)); n.held = true; n._solo = true; }
+    else if (n._solo) { n._solo = false; n.held = false; n.faceYaw = undefined; n.join(); }
+  });
+}
+// nobody but him near the place of meditation: the bison waits down on the ledge, the friends by the hut
+function clearSpot(g, at) {
+  const b = g.bison; if (b?.present && !b.rider && Math.hypot(b.pos.x - at.x, b.pos.z - at.z) < 16) { const p = V(SPOT.center.x - 6, 0, SPOT.center.z + 17); p.y = g.terrain.heightAt(p.x, p.z); g.saga.placeBison(p, 0); }
+}
 // sitting on a stone in the lotus, eyes closed, the camera circling slowly
 function sit(g, hero, at, yaw) {
   hero.place(at.x, at.z, yaw); hero.scripted = true; hero.char.pose = { kind: 'lotus', k: 1, dur: 1, hold: true }; hero.char.eyesClosed = 1;
   return () => { hero.char.pose = null; hero.char.eyesClosed = 0; hero.scripted = false; };
 }
+// sitting ON the ground at height y (the pose folds the legs but keeps the hips where they stood: he used to hang in the air)
+function seat(hero, y) { const h = hero.char.bones.hips.getWorldPosition(V(0, 0, 0)).y - hero.char.root.position.y; hero.pos.y = y + 0.13 - (h > 0.3 && h < 1.4 ? h : 0.92); }
 function breath(g, p, col = 0xcfeaff) {
   g.particles.emit({ pos: p.clone().setY(p.y + 0.6), count: 30, radius: 1.8, spread: 0.05, vel: V(0, 0.3, 0), life: [1.2, 1.8], size: [0.06, 0.01], color: col, intensity: 2, alpha: [0, 1], sprite: 'glow', add: true, swirl: 2, swirlC: p.clone(), drag: 0.5 });
 }
@@ -152,11 +166,13 @@ export const AP_SCENES = {
   // the first lesson: the breath
   async med1(c, g) {
     const hero = g.player, S = g.npcById.sage, st = SPOT.stone.clone(); st.y = g.terrain.heightAt(st.x, st.z);
+    if (hero.mount) hero.mount.dismount(true);
+    solo(g, true); clearSpot(g, st);   // he sits there alone: nobody else steps up on the stone
     c.mood('sanctum'); const up = sit(g, hero, st, Math.PI * 1.25);
-    if (S) S.placeAt(st.clone().add(V(-2.4, 0, -2.4)), Math.PI * 0.25);
-    c.onUpdate = () => { hero.pos.y = st.y + 0.45; };
+    if (S) S.placeAt(st.clone().add(V(-3.6, 0, -3.6)), Math.PI * 0.25);
+    c.onUpdate = () => { seat(hero, st.y + 0.35); };
     c.orbit(st.clone().setY(st.y + 1), 7, 2.2, 0, 1.2, { dur: 26, fov: 46 });
-    await c.wait(1.2);
+    hero.char.eyesClosed = 0; await c.wait(1.2); setTimeout(() => { if (hero.char.pose?.kind === 'lotus') hero.char.eyesClosed = 1; }, 1500);
     await c.say(S, 'Close your eyes. In through the nose… slowly. Out… slower.', 'תעצום עיניים. פנימה דרך האף… לאט. החוצה… עוד יותר לאט.');
     breath(g, st); await c.wait(2.2); breath(g, st);
     await c.say(S, 'Your thoughts are birds. Let them land, and let them fly away. Do not chase them.', 'המחשבות שלך הן ציפורים. תן להן לנחות, ותן להן לעוף. אל תרדוף אחריהן.');
@@ -165,26 +181,43 @@ export const AP_SCENES = {
     hero.char.setTattooGlow?.(0.35); g.flash = Math.max(g.flash, 0.15);
     await c.say(S, 'There. Under your ribs. Something warm, turning. Do not grab it. Just say hello.', 'שם. מתחת לצלעות. משהו חם, שמסתובב. אל תתפוס אותו. רק תגיד לו שלום.');
     await c.wait(1.2); hero.char.setTattooGlow?.(0);
-    await c.fade(1, 1); up(); hero.place(st.x - 2, st.z - 2.5, Math.PI * 1.25);
-    await c.card('', 'השמש שוקעת ועולה. ארין יושב.', '', 2.4);
+    await c.fade(1, 1); c.onUpdate = null; up(); hero.place(st.x - 2, st.z - 2.5, Math.PI * 1.25);
+    await c.card('', 'השמש שוקעת ועולה. ארין יושב.', '', 2.4); solo(g, false);
   },
   // the second lesson: the storm on the summit
   async med2(c, g) {
     const hero = g.player, top = SPOT.summit.clone(); top.y = g.terrain.heightAt(top.x, top.z);
-    if (hero.mount) hero.mount.dismount(true);
-    const up = sit(g, hero, top, 0); c.mood('mystery');
-    c.onUpdate = () => { hero.pos.y = top.y + 0.1; if (Math.random() < 0.7) g.particles.emit({ pos: top.clone().setY(top.y + rand(0, 3)), count: 3, radius: 8, vel: V(rand(-14, -8), rand(-1, 1), rand(-3, 3)), life: [0.4, 0.9], size: [0.05, 0.9], color: 0xe8f0ff, alpha: [0.5, 0], sprite: 'streak' }); };
-    c.orbit(top.clone().setY(top.y + 1), 9, 3, 0.5, 1.4, { dur: 24, fov: 50 });
+    await c.fade(1, 0.6); if (hero.mount) hero.mount.dismount(true); if (hero.flying) hero.land(false);
+    // the last stretch, alone: a small figure leaning into the storm, step after step, up to the very top
+    const wind = () => { if (Math.random() < 0.7) g.particles.emit({ pos: top.clone().setY(top.y + rand(0, 3)), count: 3, radius: 8, vel: V(rand(-14, -8), rand(-1, 1), rand(-3, 3)), life: [0.4, 0.9], size: [0.05, 0.9], color: 0xe8f0ff, alpha: [0.5, 0], sprite: 'streak' }); };
+    c.mood('mystery'); const yaw = 0.5, dir = V(Math.sin(yaw), 0, Math.cos(yaw)), side = V(dir.z, 0, -dir.x), from = top.clone().addScaledVector(dir, -13);
+    g.sky.time = 18.9; g.sky.envTimer = 0;   // the last light behind the storm
+    let go = 0; const LEN = 12.6;
+    hero.place(from.x, from.z, yaw); hero.scripted = true; hero.char.pose = null; hero.scriptSpeed = 1.45;
+    c.onUpdate = (dt) => { wind(); go = Math.min(LEN, go + 1.45 * dt); if (go >= LEN) hero.scriptSpeed = 0; hero.pos.x = from.x + dir.x * go; hero.pos.z = from.z + dir.z * go; hero.pos.y = g.terrain.heightAt(hero.pos.x, hero.pos.z); hero.yaw = yaw; };
+    const eye = (p, h) => p.setY(g.terrain.heightAt(p.x, p.z) + h);
+    c.shot(eye(from.clone().addScaledVector(dir, -6).addScaledVector(side, 2.5), 1.3), eye(top.clone(), 2), { fov: 46, dur: 5, to: eye(from.clone().addScaledVector(dir, -3).addScaledVector(side, 2), 1.5) });
+    await c.fade(0, 0.8); await c.wait(3.6); g.sky.flash = 1; g.audio.play('thunder');
+    c.shot(eye(top.clone().addScaledVector(dir, 2.6).addScaledVector(side, -1.6), 1.2), eye(from.clone().addScaledVector(dir, 8), 1.4), { fov: 40, dur: 5, lookTo: eye(top.clone(), 1.4) });
+    await c.wait(4.2); await c.fade(1, 0.6);
+    clearSpot(g, top);
+    // he sits down, shuts his eyes, and does not open them until it is over
+    hero.scriptSpeed = 0; const up = sit(g, hero, top, yaw);
+    c.onUpdate = () => { seat(hero, top.y); hero.char.eyesClosed = 1; wind(); };
+    seat(hero, top.y); const near = (x, y, z) => c.rel(hero, x, 0, z).setY(top.y + y);
+    c.shot(near(0.9, 0.95, 2.7), near(0, 0.5, 0), { fov: 40, to: near(0.25, 0.9, 1.7), lookTo: near(0, 0.62, 0), dur: 7 });
+    await c.fade(0, 0.8); await c.wait(3); breath(g, top);
+    c.orbit(top.clone().setY(top.y + 0.7), 5.2, 1.1, 0.9, 1.4, { dur: 24, fov: 46 });
     g.sky.flash = 1; g.audio.play('thunder');
     await c.wait(2);
     await c.say(hero, 'So loud… I can not hear anything except the wind.', 'כל כך רועש… אני לא שומע כלום חוץ מהרוח.');
     g.sky.flash = 1; g.audio.play('thunder'); await c.wait(1.5);
     hero.char.setTattooGlow?.(0.6); c.flash(0.3);
-    c.shot(c.rel(hero, 0, 1.0, 1.5), c.head(hero), { fov: 34, dur: 8 });
+    c.shot(near(0.1, 0.86, 1.35), near(0, 0.78, 0), { fov: 34, to: near(0.05, 0.86, 0.95), lookTo: near(0, 0.82, 0), dur: 12 });
     await c.say({ name: 'קולות', voice: { g: 'f', pitch: 0.85, rate: 0.8, idx: 1 } }, 'We are here. We have always been here. Breathe, and we breathe with you.', 'אנחנו כאן. תמיד היינו כאן. תנשום, ואנחנו נושמים איתך.');
     await c.say({ name: 'קולות', voice: { g: 'm', pitch: 0.75, rate: 0.8, idx: 3 } }, 'A thousand hands, Arin. Never a fist. Always an open hand.', 'אלף ידיים, ארין. אף פעם לא אגרוף. תמיד יד פתוחה.');
     hero.char.setTattooGlow?.(0);
-    await c.fade(1, 1.2); up(); g.sky.setWeather('clear'); g.sky.weatherTimer = 300;
+    await c.fade(1, 1.2); c.onUpdate = null; up(); g.sky.setWeather('clear'); g.sky.weatherTimer = 300;
     hero.place(top.x + 3, top.z + 3, 0);
     await c.card('', 'הסערה נרגעת', '', 2);
   },

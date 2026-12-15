@@ -394,7 +394,8 @@ body.touch #bisonCmds button.dm { grid-column: 1 / -1; }
 .act.gl.drag { box-shadow: 0 0 22px 0 #ffd27a; }
 
 /* cinema: fade to black, chapter cards, skip button */
-#cineFade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 30; }
+/* (a hair less than solid: a fully solid cover makes the browser stop showing the picture under it, and the first moment of every fade-in then froze for half a second while it started again) */
+#cineFade { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.996); will-change: opacity; opacity: 0; pointer-events: none; z-index: 30; }
 #titleCard { position: fixed; inset: 0; z-index: 31; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; pointer-events: none; opacity: 0; transition: opacity 1.1s ease; }
 #titleCard.show { opacity: 1; }
 #titleCard .t1 { font-size: clamp(13px, 2.4vw, 18px); letter-spacing: 0.1em; color: var(--gold, #e8c77a); text-transform: uppercase; margin-bottom: 14px; unicode-bidi: plaintext; }
@@ -437,11 +438,14 @@ body.cine #dialogue { display: none; }
 .act.gl.ab { --c: #cfe8ff; }
 /* the great wave sits just left of Jump */
 body.touch #btnAir4 { position: fixed; margin: 0 !important; right: calc(max(18px, env(safe-area-inset-right, 0px)) + 73px); bottom: calc(max(16px, env(safe-area-inset-bottom, 0px)) + 82px); }
-/* flight: its own button above the glider slot (every element) */
+/* flight: first in the bottom row (beside the glider in Normal, beside the element's special in the rest) */
 .act.sp2.fy { --c: #cfe8ff; }
-body.touch #btnFly { position: fixed; margin: 0 !important; right: calc(max(18px, env(safe-area-inset-right, 0px)) + 152px); bottom: calc(max(16px, env(safe-area-inset-bottom, 0px)) + 82px); }
+/* with the glider in hand the dodge button moves up out of the row, so four buttons never reach the element bar */
+body.touch #actBtns.gopen #btnSpecial { position: fixed; margin: 0 !important; right: calc(max(18px, env(safe-area-inset-right, 0px)) + 152px); bottom: calc(max(16px, env(safe-area-inset-bottom, 0px)) + 82px); }
 /* the element bar sits left, just past the joystick, leaving room on its right for the Avatar and Sphere buttons */
-body.touch #elBar { left: calc(max(24px, env(safe-area-inset-left, 0px)) + 128px); transform: none; }   /* a little left: clear of the glider */
+body.touch #elBar { left: calc(max(24px, env(safe-area-inset-left, 0px)) + 128px); transform: none; gap: 5px; }   /* a little left: clear of the flight button */
+@media (max-width: 745px) { body.touch #elBar { left: calc(max(10px, env(safe-area-inset-left, 0px)) + 126px); gap: 4px; } body.touch #elBar .eb { width: 36px; height: 36px; } body.touch #elBar .eb .g { font-size: 14px; } body.touch #elBar .eb .n { font-size: 8px; } body.touch #elBar .act.av, body.touch #elBar .act.orb { width: 38px; height: 38px; } body.touch #elBar .act .ring { -webkit-mask: radial-gradient(circle, transparent 15px, #000 16px); mask: radial-gradient(circle, transparent 15px, #000 16px); } body.touch #elBar .act.av .ai, body.touch #elBar .act.orb .ai { font-size: 12px; } body.touch #elBar .act .al { font-size: 7.5px; } }
+.act.gl.run { --c: #8fe0a0; } .act.gl.run .sw { display: none; } .act.gl.run.on { box-shadow: 0 0 22px 0 #8fe0a0; border-color: #8fe0a0; }   /* on the bison: run */
 
 /* ---- the vision window (the Fourfold Seal shows the Sanctum, far away, live) ---- */
 #bcast { position: fixed; top: max(14px, env(safe-area-inset-top, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); width: min(52vw, 600px); aspect-ratio: 16 / 9; z-index: 40; pointer-events: none; opacity: 0; transform: scale(0.6) translateY(20px); transform-origin: 85% 15%; transition: opacity 0.7s ease, transform 0.8s cubic-bezier(.2,1.3,.4,1); }
@@ -460,7 +464,8 @@ body.touch #elBar { left: calc(max(24px, env(safe-area-inset-left, 0px)) + 128px
 #bcast .bc-card.show { opacity: 1; }
 @media (max-width: 900px) { #bcast { width: 54vw; } }
 /* the Avatar's voice in the subtitles: larger, cold blue light */
-#cineSub.boom .sh, #cineSub.boom .se { font-size: 1.22em; font-weight: 700; color: #d8efff; letter-spacing: 0.02em; text-shadow: 0 0 10px rgba(90, 180, 255, 0.95), 0 0 22px rgba(60, 140, 255, 0.7), 0 2px 3px #000; }
+#cineSub.boom .sh, #cineSub.boom .se { font-size: 1.6em; line-height: 1.25; font-weight: 800; color: #8fd0ff; letter-spacing: 0.02em; text-shadow: 0 0 6px #2f8dff, 0 0 18px rgba(50, 140, 255, 0.95), 0 0 40px rgba(40, 110, 255, 0.8), 0 3px 4px #000; animation: boomIn 0.35s ease-out, boomSh 0.14s linear infinite; }
+@keyframes boomIn { 0% { scale: 1.5; opacity: 0; } 100% { scale: 1; opacity: 1; } } @keyframes boomSh { 0% { transform: translate(0, 0); } 25% { transform: translate(1.6px, -1.2px); } 50% { transform: translate(-1.4px, 1px); } 75% { transform: translate(1px, 1.4px); } }
 /* phones: no live blur over the moving picture (it is recomputed every frame and costs a lot) */
 @media (pointer: coarse) { .mbtn, .cr-panel, #menu, #choose, .sb-row { backdrop-filter: none; -webkit-backdrop-filter: none; } .sb-row { background: rgba(8, 11, 18, 0.7); } }
 /* a phone lying on its side: the title screen and the loading screen fit its low height */
@@ -521,3 +526,7 @@ body.touch #elBar { left: calc(max(24px, env(safe-area-inset-left, 0px)) + 128px
   #title .brand { align-items: center; text-align: center; } #title .wordmark { width: min(300px, 76vw); } #title .menu-col { width: min(320px, 82vw); margin-top: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .motes::before, .motes::after { animation: none; } #title .brand, #title .mbtn, #btnEnter { animation: none; } }
+/* the great power of the element: above the special button (in air that place belongs to the great wave: one further in) */
+.act.sp2.gr { border-width: 3px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45), 0 0 18px -2px var(--c, #fff); }
+body.touch #btnGrand { position: fixed; margin: 0 !important; right: calc(max(18px, env(safe-area-inset-right, 0px)) + 77px); bottom: calc(max(16px, env(safe-area-inset-bottom, 0px)) + 82px); }
+body.touch #btnGrand.air { right: calc(max(18px, env(safe-area-inset-right, 0px)) + 139px); }

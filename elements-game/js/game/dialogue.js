@@ -56,11 +56,18 @@ export class Voice {
     return this._speakTTS(actor, line, opts);
   }
   static key(t) { let x = 5381; for (let i = 0; i < t.length; i++) x = (Math.imul(x, 33) ^ t.charCodeAt(i)) >>> 0; return x.toString(16).padStart(8, '0'); }
+  // every pack is brought down in the background soon after the game starts and kept (off the page's own memory), so a
+  // line deep in the story never waits for the network - on a phone it could fail there and the scene went by in silence
+  _blob(b) { const M = this._blobs ||= new Map(); let p = M.get(b); if (!p) { p = fetchRetry(`assets/voice/dlg_${b}.json`, { as: 'blob', tries: 8, timeout: 30000 }); p.catch(() => M.delete(b)); M.set(b, p); } return p; }
+  async _warm() {
+    if (this._warming || !this._dlg) return; this._warming = true; const all = [...new Set(Object.values(this._dlg))].sort((a, b) => a - b);
+    for (let pass = 0; pass < 3; pass++) for (const b of all) { if (this._blobs?.has(b)) continue; try { await this._blob(b); } catch (e) { /* next pass */ } await new Promise((r) => setTimeout(r, 2500)); }
+  }
   // the recordings come in packs of about sixty lines, fetched when first needed (and the next pack ahead of time)
   _bank(b) {
     let p = this._banks.get(b);
     if (!p) {
-      p = fetchRetry(`assets/voice/dlg_${b}.json`, { as: 'json', tries: 8, timeout: 30000 }); p.catch(() => this._banks.delete(b));
+      p = this._blob(b).then((x) => new Response(x).json()); p.catch(() => this._banks.delete(b));
       this._banks.set(b, p);
       if (this._banks.size > (LITE_V ? 2 : 4)) { const old = this._banks.keys().next().value; if (old !== b) { this._banks.get(old)?.then((B) => { for (const v of Object.values(B)) if (v.url) URL.revokeObjectURL(v.url); }, () => {}); this._banks.delete(old); } }
     } else { this._banks.delete(b); this._banks.set(b, p); }
@@ -76,22 +83,40 @@ export class Voice {
     if (id !== this._seq || B === 'stop') { if (ch) ch.speaking = false; return; }   // another line started meanwhile
     const E = B?.[k];
     if (!E) { if (ch) ch.speaking = false; return this._speakTTS(actor, line, opts); }
-    if (!E.url) { const bin = atob(E[0]), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); E.url = URL.createObjectURL(new Blob([u8], { type: 'audio/mpeg' })); E[0] = ''; }   // (the text copy is let go once the sound exists)
+    if (!E.url) { const bin = atob(E[0]), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); E.url = URL.createObjectURL(new Blob([u8], { type: u8[0] === 0x52 ? 'audio/wav' : 'audio/mpeg' })); E[0] = ''; }   // (the text copy is let go once the sound exists)
     return this._playSrc(E.url, E[1], E[2], actor, line, opts);
+  }
+  // a line in the Avatar's voice is reworked by the game's own sound engine first, where it can be made truly huge
+  async _playBoom(src, dur, env, actor, line, opts) {
+    const A = this.game.audio, id = this._seq = (this._seq || 0) + 1; this._cancelRes?.(); this._seq = id; let V = null;
+    try { V = await Promise.race([fetch(src).then((r) => r.arrayBuffer()).then((ab) => A.avatarVoice(ab)), new Promise((r) => setTimeout(() => r(null), 4000))]); } catch (e) { console.warn('avatar voice', e); V = null; }
+    if (id !== this._seq) return; if (!V) return this._playSrc(src, dur, env, actor, line, { ...opts, plain: true });
+    const out = this._playSrc(V.url, V.dur, env, actor, line, { ...opts, plain: true, ready: V.rate }); out.then(() => setTimeout(() => URL.revokeObjectURL(V.url), 2000)); return out;
+  }
+  // the second way, when the sound element will not start: the same recording through the game's sound engine
+  async _playWeb(src, env, actor) {
+    const A = this.game.audio; if (!A.ready || A.ctx.state !== 'running') return false;
+    const id = this._seq = (this._seq || 0) + 1; let buf; try { const ab = await (await fetch(src)).arrayBuffer(); buf = await new Promise((r, j) => { const p = A.ctx.decodeAudioData(ab, r, j); p?.catch?.(j); }); } catch (e) { return false; }
+    if (id !== this._seq) return true; const ch = actor?.char, s = A.ctx.createBufferSource(), g = A.ctx.createGain(); s.buffer = buf; g.gain.value = 1.2; s.connect(g); g.connect(A.master); const t0 = A.ctx.currentTime; s.start(); if (ch) ch.speaking = true;
+    await new Promise((res) => { const lip = setInterval(() => { if (ch && env) ch.lipAmp = (+env[Math.floor((A.ctx.currentTime - t0) * 20)] || 0) / 9; }, 40); let over = false; const end = () => { if (over) return; over = true; clearInterval(lip); clearTimeout(tm); try { s.stop(); } catch (e) { /* */ } if (ch) { ch.speaking = false; ch.lipAmp = null; } res(); }, tm = setTimeout(end, buf.duration * 1000 + 120); this._cancelRes = end; });
+    return true;
   }
   // plays a recording on the shared audio element; the speaker's lips follow the loudness of the voice
   _playSrc(src, dur, env, actor, line, opts) {
+    if (opts.boom && !opts.plain && this.game.audio.ready) return this._playBoom(src, dur, env, actor, line, opts);
     this._cancelRes?.(); try { speechSynthesis.cancel(); } catch (e) { /* */ }
     return new Promise((res) => {
       const c = this.clip, ch = actor?.char; let over = false, started = false;
-      this._clipBusy = true; if (ch) { ch.speaking = true; ch.lipAmp = env ? 0 : null; }
-      const lip = env && ch ? setInterval(() => { const i = Math.floor(c.currentTime * 20); /* (the recording's own time, at any playback speed) */ ch.lipAmp = started ? (+env[i] || 0) / 9 : 0; }, 40) : 0;
-      const boom = !!opts.boom, rate = boom ? 0.8 : 1, echoes = [];
+      this._clipBusy = true; this.game.audio.duck?.(true); if (ch) { ch.speaking = true; ch.lipAmp = env ? 0 : null; }
+      const lip = env && ch ? setInterval(() => { const i = Math.floor(c.currentTime * 20 * lipR); /* (the recording's own time, at any playback speed) */ ch.lipAmp = started ? (+env[i] || 0) / 9 : 0; }, 40) : 0;
+      const boom = !!opts.boom && !opts.ready, rate = boom ? 0.8 : 1, lipR = opts.ready || 1, echoes = [];
       try { c.preservesPitch = c.webkitPreservesPitch = !boom; c.playbackRate = rate; } catch (e) { /* */ }
-      const end = (fallback) => { if (over) return; over = true; clearTimeout(guard); clearInterval(lip); c.onended = c.onerror = c.onplaying = null; this._clipBusy = false;
+      const end = (fallback) => { if (over) return; over = true; clearTimeout(guard); clearTimeout(stall); clearInterval(lip); this.game.audio.duck?.(false); c.onended = c.onerror = c.onplaying = null; this._clipBusy = false;
         for (const a of echoes) { try { a.pause(); } catch (e) { /* */ } } try { c.playbackRate = 1; c.preservesPitch = c.webkitPreservesPitch = true; } catch (e) { /* */ }
         if (ch) { ch.speaking = false; ch.lipAmp = null; }
-        if (fallback && !started) this._speakTTS(actor, line, opts).then(res); else res(); };
+        if (fallback && !started) this._playWeb(src, env, actor).then((ok) => (ok ? null : this._speakTTS(actor, line, opts))).then(res); else res(); };
+      // (a phone sometimes says it is playing and never moves: after two silent seconds the other way is tried)
+      const stall = /^blob:/.test(src) ? setTimeout(() => { if (!over && !(c.currentTime > 0)) { started = false; try { c.pause(); } catch (e) { /* */ } end(true); } }, 2200) : 0;
       // the safety timer counts from when the sound really starts (a slow start used to cut the line short and leave it
       // playing under the next one)
       let guard = setTimeout(() => { try { c.pause(); } catch (e) { /* */ } end(!started); }, (dur || 6) * 1000 / rate + 20000);

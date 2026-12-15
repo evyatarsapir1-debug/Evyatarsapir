@@ -188,8 +188,8 @@ export class Regions {
     const std = (o) => new THREE.MeshStandardMaterial(o);
     this.M = {
       ...M0,
-      snow: std({ map: P.map, normalMap: P.normal, color: 0xf2f6fc, roughness: 0.62 }),
-      iceBlock: std({ map: S.map, normalMap: S.normal, color: 0xe2f2ff, roughness: 0.28, metalness: 0.05, emissive: 0x0c2638, emissiveIntensity: 0.35 }),
+      snow: std({ map: tx.grey('plaster', 232), normalMap: P.normal, color: 0xf2f6fc, roughness: 0.62 }),
+      iceBlock: std({ map: tx.grey('stone', 222), normalMap: S.normal, color: 0xcfe8fa, roughness: 0.28, metalness: 0.05, emissive: 0x0c2638, emissiveIntensity: 0.35 }),
       ice: std({ color: 0x9fd2ee, roughness: 0.06, metalness: 0.1, transparent: true, opacity: 0.78, emissive: 0x15415e, emissiveIntensity: 0.35 }),
       crystal: std({ color: 0xbfe8ff, roughness: 0.05, metalness: 0.2, emissive: 0x2a6a9a, emissiveIntensity: 0.45, flatShading: true }),
       pond: std({ color: 0x8fb8d4, roughness: 0.05, metalness: 0.25 }),
@@ -198,15 +198,15 @@ export class Regions {
       seaCloth: std({ color: 0x3f86b4, roughness: 0.9, side: THREE.DoubleSide }),
       sail: std({ color: 0xe8e4d6, roughness: 0.9, side: THREE.DoubleSide }),
       fur: std({ color: 0xcfc3ae, roughness: 1 }),
-      charred: std({ map: W.map, normalMap: W.normal, color: 0x2a221c, roughness: 1 }),
+      charred: std({ map: W.map, normalMap: W.normal, color: 0x5a4a40, roughness: 1 }),
       sandstone: std({ map: S.map, normalMap: S.normal, color: 0xd8c4a0, roughness: 0.9 }),
       sandPlaster: std({ map: P.map, normalMap: P.normal, color: 0xe8d8b4, roughness: 0.95 }),
-      greenRoof: std({ map: R.map, normalMap: R.normal, color: 0x6a9a50, roughness: 0.7 }),
+      greenRoof: std({ map: tx.grey('roof'), normalMap: R.normal, color: 0x4f8f58, roughness: 0.6 }),
       darkGreen: std({ color: 0x24461e, roughness: 0.9, side: THREE.DoubleSide }),
       gold: std({ color: 0xd8a640, metalness: 0.85, roughness: 0.32 }),
       quarry: std({ map: S.map, normalMap: S.normal, color: 0xa89a86, roughness: 0.95 }),
       basalt: std({ map: S.map, normalMap: S.normal, color: 0x4a4240, roughness: 0.88 }),
-      redRoof: std({ map: R.map, normalMap: R.normal, color: 0xc0423a, roughness: 0.65 }),
+      redRoof: std({ map: tx.grey('roof'), normalMap: R.normal, color: 0xb23a2e, roughness: 0.6 }),
       blackIron: std({ color: 0x1c1a1a, metalness: 0.8, roughness: 0.45 }),
       redCloth: std({ color: 0x8e1a12, roughness: 0.9, side: THREE.DoubleSide }),
       ochre: std({ map: P.map, normalMap: P.normal, color: 0x8e4a38, roughness: 0.92 }),
@@ -327,12 +327,14 @@ export class Regions {
       const [x, z] = loc(cx, cz, faceLake + Math.PI, lx, lz), yaw = faceLake + (lx * -0.02), y = this.gy(x, z), w = 5.5, d = 4.6, burnt = i === 6 || i === 2;
       const wood = burnt ? M.charred : M.wood, beam = burnt ? M.charred : M.beam;
       for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const [px, pz] = loc(x, z, yaw, sx * (w / 2 - 0.2), sz * (d / 2 - 0.2)); this.cyl(g, 0.14, 0.16, 1.2, beam, px, this.gy(px, pz) - 0.3, pz, 6); }
+      if (!burnt) { this._snowHouse(g, x, z, yaw, i); return; }
       const fy = y + 0.9;
       this.box(g, w + 0.8, 0.18, d + 1.6, wood, x, fy, z, yaw, { tile: 1.2 });
       if (burnt) {   // the war: a wall still standing, the roof fallen in, black beams
         this.box(g, w, 2.2, 0.15, M.charred, ...loc(x, z, yaw, 0, -d / 2), fy, yaw); this.box(g, 0.15, 1.4, d, M.charred, ...loc(x, z, yaw, -w / 2, 0), fy, yaw);
         this.box(g, w * 0.9, 0.12, 3.2, M.charred, ...loc(x, z, yaw, 0.4, -0.2), fy + 0.9, yaw, { rx: 0.45, rz: 0.1 });
         for (let k = 0; k < 4; k++) this.box(g, 0.16, 0.16, 2 + rr() * 2, M.charred, ...loc(x, z, yaw, -2 + k * 1.3, 0.5), fy + 0.15, yaw + rr() - 0.5, { rx: 0.1 });
+        for (let k = 0; k < 5; k++) { const [sx, sz] = loc(x, z, yaw, (rr() - 0.5) * w, (rr() - 0.5) * d); this.mesh(g, new THREE.SphereGeometry(0.7 + rr() * 0.8, 9, 5), M.snow, sx, fy + 0.15, sz, rr() * 3).scale.y = 0.3; }   // snow has blown over the ruin
         this.col.addBox(x, z, w / 2, d / 2 + 0.6, yaw, y - 1, fy + 0.2, 'house');
         return;
       }
@@ -375,13 +377,18 @@ export class Regions {
       const stripe = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 0.6), M.blueCloth); stripe.position.set(0, 6.4, 1.52); ship.add(stripe);
       ship.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
       ship.position.copy(shore).addScaledVector(toLake, PL + 6).addScaledVector(side, 4.2); ship.rotation.y = faceLake + Math.PI / 2 - 0.15; this.scene.add(ship); this.boats.push({ o: ship, y: 0.35, ph: 2, big: true }); }
+    // the fire in the middle of the village: stones, logs to sit on, a pot over it; sleds, skins and baskets by the houses
+    { const [x, z] = loc(cx, cz, faceLake + Math.PI, 0, 1), y = this.gy(x, z); for (let k = 0; k < 10; k++) { const a = k / 10 * 6.283; this.mesh(g, new THREE.DodecahedronGeometry(0.28), M.quarry, x + Math.cos(a) * 1.05, y + 0.08, z + Math.sin(a) * 1.05, k); }
+      for (let k = 0; k < 4; k++) this.mesh(g, new THREE.CylinderGeometry(0.09, 0.11, 1.5, 6), M.charred, x, y + 0.3, z, k * 0.8, 1.15, 0); for (const [r, h, o] of [[0.42, 1.2, 0], [0.26, 0.8, 0.28], [0.22, 0.65, -0.26]]) this.mesh(g, new THREE.ConeGeometry(r, h, 6), M.ember, x + o, y + 0.2 + h / 2, z + o * 0.6, 0, 0, 0, false);
+      for (const a of [0.3, 1.9, 3.4, 5.0]) { const lx = x + Math.cos(a) * 2.7, lz = z + Math.sin(a) * 2.7; this.mesh(g, new THREE.CylinderGeometry(0.24, 0.26, 1.9, 8), M.beam, lx, y + 0.22, lz, -a, Math.PI / 2, 0); const f = this.mesh(g, new THREE.SphereGeometry(0.42, 8, 5), M.fur, lx, y + 0.42, lz); f.scale.y = 0.35; } this.col.addCircle(x, z, 1.1, y - 1, y + 0.5, 'region'); }
+    for (const [lx, lz, ry] of [[-10.5, 6, 0.6], [9.6, 6.4, -0.9], [12, -7, 1.6]]) { const [x, z] = loc(cx, cz, faceLake + Math.PI, lx, lz), y = this.gy(x, z), c = Math.cos(ry), s = Math.sin(ry); for (const q of [-1, 1]) this.box(g, 0.08, 0.12, 2.8, M.beam, x + c * q * 0.42, y + 0.02, z - s * q * 0.42, ry); for (let k = 0; k < 6; k++) this.box(g, 0.95, 0.06, 0.2, M.wood, x + s * (k * 0.42 - 1.05), y + 0.3, z + c * (k * 0.42 - 1.05), ry); const f = this.mesh(g, new THREE.SphereGeometry(0.5, 8, 5), M.fur, x, y + 0.5, z, ry); f.scale.set(0.8, 0.45, 1.3); }
     // fish racks, nets, barrels, a watchtower with the bay's banner
     for (const [lx, lz] of [[-9, -2], [9, -3]]) { const [x, z] = loc(cx, cz, faceLake + Math.PI, lx, lz), y = this.gy(x, z); for (const s of [-1, 1]) this.box(g, 0.12, 2, 0.12, M.beam, x + side.x * s * 1.5, y, z + side.z * s * 1.5); this.box(g, 3.2, 0.08, 0.08, M.beam, x, y + 1.95, z, faceLake + Math.PI / 2); for (let k = 0; k < 5; k++) { const o = -1.2 + k * 0.6; const f = this.mesh(g, new THREE.SphereGeometry(0.12, 6, 5), M.iron, x + side.x * o, y + 1.6, z + side.z * o); f.scale.set(0.5, 2.2, 0.4); } }
     { const [x, z] = loc(cx, cz, faceLake + Math.PI, 0, -4), y = this.gy(x, z); const net = this.mesh(g, new THREE.PlaneGeometry(3, 2, 6, 4), M.sail, x, y + 1.1, z, faceLake, -0.3, 0); net.material = M.sail; }
     { const [x, z] = loc(cx, cz, faceLake + Math.PI, 26, -6), y = this.gy(x, z); for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) this.box(g, 0.2, 7, 0.2, M.beam, x + sx * 1.2, y, z + sz * 1.2); this.box(g, 3.2, 0.2, 3.2, M.wood, x, y + 7, z, 0, { solid: false }); this.mesh(g, new THREE.ConeGeometry(2.4, 1.8, 4), M.seaCloth, x, y + 8.3, z, Math.PI / 4); this.col.addBox(x, z, 1.3, 1.3, 0, y - 1, y + 7.2, 'tower'); this.banner(x + 1.4, z, y + 7.2, M.seaCloth, 3.5, 0.9, 1.8); }
     // the wall: packed snow-and-ice blocks in a great arc around the landward side, round towers, and a timber gate
     // facing inland (toward the beach and the glacier) whose two heavy doors swing open as people come near
-    { const inl = toLake.clone().negate(), RW = 38, GA = 3.4 / RW, segs = 46, A0 = 1.85, H = 5.4;
+    { const inl = toLake.clone().negate(), RW = 38, GA = 3.4 / RW, segs = 46, A0 = 1.85, H = 3.9, HW = 2.1;   // (the village is small and poor: its wall is low, only the gate stands tall)
       for (let i = 0; i < segs; i++) {
         const a0 = -A0 + (i / segs) * 2 * A0, a1 = -A0 + ((i + 1) / segs) * 2 * A0, am = (a0 + a1) / 2;
         if (Math.abs(am) < GA + 0.005) continue;   // the gateway
@@ -389,10 +396,10 @@ export class Regions {
         const d0 = dir(Math.max(a0, am < 0 ? a0 : GA)), d1 = dir(Math.min(a1, am < 0 ? -GA : a1)), m = d0.clone().add(d1).multiplyScalar(0.5);
         const x = cx + m.x * RW, z = cz + m.z * RW, y = this.gy(x, z); if (y < 0.45) continue;   // not out into the water
         const len = d0.distanceTo(d1) * RW + 0.25, yaw = Math.atan2(d1.x - d0.x, d1.z - d0.z) + Math.PI / 2;
-        this.box(g, len, H + 1.5, 1.9, M.iceBlock, x, y - 1.5, z, yaw, { solid: true, tag: 'southwall', tile: 1.6 });
-        this.box(g, len + 0.1, 0.4, 2.2, M.snow, x, y + H, z, yaw, { tile: 2 });
-        for (const k of [-0.25, 0.25]) { const [bx, bz] = [x + Math.cos(yaw) * k * len, z - Math.sin(yaw) * k * len]; this.box(g, 0.9, 0.7, 2.0, M.iceBlock, bx, y + H + 0.3, bz, yaw, { tile: 1.6 }); }   // battlements
-        if (i % 9 === 4) { this.cyl(g, 2.2, 2.5, H + 2.6, M.iceBlock, x, y - 1, z, 14, { solid: true, tile: 1.6 }); this.mesh(g, new THREE.ConeGeometry(2.7, 2.2, 14), M.snow, x, y + H + 2.7, z); }
+        this.box(g, len, HW + 1.5, 1.7, M.iceBlock, x, y - 1.5, z, yaw, { solid: true, tag: 'southwall', tile: 1.6 });
+        { const cap = this.mesh(g, new THREE.CylinderGeometry(1.05, 1.15, len + 0.3, 9, 1).rotateZ(Math.PI / 2), M.snow, x, y + HW - 0.1 + rr() * 0.15, z, yaw); cap.scale.y = 0.55; const dr = this.mesh(g, new THREE.SphereGeometry(1.2 + rr() * 0.6, 9, 5), M.snow, x - m.x * 1.2, y, z - m.z * 1.2); dr.scale.y = 0.45; }
+        for (const k of [-0.25, 0.25]) { const [bx, bz] = [x + Math.cos(yaw) * k * len, z - Math.sin(yaw) * k * len]; this.box(g, 0.9, 0.7, 2.0, M.iceBlock, bx, y + HW + 0.1, bz, yaw, { tile: 1.6 }).scale.y = 0.6; }
+        if (i % 9 === 4) { this.cyl(g, 1.7, 2.1, HW + 1.9, M.iceBlock, x, y - 1, z, 12, { solid: true, tile: 1.6 }); this.mesh(g, new THREE.SphereGeometry(1.75, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), M.snow, x, y + HW + 0.9, z).scale.y = 0.6; }
       }
       // the gatehouse: two ice towers, a timber frame, the clan's blue banner over the way in
       const gx = cx + inl.x * RW, gz = cz + inl.z * RW, gy = this.gy(gx, gz), gyaw = Math.atan2(inl.x, inl.z), sd = V(Math.cos(gyaw), 0, -Math.sin(gyaw));
@@ -415,6 +422,23 @@ export class Regions {
     this.done(g);
     this.southSpots = { square: V(cx, this.gy(cx, cz), cz), shore: shore.clone(), gate: this.southGate ? this.southGate.pos.clone() : null };
     this.southShore = { shore, toLake, side };
+  }
+
+  // a house of the far south: a dome of cut snow blocks with an arched way in, or (every third) a tent of hides
+  _snowHouse(g, x, z, yaw, i) {
+    const M = this.M, y = this.gy(x, z) - 0.2, at = (lx, lz) => loc(x, z, yaw, lx, lz), r = i % 3 === 1 ? 2.9 : 3.3 + (i % 2) * 0.35;
+    if (i % 3 === 2 || i === 4) {
+      const hide = M.hide ||= new THREE.MeshStandardMaterial({ map: this.game.textures.grey('plaster', 215), normalMap: M.snow.normalMap, color: 0xb08d62, roughness: 1, side: THREE.DoubleSide }), h = 5;
+      this.mesh(g, new THREE.ConeGeometry(2.9, h, 10, 1, true), hide, x, y + h / 2, z, yaw); this.mesh(g, new THREE.CylinderGeometry(1.75, 2.05, 0.5, 10, 1, true), M.blueCloth, x, y + 1.7, z, yaw, 0, 0, false); this.cyl(g, 3.0, 3.25, 0.35, M.snow, x, y, z, 12);
+      for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283; this.mesh(g, new THREE.CylinderGeometry(0.05, 0.06, 1.5, 5), M.beam, x + Math.sin(a) * 0.25, y + h + 0.25, z + Math.cos(a) * 0.25, 0, Math.cos(a) * 0.4, -Math.sin(a) * 0.4); }
+      const [dx, dz] = at(0, 2.3); this.box(g, 1.2, 2.0, 0.08, M.blueCloth, dx, y + 0.1, dz, yaw, { rx: -0.5 }); this.col.addCircle(x, z, 2.5, y - 1, y + h, 'house'); return;
+    }
+    this.cyl(g, r, r + 0.2, 0.9, M.iceBlock, x, y - 0.1, z, 18, { tile: 1.2 }); this.mesh(g, new THREE.SphereGeometry(r, 20, 9, 0, Math.PI * 2, 0, Math.PI / 2), M.snow, x, y + 0.75, z, yaw).scale.y = 0.84; this.col.addCircle(x, z, r, y - 1, y + r * 0.8, 'house');
+    for (const e of [0.3, 0.62, 0.93]) this.mesh(g, new THREE.TorusGeometry(r * Math.cos(e) + 0.025, 0.035, 4, 26).rotateX(Math.PI / 2), M.pond, x, y + 0.75 + r * 0.84 * Math.sin(e), z, 0, 0, 0, false);
+    for (let k = 0; k < 16; k++) { const a = k / 16 * 6.283 + (k % 2) * 0.1, e = k % 2 ? 0.46 : 0.15, q = r + 0.02; this.box(g, 0.05, r * 0.26, 0.05, M.pond, x + Math.sin(a) * q * Math.cos(e), y + 0.75 + r * 0.84 * Math.sin(e) - r * 0.13, z + Math.cos(a) * q * Math.cos(e), a, { rx: -e, shadow: false }); }
+    { const [tx, tz] = at(0, r + 0.55); const t = this.mesh(g, new THREE.CylinderGeometry(1.2, 1.2, 2.2, 12, 1, false, -Math.PI / 2, Math.PI).rotateX(-Math.PI / 2), M.snow, tx, y + 0.35, tz, yaw); void t; this.col.addBox(tx, tz, 1.1, 1.1, yaw, y - 1, y + 1.4, 'house'); }
+    { const [ax, az] = at(0, r + 1.68); this.mesh(g, new THREE.TorusGeometry(1.15, 0.14, 6, 14, Math.PI), M.iceBlock, ax, y + 0.35, az, yaw); this.box(g, 1.5, 1.35, 0.07, M.blueCloth, ax, y + 0.1, az, yaw); }
+    { const [lx, lz] = at(1.9, r + 1.2); this.box(g, 0.1, 1.8, 0.1, M.beam, lx, y, lz, yaw); this.mesh(g, new THREE.OctahedronGeometry(0.22), M.iceLamp, lx, y + 1.95, lz); const [bx, bz] = at(-2.1, r + 0.6); this.cyl(g, 0.36, 0.28, 0.6, M.wood, bx, y + 0.1, bz, 9); this.mesh(g, new THREE.SphereGeometry(0.3, 7, 4), M.fur, bx, y + 0.72, bz).scale.y = 0.5; }
   }
 
   // ================= Varo-Dun, the stone city =================
@@ -653,6 +677,7 @@ export class Regions {
         const c = await g.humans.make(o.head, o.body, { height: o.height, cape: A0.cape, capeLen: A0.capeLen });
         dress(c, ...o.attire);
         if (o.young) c.youthful(o.young); if (o.broaden) c.broaden(o.broaden);
+        if (g.state.phase === 'playing') await g.presend(c, g.player.pos);   // (his pictures and parts a few a frame, not all in one)
         c.addTo(g.scene);
         let x, z, yaw = o.yaw || 0;
         if (o.dock && this.fireDock) { x = this.fireDock.x + 2; z = this.fireDock.z + 2; yaw = 1.2; }

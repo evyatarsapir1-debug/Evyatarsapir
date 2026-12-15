@@ -2,7 +2,7 @@
 // with quest marker, minimap, quest tracker, interaction prompt, toasts, banners, subtitles, combo / damage popups)
 // and the pause menu (world map, quests & journal, skill tree with equip slots, inventory, companions, settings, saves).
 import * as THREE from 'three';
-import { ELEMENTS, ORDER, ABILITIES, XP_CURVE, COMBOS, MAX_LEVEL, MODES, ROLES, TRIALS, SPECIAL_OF, BASIC_OF } from '../elements/defs.js';
+import { ELEMENTS, ORDER, ABILITIES, XP_CURVE, COMBOS, MAX_LEVEL, MODES, ROLES, TRIALS, SPECIAL_OF, BASIC_OF, GRAND_OF } from '../elements/defs.js';
 import { ITEMS } from '../game/quests.js';
 import { PLACES, WORLD_HALF } from '../world/layout.js';
 
@@ -101,6 +101,9 @@ export class HUD {
   spellsChanged() { this._barKey = null; this._bar(); }
   comboStep(n) { $('#btnPower').animate?.([{ transform: 'scale(1)' }, { transform: 'scale(0.9)' }, { transform: 'scale(1)' }], { duration: 180 });   // no forced page layout (that stalled every press)
     if (n === 4) this.game.cam.shake = Math.max(this.game.cam.shake, 0.15); }
+  // the great power's button, above the special one: made here, filled as the element changes
+  _grandBtn(hold) { const b = document.createElement('button'); b.id = 'btnGrand'; b.className = 'act sp2 gr'; b.style.display = 'none'; b.innerHTML = '<span class="ai"></span><span class="al"></span><span class="ak">B</span><span class="cd"></span>'; $('#btnSpecial').before(b); hold(b, 'grand'); return b; }
+  grandCool(ms) { const b = $('#btnGrand'); b?.querySelector('.cd').animate([{ transform: 'scaleY(1)' }, { transform: 'scaleY(0)' }], { duration: ms }); b?.animate([{ transform: 'scale(1)' }, { transform: 'scale(0.88)' }, { transform: 'scale(1)' }], { duration: 220 }); }
   pulseAvatar() { $('#btnAvatar').animate?.([{ transform: 'scale(1)' }, { transform: 'scale(1.2)', offset: 0.4 }, { transform: 'scale(1)' }], { duration: 600 }); }
   // the glider button is a three-way switch: swipe left = draw it as a staff to fight with, swipe right = spread the
   // wings and fly, a plain tap (the middle) = fold it and put it away on the back. The icon follows the finger.
@@ -108,7 +111,7 @@ export class HUD {
     const b = $('#btnGlider'), ic = b.querySelector('.ai'), lb = b.querySelector('.al'); let x0 = null, id = null;
     const pick = (dx) => dx < -18 ? 'staff' : dx > 18 ? 'open' : 'back';
     const NAME = { staff: 'מקל', open: 'פתוח', back: 'לגב' };
-    b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.game.audio.start(); x0 = e.clientX; id = e.pointerId; try { b.setPointerCapture(id); } catch (_) {} b.classList.add('drag'); });
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.game.audio.start(); const pl = this.game.player; if (pl?.mount) { pl.bisonRun = !pl.bisonRun; this._btnKey = null; return; }   /* on the bison this is the run button: tap = faster, tap again = back */ x0 = e.clientX; id = e.pointerId; try { b.setPointerCapture(id); } catch (_) {} b.classList.add('drag'); });
     b.addEventListener('pointermove', (e) => { if (x0 === null || e.pointerId !== id) return; const dx = e.clientX - x0; ic.style.transform = `translateX(${Math.max(-18, Math.min(18, dx))}px)`; lb.textContent = NAME[pick(dx)]; });
     const end = (e, ok) => { if (x0 === null || e.pointerId !== id) return; const dx = e.clientX - x0; x0 = null; ic.style.transform = ''; b.classList.remove('drag'); this._btnKey = null; if (ok) T.gliderMode = pick(dx); };
     b.addEventListener('pointerup', (e) => end(e, true)); b.addEventListener('pointercancel', (e) => end(e, false));
@@ -116,34 +119,40 @@ export class HUD {
   _bar() {
     const P = this.game.progress, pl = this.game.player, av = this.game.avatar;
     const SP = { air_blast: '🌬', wind_dash: '»', air_orb: '◯', flight: '🕊', wind_shield: '◍', cyclone: '🌪', water_whip: '〰', water_shield: '◍', ice_spear: '❄', mend: '✚', tide_step: '»', ice_wall: '▥', healing_tide: '✚', heal_zone: '◌', ice_path: '❅', tidal_wave: '🌊', bloodbend: '✋', fireball: '🔥', flame_dash: '»', fire_wave: '◥', heat_shield: '◍', lightning: 'ϟ', fire_wall: '▥', flame_ring: '◎', thunderstrike: '⚡', storm_call: '⛈', rock_throw: '🪨', stone_wall: '▥', rock_wave: '⛰', earth_step: '»', earth_pillar: '▲', metal_shards: '⟋', stone_armor: '◍', metal_pull: '🧲', quake: '◎', metal_shield: '🛡', metal_forge: '▦', lava_burst: '🌋' };
-    if (!this._actInit) { this._actInit = true; const T = this.game.input.touch; const hold = (el, k) => el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.game.audio.start(); T[k] = true; }); hold($('#btnPower'), 'cast0'); { const pb = $('#btnPower'), dn = () => { T.cast0Held = true; }, up = () => { T.cast0Held = false; }; pb.addEventListener('pointerdown', dn); for (const ev of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture']) pb.addEventListener(ev, up); } hold($('#btnSpecial'), 'cast4'); hold($('#btnAir4'), 'cast3'); { const wb = $('#btnAir4'); wb.addEventListener('pointerdown', (e) => { T.cast3Held = true; try { wb.setPointerCapture?.(e.pointerId); } catch (_) {} }); for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) wb.addEventListener(ev, () => { T.cast3Held = false; }); } hold($('#btnAirB'), 'cast5'); hold($('#btnFly'), 'fly'); hold($('#btnAvatar'), 'avatar'); hold($('#btnSphere'), 'sphere'); hold($('#btnElement'), 'element'); this._gliderSwitch(T);
+    if (!this._actInit) { this._actInit = true; const T = this.game.input.touch; const hold = (el, k) => el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.game.audio.start(); T[k] = true; }); hold($('#btnPower'), 'cast0'); this._grandBtn(hold); { const pb = $('#btnPower'), dn = () => { T.cast0Held = true; }, up = () => { T.cast0Held = false; }; pb.addEventListener('pointerdown', dn); for (const ev of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture']) pb.addEventListener(ev, up); } hold($('#btnSpecial'), 'cast4'); hold($('#btnAir4'), 'cast3'); { const wb = $('#btnAir4'); wb.addEventListener('pointerdown', (e) => { T.cast3Held = true; try { wb.setPointerCapture?.(e.pointerId); } catch (_) {} }); for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) wb.addEventListener(ev, () => { T.cast3Held = false; }); } hold($('#btnAirB'), 'cast5'); hold($('#btnFly'), 'fly'); hold($('#btnAvatar'), 'avatar'); hold($('#btnSphere'), 'sphere'); hold($('#btnElement'), 'element'); this._gliderSwitch(T);
       // the shield stays up while its button is held
       const sb = $('#btnShield'); sb.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.game.audio.start(); T.shield = true; try { sb.setPointerCapture(e.pointerId); } catch (_) {} });
       for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) sb.addEventListener(ev, () => { T.shield = false; }); }
     // the buttons are rewritten only when something they show has changed (no per-frame DOM work)
     const now = performance.now(), live = pl.lastPower && now - pl.lastPower < 1300, combo = live ? pl.combo : 0;
     const pid = BASIC_OF[P.active], sid = SPECIAL_OF[P.active];
-    const airC = !pl.flying && !pl.glider?.inHand && P.airCombat();
-    const key = [P.active, airC ? 1 : 0, sid, pl.flying ? 1 : 0, combo, av ? Math.round(av.charge) : 0, av?.active ? 1 : 0, av ? Math.ceil(av.cool) : 0, pl.glider?.state || '', av?.available ? 1 : 0, av?.called ? 1 : 0].join('|');
+    const ride = !!pl.mount; if (!ride) pl.bisonRun = false;
+    const airC = P.airCombat(), glOK = P.gliderOK();   // the air buttons stay put in flight
+    const key = [P.active, airC ? 1 : 0, glOK ? 1 : 0, ride ? (pl.bisonRun ? 2 : 1) : 0, sid, pl.flying ? 1 : 0, combo, av ? Math.round(av.charge) : 0, av?.active ? 1 : 0, av ? Math.ceil(av.cool) : 0, pl.glider?.state || '', av?.available ? 1 : 0, av?.called ? 1 : 0].join('|');
     if (key !== this._btnKey) {
       this._btnKey = key;
     const setBtn = (el, id) => { const A = id && ABILITIES[id]; el.style.setProperty('--c', A ? ELEMENTS[A.el].color : '#888'); el.querySelector('.ai').textContent = A ? (SP[id] || (id === 'avatar_burst' ? '✺' : ICON[A.kind]) || '✦') : '🔒'; el.classList.toggle('locked', !A); el.querySelector('.cd').style.transform = 'scaleY(0)'; el.title = A ? A.he : ''; };
       setBtn($('#btnPower'), pid); setBtn($('#btnSpecial'), sid);
       $('#btnPower').querySelectorAll('.dots i').forEach((d, i) => d.classList.toggle('on', i < combo));
       $('#btnPower .al').textContent = combo === 3 ? 'חזק!' : 'כוח'; $('#btnPower .cd').style.transform = 'scaleY(0)'; $('#btnPower').classList.remove('locked');
-      $('#btnSpecial .al').textContent = sid === 'flight' && pl.flying ? 'נחיתה' : sid === 'avatar_burst' ? '4 יסודות' : sid && ABILITIES[sid] ? ABILITIES[sid].he : 'מיוחד';
+      $('#btnSpecial .al').textContent = sid === 'flight' && pl.flying ? 'נחיתה' : sid === 'avatar_burst' ? 'מכת אווטאר' : sid && ABILITIES[sid] ? ABILITIES[sid].he : 'מיוחד';
       { // air bending in combat mode: the four buttons are the four air powers
-        const b4 = $('#btnAir4'), bb = $('#btnAirB'), gl = $('#btnGlider'); if (b4) b4.style.display = airC ? '' : 'none'; if (bb) bb.style.display = 'none';   /* (the Wind Blades button is gone) */ if (gl) gl.style.display = airC ? 'none' : '';
+        const b4 = $('#btnAir4'), bb = $('#btnAirB'), gl = $('#btnGlider'); if (b4) b4.style.display = airC ? '' : 'none'; if (bb) bb.style.display = 'none';   /* (the Wind Blades button is gone) */ if (gl) gl.style.display = glOK || ride ? '' : 'none';
         if (airC) { setBtn($('#btnPower'), 'air_push'); setBtn($('#btnSpecial'), 'air_vortex'); if (b4) setBtn(b4, 'air_wave'); 
           $('#btnPower .ai').textContent = '💨'; $('#btnPower .al').textContent = 'הדיפה'; $('#btnSpecial .ai').textContent = '🌪'; $('#btnSpecial .al').textContent = 'מערבולת'; if (b4) b4.querySelector('.ai').textContent = '🌊'; if (bb) bb.querySelector('.ai').textContent = '〰'; } }
-      { // flight on its own button above the glider slot, for every element (in air's normal mode it is the Special button)
-        const fb = $('#btnFly'), show = !!P.el.air?.learned;   // (air too: flight is no longer on the bottom row, see below)
+      { // the great power of the element in hand
+        const gb2 = $('#btnGrand'), gid = GRAND_OF[P.active], gs2 = pl.glider?.state, show = !!P.el[P.active]?.learned && !ride && !(P.active === 'air' && P.calm !== false) && !(gs2 === 'open' || gs2 === 'draw' || gs2 === 'staff' || gs2 === 'unfold');
+        if (gb2) { gb2.style.display = show ? '' : 'none'; gb2.classList.toggle('air', airC); if (show) { setBtn(gb2, gid); gb2.querySelector('.ai').textContent = { air: '🌪', water: '🐙', fire: '🐉', earth: '⛰' }[P.active]; gb2.querySelector('.al').textContent = { air: 'טורנדו', water: 'זרועות', fire: 'נחש אש', earth: 'מכת הר' }[P.active]; } } }
+      { // flight on its own button, first in the bottom row, for every element (on the bison the run button takes the place)
+        const fb = $('#btnFly'), show = !!P.el.air?.learned && !ride;
         if (fb) { fb.style.display = show ? '' : 'none'; if (show) { setBtn(fb, 'flight'); fb.querySelector('.ai').textContent = pl.flying ? '⬇' : '🕊'; fb.querySelector('.al').textContent = pl.flying ? 'נחיתה' : 'תעופה'; } } }
       const gs = pl.glider?.state, gOpen = gs === 'open' || gs === 'draw' || gs === 'staff' || gs === 'unfold';
       if (gOpen) { $('#btnPower').style.setProperty('--c', '#e8b45a'); $('#btnPower .ai').textContent = '🪁'; $('#btnSpecial').style.setProperty('--c', '#e8b45a'); $('#btnSpecial .ai').textContent = '↻'; $('#btnSpecial .al').textContent = 'התחמקות'; $('#btnSpecial').classList.remove('locked'); }
-      // air's own Special slot was flight - it stays on its own button above the glider, so the bottom row has no flight button
+      // air's own Special slot was flight - it has its own button, so it is not shown twice
+      $('#actBtns').classList.toggle('gopen', gOpen);
       if (sid === 'flight' && !airC && !gOpen) $('#btnSpecial').style.display = 'none'; else if ($('#btnSpecial').style.display === 'none') $('#btnSpecial').style.display = '';
-      const gb = $('#btnGlider'); if (gb) { gb.classList.toggle('on', gOpen); const gm = pl.glider?.mode || 'back'; if (!gb.classList.contains('drag')) gb.querySelector('.al').textContent = gm === 'staff' ? 'מקל' : gm === 'open' ? 'פתוח' : 'דאון'; gb.querySelectorAll('.sw i').forEach((d) => d.classList.toggle('on', d.dataset.m === gm)); }
+      const gb = $('#btnGlider'); if (gb) { gb.classList.toggle('on', gOpen); const gm = pl.glider?.mode || 'back'; if (!gb.classList.contains('drag')) gb.querySelector('.al').textContent = gm === 'staff' ? 'מקל' : gm === 'open' ? 'פתוח' : 'דאון'; gb.querySelectorAll('.sw i').forEach((d) => d.classList.toggle('on', d.dataset.m === gm));
+        gb.classList.toggle('run', ride); gb.querySelector('.ai').textContent = ride ? '⏩' : '🪁'; if (ride) { gb.classList.toggle('on', !!pl.bisonRun); gb.querySelector('.al').textContent = 'ריצה'; } }
       if (av) { const b0 = $('#btnAvatar'), aw = av.available; if (b0.style.display !== (aw ? '' : 'none')) b0.style.display = aw ? '' : 'none'; const cl = !av.active && av.called; b0.classList.toggle('call', cl);
         let hn = this._avHint; if (!hn && cl) { hn = this._avHint = document.createElement('div'); hn.id = 'avHint'; hn.textContent = 'לחץ/י כאן — מצב אווטאר! ⬇'; document.body.appendChild(hn); }
         if (hn) { hn.style.display = cl ? '' : 'none'; if (cl) { const r = b0.getBoundingClientRect(); hn.style.left = (r.left + r.width / 2) + 'px'; hn.style.top = (r.top - 12) + 'px'; } } }

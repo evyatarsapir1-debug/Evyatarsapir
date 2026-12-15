@@ -14,6 +14,7 @@ import { hullGeometry, deckGeometry, railGeometry, shipTexture, sailGeometry, wa
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ITEMS } from './quests.js';
 import { rand, pick, clamp } from '../core/util.js';
+import { Spar } from './spar.js';
 import { SAGE, AP_DIALOGUES, AP_QUESTS, AP_SCENES, AvatarPath } from './avatarpath.js';
 import { CHIEF, NALA, CH4_DIALOGUES, CH4_QUESTS, CH4_SCENES, Ch4 } from './ch4.js';
 
@@ -556,7 +557,7 @@ export class Saga {
     g.audio.setMood(null);
   }
   setupPresent(fresh) {
-    const g = this.game; this._dropPast(); for (const s of this.soldiers) s.remove(); this.soldiers = [];
+    const g = this.game; this._dropPast(); this._sgen = (this._sgen || 0) + 1; for (const s of this.soldiers) s.remove(); this.soldiers = [];
     g.enemies = g.enemies.filter((e) => !(e instanceof Soldier) || e.tag === 'garrison');
     g.sanctum.setState('ruined'); g.sanctum.burn(0); g.sanctum.showRings(false); this._clearDebris();
     for (const n of g.npcs) n.setOffstage?.(false);
@@ -595,12 +596,14 @@ export class Saga {
     });
   }
   nearestFoe(tag) { const p = this.game.player.pos; let best = null, bd = 1e9; for (const e of this.game.enemies) if (e.alive && e.tag === tag) { const d = e.pos.distanceTo(p); if (d < bd) { bd = d; best = e; } } return best ? best.center : null; }
-  async _soldiers(n, tag, at, o = {}) {
-    const g = this.game, out = [];
+  // (they come one by one, a frame or more apart; asked twice for the same squad meanwhile: the same squad)
+  _soldiers(n, tag, at, o = {}) { const M = this._making ||= {}; return M[tag] ||= this._squad(n, tag, at, o).finally(() => { delete M[tag]; }); }
+  async _squad(n, tag, at, o) {
+    const g = this.game, out = [], gen = this._sgen || 0;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + rand(-0.3, 0.3), r = o.spread ?? 4, p = V(at.x + Math.cos(a) * r, 0, at.z + Math.sin(a) * r);
-      const s = await Soldier.create(g, p, { tag, passive: o.passive, yaw: o.yaw, hp: i === 0 && o.officer ? 140 : 70, dmg: o.dmg, cape: i === 0 && o.officer ? 0x1a0c0a : undefined, capeLen: 1.1 });
-      try { dress(s.char, 'fire', i === 0 && o.officer ? 'officer' : 'soldier'); } catch (e) { /* plain uniform */ }
+      const s = await Soldier.create(g, p, { tag, passive: o.passive, yaw: o.yaw, hp: i === 0 && o.officer ? 140 : 70, dmg: o.dmg, cape: i === 0 && o.officer ? 0x1a0c0a : undefined, capeLen: 1.1, prep: (ch) => dress(ch, 'fire', i === 0 && o.officer ? 'officer' : 'soldier') });
+      if (gen !== (this._sgen || 0)) { s.remove(); break; }   // the story moved on meanwhile
       g.enemies.push(s); this.soldiers.push(s); out.push(s);
     }
     return out;
@@ -610,7 +613,7 @@ export class Saga {
     const g = this.game, s = g.sanctum.spots; g.sky.time = Math.max(g.sky.time, 21) % 24 < 5 ? g.sky.time : 21.6; g.sanctum.burn(1); g.audio.setMood('battle');
     for (const id of ['pim', ...this.trainees.map((n) => n.id)]) g.npcById[id]?.setOffstage(true);
     const def = { lio: s.ring.clone().setX(s.ring.x - 5), oren: s.court.clone().setX(s.court.x + 4), monk1: s.ring.clone().setX(s.ring.x + 6), monk2: s.gate.clone().setZ(s.gate.z - 5).setX(s.gate.x - 4) };
-    for (const [id, p] of Object.entries(def)) { const n = g.npcById[id]; if (n) { n.setOffstage(false); n.placeAt(p, 0); n.o.idleClip = 'nervous'; } }
+    for (const [id, p] of Object.entries(def)) { const n = g.npcById[id]; if (n) { n.setOffstage(false); n.placeAt(p, 0); n.o.idleClip = null; } }
     const sefa = g.npcById.sefa; if (sefa) { sefa.placeAt(s.door, 0); sefa.char.play('nervous'); }
     const varn = g.npcById.varn; if (varn) { varn.setOffstage(false); varn.placeAt(s.gate, Math.PI); }
     if (withFoes) { const left = 5 - (g.quests.state.p_attack?.n || 0); if (left > 0 && !g.enemies.some((e) => e.alive && e.tag === 'ash')) await this._soldiers(left, 'ash', s.ring, { spread: 6 }); }
@@ -676,7 +679,9 @@ export class Saga {
     for (let k = 0; k < 46; k++) { let a = rr(0, 6.28), e = rr(-0.9, 1.2); for (let s = 0; s < 7; s++) { const a2 = a + rr(-0.25, 0.25), e2 = e + rr(-0.22, 0.22); const P1 = V(Math.cos(e) * Math.cos(a), Math.sin(e), Math.cos(e) * Math.sin(a)).multiplyScalar(r * 1.005), P2 = V(Math.cos(e2) * Math.cos(a2), Math.sin(e2), Math.cos(e2) * Math.sin(a2)).multiplyScalar(r * 1.005); pts.push(P1, P2); a = a2; e = e2; } }
     const cg = new THREE.BufferGeometry().setFromPoints(pts); cg.setDrawRange(0, 0);
     const cracks = new THREE.LineSegments(cg, new THREE.LineBasicMaterial({ color: 0xe8fbff, transparent: true, opacity: 0.9, toneMapped: false })); cracks.renderOrder = 5; grp.add(cracks);
-    const light = new THREE.PointLight(0x8fd8ff, 8, 34, 2); grp.add(light);
+    // its light is one of the world's ready lights: adding a new one to the world makes the browser build every shader of the
+    // game again at that very moment (the long freeze as he fell into the sea, and the flicker when the ship appeared)
+    const light = g.magic.light(0x8fd8ff, 8, center, 34) || { intensity: 0, position: new THREE.Vector3() };
     this.sphere = { grp, outer, inner, cracks, light, r, center: center.clone(), n: pts.length, k: 0 };
     return this.sphere;
   }
@@ -684,7 +689,7 @@ export class Saga {
   shatter() {
     const S = this.sphere, g = this.game; if (!S) return;
     const tex = this._iceTex || (this._iceTex = iceTextures());
-    const mat = new THREE.MeshStandardMaterial({ color: 0xe4f4fc, map: tex.map, bumpMap: tex.bump, bumpScale: 1.5, roughness: 0.45, metalness: 0.05, transparent: true, opacity: 0.93, emissive: 0x3a8ac0, emissiveIntensity: 0.3, flatShading: true });
+    const mat = this._shardMat(tex);
     const geo = new THREE.DodecahedronGeometry(0.6, 0);
     for (let i = 0; i < 46; i++) {
       const n = V(rand(-1, 1), rand(-0.2, 1), rand(-1, 1)).normalize(), m = new THREE.Mesh(geo, mat); m.scale.setScalar(rand(0.5, 1.8)); m.position.copy(S.center).addScaledVector(n, S.r * 0.95); g.scene.add(m);
@@ -695,7 +700,21 @@ export class Saga {
     g.particles.emit({ pos: S.center, count: 80, radius: S.r * 0.8, radial: 9, life: [0.5, 1.4], size: [0.3, 0.05], color: 0xbfe8ff, intensity: 3, alpha: [1, 0], sprite: 'crystal', add: true, drag: 1 });
     this.clearSphere();
   }
-  clearSphere() { if (this.sphere) { this.sphere.grp.removeFromParent(); this.sphere = null; } }
+  clearSphere() { if (this.sphere) { const S = this.sphere; if (S.light.isLight) this.game.magic.freeLight(S.light); S.grp.removeFromParent(); S.outer.geometry.dispose(); S.inner.geometry.dispose(); S.cracks.geometry.dispose(); this.sphere = null; } }
+  warmLook(c) { SCENES.warm(c, 0.14); }
+  // behind the loading screen: one of everything the coming sea scenes will put into the world, so their shaders and
+  // pictures are ready before the fall (returns the clean-up, called once they have been drawn)
+  warmProps() {
+    const g = this.game; if (!this.on || this._warmedProps || this.sphere || this._uw || g.quests?.done?.('n_village')) return null; this._warmedProps = true;
+    const at = g.player.pos.clone(); at.y -= 40; const L = [];
+    this.makeSphere(at, 7); const S = this.sphere, tex = this._iceTex;
+    const sh = new THREE.Mesh(new THREE.DodecahedronGeometry(0.6, 0), this._shardMat(tex)); sh.position.copy(at); g.scene.add(sh); L.push(sh);
+    const U = this.underwater(true); this.underwater(false); g.scene.add(U.grp); L.push(U.grp);
+    for (const k of ['makeBoat', 'makeWarship']) { const m = SCENES[k].call(this); m.position.copy(at); if (!m.parent) g.scene.add(m); L.push(m); }
+    const b = SCENES._beam.call(this, at); L.push(b.grp);
+    return () => { if (this.sphere === S) this.clearSphere(); for (const o of L) { o.removeFromParent(); o.traverse((m) => m.geometry?.dispose()); } };
+  }
+  _shardMat(tex) { return this._shardM ||= new THREE.MeshStandardMaterial({ color: 0xe4f4fc, map: tex.map, bumpMap: tex.bump, bumpScale: 1.5, roughness: 0.45, metalness: 0.05, transparent: true, opacity: 0.93, emissive: 0x3a8ac0, emissiveIntensity: 0.3, flatShading: true }); }
   // Naor's map pages (glowing, on the ground)
   pages(on) {
     const g = this.game;
@@ -742,6 +761,7 @@ export class Saga {
   update(dt) {
     const g = this.game, Q = g.quests, pl = g.player; if (!this.on || !pl) return;
     this.path.update(dt); this.ch4.update(dt);
+    if (this.sphere) this.sphere.light.position.copy(this.sphere.grp.position);
     // Mira and Naor always come along once you have met them: whatever a scene, a save or an old 'wait here' left them
     // doing, out of scenes and talks they are back at your side (and catch up if you got far ahead)
     if ((this._palT = (this._palT || 0) - dt) <= 0) { this._palT = 1;
@@ -752,9 +772,9 @@ export class Saga {
     if (b.mode === 'script' && !b.script?.goal && !b.air && !g.cinema.active) b.mode = 'wait';
     // the ice floating in the sea: it rocks on the swell, and the boy and his bison inside with it
     if (this.float && this.sphere && !this.sphere.k) { const F = this.float, S = this.sphere, t = performance.now() / 1000, y = F.y0 + Math.sin(t * 0.7) * 0.22;
-      S.grp.position.y = y; S.center.y = y; S.grp.rotation.z = Math.sin(t * 0.5) * 0.04; if (pl.scripted) pl.pos.copy(S.grp.position).add(F.ho); if (b.scripted) b.pos.copy(S.grp.position).add(F.bo); }
+      S.grp.position.y = y; S.center.y = y; S.grp.rotation.z = Math.sin(t * 0.5) * 0.04; if (pl.scripted) pl.pos.copy(S.grp.position).add(F.ho); if (b.scripted) { b.still = true; b.pos.copy(S.grp.position).add(F.bo); } }
     // the council's fire bowls
-    if (this.bowlsOn && this._bowls) for (const f of this._bowls) if (Math.random() < 0.9) g.particles.emit({ pos: f, count: 2, radius: 0.3, spread: 0.2, vel: V(0, 1.6, 0), life: [0.4, 0.8], size: [0.55, 0.12], color: 0xffc070, color1: 0xc0300a, intensity: 3, alpha: [1, 0], sprite: 'flame', add: true, gravity: -1.5 });
+    if (this.bowlsOn && this._bowls) for (const f of this._bowls) if (Math.random() < dt * 54) g.particles.emit({ pos: f, count: 2, radius: 0.3, spread: 0.2, vel: V(0, 1.6, 0), life: [0.4, 0.8], size: [0.55, 0.12], color: 0xffc070, color1: 0xc0300a, intensity: 3, alpha: [1, 0], sprite: 'flame', add: true, gravity: -1.5 });
     // the flight rings
     if (Q.is('p_flight', 1)) for (const r of g.sanctum.rings) if (r.m.visible && !r.done && pl.pos.distanceTo(r.pos) < 6.5) {
       r.done = true; r.m.visible = false; g.audio.play('level', r.pos); g.audio._tone?.({ type: 'sine', f: 660 + r.i * 110, dur: 1.2, vol: 0.12 });
@@ -777,23 +797,15 @@ export class Saga {
     // the attack: the alarm gong, and the monks fighting beside you
     if (Q.started('p_attack') && !Q.done('p_attack') && (Q.state.p_attack.stage ?? 0) <= 3) {
       this.gongT = (this.gongT ?? 0) - dt; if (this.gongT < 0) { this.gongT = 5.5; g.audio.play('gong', V(S0.x, g.sanctum.top[2] + 6, S0.z)); }
-      this.defT = (this.defT ?? 2) - dt;
-      if (this.defT < 0) {
-        this.defT = rand(1.6, 2.8);
-        const ids = ['lio', 'oren', 'monk1', 'monk2'].map((id) => g.npcById[id]).filter((n) => n && !n.offstage);
-        const n = pick(ids), foes = g.enemies.filter((e) => e.alive && e instanceof Soldier && e.tag !== 'garrison');
-        if (n && foes.length) {
-          const f = foes.sort((a, c) => a.pos.distanceTo(n.pos) - c.pos.distanceTo(n.pos))[0];
-          if (f.pos.distanceTo(n.pos) < 20) {
-            const dir = f.pos.clone().sub(n.pos).setY(0).normalize(); n.yaw = n.faceYaw = Math.atan2(dir.x, dir.z); n.placeAt(n.pos, n.yaw);
-            n.char.pose = { kind: 'push', k: 0, dur: 0.7, aim: dir }; g.audio.play('airBlast', n.pos, 0.6);
-            g.particles.emit({ pos: n.pos.clone().setY(n.pos.y + 1.2).addScaledVector(dir, 0.6), count: 40, radius: 0.4, spread: 0.35, vel: dir.clone().multiplyScalar(13), life: [0.4, 0.9], size: [0.1, 1.1], color: 0xf2f8ff, alpha: [0.55, 0], sprite: 'streak', drag: 1 });
-            setTimeout(() => { if (f.alive) f.hit(4, 'air', dir, 7, null, { quiet: true }); }, 220);
-            if (n.barkCD <= 0 && Math.random() < 0.45) { n.barkCD = 7; n.say(pick(SHOUTS)); }
-          }
-        }
-      }
-    }
+      // they run, strike, circle and dodge on their own (see spar.js)
+      const foes = g.enemies.filter((e) => e.alive && e instanceof Soldier && e.tag !== 'garrison' && !e.passive);
+      const monks = ['lio', 'oren', 'monk1', 'monk2'].map((id) => g.npcById[id]).filter((n) => n && !n.offstage);
+      if (foes.length && !g.cinema.active) {
+        if (!g.spar) { g.spar = new Spar(g, { dmg: 3, down: 5, area: { x: S0.x, z: S0.z + 8, r: 24 } }); for (const n of monks) { n.o.idleClip = null; n.char.play(null); g.spar.monk(n); } }
+        g.spar.update(dt, foes);
+        this.defT = (this.defT ?? 3) - dt; if (this.defT < 0) { this.defT = rand(4, 8); const n = pick(monks); if (n && n.barkCD <= 0) { n.barkCD = 9; n.say(pick(SHOUTS)); } }
+      } else if (!foes.length) g.spar = null;
+    } else if (g.spar) g.spar = null;
     // the escape: fire from the ground follows the bison into the storm
     if (Q.is('p_attack', 5) && pl.mount) {
       this.stormT = (this.stormT || 0) - dt;
@@ -862,6 +874,8 @@ export class Saga {
     await this.scene('century');
     await this.scene('discovery');
   }
+  // the colours of the power around him: white-blue air, and those of the elements he has already learned
+  powerColors() { const E = this.game.progress.el, C = [0xe8f4ff, 0x9fd8ff]; if (E.water?.learned) C.push(0x4fc3ff); if (E.fire?.learned) C.push(0xff7a2a); if (E.earth?.learned) C.push(0x8bc34a); return C; }
   // the Avatar State, ended without the usual banner (after the scene under the lake)
   avatarQuiet() { const A = this.game.avatar; if (!A) return; A.active = false; A.cool = 0; A._closing = 0; A.waking = null; A.k = 0; A._hide?.(); this.game.audio.avatarDrone?.(0); this.game.player.char.eyesClosed = 0; }
   // under the lake: blue-green murk, the surface glittering above, shafts of light, a dark backdrop past the fog
@@ -1068,7 +1082,7 @@ export const SCENES = {
     await c.say(hero, 'Bison!', 'ביזון!');
     b.autoCtl.down = true;
     // the Seal: four colours wind around the boy…
-    c.onUpdate = () => { for (const col of [0x4fc3ff, 0xff7a2a, 0x8bc34a, 0xe8f4ff]) g.particles.emit({ pos: hero.pos.clone().setY(hero.pos.y + 1.2), count: 3, radius: 1.6, spread: 0.2, life: [0.4, 0.9], size: [0.35, 0.05], color: col, intensity: 3.5, alpha: [1, 0], sprite: 'glow', add: true, swirl: 9, swirlC: hero.pos.clone().setY(hero.pos.y + 1.2) }); };
+    c.onUpdate = () => { for (const col of saga.powerColors()) g.particles.emit({ pos: hero.pos.clone().setY(hero.pos.y + 1.2), count: 3, radius: 1.6, spread: 0.2, life: [0.4, 0.9], size: [0.35, 0.05], color: col, intensity: 3.5, alpha: [1, 0], sprite: 'glow', add: true, swirl: 9, swirlC: hero.pos.clone().setY(hero.pos.y + 1.2) }); };
     g.audio.play('avatarOn'); g.audio.avatarDrone?.(1);
     await c.wait(1.2);
     await c.narrate('In the heart of the storm, the Fourfold Seal awoke.', 'בלב הסערה, קמע החותם הרביעי התעורר.');
@@ -1179,10 +1193,10 @@ export const SCENES = {
     await c.say(hero, 'Bison… I… I can’t hold on…', 'ביזון… אני… אני לא מצליח להחזיק…', { face: 'concern', anim: null });
     // the great wave
     fshot(b, 7, -15, 0.8, 54, V(0, 1, 0));
-    yT = -1; speed = 6; await c.wait(1.2); g.sky.flash = 0.8; g.audio.play('thunder', null, 0.45);
+    yT = 2.2; speed = 6; await c.wait(1.2); g.sky.flash = 0.8; g.audio.play('thunder', null, 0.45);
     // the bison bellows once, long and afraid, before the sea takes them
-    fshot(b, 3, 8, 2.6, 44, V(0, 2.8, 0)); b.roar(2.4, 2.6); c.shake(0.3);   // seen from in front: the head goes up, the jaw opens wide
-    await c.wait(2.4);
+    yT = 4.2; fshot(b, 2.6, 9.6, 1.5, 44, V(0, 2.9, 0)); await c.wait(0.35); b.roar(3.2, 3); c.shake(0.55); g.sky.flash = 1;   // seen from in front: the head goes up, the jaw opens wide
+    for (const [w, f] of [[0.45, 0.8], [0.4, 0.9], [0.65, 0.9], [0.4, 0.75], [0.6, 0.8]]) { await c.wait(w); g.sky.flash = f; if (w === 0.65) { g.audio.play('thunder', null, 0.3); c.shake(0.4); } } await c.wait(0.6);   // lightning after lightning, so his open mouth is seen
     fshot(b, 7, -15, 0.8, 54, V(0, 1, 0));
     await c.say(hero, 'No— NO!', 'לא— לא!', { anim: null });
     // ---- the great wave breaks over them: the bison is driven down into the sea - and Arin with him, still in the saddle ----
@@ -1193,9 +1207,11 @@ export const SCENES = {
     const camTo = (want, look, dt, kp = 2.6, kl = 5) => { camP = camP ? camP.lerp(want, 1 - Math.exp(-dt * kp)) : want.clone(); camL = camL ? camL.lerp(look, 1 - Math.exp(-dt * kl)) : look.clone(); c.shotK.from.copy(camP); c.shotK.look.copy(camL); };
     const bubbles = (n, sz = 1) => g.particles.emit({ pos: hero.char.headPos.clone().add(V(rand(-0.08, 0.08), 0.02, rand(-0.08, 0.08))), count: n, radius: 0.08, vel: V(0, 1.6, 0), velSpread: 0.5, life: [1.2, 2.2], size: [0.03 * sz, 0.09 * sz], color: 0xe8fbff, alpha: [0.85, 0], sprite: 'glow', add: true, swirl: 1.5, swirlC: hero.pos.clone() });
     const seat = () => { b.root.position.copy(b.pos); b.root.rotation.y = b.yaw; b.root.updateMatrixWorld(true); b.seatWorld(0, hero.pos); hero.yaw = b.yaw; HR.position.copy(hero.pos); HR.rotation.y = hero.yaw; };
-    c.shot(b.pos.clone().addScaledVector(fw, -9).addScaledVector(sv, -5).add(V(0, 2.6, 0)), b.pos.clone(), { dur: 999, fov: 50 });
+    c.shot(b.pos.clone().addScaledVector(fw, 10.5).addScaledVector(sv, -6).add(V(0, 3.4, 0)), b.pos.clone().add(V(0, 2, 0)), { dur: 999, fov: 50 });
+    b.roar(3.6, 3); g.sky.flash = 1;   // he bellows as he falls: seen from in front, the mouth wide open, until the sea closes over him
     c.onUpdate = (dt) => {
       pt += dt;
+      if (!under && Math.random() < dt * 2.2) g.sky.flash = Math.max(g.sky.flash, 0.85);
       if (!under) {   // the wave crashes down on them: it tears Arin out of the saddle - he slips off the bison's side and falls
         fly(dt); b.pitch = -0.25;
         const wv = wave(b.pos.x, b.pos.z);
@@ -1203,7 +1219,7 @@ export const SCENES = {
           hero.char.pose = { kind: 'drown', k: 0, dur: 0.7, hold: true, current: 0.5 }; g.audio.play('dash', hero.pos, 0.5); }
         if (fall) { fall.v.y -= 9.8 * dt; hero.pos.addScaledVector(fall.v, dt); fall.rx = Math.min(1, fall.rx + dt * 1.4);
           HR.position.copy(hero.pos); HR.rotation.y = hero.yaw; HR.rotation.x = -0.7 * fall.rx; HR.rotation.z = 0.25 * fall.rx; }
-        camTo(b.pos.clone().addScaledVector(fw, -8.5).addScaledVector(sv, -4.5).add(V(0, 2.2, 0)), b.pos.clone().add(V(0, 1, 0)), dt);
+        camTo(b.pos.clone().addScaledVector(fw, 10).addScaledVector(sv, -5.5).setY(Math.max(wv + 1.7, b.pos.y + 3)), b.pos.clone().addScaledVector(fw, 2.2).add(V(0, 2, 0)), dt, 3.4, 6);
         if ((fall && hero.char.headPos.y < wave(hero.pos.x, hero.pos.z) - 0.2) || pt > 3.5) {
           under = true; pt = 0; const at = V(b.pos.x, wv + 0.2, b.pos.z);
           g.audio.play('splash', at, 0.3); c.shake(0.3);
@@ -1296,14 +1312,14 @@ export const SCENES = {
     c.shot(hero.pos.clone(), hero.pos.clone(), { follow: hero, off: front(3.4, 1.1), dur: 30, fov: 42 }); c.shotK.look = V(0, -0.35, 0);
     await c.narrate('And there, in the dark of the deep, the Master of the Four Elements awoke for the first time.', 'ושם, בחושך של המעמקים, מאסטר ארבעת היסודות התעורר בפעם הראשונה.');
     // the water obeys him: it turns to ice, closing around the boy and his bison
-    const mid = hero.pos.clone().lerp(b.pos, 0.62).add(V(0, 1.0, 0)); S.grp.position.copy(mid); S.center.copy(mid);
+    b.still = true; const mid = hero.pos.clone().lerp(b.pos, 0.62).add(V(0, 1.0, 0)); S.grp.position.copy(mid); S.center.copy(mid);
     c.orbit(mid, 18, 1.5, 0, 0.9, { dur: 12, fov: 50 });
     let k = 0; g.audio.play('ice');
     c.onUpdate = (dt) => {
       k = Math.min(1, k + dt * 0.24); const e = 1 - Math.pow(1 - k, 3);
       S.grp.scale.setScalar(0.05 + 0.95 * e); S.outer.material.opacity = ICE_OPA * Math.min(1, k * 1.6); S.inner.material.opacity = ICE_IN * Math.min(1, k * 1.6); S.light.intensity = 9 * k;
       g.particles.emit({ pos: mid, count: 4, radius: 7 * e + 0.5, spread: 0.1, life: [0.6, 1.4], size: [0.25, 0.04], color: 0xcfefff, intensity: 2.5, alpha: [1, 0], sprite: 'crystal', add: true, swirl: -4, swirlC: mid });
-      for (const col of [0x4fc3ff, 0xff7a2a, 0x8bc34a, 0xe8f4ff]) if (Math.random() < 0.5) g.particles.emit({ pos: hero.pos.clone().setY(hero.pos.y + 1.2), count: 1, radius: 1.4, life: [0.4, 0.9], size: [0.3, 0.05], color: col, intensity: 3.5, alpha: [1, 0], sprite: 'glow', add: true, swirl: 9, swirlC: hero.pos.clone().setY(hero.pos.y + 1.2) });
+      for (const col of saga.powerColors()) if (Math.random() < 0.5) g.particles.emit({ pos: hero.pos.clone().setY(hero.pos.y + 1.2), count: 1, radius: 1.4, life: [0.4, 0.9], size: [0.3, 0.05], color: col, intensity: 3.5, alpha: [1, 0], sprite: 'glow', add: true, swirl: 9, swirlC: hero.pos.clone().setY(hero.pos.y + 1.2) });
     };
     await c.wait(2.4); g.audio.play('crack', mid); await c.wait(1.4); g.audio.play('ice'); await c.wait(1.8);
     c.flash(1.6); g.audio.play('shatter', mid);
@@ -1359,6 +1375,7 @@ export const SCENES = {
     let foes = [];
     const lite = g.input.isTouch || /iPhone|iPad|Android/i.test(navigator.userAgent);   // phones: a smaller crowd (memory)
     try { foes = await Promise.race([saga._soldiers(lite ? 8 : 14, 'flash', gp.clone().setZ(gp.z + 4), { passive: true, spread: 9, yaw: Math.PI }), new Promise((r) => setTimeout(() => r([]), 14000))]) || []; } catch (e) { foes = []; }
+    for (const f of foes) if (f.pos.z < gp.z + 2.6) { f.pos.z = gp.z + 2.6 + Math.random() * 3; f.home?.setZ?.(f.pos.z); }   // behind their lord, never between him and the camera
     // more of the Sky Orders: monks and nuns from every hall come to stand in the courtyard
     const extra = [];
     try { await Promise.race([(async () => {
@@ -1374,7 +1391,7 @@ export const SCENES = {
     if (elder) { const ep = gp.clone().add(V(-1.9, 0, 1.2)); ep.y = g.collision.groundAt(ep.x, ep.z, ep.y + 3); elder.pos.copy(ep); elder.yaw = Math.PI; elder.walk = null; }
     // the firelight: a few flickering orange lights over the courtyard (they light faces, robes and walls)
     const fl = []; const flick = (t) => fl.forEach((L, i) => { if (L) L.intensity = L.userData.k * g.sanctum.burning * (0.75 + 0.25 * Math.sin(t * 13 + i * 2.1) * Math.sin(t * 7.3 + i)); });
-    for (const [k, q] of [[3.2, s.court.clone().add(V(-6, 4, -2))], [3.2, s.court.clone().add(V(6, 4, -2))], [2.6, gp.clone().add(V(0, 4, 2))]]) { const L = g.magic.light(0xff7a30, 0, q, 34); if (L) { L.userData.k = k; fl.push(L); } }
+    for (const [k, q] of [[70, s.court.clone().lerp(gp, 0.3).add(V(-6, 5, 0))], [70, s.court.clone().lerp(gp, 0.7).add(V(6, 5, 0))], [50, gp.clone().add(V(0, 4, 2))]]) { const L = g.magic.light(0xff7a30, 0, q, 40); if (L) { L.userData.k = k; fl.push(L); } }
     let ft = 0;
     const tickExtra = (dt) => { ft += dt; flick(ft);
       for (const n of extra) { n.char.root.position.copy(n.pos); n.char.root.rotation.y = n.yaw; n.char.update(dt, g.camera); }
@@ -1394,12 +1411,14 @@ export const SCENES = {
       c.closeUp(elder); elder.char.play('talk', 0.3);
       await c.say(elder, 'Where is the Avatar?', 'איפה האווטאר?', { anim: 'talk' });
       if (sefa) { c.closeUp(sefa); await c.wait(1.2); }
-    }
-    if (varn) { c.closeUp(varn); await c.say(varn, 'Where is the one who commands all four elements? We know he is here. You will not hide him from us.', 'איפה ההוא ששולט בארבעת היסודות? אנחנו יודעים שהוא כאן. אתם לא תסתירו אותו מאיתנו.', { anim: null }); }
+      c.closeUp(elder, null, -1); elder.char.play('talk', 0.3);
+      await c.say(elder, 'The child who carries all four elements. I know he sleeps under this roof. Bring him to me.', 'הילד שנושא את כל ארבעת היסודות. אני יודע שהוא ישן תחת הגג הזה. הביאו אותו אליי.', { anim: 'talk' });
+    } else if (varn) { c.closeUp(varn); await c.say(varn, 'Where is the one who commands all four elements? We know he is here. You will not hide him from us.', 'איפה ההוא ששולט בארבעת היסודות? אנחנו יודעים שהוא כאן. אתם לא תסתירו אותו מאיתנו.', { anim: null }); }
     if (sefa) {
       c.closeUp(sefa); await c.say(sefa, 'Gone. His bed was empty tonight, and his bison with him. The wind carried him far from your reach.', 'איננו. המיטה שלו הייתה ריקה הלילה, וגם הביזון שלו איננו. הרוח נשאה אותו הרחק מהיד שלך.', { face: 'concern' });
-      await c.say(sefa, 'Wherever he is, Marshal, you will never find him.', 'איפה שהוא לא יהיה, מרשלית, לעולם לא תמצאי אותו.');
+      await c.say(sefa, 'Wherever he is, Marshal, you will never find him.', 'איפה שהוא לא יהיה, לעולם לא תמצאו אותו.');
     }
+    if (elder) { c.closeUp(elder, null, -1); await c.say(elder, 'Then let the whole sky see this fire.', 'אז שכל השמיים יראו את האש הזאת.', { anim: 'talk' }); }
     if (varn) { c.closeUp(varn); await c.say(varn, 'Then this place is of no use to anyone. Burn it.', 'אז המקום הזה לא שווה כלום. תשרפו אותו.', { anim: null }); }
     c.mood('battle');
     const monks = [lio, oren, tal, mei, sefa, ...extra].filter(Boolean), shooters = foes.length ? foes : (varn ? [varn] : []);
@@ -1407,6 +1426,7 @@ export const SCENES = {
     const bolt = (f, tgt) => { const from = f.pos.clone().setY(f.pos.y + 1.5); f.char && (f.char.pose = { kind: 'push', k: 0, dur: 0.6, aim: tgt.clone().sub(from).normalize() }); fireBolt(g, from, tgt.clone().sub(from).normalize(), 0, null, 30, { big: true, scene: true, target: tgt }); };
     const blast = (n, knock = true) => { const fwd = V(Math.sin(n.yaw), 0, Math.cos(n.yaw)); n.char.pose = { kind: 'push', k: 0, dur: 0.7, aim: fwd.clone().setY(0.05) };
       g.particles.emit({ pos: n.pos.clone().setY(n.pos.y + 1.2).addScaledVector(fwd, 0.6), count: 50, radius: 0.5, spread: 0.35, vel: fwd.clone().multiplyScalar(15).setY(0.4), life: [0.4, 0.9], size: [0.1, 1.3], color: 0xf2f8ff, alpha: [0.65, 0], sprite: 'streak', drag: 1 });
+      g.particles.emit({ pos: n.pos.clone().setY(n.pos.y + 1.1).addScaledVector(fwd, 0.8), count: 12, radius: 0.4, spread: 0.3, vel: fwd.clone().multiplyScalar(11).setY(0.3), life: [0.5, 1], size: [0.5, 2.8], color: 0xe4eef8, alpha: [0.3, 0], sprite: 'smoke', drag: 1 });   // the body of the gust
       g.audio.play('airBlast', n.pos, 0.7);
       if (knock) for (const f of foes) if (f.pos.distanceTo(n.pos) < 16 && Math.random() < 0.6) f.hit?.(0, 'air', f.pos.clone().sub(n.pos).setY(0).normalize(), 9, null, { quiet: true }); };
     const shield = (n) => { const c0 = n.pos.clone().setY(n.pos.y + 1.1); n.char.pose = { kind: 'orb', k: 0, dur: 0.8 };
@@ -1417,22 +1437,36 @@ export const SCENES = {
     for (let k = 0; k < 4 && shooters.length; k++) { bolt(shooters[k % shooters.length], g.sanctum.fires[k % g.sanctum.fires.length]); await c.wait(0.35); if (k === 2) { g.sanctum.burn(0.7); c.shake(0.4); } }
     // the Sky Orders stand up to them
     if (lio) { c.closeUp(lio); await c.say(lio, 'Sky Orders! Defend the Sanctum!', 'מקדשי האוויר! להגן על המקדש!', { anim: null, face: 'concern' }); }
-    const side = (k) => { const mz = (s.court.z + gp.z) / 2; c.shot(V(S0.x + 15 * k, s.court.y + 3.2, mz + 2), V(S0.x, s.court.y + 1.4, mz - 1), { to: V(S0.x + 13 * k, s.court.y + 2.8, mz), dur: 5, fov: 54 }); };
+    const side = (k) => { const mz = (s.court.z + gp.z) / 2; if (k > 0) c.shot(V(S0.x - 2.6, s.court.y + 3.6, gp.z + 4), V(S0.x, s.court.y + 1, s.court.z), { to: V(S0.x + 1, s.court.y + 2.8, gp.z + 1.5), dur: 5, fov: 56 }); /* over the soldiers' heads, at the line of monks */ else c.shot(V(S0.x - 7.2, s.court.y + 3.2, mz + 2.5), V(S0.x + 0.5, s.court.y + 1.1, mz - 1), { to: V(S0.x - 5.6, s.court.y + 2.5, mz + 1), dur: 6, fov: 60 }); };
     side(1);
-    for (const n of monks) { blast(n); await c.wait(0.18); }
-    c.shake(0.35); await c.wait(1.0);
-    // the fire comes back at them; the wind turns it aside
-    side(-1);
-    for (let k = 0; k < 5 && shooters.length; k++) { const m = monks[k % monks.length]; bolt(shooters[(k + 1) % shooters.length], m.pos.clone().setY(m.pos.y + 1.2)); await c.wait(0.25); shield(m); await c.wait(0.2); }
-    await c.wait(0.4);
+    for (const n of monks) { blast(n); await c.wait(0.12); }
+    c.shake(0.35); await c.wait(0.4);
+    // and then the lines break: every monk runs at an enemy of his own - blows of wind, fire dodged and turned aside,
+    // soldiers thrown down and getting up again, all over the courtyard
+    const fz = (s.court.z + gp.z) / 2, spar = new Spar(g, { scene: true, down: 2.6, area: { x: S0.x, z: fz, r: 7.5 } });
+    for (const n of [lio, oren, tal, mei, ...extra]) if (n) { if (n.o) n.o.idleClip = null; n.faceYaw = n.goTo ? n.yaw : undefined; n.char.play?.(null); spar.monk(n); }
+    // the heart of the fight: a point that drifts with the fighters, so the lens is always on the thick of it
+    const heart = { pos: V(S0.x, s.court.y, fz) }, core = [lio, oren, tal, mei].filter(Boolean);
+    c.onUpdate = (dt) => { spar.update(dt, foes); tickExtra(dt); if (core.length) { const m = V(0, 0, 0); for (const n of core) m.add(n.pos); heart.pos.lerp(m.divideScalar(core.length), 1 - Math.exp(-2 * dt)); } };
+    const ring = async (x, y, z, sec, fov = 56) => { const off = V(x, y, z); c.shot(heart.pos.clone().add(off), V(0, 0.9, 0), { follow: heart, off, dur: 30, fov }); await c.wait(sec); };
+    await c.wait(0.9);
+    await ring(-5.5, 2.3, -5.5, 3.6);
+    // in among them: at the height of the fighters, following Sister Lio, then Brother Oren
+    const chase = async (n, sd, sec) => { if (!n) return; const off = V(2.8 * sd, 1.8, -3.8); c.shot(n.pos.clone().add(off), V(0, -0.35, 0), { follow: n, off, dur: 30, fov: 56 }); await c.wait(sec); };
+    await chase(lio, 1, 3.4); c.shake(0.25);
+    await ring(6, 2.1, -4.5, 3.4);
+    await chase(tal, -1, 3);
+    await ring(-3, 4.4, -7.5, 3, 58);
     if (oren) { c.closeUp(oren); await c.say(oren, 'There are too many of them! They keep coming!', 'הם יותר מדי! הם לא מפסיקים לבוא!', { anim: null, face: 'concern' }); }
     // the Marshal and the Elder: a river of fire against a wall of wind
-    if (varn && sefa) {
-      const vf = varn.pos.clone().setY(varn.pos.y + 1.4), sp = sefa.pos.clone().setY(sefa.pos.y + 1.3), dv = sp.clone().sub(vf).normalize();
+    const lord = elder || varn; spar.lane = 3.6;   // the two of them have the middle to themselves
+    if (lord && sefa) {
+      const vf = lord.pos.clone().setY(lord.pos.y + 1.4), sp = sefa.pos.clone().setY(sefa.pos.y + 1.3), dv = sp.clone().sub(vf).normalize();
       c.shot(vf.clone().lerp(sp, 0.5).add(V(9, 1.5, 0)), vf.clone().lerp(sp, 0.5), { to: vf.clone().lerp(sp, 0.5).add(V(7.5, 2, 1.5)), dur: 5, fov: 52 });
-      varn.char.pose = { kind: 'push', k: 0, dur: 2.4, aim: dv, hold: false }; sefa.char.pose = { kind: 'wall', k: 0, dur: 2.4 }; g.audio.play('fireCast', varn.pos);
+      lord.char.pose = { kind: 'push', k: 0, dur: 2.4, aim: dv, hold: false }; sefa.char.pose = { kind: 'wall', k: 0, dur: 2.4 }; g.audio.play('fireCast', lord.pos); g.audio.play('fireWave', lord.pos);
       for (let i = 0; i < 26; i++) {
-        g.particles.emit({ pos: vf.clone().addScaledVector(dv, 0.6), count: 10, radius: 0.25, spread: 0.12, vel: dv.clone().multiplyScalar(16), life: [0.5, 0.75], size: [0.5, 1.6], color: 0xff7a22, intensity: 2.2, alpha: [0.95, 0], sprite: 'flame', add: true });
+        g.particles.emit({ pos: vf.clone().addScaledVector(dv, 0.6), count: 10, radius: 0.25, spread: 0.12, vel: dv.clone().multiplyScalar(16), life: [0.5, 0.75], size: [0.6, 2.2], color: 0xffc060, color1: 0xc8280a, intensity: 2.6, alpha: [0.95, 0], sprite: 'flame', add: true });
+        if (i % 2 === 0) g.particles.emit({ pos: sp.clone().addScaledVector(dv, -2.2), count: 5, radius: 0.7, vel: V(dv.z * (i % 4 ? 5 : -5), 3.5, -dv.x * (i % 4 ? 5 : -5)), velSpread: 1.5, life: [0.4, 0.8], size: [1.4, 0.3], color: 0xffb050, color1: 0xb0200a, intensity: 2.2, alpha: [0.9, 0], sprite: 'flame', add: true, drag: 1 });   // the flames break on the wind and are thrown aside
         const wallC = sp.clone().addScaledVector(dv, -1.6);
         g.particles.emit({ pos: wallC, count: 8, radius: 1.6, life: [0.3, 0.6], size: [0.2, 1.2], color: 0xeaf4ff, alpha: [0.5, 0], sprite: 'streak', swirl: 12, swirlC: wallC });
         await c.wait(0.08);
@@ -1440,6 +1474,8 @@ export const SCENES = {
       c.shake(0.5); g.audio.play('airBlast', sefa.pos);
       c.closeUp(sefa); await c.say(sefa, 'Brothers, sisters — save the young ones! Go! I will hold the door!', 'אחים, אחיות — הצילו את הצעירים! לכו! אני אחזיק את השער!', { face: 'concern', anim: null });
     }
+    // the monks fall back to the steps, the soldiers draw up in a line again
+    spar.rally((i) => s.court.clone().add(V((i % 4 - 1.5) * 3, 0, i < 4 ? 0.8 : 3.2))); foes.forEach((f, i) => { f.goalYaw = Math.PI; f.goTo(V(S0.x + (i - (foes.length - 1) / 2) * 1.9, 0, gp.z + 2.4 + (i % 2) * 1.2), true); });
     g.sanctum.burn(1); c.flash(0.4); c.shake(0.5);
     c.shot(V(S0.x - 24, B + 14, S0.z + 26), V(S0.x, B + 8, S0.z), { to: V(S0.x - 18, B + 12, S0.z + 20), dur: 6, fov: 50 });
     for (let k = 0; k < 4 && shooters.length; k++) { bolt(shooters[k % shooters.length], g.sanctum.fires[(k + 2) % g.sanctum.fires.length]); await c.wait(0.3); }
@@ -1605,9 +1641,7 @@ export const SCENES = {
     add(new THREE.CircleGeometry(0.9, 3), gold, 0, deckY - 1.0, -L / 2 - 0.05, 0, Math.PI, Math.PI / 2);
     // deck lanterns and a soft key light, so the faces on the prow read clearly at dawn
     const lampM = new THREE.MeshBasicMaterial({ color: 0xffc070 }), prowZ = 13.2;
-    for (const [x, z] of [[2.6, prowZ - 1.5], [-2.6, prowZ - 5], [2.8, prowZ - 9]]) { add(new THREE.SphereGeometry(0.16, 8, 6), lampM, x, deckY + 1.1, z); const Lp = new THREE.PointLight(0xffb060, 26, 17, 1.6); Lp.position.set(x, deckY + 1.3, z); ship.add(Lp); }
-    { const key = new THREE.SpotLight(0xffe2c0, 60, 30, 0.7, 0.6, 1.2); key.position.set(5.5, deckY + 11, prowZ + 6); key.target.position.set(0, deckY + 1.2, prowZ - 2); ship.add(key, key.target);
-      const fill = new THREE.PointLight(0x9fc0ff, 10, 20, 1.4); fill.position.set(-5.5, deckY + 5, prowZ + 2); ship.add(fill); }
+    for (const [x, z] of [[2.6, prowZ - 1.5], [-2.6, prowZ - 5], [2.8, prowZ - 9]]) { add(new THREE.SphereGeometry(0.16, 8, 6), lampM, x, deckY + 1.1, z); }
     // the bow wave and wake foam where the hull meets the sea
     const foam = wakeFoam(L, B); foam.position.y = 0.05; ship.add(foam);
     ship.userData = { deckY: deckY + 0.02, prowZ, stack: new THREE.Vector3(0, deckY + 14.2, -13.9), flag };
@@ -1616,27 +1650,38 @@ export const SCENES = {
   // the exiled prince of the Cinder Throne and his uncle (made while the screen is still dark)
   // the old lord of the Cinder Throne who leads the attack on the Sanctum: very old, a long white beard and brows, a
   // white top-knot, robes of deep red and black with gold - grave and unhurried
+  // a natural complexion: the head's own picture and the skin painted on neck, scalp and arms take the same sun-browned
+  // tone (done before the hair is shaved and the clothes are painted, which sample it)
+  tan(c, r, gr, b) {
+    const seen = new Map(), T = new THREE.Color(r, gr, b);
+    c.model.traverse((o) => { if (!o.isMesh) return; const L = [o.material].flat().map((m) => { if (!/_head/.test(m?.name || '')) return m; let n = seen.get(m); if (!n) { n = m.clone(); n.color.multiply(T); seen.set(m, n); } return n; }); o.material = Array.isArray(o.material) ? L : L[0]; });
+    c._tan = T; },
+  // a little warm light from within, as if a fire stood near: faces read in the dark but keep their colour and their shadows
+  // (this light used to be white and strong: the faces came out pale as chalk)
+  warm(c, k, W = new THREE.Color(1.0, 0.62, 0.4)) {
+    c.root.traverse((m) => { if (!m.isMesh || !m.material || m.material.isShaderMaterial) return; const L = [m.material].flat().map((x) => { const y = x.clone(); if (y.emissive) { y.emissive.copy(y.color || new THREE.Color(1, 1, 1)).multiply(W).multiplyScalar(k); if (y.map) y.emissiveMap = y.map; y.emissiveIntensity = 1; } return y; }); m.material = Array.isArray(m.material) ? L : L[0]; }); },
+  // a plain light complexion whatever the head's own picture looks like: its skin is measured and brought to this tone
+  fair(c, hex) {
+    const want = new THREE.Color(hex), have = c._lidSkin() || new THREE.Color(0xd9a27e), q = (a, b) => Math.max(0.6, Math.min(3, a / Math.max(0.02, b)));
+    SCENES.tan(c, q(want.r, have.r), q(want.g, have.g), q(want.b, have.b)); c.skinColor = want; },
   async makeElder() {
     const g = this.game, c = await g.humans.make('Male_Adult_07', 'Male_Adult_09', { height: 1.74, cape: 0x6a0e0c, capeLen: 1.25 });
-    c.makeBald?.(false); c.greyHair?.(1);
-    dress(c, null, null, { shirt: 0x8a1410, pants: 0x100a08, boots: 0x0c0908, acc: ['longBeard', 'collar', 'pauldrons', 'belt', 'sash', 'topknot'], beard: 0xe6e2da, hair: 0xe0dcd4, collar: 0x120606, metal: 0xd4a640, armor: 0x161010, sash: 0xd4a640, belt: 0x1a0e08 });
-    c.addTo(g.scene);
+    SCENES.tan(c, 1.14, 1.2, 1.22); { const had = new Set(); c.root.traverse((o) => had.add(o)); c.makeBald?.(false); c.root.traverse((o) => { if (o.isMesh && !had.has(o) && !o.isSkinnedMesh && o.material?.map) o.material.color.multiply(c._tan); }); if (c.skinColor) c.skinColor.multiply(c._tan); } c.greyHair?.(1);   // a plain light complexion, the scalp in the same tone as the face
+    dress(c, null, null, { shirt: 0x8a1410, pants: 0x100a08, boots: 0x0c0908, acc: ['longBeard', 'collar', 'pauldrons', 'belt', 'sash', 'topknot'], beard: 0xe6e2da, beardF: 0.022, hair: 0xe0dcd4, collar: 0x120606, metal: 0xd4a640, armor: 0x161010, sash: 0xd4a640, belt: 0x1a0e08 });
     // a little light from within, so the face reads in the dark courtyard (the fire does the rest)
-    c.root.traverse((m) => { if (!m.isMesh || !m.material || m.material.isShaderMaterial) return; const L = (Array.isArray(m.material) ? m.material : [m.material]).map((x) => { const y = x.clone(); if (y.emissive) { y.emissive.copy(y.color || new THREE.Color(1, 1, 1)).multiplyScalar(0.3); if (y.map) y.emissiveMap = y.map; } return y; }); m.material = Array.isArray(m.material) ? L : L[0]; });
+    SCENES.warm(c, 0.17, new THREE.Color(1, 0.82, 0.68)); await g.presend(c, g.player.pos); c.addTo(g.scene);
     return { char: c, pos: new THREE.Vector3(), yaw: 0, vel: new THREE.Vector3(), name: 'הלורד סוראת', nameEn: 'Lord Sorath', voice: { g: 'm', pitch: 0.58, rate: 0.8, idx: 3 } };
   },
   async makeShipCast() {
-    const g = this.game, mk = async (head, body, o, look) => { const c = await g.humans.make(head, body, { height: o.height, cape: o.cape, capeLen: o.capeLen }); look(c); c.addTo(g.scene);
+    const g = this.game, mk = async (head, body, o, look) => { const c = await g.humans.make(head, body, { height: o.height, cape: o.cape, capeLen: o.capeLen }); look(c); SCENES.warm(c, o.glow); await g.presend(c, g.player.pos); c.addTo(g.scene);
       return { char: c, pos: new THREE.Vector3(), yaw: 0, vel: new THREE.Vector3(), name: o.name, nameEn: o.nameEn, voice: o.voice }; };
     // the exiled prince: head shaved but for one long ponytail, an old burn scar around his left eye
-    const prince = await mk('Male_Adult_08', 'Male_Adult_09', { height: 1.76, cape: 0x1a0c0a, capeLen: 1.1, name: 'הנסיך קאלן', nameEn: 'Prince Kaelan', voice: { g: 'm', pitch: 0.92, rate: 1.05, idx: 1 } },
-      (c) => { c.fairSkin?.(); c.makeBald(false); dress(c, null, null, { shirt: 0x6a1210, pants: 0x141010, boots: 0x0c0a09, acc: ['pauldrons', 'belt', 'topknot', 'scar', 'collar'], collar: 0x3a0c0a, metal: 0xc89a3a, armor: 0x2a1c18, belt: 0xc89a3a, hair: 0x120e0c }); });
+    const prince = await mk('Male_Adult_08', 'Male_Adult_09', { height: 1.76, glow: 0.13, cape: 0x1a0c0a, capeLen: 1.1, name: 'הנסיך קאלן', nameEn: 'Prince Kaelan', voice: { g: 'm', pitch: 0.92, rate: 1.05, idx: 1 } },
+      (c) => { c.fairSkin?.();   /* fair: the face and the hands */ c.makeBald(false); dress(c, null, null, { shirt: 0x6a1210, pants: 0x141010, boots: 0x0c0a09, acc: ['pauldrons', 'belt', 'topknot', 'scar', 'collar'], collar: 0x3a0c0a, metal: 0xc89a3a, armor: 0x2a1c18, belt: 0xc89a3a, hair: 0x120e0c }); });
     // his uncle: an old man, grey-bearded and broad, in no hurry at all
-    const uncle = await mk('Male_Adult_05', 'Male_Adult_05', { height: 1.7, name: 'הדוד בראם', nameEn: 'Uncle Bram', voice: { g: 'm', pitch: 0.62, rate: 0.84, idx: 3 } },
-      (c) => { c.fairSkin?.(); c.broaden?.(1.3); c.greyHair?.(0.8); dress(c, null, null, { shirt: 0x7a2a18, pants: 0x2a1e18, boots: 0x1e1610, acc: ['sash', 'belt'], beard: 0x8a8680, sash: 0xc89a3a, belt: 0x5a3a1a }); });
-    // their faces are lit from within, so they never sink into the shadow of the deck
-    const lift = (a, k) => a.char.root.traverse((m) => { if (!m.isMesh || !m.material) return; const L = (Array.isArray(m.material) ? m.material : [m.material]).map((x) => { const y = x.clone(); if (y.emissive) { y.emissive.copy(y.color || new THREE.Color(1, 1, 1)).multiplyScalar(k); if (y.map) y.emissiveMap = y.map; y.emissiveIntensity = 1; } return y; }); m.material = Array.isArray(m.material) ? L : L[0]; });
-    lift(uncle, 0.16); lift(prince, 0.1);   // (their skin is fair now: only a touch)
+    const uncle = await mk('Male_Adult_05', 'Male_Adult_05', { height: 1.7, glow: 0.16, name: 'הדוד בראם', nameEn: 'Uncle Bram', voice: { g: 'm', pitch: 0.62, rate: 0.84, idx: 3 } },
+      (c) => { c.fairSkin?.(); c.broaden?.(1.22); c.greyHair?.(0.8); dress(c, null, null, { shirt: 0x7a2a18, pants: 0x2a1e18, boots: 0x1e1610, acc: ['belt', 'longBeard'], beardF: 0.02, beardLen: 0.62, beard: 0x9c9890, sash: 0xc89a3a, belt: 0x5a3a1a }); });
+    // (glow: their faces are lit a little from within, so they never sink into the shadow of the deck)
     return [prince, uncle];
   },
   // the beam of light between the sky and the sea when the ice opens
@@ -1689,6 +1734,7 @@ export const SCENES = {
     c.onUpdate = (dt) => { bk = Math.min(1, bk + dt * sail); rock *= 0.95; put(dt); };
     put();
     c.shot(B0.clone().addScaledVector(f, -16).addScaledVector(sd, -26).setY(4), stop.clone().setY(1), { to: B0.clone().addScaledVector(f, -12).addScaledVector(sd, -22).setY(3.2), dur: 12, fov: 46 });
+    await c.wait(0.6);   // everything new is drawn once behind the black
     await c.fade(0, 2);
     await c.card('', 'מפרץ קורן · שבט המים הדרומי', '', 3);
     // a close-up that rides with the boat (camera and face rise and fall together, so the head looks steady)
@@ -1791,16 +1837,16 @@ export const SCENES = {
     for (let k = 2; k <= 6; k++) { saga.crackSphere(0.35 + (k - 1) * 0.13); g.audio.play('crack', S?.center); c.shake(0.08 * k); await c.wait(0.45); }
     N.char.play(null, 0.4);
     await c.say(N, '…That one was not my fault.', '…את זה אני לא עשיתי.', { anim: null, face: 'surprised' });
-    c.flash(0.6); g.audio.play('ice');
+    g.audio.play('ice');
     await c.wait(0.5);
     // the burst of power: the ice flies apart and a pillar of blue light joins the sky and the sea
     const beam = SCENES._beam.call(saga, B0.clone().setY(-2)); saga.float = null;
-    saga.shatter(); c.flash(0.8); c.shake(1.2); g.audio.play('shatter', B0); g.audio.play('avatarOn', B0); g.audio.play('airBlast', B0);
+    saga.shatter(); c.flash(0.45); c.shake(1.2); g.audio.play('shatter', B0); g.audio.play('avatarOn', B0); g.audio.play('airBlast', B0);
     g.avatar?.begin(); hero.char.play(null, 0.2); hero.char.eyesClosed = 0; hero.char.pose = { kind: 'lotus', k: 1, dur: 1, hold: true, fist: 1 };
     rock = 0.12;
     let bt = 0, beamOut = 0;
     c.onUpdate = (dt) => {
-      bt += dt; put(); beam.set(Math.min(1, bt * 2) * (beamOut > 0 ? Math.max(0, 1 - beamOut / 1.6) : 1) * (0.92 + 0.08 * Math.sin(bt * 7)));
+      bt += dt; put(); beam.set(Math.min(1, bt * 2) * (beamOut > 0 ? Math.max(0, 1 - beamOut / 1.6) : 1) * (0.97 + 0.03 * Math.sin(bt * 1.6)));   // (it breathes slowly: a quick pulse made the whole picture flicker)
       if (beamOut > 0) beamOut += dt;
       hero.pos.y += (2.6 - hero.pos.y) * Math.min(1, dt * 0.8);   // the boy rises, glowing, out of the broken ice
       if (Math.random() < 0.9) g.particles.emit({ pos: B0.clone().setY(rand(0, 30)), count: 2, radius: 3, vel: V(0, rand(8, 18), 0), life: [0.8, 1.5], size: [0.3, 0.06], color: 0x9fdcff, intensity: 3, alpha: [1, 0], sprite: 'glow', add: true });
@@ -1820,11 +1866,11 @@ export const SCENES = {
       const deck = (fw, sdw) => SP.clone().addScaledVector(toB, fw).addScaledVector(sside, sdw);
       kp.pos.copy(deck(U.prowZ - 1.2, 0.3)); kp.yaw = syaw; ub.pos.copy(deck(U.prowZ - 4.6, -1.6)); ub.yaw = syaw + 0.5;
       // a warm lantern glow on each face (at dawn, against the bright sky, the faces would otherwise go black)
-      const faceL = cast.map(() => { const l = new THREE.PointLight(0xffe2c0, 6, 4.5, 1.2); g.scene.add(l); return l; });
+      const faceL = cast.map((a) => g.magic.light(0xffe2c0, 1.7, a.pos, 5));   // (ready lights, never new ones: see makeSphere)
       const prevU = c.onUpdate; let st = 0;
       c.onUpdate = (dt) => { prevU(dt); st += dt; const by = 0.2 + Math.sin(st * 0.8) * 0.18; ship.position.y = by; ship.rotation.z = Math.sin(st * 0.6) * 0.025;
         for (const a of cast) { a.pos.y = by + U.deckY; const ch = a.char; ch.root.position.copy(a.pos); ch.root.rotation.y = a.yaw; ch.speed = 0; ch.grounded = true; ch.vy = 0; ch.vel = a.vel; ch.update(dt, g.camera); }
-        cast.forEach((a, i) => { const hp = a.char.headPos || a.pos.clone().setY(a.pos.y + 1.6); faceL[i].position.set(hp.x + Math.sin(a.yaw) * 0.7, hp.y + 0.15, hp.z + Math.cos(a.yaw) * 0.7); });
+        cast.forEach((a, i) => { const hp = a.char.headPos || a.pos.clone().setY(a.pos.y + 1.6); faceL[i]?.position.set(hp.x + Math.sin(a.yaw) * 0.7, hp.y + 0.15, hp.z + Math.cos(a.yaw) * 0.7); });
         U.flag.rotation.y = Math.sin(st * 3) * 0.25;
         if (Math.random() < 0.5) { const sp = U.stack.clone().applyMatrix4(ship.matrixWorld); g.particles.emit({ pos: sp, count: 1, vel: V(rand(-0.5, 0.5), 3, rand(-0.5, 0.5)).addScaledVector(toB, -1.5), life: [2, 3.5], size: [1.2, 4], color: 0x2a2624, alpha: [0.55, 0], sprite: 'smoke', drag: 0.3 }); } };
       c.onUpdate(0);
@@ -1857,7 +1903,7 @@ export const SCENES = {
       await c.say(ub, '…And I was hoping for a quiet morning.', '…ואני קיוויתי לבוקר שקט.', { anim: null });
       await c.wait(0.6);
       await c.fade(1, 0.8);
-      c.onUpdate = prevU; ship.removeFromParent(); for (const a of cast) a.char.removeFrom(g.scene); for (const l of faceL) l.removeFromParent();
+      c.onUpdate = prevU; ship.removeFromParent(); for (const a of cast) a.char.removeFrom(g.scene); for (const l of faceL) g.magic.freeLight(l);
       c.mood('epic'); beamOut = 2;   // (from the ship we go straight on to the beach: the light is not seen again)
     } else {
       if (cast) for (const a of cast) a.char.removeFrom(g.scene);
@@ -1869,7 +1915,7 @@ export const SCENES = {
     // on the beach: the siblings pulled him ashore
     c.onUpdate = null; beam.remove(); boat.removeFromParent(); R.on = false; rodG.removeFromParent(); line.removeFromParent(); fish.removeFromParent(); for (const n of [M, N]) n.char.lookTarget = null; if (N.char.pose?.kind === 'rod') N.char.pose = null;
     for (const n of [M, N]) { n.held = false; n.faceYaw = undefined; }
-    hero.char.pose = null; hero.scripted = false; b.scripted = false;
+    hero.char.pose = null; hero.scripted = false; b.scripted = b.still = false;
     const G = saga.beach || saga.beachSpot(), inland = f.clone().negate(), yawIn = Math.atan2(f.x, f.z);
     // everyone on dry sand, above the reach of the waves: walk each spot inland until the ground is clear of the sea
     const open = (q) => { const t = g.terrain.heightAt(q.x, q.z); return Math.abs(g.collision.groundAt(q.x, q.z, t + 6) - t) < 0.35; };   // bare sand: no pier, deck or roof here
@@ -1893,14 +1939,29 @@ export const SCENES = {
   // the bison wakes up
   async keloWakes(c, g, saga) {
     const b = g.bison, hero = g.player, M = g.companion, N = g.companion2;
-    c.shot(c.rel(b, 6, 2.2, 7), b.pos.clone().setY(b.pos.y + 2), { dur: 4, fov: 44 });
+    // everyone in their place before the first picture: the bison a good way along the open shore, Naor before it, Arin
+    // and Mira beside him - so each shot sees them all (the bison used to stand on top of Naor, outside the picture)
+    const sea = (g.regions.southShore?.toLake || V(0, 0, 1)).clone().setY(0).normalize(), land = sea.clone().negate(), hp = hero.pos.clone();
+    const clear = (x, z) => { const t = g.terrain.heightAt(x, z); return t > 0.7 && Math.abs(g.collision.groundAt(x, z, t + 6) - t) < 0.35; }; // (walked into the surf meanwhile: the meeting is on the dry shore)
+    // the nearest stretch of open shore with room for all of them: no pier, no roof, no water under anyone or between them
+    let along = V(sea.z, 0, -sea.x); const side = V(sea.z, 0, -sea.x);
+    const room = (o, d) => { const a = o.x + land.x * 2, b = o.z + land.z * 2; for (let q = -3; q <= 14; q += 1) for (const w of [0, 2.2, -2.2]) if (!clear(a + d.x * q + d.z * w, b + d.z * q - d.x * w)) return false; return true; };
+    { const spots = []; for (let u = -60; u <= 60; u += 4) for (let w = 0; w <= 24; w += 3) spots.push([u, w, Math.abs(u) + w * 1.2]); spots.sort((a, b) => a[2] - b[2]);
+      out: for (const [u, w] of spots) { const o = hp.clone().addScaledVector(side, u).addScaledVector(land, w); if (!clear(o.x, o.z)) continue;
+        for (const s of [1, -1]) for (const tilt of [0, 0.3, -0.3, 0.6]) { const d = side.clone().multiplyScalar(s).addScaledVector(land, tilt).normalize(); if (room(o, d)) { along = d; if (u || w) { hero.place(o.x, o.z, hero.yaw); hp.copy(hero.pos); } break out; } } } }
+    const onG = (p) => p.setY(g.collision.groundAt(p.x, p.z, p.y + 4)), nP = onG(hp.clone().addScaledVector(land, 2)), faceB = Math.atan2(along.x, along.z);
+    N.placeAt(nP, faceB); N.faceYaw = faceB; { const mP = onG(hp.clone().addScaledVector(along, -2).addScaledVector(land, 0.7)); M.placeAt(mP, faceB); M.faceYaw = faceB; } M.held = N.held = true; hero.yaw = faceB; hero.char.root.rotation.y = faceB;
+    saga.placeBison(nP.clone().addScaledVector(along, 13), faceB + Math.PI);
+    c.shot(nP.clone().addScaledVector(along, 6).addScaledVector(sea, 4.5).setY(nP.y + 1.6), b.pos.clone().setY(b.pos.y + 2.4), { dur: 4, fov: 44 });
     g.audio.play('bisonSnort', b.pos); await c.wait(1.2);
     c.closeUp(N);
-    await c.say(N, "It's moving. It's MOVING. Mira, it's looking at me!", 'הוא זז. הוא זז! מירה, הוא מסתכל עליי!', { face: 'surprised', anim: 'nervous' });
-    const to = hero.pos.clone().sub(b.pos).setY(0); const goal = b.pos.clone().addScaledVector(to.normalize(), Math.max(0, hero.pos.distanceTo(b.pos) - 3.6));
-    b.mode = 'script'; b.script = { goal, speed: 2.6 };
+    await c.say(N, "It's moving. It's MOVING. Mira, it's looking at me!", 'הוא זז. הוא זז! מירה, הוא מסתכל עליי!', { face: 'surprised', to: M });
+    b.mode = 'script'; b.script = { goal: nP.clone().addScaledVector(along, 7), speed: 2.2 };
     g.audio.play('bisonCall', b.pos);
-    c.shot(c.rel(hero, 3, 1.6, 3.4), b.pos.clone(), { follow: b, dur: 4 }); c.shotK.look = V(0, 2.2, 0);
+    // seen from the side, the two of them coming together (a lens in the bison's way flipped back and forth: the picture flickered)
+    { const mid = nP.clone().addScaledVector(along, 4.5), at = mid.clone().addScaledVector(land, 8.5).setY(nP.y + 2);
+      for (let i = 0; i < 8 && !clear(at.x, at.z); i++) at.addScaledVector(sea, 0.6);
+      at.setY(nP.y + 2); c.shot(at, mid.clone().setY(nP.y + 1.7), { to: at.clone().addScaledVector(sea, 1), dur: 4, fov: 48 }); }
     await c.wait(3.2);
     c.closeUp(hero);
     await c.say(hero, "Bison! You're alright! I've got you, buddy. I've got you.", 'ביזון! אתה בסדר! אני כאן, חבר. אני כאן.', { face: 'smile' });
@@ -1908,25 +1969,39 @@ export const SCENES = {
     // the bison walks up to Naor, nose to face, and sneezes on him - twice. A side shot sees both: the big head and
     // the boy, the spray flying from the nostrils onto him (the bison's body stays out of the way)
     { const away = b.pos.clone().sub(N.pos).setY(0).normalize();
-      b.script = { goal: N.pos.clone().addScaledVector(away, 4.7), speed: 1.6 };
-      await c.wait(1.6); N.faceYaw = Math.atan2(b.pos.x - N.pos.x, b.pos.z - N.pos.z);
+      // (he is put exactly there while the picture is on Arin's face: wherever the ice opened - a rock, a slope, a slow phone -
+      // he used to get stuck on the way, and the sneeze came from outside the picture)
+      { const nY = Math.atan2(along.x, along.z); away.copy(along); onG(N.pos.copy(nP)); N.yaw = N.faceYaw = nY; N.char.root.position.copy(N.pos); N.char.root.rotation.y = nY;
+        saga.placeBison(N.pos.clone().addScaledVector(along, 5.1), nY + Math.PI); b.pos.y = Math.max(b.pos.y, N.pos.y - 0.4); b.root.position.copy(b.pos); b.root.rotation.y = b.yaw; b.root.updateMatrixWorld(true); b.sneezeT = undefined; b.mode = 'script'; b.script = { goal: b.pos.clone(), speed: 0 }; }
       const nh = c.head(N), bh = b.head.localToWorld(V(0, 0, 0.6)), ax = nh.clone().sub(bh).setY(0).normalize(), perp = V(ax.z, 0, -ax.x), mid = bh.clone().lerp(nh, 0.45);
-      const c1 = mid.clone().addScaledVector(perp, 6), c2 = mid.clone().addScaledVector(perp, -6), cp = c1.distanceTo(hero.pos) < c2.distanceTo(hero.pos) ? c2 : c1;   // the side away from Arin: nobody stands in front
-      cp.addScaledVector(ax, 0.8); cp.y = Math.max(mid.y + 0.5, g.terrain.heightAt(cp.x, cp.z) + 1.2);
-      c.shot(cp, mid, { to: cp.clone().addScaledVector(perp.clone().multiplyScalar(cp === c1 ? -1 : 1), 0.9), dur: 5, fov: 40 });
-      b.sneeze(nh); await c.wait(0.95);
-      N.char.play('nervous', 0.12); N.char.face?.('surprised'); c.shake(0.08);
-      await c.wait(0.9);
-      b.sneeze(c.head(N)); await c.wait(0.95); c.shake(0.08);
-      await c.wait(0.8);
+      const c1 = mid.clone().addScaledVector(perp, 6.6), c2 = mid.clone().addScaledVector(perp, -6.6), open = (p) => { let k = 0; for (let q = 0.2; q <= 1; q += 0.2) { const x = mid.x + (p.x - mid.x) * q, z = mid.z + (p.z - mid.z) * q; k += Math.max(0, g.collision.groundAt(x, z, N.pos.y + 5) - N.pos.y - 0.9); } return k * 4 - Math.min(6, p.distanceTo(hero.pos)) * 0.3; }, cp = open(c1) <= open(c2) ? c1 : c2;   // the open side (no ice or rock in the way), and away from Arin: nobody stands in front
+      cp.addScaledVector(ax, 1.4); mid.y = N.pos.y + 1.75; cp.y = Math.max(N.pos.y + 1.7, g.terrain.heightAt(cp.x, cp.z) + 1.2);
+      c.shot(cp, mid, { to: cp.clone().addScaledVector(perp.clone().multiplyScalar(cp === c1 ? -1 : 1), 0.9), dur: 5, fov: 46 });
+      // each blast hits him: he is thrown a step back, leaning away with his arms up, then stands there dripping
+      let hit = 0, wet = 0; const back = away.clone().negate();
+      c.onUpdate = (dt) => {
+        if (hit > 0) { hit = Math.max(0, hit - dt); const k = hit / 0.7; N.pos.addScaledVector(back, dt * 2.4 * k * k); N.char.leanK = -0.42 * Math.sin(Math.min(1, k * 1.15) * Math.PI); } else N.char.leanK *= Math.max(0, 1 - dt * 6);
+        if (wet > 0 && Math.random() < dt * 34 * wet) { const h = c.head(N), y = Math.random(); g.particles.emit({ pos: h.add(V(rand(-0.16, 0.16), 0.1 - y * 0.75, rand(-0.16, 0.16))), count: 1, vel: V(0, -0.25, 0), life: [0.45, 0.8], size: [0.085, 0.05], color: 0xa9c877, alpha: [0.95, 0.3], sprite: 'drop', gravity: 5, exact: true }); }
+      };
+      const splat = (k) => { hit = 0.7; wet = k; const h = c.head(N); c.shake(0.22); g.audio.play('splash', N.pos);
+        N.char.play('nervous', 0.1); N.char.face?.('surprised'); N.char.eyesClosed = 1;
+        g.particles.emit({ pos: h.clone().addScaledVector(away, 0.2), count: 46, radius: 0.18, vel: back.clone().multiplyScalar(2.2).setY(1.6), velSpread: 2.6, life: [0.5, 1], size: [0.14, 0.06], color: 0xb4cf86, alpha: [1, 0.2], sprite: 'drop', gravity: 9, exact: true });
+        g.particles.emit({ pos: h, count: 14, radius: 0.3, vel: back.clone().multiplyScalar(1.6), life: [0.5, 1], size: [0.3, 1.3], color: 0xf2f9ff, alpha: [0.5, 0], sprite: 'smoke', drag: 2, exact: true }); };
+      b.sneeze(nh); await c.wait(0.92); splat(0.7); await c.wait(1.5);
+      N.char.eyesClosed = 0; await c.wait(0.25);
+      // the second one from behind Naor's shoulder: the whole great face, drawing breath… and then straight at him
+      { const sh = c.head(N).addScaledVector(away, -3.1).addScaledVector(perp, cp === c1 ? 2.1 : -2.1); sh.y = Math.max(N.pos.y + 1.9, g.terrain.heightAt(sh.x, sh.z) + 1.2); c.shot(sh, b.head.localToWorld(V(0, -0.2, 0.4)).lerp(c.head(N), 0.55), { dur: 4, fov: 56 }); }
+      await c.wait(0.35); b.sneeze(c.head(N)); await c.wait(0.92); splat(1); await c.wait(1.5);
+      c.closeUp(N); await c.wait(1.3); N.char.eyesClosed = 0; await c.wait(0.5);
       b.script = { goal: b.pos.clone().addScaledVector(away, 2.2), speed: 1.2 };   // a step back: the close-ups that follow are not blocked by him
       N.char.play(null, 0.4); }
     await c.say(N, '…It sneezed on me. Twice. On purpose.', '…הוא התעטש עליי. פעמיים. בכוונה.', { face: 'concern' });
     c.closeUp(M);
     await c.say(M, 'I think that means he likes you.', 'אני חושבת שזה אומר שהוא אוהב אותך.', { face: 'smile' });
+    c.onUpdate = null; N.char.leanK = 0; N.char.eyesClosed = 0;
     c.closeUp(hero);
     await c.say(hero, "He does. That's his happy sneeze.", 'הוא אוהב. זה העיטוש השמח שלו.', { face: 'smile' });
-    c.after(() => { b.mode = 'wait'; b.script = {}; saga.joinParty(); g.quests.start('n_village'); g.save.auto(); });
+    c.after(() => { c.onUpdate = null; M.held = N.held = false; N.char.leanK = 0; N.char.eyesClosed = 0; b.mode = 'wait'; b.script = {}; saga.joinParty(); g.quests.start('n_village'); g.save.auto(); });
   },
   // the three of them on the bison: north to south, and the journey begins
   async journeyBegins(c, g, saga) {
@@ -1996,19 +2071,29 @@ export const SCENES = {
     // thunder overhead, the wind rising round the courtyard; then the state takes him
     c.mood('tension'); hero.char.play(null, 0.4);
     g.audio.play('thunder', null, 0.55); g.sky.flash = 0.5; c.shake(0.35);
-    { const f = V(Math.sin(hero.yaw), 0, Math.cos(hero.yaw)); c.shot(hero.pos.clone(), hero.pos.clone(), { follow: hero, off: f.clone().multiplyScalar(1.4).setY(1.45), dur: 8, fov: 36 }); c.shotK.look = V(0, -0.03, 0); }
+    { const f = V(Math.sin(hero.yaw), 0, Math.cos(hero.yaw)); c.shot(hero.pos.clone(), hero.pos.clone(), { follow: hero, off: f.clone().multiplyScalar(1.5).setY(1.2), dur: 6, fov: 38, fov2: 29 }); c.shotK.look = V(0, -0.02, 0); }
+    // it begins in him while he speaks: the arrows and then the eyes fill with light, the frown, the arms opening, the wind
+    if (A) { A.wake(2.6, true); if (A.waking) A.waking.cap = 0.42; } hero.char.browUp = 0; hero.char.browDown = 1; hero.char.pose = { kind: 'gather', k: 0, dur: 1.6, hold: true, amt: 0.7 };
+    let rage = 0.35; const rageF = V(Math.sin(hero.yaw), 0, Math.cos(hero.yaw));
+    const glare = () => { hero.talkLook = g.camera.position; };   // straight at us, not aside at his friends
+    c.after(() => { hero.talkLook = null; hero.char.browDown = 0; });
+    c.onUpdate = (dt) => { glare(); c.shake(0.05 * rage); if (Math.random() < 0.9 * rage) gust(3);
+      if (Math.random() < rage * 0.5) g.particles.emit({ pos: hero.pos.clone().addScaledVector(rageF, -0.4).setY(gy + 0.2), count: 1, radius: 1.4, vel: V(0, 2.2, 0), life: [0.9, 1.6], size: [0.1, 0.07], color: Math.random() < 0.5 ? 0x8a9a4a : 0xb08a50, alpha: [0.95, 0], sprite: 'leaf', swirl: 6, swirlC: hero.pos.clone(), drag: 0.2, rotV: 7 });
+      if (Math.random() < rage * 0.6) g.particles.emit({ pos: hero.pos.clone().setY(gy + 0.1), count: 2, radius: 2, radial: 2.5, life: [0.7, 1.3], size: [0.6, 1.9], color: 0xd2d6da, alpha: [0.2, 0], sprite: 'smoke', swirl: 4, swirlC: hero.pos.clone(), drag: 1.2 }); };
     const gust = (n) => g.particles.emit({ pos: hero.pos.clone().setY(hero.pos.y + 0.3), count: n, radius: 3.5, spread: 0.1, vel: V(0, 2.5, 0), life: [0.6, 1.2], size: [0.06, 0.8], color: 0xeef6ff, alpha: [0.45, 0], sprite: 'streak', swirl: 9, swirlC: hero.pos.clone(), drag: 0.4 });
-    gust(40); hero.char.setTattooGlow?.(0.35);
-    await c.say(hero, 'Fire Nation… You took our home. You took our people.', 'אומת האש… לקחתם לנו את הבית. לקחתם לנו את האנשים.', { anim: null, boom: true });
-    g.audio.play('thunder', null, 0.7); g.sky.flash = 0.8; c.shake(0.55); gust(70); hero.char.setTattooGlow?.(0.7);
-    await c.say(hero, 'WE WILL NOT FORGIVE THIS!', 'אנחנו לא נסלח על זה!', { anim: null, boom: true });
+    gust(40);
+    await c.say(hero, 'Fire Nation… You took our home. You took our people.', 'אומת האש… לקחתם לנו את הבית. לקחתם לנו את האנשים.', { anim: null, boom: true, look: false });
+    g.audio.play('thunder', null, 0.7); g.sky.flash = 0.8; c.shake(0.55); gust(70); rage = 0.8; if (A?.waking) A.waking.cap = 0.7; if (hero.char.pose) hero.char.pose.amt = 1;
+    // from low in front, looking up at him: small boy, enormous voice, the sky dark and flashing behind
+    { const f = rageF, sd = V(f.z, 0, -f.x); c.shot(hero.pos.clone(), hero.pos.clone(), { follow: hero, off: f.clone().multiplyScalar(1.15).addScaledVector(sd, 0.25).setY(0.72), dur: 5, fov: 52, fov2: 42 }); c.shotK.look = V(0, -0.06, 0); }
+    await c.say(hero, 'WE WILL NOT FORGIVE THIS!', 'אנחנו לא נסלח על זה!', { anim: null, boom: true, look: false });
     // it wakes by itself: no button, nobody asked it
     c.mood('epic');
     let lift = 0, top = 7, down = false, rising = false, gale = 0; const ctr = V(M.x, gy, M.z + 2.7);
     // a sphere of spinning air round him, lit from within
     const orbM = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.75, 0.9, 1.25), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-    const orb = new THREE.Mesh(new THREE.SphereGeometry(1.6, 24, 16), orbM); g.scene.add(orb);
-    const orbL = new THREE.PointLight(0xbfe6ff, 0, 18, 1.4); g.scene.add(orbL);
+    const orb = new THREE.Object3D(); g.scene.add(orb);   // (no bubble round him: only the storm and the light)
+    const orbL = g.magic.light(0xbfe6ff, 0, ctr, 18) || { intensity: 0, position: new THREE.Vector3() };
     // and the column of wind he rises in, like a tornado: two layers of streaked air turning opposite ways, narrow at
     // his feet and wide above him, with leaves and dust whirling up through it
     const tw = (() => { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128; const x = cv.getContext('2d'); x.clearRect(0, 0, 256, 128);
@@ -2016,7 +2101,7 @@ export const SCENES = {
       const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })();
     const funnel = [0, 1].map((i) => { const tex = tw.clone(); tex.needsUpdate = true; tex.repeat.set(3 + i, 2);
       const m = new THREE.Mesh(new THREE.CylinderGeometry(4.6 - i * 1.2, 1.4 - i * 0.4, top + 5, 40, 1, true), new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(0.85, 0.95, 1.2), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
-      m.position.set(ctr.x, gy + (top + 5) / 2 - 0.2, ctr.z); g.scene.add(m); return m; });
+      m.position.set(ctr.x, gy + (top + 5) / 2 - 0.2, ctr.z); m.visible = false; g.scene.add(m); return m; });   // (the drawn funnel looked like a glass egg round him: not shown, the wind is made of air, leaves and dust)
     // Mira and Naor caught in the gale: leaning hard into it, a forearm up before the face, the other arm back for
     // balance, buffeted and shoved back a step at a time (they can hardly stand, let alone walk)
     const pals = [R, T].filter(Boolean);
@@ -2038,12 +2123,14 @@ export const SCENES = {
     };
     c.onUpdate = (dt) => {
       { const ee = lift * lift * (3 - 2 * lift); funnel.forEach((m, i) => { m.rotation.y += dt * (i ? -5.5 : 3.6); m.material.map.offset.y += dt * (0.5 + i * 0.4); m.material.opacity = (i ? 0.32 : 0.42) * ee; m.scale.set(0.7 + 0.3 * ee, Math.max(0.05, ee), 0.7 + 0.3 * ee); m.position.y = gy + (top + 5) / 2 * Math.max(0.05, ee) - 0.2; });
+        if (ee > 0.02) { const h = hero.pos.y - gy, a = Math.random() * 6.283, r = 1 + Math.random() * 2.2; g.particles.emit({ pos: V(ctr.x + Math.cos(a) * r, gy + Math.random() * (h + 2), ctr.z + Math.sin(a) * r), count: 2, spread: 0.3, vel: V(-Math.sin(a) * 9, 2.5, Math.cos(a) * 9), velSpread: 0.6, life: [0.5, 0.9], size: [0.25, 1.3], color: 0xf2f7fc, alpha: [0.38 * ee, 0], sprite: 'smoke', swirl: 7, swirlC: ctr.clone(), drag: 0.3, exact: true }); }
         if (Math.random() < 0.7 * ee) g.particles.emit({ pos: ctr.clone().setY(gy + 0.4), count: 2, radius: 1.6, vel: V(0, 4 + 3 * ee, 0), velSpread: 0.6, life: [1.2, 2.2], size: [0.12, 0.08], color: Math.random() < 0.5 ? 0x8a9a4a : 0xb08a50, alpha: [0.95, 0], sprite: 'leaf', swirl: 7, swirlC: ctr.clone(), drag: 0.2, rotV: 6 }); }
+      if (hero.char.browDown) glare();
       const A2 = g.avatar; if (A2 && !down) { if (!A2.active && !A2.waking && !A2._closing) A2.begin(); A2.charge = 100; }
       lift = down ? Math.max(0, lift - dt * 0.55) : rising ? Math.min(1, lift + dt * 0.32) : 0;
       struggle(dt);
       const e = lift * lift * (3 - 2 * lift); if (rising) hero.pos.set(ctr.x, gy + top * e + Math.sin(performance.now() / 600) * 0.08 * e, ctr.z); hero.vel?.set(0, 0, 0);
-      orb.position.copy(hero.pos).setY(hero.pos.y + 0.9); orb.rotation.y += dt * 4; orbM.opacity = 0.16 * e * (0.85 + 0.15 * Math.sin(performance.now() / 90)); orb.scale.setScalar(0.8 + 0.4 * e); orbL.position.copy(orb.position); orbL.intensity = 6 * e;
+      orb.position.copy(hero.pos).setY(hero.pos.y + 0.9); orb.rotation.y += dt * 4; orbM.opacity = 0 * e * (0.85 + 0.15 * Math.sin(performance.now() / 90)); orb.scale.setScalar(0.8 + 0.4 * e); orbL.position.copy(orb.position); orbL.intensity = 6 * e;
       if (Math.random() < 0.9 * e) g.particles.emit({ pos: orb.position, count: 3, radius: 1.7 * orb.scale.x, spread: 0.02, life: [0.3, 0.6], size: [0.05, 0.5], color: 0xffffff, alpha: [0.6, 0], sprite: 'streak', swirl: 14, swirlC: orb.position.clone(), drag: 0.2 });
       if (!down || lift > 0.2) {
         g.particles.emit({ pos: ctr.clone().setY(gy + 0.3), count: 4, radius: 3 + 3 * e, spread: 0.1, vel: V(0, 3 + 5 * e, 0), life: [0.6, 1.2], size: [0.06, 0.9], color: 0xeef6ff, alpha: [0.5, 0], sprite: 'streak', swirl: 9, swirlC: ctr.clone(), drag: 0.4 });
@@ -2052,19 +2139,19 @@ export const SCENES = {
         c.shake(0.08 * e);
       }
     };
-    if (A) A.wake(2.6, true); else g.audio.play('avatarOn', hero.pos);
+    if (A?.waking) A.waking.cap = 1; else if (A) A.wake(2.6, true); else g.audio.play('avatarOn', hero.pos);
     // the state takes him on the ground first: seen whole, from a step back, so the light and the wind are round him
     // (not across his face); a few seconds like this - and then he rises
-    { const f = V(Math.sin(hero.yaw), 0, Math.cos(hero.yaw)), sd = V(f.z, 0, -f.x); c.shot(hero.pos.clone(), hero.pos.clone(), { follow: hero, off: f.clone().multiplyScalar(3.3).addScaledVector(sd, 0.9).setY(1.25), dur: 30, fov: 40 }); c.shotK.look = V(0, -0.5, 0); }
+    { const f = V(Math.sin(hero.yaw), 0, Math.cos(hero.yaw)), sd = V(f.z, 0, -f.x); c.shot(hero.pos.clone(), hero.pos.clone(), { follow: hero, off: f.clone().multiplyScalar(1.9).addScaledVector(sd, 1.5).setY(1.0), dur: 30, fov: 46 }); c.shotK.look = V(0, -0.3, 0); }
     await c.wait(2.7); hero.char.eyesClosed = 0;
-    await c.say(hero, 'They took everything!', 'הם לקחו הכול!', { anim: null, hold: 0.1, boom: true });
+    await c.say(hero, 'They took everything!', 'הם לקחו הכול!', { anim: null, hold: 0.1, boom: true, look: false }); hero.char.browDown = 0; hero.talkLook = null;
     // the two of them in it: the courtyard a storm, Mira and Naor bent double into the wind behind their arms
     if (R) { const toH = ctr.clone().sub(R.pos).setY(0).normalize(), sd = V(toH.z, 0, -toH.x);
       c.shot(R.pos.clone().addScaledVector(sd, -2.3).addScaledVector(toH, 0.9).setY(R.pos.y + 1.15), R.pos.clone().addScaledVector(toH, 0.4).setY(R.pos.y + 1.05), { to: R.pos.clone().addScaledVector(sd, -2.0).addScaledVector(toH, 1.1).setY(R.pos.y + 1.1), dur: 4, fov: 44 }); }
     await c.wait(2.2);
     // he rises: a storm of wind round him, the light in his eyes and on his arrows
     hero.scripted = true; hero.char.pose = { kind: 'stomp', k: 0, dur: 1.2, hold: true }; hero.char.eyesClosed = 0; rising = true;
-    c.shot(ctr.clone().add(V(-5, 1.2, 7)), ctr.clone().setY(gy + 3), { to: ctr.clone().add(V(-7, 2, 10)), lookTo: ctr.clone().setY(gy + top + 1), dur: 6, fov: 48 });
+    c.shot(hero.pos.clone(), hero.pos.clone(), { follow: hero, off: V(-2.3, 0.35, 4.2), dur: 30, fov: 50 }); c.shotK.look = V(0, -0.35, 0);   // the lens goes up with him
     g.audio.play('airBlast', ctr); await c.wait(1.2); g.audio.play('thunder');
     await c.wait(2.2);
     const ots = (n, d = 2.0) => { const toH = ctr.clone().sub(n.pos).setY(0).normalize(); n.yaw = Math.atan2(toH.x, toH.z); const side = V(toH.z, 0, -toH.x);
@@ -2073,7 +2160,7 @@ export const SCENES = {
     if (T) { const toH = ctr.clone().sub(T.pos).setY(0).normalize(); T.yaw = Math.atan2(toH.x, toH.z); c.shot(c.rel(T, -0.4, 1.6, 1.6), c.head(T), { fov: 40, dur: 4 }); await c.say(T, 'His eyes… and the arrows… they are glowing! Is that a monk thing? Tell me that is a normal monk thing!', 'העיניים שלו… והחצים… הם זוהרים! זה משהו של נזירים? תגידי לי שזה משהו רגיל של נזירים!', { face: 'surprised', anim: null }); }
     if (R) { c.closeUp(R); await c.say(R, "I don't know! It's the Avatar… It must be the Avatar State. When the Avatar is in danger, or in pain…", 'אני לא יודעת! זה האווטאר… זה בטח מצב האווטאר. כשהאווטאר בסכנה, או כואב לו…', { face: 'concern', anim: null }); }
     // from below: the boy in the sky, in a storm of light
-    c.shot(ctr.clone().add(V(3, 0.6, 5)), hero.pos.clone().setY(hero.pos.y + 1.2), { to: ctr.clone().add(V(4, 1.2, 7)), dur: 6, fov: 42 });
+    c.shot(hero.pos.clone(), hero.pos.clone(), { follow: hero, off: V(1.8, -1.5, 3.6), dur: 30, fov: 48 }); c.shotK.look = V(0, -0.3, 0);
     await c.wait(2.4);
     // Mira walks into the wind
     if (R) { R._walk = ctr.clone().add(V(1.6, 0, 2.4)); R._walk.y = R.pos.y;
@@ -2094,7 +2181,7 @@ export const SCENES = {
     await c.wait(1.4);
     c.shot(ctr.clone().add(V(-4, 1.6, 6)), ctr.clone().setY(gy + 1.4), { to: ctr.clone().add(V(-3, 1.3, 4.5)), dur: 6, fov: 44 });
     await c.wait(2.6);
-    c.onUpdate = null; hero.pos.y = gy; hero.scripted = false; hero.char.pose = null; hero.char.browUp = 0; for (const n of pals) { n.char.leanK = 0; n.char.pose = null; n.heldSpeed = 0; n._walk = null; n._talk = false; } orb.removeFromParent(); orb.geometry.dispose(); orbL.removeFromParent(); for (const m of funnel) { m.removeFromParent(); m.geometry.dispose(); m.material.map.dispose(); m.material.dispose(); }
+    c.onUpdate = null; hero.pos.y = gy; hero.scripted = false; hero.char.pose = null; hero.char.browUp = 0; for (const n of pals) { n.char.leanK = 0; n.char.pose = null; n.heldSpeed = 0; n._walk = null; n._talk = false; } orb.removeFromParent();  orbL.removeFromParent(); for (const m of funnel) { m.removeFromParent(); m.geometry.dispose(); m.material.map.dispose(); m.material.dispose(); }
     hero.char.play('crouch', 0.3);
     if (T) { T.placeAt(ctr.clone().add(V(-1.6, 0, 2.2)), Math.PI * 0.85); }
     if (T) { c.closeUp(T, hero); await c.say(T, 'Arin… What was that?', 'ארין… מה זה היה?', { face: 'concern' }); }
@@ -2128,3 +2215,4 @@ export const SCENES = {
 SCENES.ch1End = SCENES.ch2End;   // (old saves)
 Object.assign(SCENES, AP_SCENES, CH4_SCENES);
 export const CHAPTER_LIST = CHAPTERS;
+Saga.SCENES = SCENES;   // (the warm-up of main.js builds the story's props from here)

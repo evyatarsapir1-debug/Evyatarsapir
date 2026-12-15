@@ -132,7 +132,7 @@ export class NPC {
       this.pos.y = damp(this.pos.y, g.collision.groundAt(this.pos.x, this.pos.z, this.pos.y + 0.6), 20, sdt);
     }
     // look at the player when close (people notice you)
-    const look = this.talking ? (this.talkLook || player.char.headPos) : this.lookAt && this.reactT > 2 ? this.lookAt : near < 6 && !this.sitting ? player.char.headPos : null;
+    const look = this.talkLook || this.talking ? (this.talkLook || player.char.headPos) : this.lookAt && this.reactT > 2 ? this.lookAt : near < 6 && !this.sitting ? player.char.headPos : null;
     ch.lookTarget = look;
     if (near < 4 && !this.greeted && !this.talking && this.o.greet && !g.dialogue.active && !g.quests.stageOf('main1')?.npc?.includes?.(this.id)) { this.greeted = true; this.say(pick(this.o.greet)); }
     if (near > 15) this.greeted = false;

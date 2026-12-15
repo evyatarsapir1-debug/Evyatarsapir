@@ -4,7 +4,7 @@
 // interacting with people and things, and the element "stance" effects on the hands.
 import * as THREE from 'three';
 import { clamp, damp, dampAngle, lerp, angleDiff, rand } from '../core/util.js';
-import { ABILITIES, ELEMENTS, SPECIAL_OF, BASIC_OF, LADDER } from '../elements/defs.js';
+import { ABILITIES, ELEMENTS, SPECIAL_OF, BASIC_OF, GRAND_OF, LADDER } from '../elements/defs.js';
 import { impact } from './soldier.js';
 
 const FINISHERS = new Set(['cone', 'aoe', 'storm', 'bolt']);   // big area spells; before any is learned the finisher is a heavy version of the basic shot
@@ -72,7 +72,7 @@ export class Player {
     const g = this.game, C = g.collision, T = g.terrain, ch = this.char, P = g.progress;
     if (!this.scripted && ch.noFootIK) ch.noFootIK = false;
     if (this.dead) { this.vel.set(0, 0, 0); ch.speed = 0; ch.update(dt, g.camera); return; }
-    if (this.scripted) { this.vel.set(0, 0, 0); this.vy = 0; ch.speed = 0; ch.swimK = 0; ch.glideK = 0; ch.flyK = 0; ch.grounded = true; ch.noFootIK = true; ch.vy = 0; if (ch.model) ch.model.rotation.x = 0; ch.root.position.copy(this.pos); ch.root.rotation.y = this.yaw; ch.update(dt, g.camera); return; }   // a scene moves the hero by hand (sinking in the lake)
+    if (this.scripted) { this.vel.set(0, 0, 0); this.vy = 0; ch.speed = this.scriptSpeed || 0; ch.swimK = 0; ch.glideK = 0; ch.flyK = 0; ch.grounded = true; ch.noFootIK = true; ch.vy = 0; if (ch.model) ch.model.rotation.x = 0; ch.root.position.copy(this.pos); ch.root.rotation.y = this.yaw; ch.update(dt, g.camera); return; }   // a scene moves the hero by hand (sinking in the lake)
     const locked = g.uiBlocking || g.dialogue?.active || g.hud?.wheelOpen || g.cinema?.active;
     // ---------- input ----------
     let [mx, my] = locked ? [0, 0] : input.move();
@@ -98,7 +98,8 @@ export class Player {
       // two buttons only: POWER (click / the big button) casts the chosen spell, SPECIAL (R / its button) the element's special
       const T = input.touch;
       // POWER: a four-press combo for every element - two light shots, a rapid volley, then a heavy blow
-      const airMode = !this.flying && !this.glider?.inHand && P.airCombat();   // air combat mode: the glider slot is the wind blades
+      const airMode = P.airCombat();   // air combat mode: the glider slot is the wind blades
+      this._gliderRule();
       if (!airMode && (input.hit('KeyF') || T.glider)) this.toggleGlider();
       if (!airMode && T.gliderMode) this.setGlider(T.gliderMode);
       const airB = !this.glider?.inHand && this._airButtons(input, T);   // air: four powers, one per power button
@@ -108,10 +109,11 @@ export class Player {
       if (this.airHold) {
         const H = this.airHold, held = input.mouse.left || T.cast0Held; H.t += dt;
         if (H.t >= 0.32 && held) { this.airHold = null; this.stanceT = 3.5; this.combatT = 0; g.magic.airNova(this, this.aim(), { dur: 3 }); g.quests?.event('cast', { el: 'air' }); g.hud?.comboStep?.(4); this.lastPower = performance.now(); }
-        else if (!held || H.t > 1.5 || P.active !== 'air') { this.airHold = null; if (P.active === 'air') { this.stanceT = 2.5; this.combatT = 0; g.magic.airNova(this, this.aim()); g.quests?.event('cast', { el: 'air' }); g.hud?.comboStep?.(4); this.lastPower = performance.now(); } }
+        else if (!held || H.t > 1.5 || P.active !== 'air') { this.airHold = null; if (P.active === 'air') { this._closing('air'); g.hud?.comboStep?.(4); this.lastPower = performance.now(); } }
       }
       if (input.hit('Tab') || T.element) { if (P.cycle(1)) { g.hud?.elementChanged(); this.stanceT = 1.5; g.audio.play('ui'); this.combo = 0; } }
       if (!airB && (input.hit('KeyR') || T.cast4)) { if (this.glider?.inHand) this._gliderDodge(mx); else { const id = SPECIAL_OF[P.active]; this.castId(id, true); } }   // also in the Avatar State: the element's own special (air = flight)   // the special always answers: no cost, no lock
+      if ((input.hit('KeyB') || T.grand) && !this.glider?.inHand && !(P.active === 'air' && P.calm !== false)) this.castGrand();   // the great power of the element
       if (input.hit('KeyT') || T.avatar) g.avatar?.press();
       if ((input.hit('KeyV') || T.fly) && P.el.air?.learned) this.castId('flight', true);   // the flight button: any element
       // number keys pick a spell from the spell bar (1-9, 0 = tenth)
@@ -254,8 +256,10 @@ export class Player {
   // blades, the button beside Jump = the great wave. The air ball (Q / its button) stays the shield.
   // Returns false in normal mode, while flying, or for any other element (their buttons are untouched).
   _airButtons(input, T) {
-    const P = this.game.progress; if (this.flying || !P.airCombat()) { this.waveHold = null; return false; }
-    if (input.mouse.leftPressed || T.cast0) this.castId('air_push');
+    const P = this.game.progress; if (!P.airCombat()) { this.waveHold = null; return false; }   // the same four powers on the ground and in flight
+    if (input.mouse.leftPressed || T.cast0) {   // two pushes, then the twisters, then the sky falls
+      const now = performance.now(); this.combo = this.lastPower && now - this.lastPower < 1300 ? this.combo % 4 + 1 : 1; this.lastPower = now;
+      if (this.combo <= 2) this.castId('air_push'); else this._closing('air'); this.game.hud?.comboStep?.(this.combo); }
     if (input.hit('KeyR') || T.cast4) this.castId('air_vortex');
     if (input.hit('KeyF') || T.cast5) this.castId('wind_blades');
     // the great wave: a tap = one big wave; held = a steady stream of wind for three seconds
@@ -271,9 +275,9 @@ export class Player {
     this.combo = this.lastPower && now - this.lastPower < 1300 ? this.combo % 4 + 1 : 1; this.lastPower = now;
     const basic = BASIC_OF[el], aim = this.aim();
     if (this.combo <= 2) this.castId(basic, true);
-    // up in the air (flying or mid-jump): the third power is a three-second storm of wind around you
-    else if (this.combo === 3 && !this.grounded && !this.state?.startsWith?.('swim')) { this.stanceT = 3; this.combatT = 0; this.cds[basic] = 0; g.magic.airStorm(this, el); g.quests?.event('cast', { el }); }
-    else if (this.combo === 3) { this.faceAim(aim.dir); this.stanceT = 2.5; this.combatT = 0; g.magic.barrage(this, el, aim); this.cds[basic] = 0; }
+    // (up in the air too: the third power is a volley straight ahead, not a whirl around the hero)
+    else if (this.combo === 3) { this._closing(el); this.cds[basic] = 0; }
+    else if (el !== 'air') { this._closing(el); this.cds[basic] = 0; }
     else {
       // air: a huge burst of wind to every side
       if (el === 'water') { this.stanceT = 2.5; this.combatT = 0; g.magic.waterFall(this, aim); g.quests?.event('cast', { el }); g.hud?.comboStep?.(4); return; }   // water: a great waterfall from both hands
@@ -285,6 +289,20 @@ export class Player {
       this.castId(basic, true);
     }
     g.hud?.comboStep?.(this.combo);
+  }
+  // the last two presses of the Power combo: each element's two great closing moves (see elements/grand.js)
+  _closing(el) {
+    const g = this.game, M = g.magic, av = !!g.avatar?.active; if (this.state === 'swim' && el !== 'water') { g.hud?.toast('אי אפשר להטיל את זה בזמן שחייה'); return; }
+    const id = BASIC_OF[el]; this.power = g.progress.power(id) * (av ? 2.1 : 1); this.avatarCast = av; this.fxK = av ? 1.5 : 1;
+    const aim = this.aim(); this.faceAim(aim.dir); this.stanceT = 2.5; this.combatT = 0; g.cam.wideT = this.combo === 3 ? 0.9 : 2.1;
+    M[{ earth: ['earthTowers', 'earthRing'], fire: ['firePillars', 'fireWhirl'], water: ['waterSpouts', 'waterFreeze'], air: ['airTwisters', 'airFall'] }[el][this.combo === 3 ? 0 : 1]](this, aim);
+    g.progress.useAbility(el); g.quests?.event('cast', { el }); if (av) M.avatarAccent(this, el);
+  }
+  // the great power (its own button): ready again after a few breaths
+  castGrand() {
+    const g = this.game, el = g.progress.active, id = GRAND_OF[el], now = performance.now(), CD = g.avatar?.active ? 2600 : 4500;
+    if (now < (this.grandAt || 0)) return; if (this.state === 'swim' && el !== 'water') { g.hud?.toast('אי אפשר להטיל את זה בזמן שחייה'); return; }
+    g.cam.wideT = { earth: 2.5, fire: 2.3, water: 3.2, air: 4 }[el]; this.castId(id, true); this.grandAt = now + CD; g.hud?.grandCool?.(CD);
   }
   switchMode() {
     const g = this.game, P = g.progress;
@@ -350,13 +368,13 @@ export class Player {
     if (!locked) {
       if (!this._airButtons(input, T) && (input.mouse.leftPressed || T.cast0)) { const id = BASIC_OF[P.active]; if (id) this.castId(id); }   // in the saddle too: the four air powers
       if (input.hit('Tab') || T.element) { if (P.cycle(1)) { g.hud?.elementChanged(); g.audio.play('ui'); } }
-      if (!P.airCombat() && (input.hit('KeyF') || T.glider || T.gliderMode)) this.toggleGlider();
+      if (input.hit('KeyF')) this.bisonRun = !this.bisonRun;   // the glider's button (F) makes the bison run
       if (input.hit('KeyT') || T.avatar) g.avatar?.press();
     }
     const jumpHeld = !locked && (input.down('Space') || T.jump), jumpPressed = !locked && (input.hit('Space') || T.jumpPressed);
     const boarding = this.boardT < 1;
     const tUp = !locked && !!input.touch.flyUp, tUpP = tUp && !this._tUpPrev; this._tUpPrev = tUp;   // touch: sprint = up, jump = down
-    B.drive(dt, { wish, mag: boarding ? 0 : mag, sprint: sprintHeld && !input.touch.flyUp, jumpHeld: !boarding && (jumpHeld || tUp), jumpPressed: !boarding && (jumpPressed || tUpP), down: !locked && (input.down('ControlLeft') || input.down('KeyZ') || input.touch.flyDown), camPitch: g.cam.pitch });
+    B.drive(dt, { wish, mag: boarding ? 0 : mag, sprint: (sprintHeld && !input.touch.flyUp) || !!this.bisonRun, run: !!this.bisonRun, jumpHeld: !boarding && (jumpHeld || tUp), jumpPressed: !boarding && (jumpPressed || tUpP), down: !locked && (input.down('ControlLeft') || input.down('KeyZ') || input.touch.flyDown), camPitch: g.cam.pitch });
     // climbing up: a hop up the flank onto the seat, then sitting down
     const seat = B.seatWorld(0, _v2);
     B.seats[0].getWorldQuaternion(_q0);
@@ -384,7 +402,7 @@ export class Player {
   }
   // ---------- the glider ----------
   toggleGlider() {
-    const g = this.game, G = this.glider; if (!G || this.dead) return;
+    const g = this.game, G = this.glider; if (!G || this.dead || !g.progress.gliderOK()) return;
     if (this.mount) { g.hud?.toast('אי אפשר לפתוח את הדאון בזמן רכיבה'); return; }
     if (this.state === 'swim') { g.hud?.toast('אי אפשר לפתוח את הדאון במים'); return; }
     const fromFlight = G.state === 'back' && this.flying;
@@ -393,8 +411,14 @@ export class Player {
     if (G.toggle(quick, fromFlight) && G.state === 'stow' && this.gliding) this._endGlide();
   }
   // the glider switch on the button: swipe left = staff, right = open, tap (the middle) = away on the back
+  // leaving the Normal button with the glider out: it goes away; in mid-air your own flight carries on from the wing
+  _gliderRule() {
+    const G = this.glider; if (!G || G.state === 'back' || this.game.progress.gliderOK()) return;
+    const air = this.gliding; if (air) this._endGlide(); G.forceStow(); this.spinHop = false;
+    if (air && this.game.progress.el.air?.learned) this.takeOff();
+  }
   setGlider(m) {
-    const g = this.game, G = this.glider; if (!G || this.dead) return;
+    const g = this.game, G = this.glider; if (!G || this.dead || !g.progress.gliderOK()) return;
     if (this.mount) { g.hud?.toast('אי אפשר לפתוח את הדאון בזמן רכיבה'); return; }
     if (this.state === 'swim' && m !== 'back') { g.hud?.toast('אי אפשר לפתוח את הדאון במים'); return; }
     if (m === 'back' && G.mode === 'back') { g.hud?.toast('גלול/י את כפתור הדאון: שמאלה = מקל · ימינה = דאון פתוח'); return; }

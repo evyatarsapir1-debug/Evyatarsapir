@@ -81,5 +81,6 @@ export class Post {
     this._fx(r.getDrawingBufferSize(new THREE.Vector2()));
   }
   setCamera(cam) { this.render.camera = cam; }
-  draw() { if (this.coarse && this.frameN++ % (this.shadowEvery || 3) === 0)this.renderer.shadowMap.needsUpdate = true; this.composer.render(); }
+  // (holdShadow: a story shot far from where the shadows fall - the last ones stay, nothing is redrawn)
+  draw() { if (this.holdShadow) this.frameN = 0; else if (this.coarse && this.frameN++ % (this.shadowEvery || 3) === 0) this.renderer.shadowMap.needsUpdate = true; this.composer.render(); }
 }

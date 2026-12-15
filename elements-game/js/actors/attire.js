@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { keepShared } from './humans.js';
 
 // ---- palettes: culture -> role -> colours + pieces ----
+export const SIGN = { show: true };   // name signs over heads: not in the story scenes (cinema.js)
 export const ATTIRE = {
   north: {   // Tide-Clan of Ilvaris: deep blue, ice blue, white and silver; thick furs
     leader:  { shirt: 0x1c3a66, pants: 0xdfe8f0, boots: 0x3a2c22, cape: 0x16294a, capeLen: 1.3, acc: ['furCollar', 'circlet', 'belt'], fur: 0xe9e4da, metal: 0xc8d4e0, belt: 0x8fa8c0 },
@@ -191,11 +192,12 @@ const PIECES = {
     const eL = bonePos(char, B.eyeL), eR = B.eyeR ? bonePos(char, B.eyeR) : eL.clone(), hd = bonePos(char, B.head);
     const fwd = eL.clone().add(eR).multiplyScalar(0.5).sub(hd); fwd.y = 0; fwd.normalize(); const out = eL.clone().sub(eR).setY(0).normalize();
     const tex = geo('scarTex', () => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
-      const gr = x.createRadialGradient(64, 60, 6, 64, 64, 60); gr.addColorStop(0, 'rgba(150,66,54,0.82)'); gr.addColorStop(0.55, 'rgba(168,86,70,0.55)'); gr.addColorStop(1, 'rgba(170,90,74,0)'); x.fillStyle = gr; x.beginPath(); x.ellipse(64, 64, 58, 50, 0.3, 0, Math.PI * 2); x.fill();
+      const gr = x.createRadialGradient(64, 62, 6, 64, 64, 60); gr.addColorStop(0, 'rgba(126,34,28,0.96)'); gr.addColorStop(0.5, 'rgba(150,48,38,0.92)'); gr.addColorStop(0.78, 'rgba(172,72,56,0.78)'); gr.addColorStop(1, 'rgba(176,86,68,0)'); x.fillStyle = gr; x.beginPath(); for (let k = 0; k <= 40; k++) { const a = k / 40 * 6.283, r = 1 + 0.07 * Math.sin(a * 5 + 1) + 0.05 * Math.sin(a * 9); x.lineTo(64 + Math.cos(a) * 60 * r, 64 + Math.sin(a) * 52 * r); } x.fill();
+      for (let i = 0; i < 46; i++) { const a = Math.random() * 6.28, r = 10 + Math.random() * 38, X = 64 + Math.cos(a) * r, Y = 64 + Math.sin(a) * r * 0.85; x.strokeStyle = i % 2 ? 'rgba(206,120,98,0.5)' : 'rgba(84,18,16,0.5)'; x.lineWidth = 1 + Math.random() * 2; x.beginPath(); x.moveTo(X, Y); x.quadraticCurveTo(X + Math.random() * 14 - 7, Y + Math.random() * 10 - 5, X + Math.random() * 24 - 12, Y + Math.random() * 12 - 6); x.stroke(); }   // puckered skin
       for (let i = 0; i < 260; i++) { const a = Math.random() * 6.28, r = Math.random() * 44; x.fillStyle = `rgba(${120 + Math.random() * 60 | 0},${50 + Math.random() * 30 | 0},${40 + Math.random() * 20 | 0},${Math.random() * 0.35})`; x.fillRect(64 + Math.cos(a) * r, 64 + Math.sin(a) * r * 0.85, 3, 2); }
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; });
-    const m = new THREE.Mesh(geo('scarG', () => new THREE.PlaneGeometry(0.055, 0.05)), new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -4 }));
-    const at = eL.clone().addScaledVector(fwd, 0.024).addScaledVector(out, 0.012); at.y += 0.006;
+    const m = new THREE.Mesh(geo('scarG', () => (() => { const g = new THREE.PlaneGeometry(0.076, 0.07, 12, 10), P = g.attributes.position; for (let k = 0; k < P.count; k++) { const X = P.getX(k), Y = P.getY(k); P.setZ(k, -8 * X * X - 4 * Y * Y); } g.computeVertexNormals(); return g; })()), new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -4 }));
+    const at = eL.clone().addScaledVector(fwd, 0.026).addScaledVector(out, 0.014); at.y += 0.006;
     m.scale.setScalar(s); m.position.copy(at); m.lookAt(at.clone().add(fwd.clone().addScaledVector(out, 0.35)));
     attach(char, B.head, m, at, m.rotation.clone()); m.castShadow = false; m.renderOrder = 2;
   },
@@ -296,19 +298,26 @@ const PIECES = {
     const eL = bonePos(char, B.eyeL), eR = B.eyeR ? bonePos(char, B.eyeR) : eL.clone(), mid = eL.clone().add(eR).multiplyScalar(0.5), hd = bonePos(char, B.head);
     const fwd = mid.clone().sub(hd); fwd.y = 0; fwd.normalize(); const yaw = Math.atan2(fwd.x, fwd.z);
     // the beard: wide at the jaw, narrowing to a soft point a hand's length below the chin, curving a little forward
-    const c = mid.clone().addScaledVector(fwd, -0.01 * s); c.y -= 0.1 * s;
+    const c = mid.clone().addScaledVector(fwd, (A.beardF || 0) * 0.5 * s - 0.01 * s); c.y -= (A.beardF ? 0.088 : 0.1) * s;
     attach(char, B.head, sc(new THREE.Mesh(geo('beardLong', () => { const g = new THREE.CylinderGeometry(0.058, 0.004, 0.26, 16, 10, true); g.translate(0, -0.13, 0); const P = g.attributes.position;
       for (let k = 0; k < P.count; k++) { const y = -P.getY(k) / 0.26, x = P.getX(k), z = P.getZ(k);
         P.setX(k, x * (1 + 0.25 * Math.sin(y * Math.PI) )); P.setZ(k, z * (0.62 - 0.2 * y) + 0.035 * y * y + 0.012 * Math.sin(x * 60)); }
-      g.computeVertexNormals(); return g; }), bm), s), c, new THREE.Euler(0.12, yaw, 0));
+      g.computeVertexNormals(); return g; }), bm), s, 1, A.beardLen || 1), c, new THREE.Euler(0.12, yaw, 0));
     // a full moustache whose ends hang down past the chin
-    const mo = mid.clone().addScaledVector(fwd, 0.006 * s); mo.y -= 0.072 * s;
-    for (const sd of [-1, 1]) {
+    const mo = mid.clone().addScaledVector(fwd, (0.006 + (A.beardF || 0)) * s); mo.y -= (A.beardF ? 0.062 : 0.072) * s;   // beardF: how far this face's lips stand out in front of the eyes
+    if (A.beardF) {   // a full moustache: two thick locks from under the nose, sweeping out past the corners of the mouth and down into the beard
+      const r = new THREE.Vector3(fwd.z, 0, -fwd.x);
+      for (const sd of [-1, 1]) {
+        const lobe = new THREE.Mesh(geo('mousLobe' + sd, () => { const c = new THREE.CatmullRomCurve3([[0, 0, 0], [0.013, 0.001, 0.002], [0.026, -0.006, -0.003], [0.035, -0.022, -0.01], [0.038, -0.05, -0.012], [0.034, -0.085, -0.004]].map(([x, y, z]) => new THREE.Vector3(x * sd, y, z))), g = new THREE.TubeGeometry(c, 18, 1, 8), P = g.attributes.position, N = g.attributes.normal;
+          for (let i = 0; i <= 18; i++) { const u = i / 18, q = c.getPointAt(u), w = 0.0085 * Math.sin(Math.PI * Math.min(1, 0.28 + u * 0.72)) + 0.0012; for (let j = 0; j <= 8; j++) { const k = i * 9 + j; P.setXYZ(k, q.x + N.getX(k) * w, q.y + N.getY(k) * w, q.z + N.getZ(k) * w); } } g.computeVertexNormals(); return g; }), bm);
+        attach(char, B.head, sc(lobe, s), mo.clone().addScaledVector(r, 0.001 * s * sd), new THREE.Euler(0, yaw, 0));
+      }
+    } else for (const sd of [-1, 1]) {
       const t = new THREE.Mesh(geo('mousTail', () => { const g = new THREE.CylinderGeometry(0.008, 0.002, 0.14, 6, 6); g.translate(0, -0.07, 0); const P = g.attributes.position; for (let k = 0; k < P.count; k++) { const y = -P.getY(k); P.setX(k, P.getX(k) + 0.3 * y * y); } g.computeVertexNormals(); return g; }), bm);
       const at = mo.clone(); const r = new THREE.Vector3(fwd.z, 0, -fwd.x); at.addScaledVector(r, 0.018 * s * sd);
       attach(char, B.head, sc(t, s), at, new THREE.Euler(0, yaw + (sd > 0 ? 0 : Math.PI), -0.15));
     }
-    attach(char, B.head, sc(new THREE.Mesh(geo('mous', () => { const g = new THREE.TorusGeometry(0.022, 0.005, 6, 14, Math.PI); g.scale(1.1, 0.7, 0.8); return g; }), bm), s * 1.15), mo, new THREE.Euler(0, yaw, 0));
+    if (!A.beardF) attach(char, B.head, sc(new THREE.Mesh(geo('mous', () => { const g = new THREE.TorusGeometry(0.022, 0.005, 6, 14, Math.PI); g.scale(1.1, 0.7, 0.8); return g; }), bm), s * 1.15), mo, new THREE.Euler(0, yaw, 0));
     // heavy white brows
     for (const e of [eL, eR]) { const b = e.clone().addScaledVector(fwd, 0.012 * s); b.y += 0.026 * s;
       attach(char, B.head, sc(new THREE.Mesh(geo('brow', () => { const g = new THREE.CapsuleGeometry(0.006, 0.026, 3, 6); g.rotateZ(Math.PI / 2); return g; }), bm), s), b, new THREE.Euler(0, yaw, 0)); }
@@ -353,6 +362,7 @@ const PIECES = {
       x.font = 'bold 64px "Rubik", "Arial Hebrew", Arial, sans-serif'; x.lineWidth = 10; x.strokeStyle = 'rgba(40,8,4,0.9)'; x.strokeText(text, 256, 66); x.fillStyle = '#ffd23a'; x.fillText(text, 256, 66);
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; });
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+    sp.onBeforeRender = () => { sp.material.opacity = SIGN.show ? 1 : 0; };
     sp.scale.set(0.9 * s, 0.225 * s, 1); const p = bonePos(char, B.head); p.y += 0.42 * s;
     attach(char, B.head, sp, p); sp.castShadow = false; sp.renderOrder = 5;
   },

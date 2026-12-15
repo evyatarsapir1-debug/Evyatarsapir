@@ -18,7 +18,7 @@ const DUR = 28, COOL = 20;                       // seconds of state on a full c
 const INK = new THREE.Color(0x35517c);           // the tattoo ink: the same deep blue as the arrow on the head
 const INK_GLOW = new THREE.Color(0.035, 0.05, 0.08);   // a touch of its own light, so in shade it stays blue (not black)
 const _col = new THREE.Color();
-const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3(); const _q = new THREE.Quaternion();
+const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3(), _w = new THREE.Vector3(); const _q = new THREE.Quaternion();
 
 // a glowing line that always faces the camera (rebuilt from points every frame)
 class Ribbon {
@@ -112,7 +112,7 @@ export class AvatarState {
     }
     if (this.cool > 0 && !this.called) { g.hud?.toast(`מצב האווטאר יחזור בעוד ${Math.ceil(this.cool)} שניות`); g.audio.play('nope'); g.hud?.pulseAvatar?.(); return; }
     if (g.dialogue?.active || this.player?.dead || this.waking) return;
-    this.wake(5.5);
+    this.wake(1.7);   // quick, but still seen: the eyes light at once
   }
   // the power wakes slowly (the button, and the scenes that ask for it): the eyes begin to shine, the arrows on the head
   // and arms light up, blue energy gathers round the body and is drawn into it, the light spreads and grows, the wind
@@ -122,17 +122,23 @@ export class AvatarState {
   wake(dur = 5.5, scripted = false) {
     const g = this.game, p = this.player; if (this.active || this.waking || this._closing || !p) return;
     this.waking = { t: 0, dur: Math.max(0.3, dur), scripted, n: 0 }; if (!scripted) p.char.eyesClosed = 0; this.voices.begin(p.pos);
-    g.audio.play('glide', p.pos); g.audio._tone?.({ type: 'sine', f: 82, f2: 164, dur: dur + 0.6, vol: 0.07, attack: dur * 0.8, pos: p.pos });
+    g.audio.avatarRise?.(this.waking.dur);   // a heartbeat, voices from far away, the tension climbing
   }
   _wakeTick(rdt) {
     const g = this.game, p = this.player, W = this.waking, now = performance.now();
-    W.t += Math.min(0.5, W.last ? (now - W.last) / 1000 : rdt); W.last = now;   // real time: the awakening keeps step with the scene even when frames are slow
+    W.t += Math.min(0.5, W.last ? (now - W.last) / 1000 : rdt); W.last = now; if (W.cap) W.t = Math.min(W.t, W.dur * W.cap);   // (a scene can hold it half woken while he speaks)
+    // real time: the awakening keeps step with the scene even when frames are slow
     const w = Math.min(1, W.t / W.dur), ss = (a, b) => { const x = clamp((w - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
     // it starts at the head: the arrow on the head lights first, the light runs down into the arms, the blue energy
     // gathers, the wind rises - and only at the very end the eyes fill with light
-    const tatK = ss(0, 0.3), armK = ss(0.15, 0.55), auraK = ss(0.3, 0.85), windK = ss(0.5, 1), eyesK = ss(0.16, 0.32);   // the eyes: about a second after the arrow
+    const own = !W.scripted, tatK = ss(0, own ? 0.45 : 0.3), armK = ss(0.15, own ? 0.75 : 0.55), auraK = ss(0.3, 0.85), windK = ss(own ? 0.05 : 0.5, 1), eyesK = own ? ss(0.04, 0.34) : ss(0.16, 0.32);
+    // (by the button it takes three seconds: the arrows fill with light, the wind turns round him faster and faster and
+    // lifts the dust and the leaves, his arms open, and slowly the eyes fill - then it breaks loose)
+    if (own) { const ch = p.char; if (!ch.pose || ch.pose.kind === 'gather') { ch.pose ||= { kind: 'gather', k: 0, dur: 1.2, hold: true }; ch.pose.amt = ss(0, 0.9); }
+      const q = p.pos, sp = 5 + 9 * windK; if (Math.random() < 0.35 + 0.6 * windK) g.particles.emit({ pos: q.clone().setY(q.y + 0.1), count: 2, radius: 1.5 + windK, vel: new THREE.Vector3(0, 0.5 + 2.2 * windK, 0), life: [0.7, 1.3], size: [0.5, 1.7], color: 0xd8d2c6, alpha: [0.2, 0], sprite: 'smoke', swirl: sp * 0.6, swirlC: q.clone(), drag: 0.5 });
+      if (Math.random() < 0.3 * windK) g.particles.emit({ pos: q.clone().setY(q.y + 0.2), count: 1, radius: 1.7, vel: new THREE.Vector3(0, 1 + 2.4 * windK, 0), life: [1, 1.8], size: [0.11, 0.08], color: Math.random() < 0.5 ? 0x8a9a4a : 0xb08a50, alpha: [0.95, 0], sprite: 'leaf', swirl: sp * 0.7, swirlC: q.clone(), drag: 0.2, rotV: 7 }); }   // the eyes: about a second after the arrow
     W.eyes = eyesK; W.tat = tatK; W.arm = armK;
-    if (p.dead) { this.waking = null; this.voices.stop(); if (g.cam) g.cam.push = 0; return; }
+    if (p.dead) { this.waking = null; p.char.pose = null; this.voices.stop(); if (g.cam) g.cam.push = 0; return; }
     this.voices.gather(w, rdt, p.pos); if (!W.scripted) g.cam.push = ss(0.1, 1);   // the camera draws slowly nearer
     const P = g.particles, base = p.pos, mid = base.clone().add(_v.set(0, 1.05, 0));
     // blue energy gathering from the air and drawn into the body
@@ -143,7 +149,7 @@ export class AvatarState {
       P.emit({ pos: at, count: 1, vel, life: [0.55, 0.75], size: [0.03, 0.11], color: 0x7fc8ff, intensity: 2.2 + auraK, alpha: [0, 0.9 * auraK], sprite: 'glow', add: true, exact: true }); }
     // the inner light: a soft pulse at the chest growing stronger
     if (auraK > 0.05 && Math.random() < 0.35) P.emit({ pos: mid, count: 1, life: [0.25, 0.4], size: [0.35 * auraK, 0.9 * auraK], color: 0x9fd8ff, intensity: 1.2 + 1.5 * auraK, alpha: [0.35 * auraK, 0], sprite: 'glow', add: true, exact: true });
-    // the wind: pale streaks rising round the body (no dust, no earth: only air)
+    // the wind: pale streaks rising round the body, no dust, no earth: only air
     if (windK > 0.02 && Math.random() < 0.7) P.emit({ pos: base.clone().add(_v.set(0, 0.2, 0)), count: 2, radius: 0.9 + windK * 0.5, spread: 0.05, vel: new THREE.Vector3(0, 1.2 + 2.2 * windK, 0), life: [0.5, 0.9], size: [0.04, 0.45], color: 0xe8f4ff, alpha: [0.35 * windK, 0], sprite: 'streak', swirl: 6 + 6 * windK, swirlC: base.clone(), drag: 0.6 });
     if (!W.scripted && windK > 0.3 && W.n++ % 20 === 0) { g.vegetation?.push?.(base.x, base.z, 3 + 4 * windK, 0.4 * windK); }
     g.cam && (g.cam.shake = Math.max(g.cam.shake || 0, 0.04 * windK));
@@ -158,12 +164,14 @@ export class AvatarState {
   }
   _boom(scripted = false) {
     const g = this.game, p = this.player; this.waking = null; this.active = true; this.intro = 1.6; this.t = 0; this.charge = 100; this.cool = 0; if (!scripted) p.char.eyesClosed = 0;   // (a scene opens the eyes itself, when it chooses)
+    if (p.char.pose?.kind === 'gather') p.char.pose = { kind: 'spread', k: 0.2, dur: 0.7 };
     g.audio.play('avatarOn', p.pos); this.voices.open(); g.cam.push = 0;
     if (!scripted) { g.cam.fov += 16; if ((g.timeScale || 1) === 1) { g.timeScale = 0.4; this._slow = 0.5; } }   // the lens leaps back, and for half a second the world hangs still
     g.cam.shake = Math.max(g.cam.shake, 0.45); g.flash = Math.max(g.flash, 0.45); this.k = Math.max(this.k, 0.35); this.reveal = Math.max(this.reveal, 0.4);
     const P = g.particles, at = p.pos.clone().add(_v.set(0, 1, 0));
-    P.emit({ pos: p.pos.clone().add(_v.set(0, 0.2, 0)), count: 90, radius: 0.5, spread: 0.1, radial: 14, life: [0.4, 0.9], size: [0.5, 0.1], color: 0x8fd0ff, intensity: 3, alpha: [1, 0], sprite: 'glow', add: true, drag: 3 });
-    P.emit({ pos: at.clone(), count: 3, life: [0.45, 0.7], size: [2.3, 5.6], color: 0x9fd8ff, intensity: 2.4, alpha: [0.8, 0], sprite: 'ring', add: true });   // round the body (it starts wider than him), never across the face
+    P.emit({ pos: p.pos.clone().add(_v.set(0, 0.2, 0)), count: 70, radius: 0.5, spread: 0.1, radial: 14, life: [0.35, 0.8], size: [0.14, 0.03], color: 0x8fd0ff, intensity: 3, alpha: [1, 0], sprite: 'glow', add: true, drag: 3 });
+    P.emit({ pos: p.pos.clone(), count: 46, radius: 0.6, radial: 9, life: [0.8, 1.6], size: [1, 3.2], color: 0xd8e4f0, alpha: [0.45, 0], sprite: 'smoke', drag: 2.5 });
+    P.emit({ pos: p.pos.clone().add(_v.set(0, 0.15, 0)), count: 40, radius: 0.8, radial: 13, life: [0.6, 1.2], size: [0.8, 2.8], color: 0xd8d2c6, alpha: [0.34, 0], sprite: 'smoke', drag: 2.4 });   // the dust of the ground thrown outwards (no ring of light round him)
     // pillar of light
     P.emit({ pos: p.pos.clone().add(_v.set(0, 0.5, 0)), count: 50, radius: 0.8, spread: 0.05, vel: new THREE.Vector3(0, 14, 0), life: [0.35, 0.7], size: [0.12, 1.4], color: 0xbfe6ff, intensity: 3.5, alpha: [1, 0], sprite: 'streak', add: true, drag: 0.5 });
     // a wind vortex rising round the body
@@ -171,7 +179,7 @@ export class AvatarState {
     g.vegetation.push(p.pos.x, p.pos.z, 9, 1); g.magic.shake(0.6, p.pos); g.audio.play('airBlast', p.pos);
     if (scripted) { g.quests?.event('avatar'); g.hud?.spellsChanged?.(); return; }   // a scene's awakening: the picture and the sound, nothing that hits or announces
     for (const t of g.hittables('player')) { if (t.isMonolith) continue; const tp = t.center || t.pos; const d = tp.distanceTo(p.pos); if (d < 7) t.hit?.(10, 'air', tp.clone().sub(p.pos).setY(0).normalize(), 9, p, { lift: 3 }); }
-    g.hud?.banner('מצב האווטאר', 'כל ארבעת היסודות עונים לך', 2.5);
+    { const N = { water: 'המים', fire: 'האש', earth: 'האדמה', air: 'האוויר' }, L = g.progress.learned.map((e) => N[e]); g.hud?.banner('מצב האווטאר', L.length >= 4 ? 'כל ארבעת היסודות עונים לך' : L.length > 1 ? L.slice(0, -1).join(', ') + ' ו' + L[L.length - 1] + ' עונים לך' : (L[0] || 'האוויר') + ' עונה לך', 2.5); }
     g.quests?.event('avatar');
     g.hud?.spellsChanged?.();
   }
@@ -225,9 +233,10 @@ export class AvatarState {
     const face = clamp((_v.copy(cam).sub(eyes).normalize().dot(fwd) + 0.25) / 0.45, 0, 1);
     [eL, eR].forEach((e, i) => {
       const pe = e.clone().addScaledVector(fwd, 0.03).addScaledVector(up, 0.003);
-      this.eyes[i].position.copy(pe); const ek = clamp(Wk ? Wk.eyes : k, 0, 1), shut = (p.char.eyesClosed || 0) > 0.5;
-      const dm = clamp(cam.distanceTo(pe) / 3.2, 1, 3.4);   /* far away (a wide shot, up in the sky) the light still fills the eyes */ this.eyes[i].scale.set(0.056 * dm * (0.9 + 0.1 * ek), 0.038 * dm * (0.9 + 0.1 * ek), 1); this.eyes[i].material.opacity = Math.min(1, ek * 1.6) * Math.min(1, face * 1.5);   /* the whole eye covered in a soft, even light */ this.eyes[i].visible = false;   /* the Avatar State: the eyes are covered by the lids (skin) - no eyeball, no pupil; only a thin light along them */ p.char.avatarLids = !fp && ek > 0.35;
-      this.flares[i].position.copy(pe); this.flares[i].scale.set(0.11 * dm * ek * (0.9 + 0.1 * pulse), 0.03 * dm * ek, 1); this.flares[i].material.opacity = 0.3 * ek * face;   /* light pouring out of the eyes */ this.flares[i].visible = !fp && ek > 0.35 && face > 0.01;
+      this.eyes[i].position.copy(pe); const sideV = clamp(_v.copy(cam).sub(e).normalize().dot(_w.copy(e).sub(eyes).normalize()) * 2.2 + 1.35, 0, 1);   // the eye on the far side of a turned face is behind the nose: its light is not drawn over the cheek
+      const ek = clamp(Wk ? Wk.eyes : this.active ? Math.max(k, 0.95) : k, 0, 1) * sideV, shut = (p.char.eyesClosed || 0) > 0.5;
+      const dm = clamp(cam.distanceTo(pe) / 3.2, 1, 3.4);   /* far away (a wide shot, up in the sky) the light still fills the eyes */ this.eyes[i].scale.set(0.043 * dm * (0.9 + 0.1 * ek), 0.025 * dm * (0.9 + 0.1 * ek), 1); this.eyes[i].material.opacity = Math.min(1, ek * 1.6) * Math.min(1, face * 1.5) * sideV;   /* the whole eye covered in a soft, even light */ this.eyes[i].visible = false;   /* the Avatar State: the eyes are covered by the lids (skin) - no eyeball, no pupil; only the light along them */ p.char.avatarLids = !fp && ek > 0.35;
+      this.flares[i].position.copy(pe); this.flares[i].scale.set(0.11 * dm * ek * (0.9 + 0.1 * pulse), 0.03 * dm * ek, 1); this.flares[i].material.opacity = 0.5 * ek * face;   /* light pouring out of the eyes */ this.flares[i].visible = !fp && ek > 0.02 && face > 0.01 && (p.char.eyesClosed || 0) <= 0.5;
     });
     // ---- light on the face and body ----
     this.faceLight.position.copy(eyes).addScaledVector(fwd, 0.25); this.faceLight.intensity = 0.25 * inten;
@@ -236,12 +245,12 @@ export class AvatarState {
     const P = g.particles, base = p.pos;
     if (k > 0.05 && Math.random() < 0.9) {
       P.emit({ pos: base.clone().add(_v.set(0, rand(0.1, 1.7), 0)), count: 2, radius: rand(0.35, 0.6), spread: 0.05, vel: new THREE.Vector3(0, rand(0.5, 1.4), 0), life: [0.4, 0.9], size: [0.12 * k, 0.02], color: 0x7fc8ff, intensity: 2.4, alpha: [k, 0], sprite: 'glow', add: true, swirl: 5, swirlC: base, exact: true });
-      if (Math.random() < 0.12) P.emit({ pos: base.clone().add(_v.set(0, 0.05, 0)), count: 1, radius: 0.2, life: [0.5, 0.9], size: [0.4, 1.3], color: 0x6fb8ff, intensity: 1.2, alpha: [0.5 * k, 0], sprite: 'ring', add: true, exact: true });
       if (p.vel.length() > 3 && Math.random() < 0.6) P.emit({ pos: base.clone().add(_v.set(0, 1, 0)), count: 2, spread: 0.3, vel: p.vel.clone().multiplyScalar(-0.2), life: [0.25, 0.45], size: [0.4, 0.1], color: 0x8fd0ff, intensity: 1.6, alpha: [0.6 * k, 0], sprite: 'glow', add: true, exact: true });
     }
     this.orbs.forEach((o, i) => {
       const a = this.t * 1.7 + (i / 4) * Math.PI * 2, r = 0.95 * k;
-      o.m.visible = k > 0.08 && !!g.progress?.el[o.el]?.learned; o.m.position.set(base.x + Math.cos(a) * r, base.y + 1.15 + Math.sin(this.t * 2 + i) * 0.25, base.z + Math.sin(a) * r);
+      o.m.visible = k > 0.08 && o.el !== 'air' && !!g.progress?.el[o.el]?.learned;   // (the air is the wind itself round him: no ring floating by his face)
+      o.m.position.set(base.x + Math.cos(a) * r, base.y + 1.15 + Math.sin(this.t * 2 + i) * 0.25, base.z + Math.sin(a) * r);
       o.m.rotation.set(this.t * 2, this.t * 3, 0);
       if (o.m.visible && Math.random() < 0.5) P.emit({ pos: o.m.position, count: 1, life: [0.2, 0.4], size: [0.1, 0.02], color: o.c, intensity: o.el === 'earth' ? 1 : 2, alpha: [0.8, 0], sprite: o.el === 'water' ? 'drop' : o.el === 'fire' ? 'flame' : o.el === 'earth' ? 'chip' : 'streak', add: o.el !== 'earth', exact: true });
     });

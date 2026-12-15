@@ -203,7 +203,7 @@ export class Glider {
   grip(k) { return this.root.localToWorld(new THREE.Vector3(0, k, 0)); }
   update(dt) {
     const ch = this.char, g = this.game, sp = this.quick ? 2 : 1;
-    this.root.visible = ch.visible !== false && !this.player.dead;
+    this.root.visible = ch.visible !== false && !this.player.dead && !g.cinema?.active && g.progress.gliderOK();   // only in Normal play: not in the story scenes
     this.U.uTime.value += dt;
     this.t += dt * sp;
     // the draw: reach over the shoulder (0-0.3), bring it round into both hands (0.3-0.6), still folded: a staff
@@ -265,6 +265,9 @@ export class Glider {
       g.particles.emit({ pos: tip, count: 1, vel: this.player.vel.clone().multiplyScalar(-0.15), life: [0.2, 0.4], size: [0.03, 0.5], color: 0xffffff, alpha: [0.45, 0], sprite: 'streak', exact: true });
     }
   }
+  // strapped on the back, it is laid on him once more after everything that carries him has moved (the bison's saddle, a
+  // scene): placed only with his own step it trailed behind in the air, a frame late, all the way over the sea
+  follow() { if (this.game.cinema?.active) this.root.visible = false; if (this.state !== 'back' || !this.root.visible) return; this.char.root.updateMatrixWorld(true); this._apply(this._backXf(this._body())); this.root.updateMatrixWorld(true); }
   _puff() {
     const g = this.game, c = this.root.localToWorld(new THREE.Vector3(0, 1.1, 0.1));
     g.particles.emit({ pos: c, count: 14, spread: 0.4, radial: 2.5, life: [0.3, 0.6], size: [0.05, 0.6], color: 0xffffff, alpha: [0.5, 0], sprite: 'streak', drag: 3 });

@@ -175,7 +175,15 @@ export function outerH(x, z) {
 function passFloor(x, z) { return 6 + N.fbm(x / 200, z / 200, 3) * 5; }
 export function roadWeight(x, z) {
   let w = 0; for (const p of ROADS) { const [pd] = polyDist(x, z, p); if (pd < 8) w = Math.max(w, 1 - smoothstep(2.2, 4.6, pd + N.noise(x * 0.3, z * 0.3) * 0.8)); }
-  return w;
+  return Math.max(w, townWeight(x, z));
+}
+// the trodden streets and squares inside the towns (no grass, no wild trees between the houses); the northern city keeps its snow
+const STREETS = ['ecap', 'etown', 'fcap', 'fport', 'ffort', 'v1', 'v2', 'v3', 'v5'].map((k) => OUTER[k]);
+function townWeight(x, z) {
+  for (const o of STREETS) { const dx = x - o.x, dz = z - o.z, R = o.r; if (Math.abs(dx) > R || Math.abs(dz) > R) continue;
+    const d = Math.hypot(dx, dz), n = N.noise(x * 0.06, z * 0.06);
+    return o.r > 100 ? (1 - smoothstep(R * 0.9, R * 0.97, d)) * smoothstep(-0.55, -0.2, n) : (1 - smoothstep(R * 0.34, R * 0.46, d + n * 7)); }
+  return 0;
 }
 // the land's climate here: snow of the far north, the desert's sand, the Fire Isles' ash
 export function climate(x, z) {
