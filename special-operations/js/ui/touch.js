@@ -50,7 +50,7 @@ export class Touch {
         this.looks.set(e.pointerId, { x: e.clientX, y: e.clientY });
         // a second finger on the view: pinch to zoom
         const fingers = [...this.looks.entries()].filter(([, l]) => !l.btn);
-        if (fingers.length === 2) { const [a, b2] = fingers; this.pinch = { a: a[0], b: b2[0], d0: Math.hypot(a[1].x - b2[1].x, a[1].y - b2[1].y) || 1, z0: G.player.zoomMul || 1 }; }
+        if (fingers.length === 2) { const [a, b2] = fingers; this.pinch = { a: a[0], b: b2[0], d0: Math.hypot(a[1].x - b2[1].x, a[1].y - b2[1].y) || 1, z0: G.zoomNow() }; }
       }
       try { el.setPointerCapture(e.pointerId); } catch {}
     });

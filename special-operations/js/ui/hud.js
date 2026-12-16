@@ -5,7 +5,7 @@ import * as THREE from 'three';
 
 const $ = (id) => document.getElementById(id);
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
-export const ORDERS = [['1', 'עקבו אחריי', '➜'], ['2', 'המתינו כאן', '✋'], ['3', 'התקדמו לנקודה', '⌖'], ['4', 'התכנסו לידי', '◎'], ['5', 'חזרו אליי', '↩'], ['6', 'תקפו', '✦'], ['7', 'פריצה לבית', '⇥'], ['8', 'נהג — אסוף אותי', '🚙']];
+export const ORDERS = [['1', 'עקבו אחריי', '➜'], ['2', 'המתינו כאן', '✋'], ['3', 'התקדמו לנקודה', '⌖'], ['4', 'התכנסו לידי', '◎'], ['5', 'חזרו אליי', '↩'], ['6', 'תקפו', '✦'], ['7', 'פריצה לבית', '⇥'], ['8', 'נהג — אסוף אותי', '🚙'], ['9', 'תגבורת מהבסיס', '✚']];
 const _p = new THREE.Vector3();
 export class HUD {
   constructor(game) {
@@ -27,7 +27,7 @@ export class HUD {
   hurt(from) { this.dmg = Math.min(1, this.dmg + 0.45); }
   cine(on, big = '', small = '') { $('cine').classList.toggle('show', on); $('cineText').innerHTML = on ? `${small}<big>${big}</big>` : ''; }
   fade(v) { $('fade').style.opacity = v; }
-  orders(open) { const e = $('orders'); e.classList.toggle('show', open); if (open) e.innerHTML = ORDERS.map(([k, t, ic]) => `<div><i>${ic}</i><b>${k}</b>${t}</div>`).join(''); }
+  orders(open) { const e = $('orders'); e.classList.toggle("show", open); $("hud").classList.toggle("ordOpen", open); if (open) e.innerHTML = ORDERS.map(([k, t, ic]) => `<div><i>${ic}</i><b>${k}</b>${t}</div>`).join(''); }
   update(dt) {
     const G = this.G, P = G.player, cam = G.camera;
     // compass
@@ -96,8 +96,8 @@ export class HUD {
       $('scInfo').textContent = `${W.zoom[P.zoomIdx]}x   RNG ${h ? Math.round(h.t) + 'm' : '----'}   ZERO ${P.zero || 300}m   ${P.holdBreath ? 'BREATH ' + Math.round(P.breath * 100) + '%' : ''}`;
     }
     // team
-    const team = (M?.team || []).filter((a) => !a.offTeam || a.M?.id === 'omer');
-    const sq = team.map((a) => `<div class="sq ${a.dead ? 'dead' : ''}"><span>${a.M.short}</span><div class="bar"><i style="width:${Math.max(0, a.h.hp / a.h.maxHp * 100)}%"></i></div><span class="st">${a.dead ? 'נפגע' : a.target ? 'בקרב' : a.reloadT > 0 ? 'טוען' : a.order === 'hold' ? 'עומד' : a.path ? 'בתנועה' : ''}</span></div>`).join('');
+    const team0 = (M?.team || []).filter((a) => !a.offTeam || a.M?.id === 'omer'), more = team0.length > 6 ? team0.slice(6).filter((a) => !a.dead).length : 0, team = team0.slice(0, 6);
+    const sq = (more ? [...team, { more }] : team).map((a) => a.more ? `<div class="sq"><span>+${a.more} לוחמים</span></div>` : `<div class="sq ${a.dead ? 'dead' : ''}"><span>${a.M.short}</span><div class="bar"><i style="width:${Math.max(0, a.h.hp / a.h.maxHp * 100)}%"></i></div><span class="st">${a.dead ? 'נפגע' : a.target ? 'בקרב' : a.reloadT > 0 ? 'טוען' : a.order === 'hold' ? 'עומד' : a.path ? 'בתנועה' : ''}</span></div>`).join('');
     if (sq !== this._sq) { $('squadHud').innerHTML = sq; this._sq = sq; }
     // timers
     if (this.hitT > 0) { this.hitT -= dt; if (this.hitT <= 0) $('hitmark').style.opacity = 0; }
@@ -105,7 +105,7 @@ export class HUD {
     if (this.toastT > 0) { this.toastT -= dt; if (this.toastT <= 0) $('toast').style.opacity = 0; }
   }
   // zoom level readout (pinch): a small badge that fades
-  zoom(z) { const e = $('zoomBadge'); if (!e) return; e.textContent = z < 0.95 ? 'מבט מאחור' : z < 1.05 ? '1×' : z.toFixed(1) + '×'; e.classList.add('show'); clearTimeout(this._zbT); this._zbT = setTimeout(() => e.classList.remove('show'), 900); }
+  zoom(z, label) { const e = $('zoomBadge'); if (!e) return; e.textContent = label ? label : z < 0.95 ? 'מבט מאחור' : z < 1.05 ? '1×' : z.toFixed(1) + '×'; e.classList.add('show'); clearTimeout(this._zbT); this._zbT = setTimeout(() => e.classList.remove('show'), 900); }
   mkHtml(mk, h) { if (mk._h !== h) { mk.innerHTML = h; mk._h = h; } }
   objPos() {
     const M = this.G.mission; if (!M?.objTarget) return null;

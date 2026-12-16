@@ -59,10 +59,21 @@ export const MISSIONS = [
     howto: { goal: 'עולם פתוח: שש עמדות אויב ברחבי המפה. אתה והצוות מנקים אותן בכל סדר שתבחרו — ברגל, ברכב או מהאוויר.',
       steps: ['היעד הקרוב מסומן ביהלום צהוב ◇ עם המרחק, ובמפה העגולה (עיגולים אדומים = עמדות אויב, ירוק = נוקה). למעלה מימין כתוב מה יש שם ואיך כדאי לתקוף.',
         ['יש לך שלושה נשקים: קרבין, <b>רובה צלפים</b> (טווח 1,200 מ׳) ואקדח. <b>החלף נשק</b> עובר ביניהם.', 'יש לך שלושה נשקים: קרבין, <b>רובה צלפים</b> (טווח 1,200 מ׳) ואקדח. <b>1/2/3</b> או <b>X</b> או הגלגלת מחליפים.'],
-        ['<b>שתי אצבעות</b> על המסך — מרחיקים ביניהן כדי להגדיל (זום עד ×4), מקרבים כדי להקטין. עובד גם בתוך הכוונת של הצלף.', '<b>+</b> / <b>−</b> מגדילים ומקטינים את התצוגה (זום עד ×4), גם בתוך הכוונת.'],
+        ['<b>שתי אצבעות</b> על המסך — מרחיקים ביניהן כדי להגדיל (עד ×2), מקרבים כדי לראות את עצמך מאחור. ברכב ובמסוק: מקרבים = מצלמה מבחוץ ולמעלה, מרחיקים = תא הנהג.', '<b>+</b> / <b>−</b> מגדילים (עד ×2) ומקטינים — מתחת ל־×1 רואים את עצמך מאחור. ברכב: מצלמה מבחוץ ולמעלה.'],
         ['הצוות הולך איתך ובוחר לבד עמדות. <b>פקודות</b>: עקבו, המתינו, התקדמו לנקודה, התכנסו, חזרו, תקפו — ו־<b>8 נהג</b>: לוחם לוקח רכב, אוסף אותך ונוסע ליעד.', 'הצוות הולך איתך ובוחר לבד עמדות. <b>T</b> ואז מספר: 1 עקבו · 2 המתינו · 3 התקדמו לנקודה · 4 התכנסו · 5 חזרו · 6 תקפו · <b>8 נהג</b> — לוחם לוקח רכב, אוסף אותך ונוסע ליעד.'],
         ['ליד רכב — <b>פעולה</b> כדי לנהוג בעצמך. ברכב שהצוות נוהג — <b>פעולה</b> עולה כנוסע, <b>יציאה</b> עוצר ומוריד.', 'ליד רכב — <b>F</b> כדי לנהוג בעצמך. ברכב שהצוות נוהג — <b>F</b> עולה כנוסע, ושוב <b>F</b> עוצר ומוריד.'],
+        ['בבסיס מחכות <b>שלוש חוליות</b> — גש לחייל ולחץ <b>פעולה</b> כדי לצרף את החוליה שלו. מכל מקום: פקודה <b>9 תגבורת</b>.', 'בבסיס מחכות <b>שלוש חוליות</b> — גש לחייל ולחץ <b>F</b> כדי לצרף את החוליה שלו. מכל מקום: <b>T</b> ואז <b>9 תגבורת</b>.'],
         'כל עמדה שמנוקה ממלאת לך תחמושת ורימונים. נפגעת? חוזרים לבסיס אחרי כמה שניות, והעמדות שניקית נשארות נקיות.'] } },
+  { id: 'sandbox', n: '∞', code: 'FREE PLAY', title: 'משחק חופשי', place: 'כל המפה', time: 'morning', timeName: 'בוקר, 08:30', roles: ['operator'], tag: 'חופשי', open: true, sandbox: true,
+    text: `בלי משימות ובלי מטרות — סתם לשחק. כל המפה פתוחה: חמושים מחזיקים עמדות ומסיירים במדבר, ועמדה שניקית מתמלאת שוב אחרי כמה דקות.
+
+לוקחים כל רכב שרואים — ג׳יפים, טנדרים, ניידת, נגמ״ש, מסוק ומטוס. בבסיס מחכות חוליות שאפשר לצרף לצוות מתי שבא לך.`,
+    obj: ['אין משימה', 'כל רכב — נוהגים', 'חוליות בבסיס — מצרפים'],
+    howto: { goal: 'משחק חופשי: אין משימה. נוסעים, טסים, נלחמים במחבלים, מצרפים חוליות — מה שבא לך.',
+      steps: ['עיגולים אדומים במפה = עמדות אויב. יש גם סיורים של חמושים שמסתובבים בשטח.',
+        ['כל רכב בעולם נוסע: גש אליו ולחץ <b>פעולה</b>. ברכב, <b>שתי אצבעות</b>: מקרבים = מבחוץ ולמעלה, מרחיקים = תא הנהג.', 'כל רכב בעולם נוסע: גש אליו ולחץ <b>F</b>. ברכב, <b>+ / −</b>: מבחוץ ולמעלה או תא הנהג.'],
+        ['בבסיס מחכות חוליות — גש לחייל ולחץ <b>פעולה</b> כדי לצרף. מכל מקום: <b>פקודות ← 9 תגבורת</b>.', 'בבסיס מחכות חוליות — גש לחייל ולחץ <b>F</b> כדי לצרף. מכל מקום: <b>T</b> ואז <b>9</b>.'],
+        'נפגעת? חוזרים לבסיס אחרי כמה שניות.'] } },
   { id: 'base', n: '—', code: 'FOB GIDEON', title: 'בסיס גדעון — סיור חופשי', place: 'בסיס גדעון', time: 'morning', timeName: 'בוקר, 09:40', roles: ['soldier'], tag: 'חופשי', free: true,
     text: 'הבסיס של היחידה. סייר בין האוהלים, חדר המבצעים, מגרש הרכבים ומנחת המסוקים. חברי הצוות כאן - גש ודבר איתם (F). מטווח בצפון־מזרח הבסיס לתרגול ירי.', obj: ['סייר בבסיס', 'דבר עם חברי הצוות'],
     howto: { goal: 'סיור חופשי בבסיס — אין אויבים, אפשר ללמוד את השליטה בנחת.',
@@ -97,7 +108,7 @@ export class Mission {
       const a = new Teammate(G, h, M, { slot: i, weapon: o.weapons?.[i] || (M.id === 'omer' ? 'dmr' : 'carbine') });
       a.h.onDeath = () => this.onTeamDeath(a); out[i] = a;
     }));
-    for (const a of out) { G.actors.push(a.h); G.agents.push(a); this.team.push(a); }
+    for (const a of out) { G.actors.push(a.h); G.agents.push(a); if (!o.reserve) this.team.push(a); }
     return out;
   }
   async spawnEnemy(x, z, o = {}) {
@@ -553,10 +564,55 @@ export class OpenWorld extends Mission {
     ];
     for (const z of this.zones) { z.state = 'idle'; z.list = []; }
     this.stage = { x: V.x + 40, z: V.z + 170 };   // the village's lookouts face the south (where you come from)
+    await this.spawnReserves();
+    this.sandbox = !!this.def.sandbox; this.roamers = []; this.roamT = 40;
+    if (this.sandbox) {
+      this.cleared = 0; this.tObj = 0; this.setObj('משחק חופשי — אין משימה. שחק איך שבא לך', null);
+      this.later(1.2, () => this.say(HQ, 'עקרב, כאן נשר. אין משימה היום — השטח שלכם. יש חמושים בעמדות ובסיורים. תהנו.'));
+      this.later(6, () => this.say(this.team[0].who, 'יש חוליות בבסיס שמחכות. רוצה עוד אנשים — גש אליהם, או תקרא לתגבורת (פקודה 9).'));
+      return;
+    }
     this.cleared = 0; this.tObj = 0; this.setObj('צא מהבסיס לעבר היעד הראשון', null);
     this.later(1.2, () => this.say(HQ, 'עקרב, כאן נשר. שטח הפעולה פתוח לפניכם: שש עמדות אויב מסומנות לכם במפה. בחרו סדר, נקו אותן אחת אחת. נשר, סוף.'));
     this.later(6, () => this.say(this.team[0].who, 'הג׳יפים בחניה מאחורינו. רוצה שאחד מאיתנו ינהג — תגיד (פקודה 8).'));
     this.pickNext(true);
+  }
+  // squads waiting at the base: walk up to one (F) and his squad joins you; order 9 calls the next one from anywhere
+  async spawnReserves() {
+    const N = [['גיל', 'Male_Adult_06'], ['נדב', 'Male_Adult_01'], ['תומר', 'Male_Adult_09'], ['אורי', 'Male_Adult_02'], ['שחר', 'Male_Adult_10'], ['איתי', 'Male_Adult_03'], ['רון', 'Male_Adult_12'], ['אלון', 'Male_Adult_05'], ['יואב', 'Male_Adult_04']];
+    const C = [[-30, 32, 'נמר'], [-12, -32, 'זאב'], [18, 4, 'נחש']];
+    this.reserves = []; let k = 0;
+    for (const [cx, cz, call] of C) {
+      const ms = [0, 1, 2].map((i) => { const [nm, head] = N[k]; return { id: 'r' + k, name: nm, short: nm, call: `${call} ${i + 1}`, role: 'לוחם', head, voice: k % 4, pitch: 0.85 + (k++ % 4) * 0.08, rate: 1, lines: TEAM[k % 4].lines }; });
+      const pos = ms.map((_, i) => [cx + Math.cos(i * 2.1) * 1.4, cz + Math.sin(i * 2.1) * 1.4]);
+      const list = await this.spawnTeam(ms, pos, { reserve: true, weapons: ['carbine', 'carbine', 'dmr'] });
+      const g = { name: call, x: cx, z: cz, list, joined: false };
+      for (const a of list) { a.reserve = g; a.order = 'hold'; a.holdAt = { x: a.pos.x, z: a.pos.z }; a.holdFace = null; a.h.faceYaw = Math.atan2(cx - a.pos.x, cz - a.pos.z); a.h.gesture = Math.random() < 0.6 ? 'talk' : 'look'; }
+      this.reserves.push(g);
+    }
+  }
+  recruit(g, from) {
+    const G = this.G; if (g.joined) return; g.joined = true;
+    const live = g.list.filter((a) => !a.dead);
+    for (const a of live) { a.reserve = null; a.order = 'follow'; a.slot = this.team.length; a.settled = null; a.goal = null; a.holdFace = null; a.h.gesture = null; a.stop?.(); this.team.push(a); }
+    // called from far away: they come out to you (a few seconds' drive), arriving behind you
+    if (from === 'radio' && live.length && G.player.pos.distanceTo(live[0].pos) > 150) {
+      this.say(live[0].who, `כאן ${g.name}, שמענו. יוצאים אליכם — 20 שניות.`);
+      this.later(20, () => { const P = G.player, b = P.yaw; live.forEach((a, i) => { if (a.dead) return; const x = P.pos.x + Math.sin(b) * (30 + i * 2) + (i - 1) * 2.5, z = P.pos.z + Math.cos(b) * (30 + i * 2); a.h.setPos(x, z, b + Math.PI); a.settled = null; a.goal = null; }); this.say(live[0].who, 'הגענו, אנחנו מאחוריך.'); });
+    } else if (live.length) this.say(live[0].who, ['מצטרפים! אנחנו איתך.', 'קיבלתי, החוליה שלי איתך.', 'סוף סוף קצת אקשן. הולכים.'][Math.floor(Math.random() * 3)], { local: from !== 'radio' });
+    G.hud.toast(`חוליית ${g.name} הצטרפה`, `${this.team.filter((a) => !a.dead).length} לוחמים בצוות`, 2.5); G.audio.ui?.('objective');
+  }
+  callReserve() { const g = this.reserves?.find((r) => !r.joined && r.list.some((a) => !a.dead)); if (!g) { this.G.hud.toast('אין עוד חוליות בבסיס', '', 2); return; } this.recruit(g, 'radio'); }
+  // free play: armed patrols wander the desert, a few at a time, out of sight of you
+  async spawnRoamers() {
+    const G = this.G, P = G.player.pos;
+    for (let n = 0; n < 12; n++) {
+      const a = Math.random() * Math.PI * 2, d = 240 + Math.random() * 120, x = P.x + Math.sin(a) * d, z = P.z + Math.cos(a) * d;
+      if (Math.abs(x) > 900 || Math.abs(z) > 900 || (Math.abs(x) < 110 && Math.abs(z) < 100)) continue;
+      const tx = P.x + (Math.random() - 0.5) * 120, tz = P.z + (Math.random() - 0.5) * 120;
+      const L = await Promise.all([0, 1, 2].map((i) => this.spawnEnemy(x + i * 1.8, z + i * 1.2, { kind: 'patrol', patrol: [[x, z], [tx, tz], [x + (tx - x) * 0.5 + 60, z + (tz - z) * 0.5]], view: 110 })));
+      this.roamers.push(...L.flat()); return;
+    }
   }
   // populate a position (the avatars are already loaded, this is quick)
   async populate(z) {
@@ -609,8 +665,18 @@ export class OpenWorld extends Mission {
     for (const z of this.zones) if (z.state === 'idle' && Math.hypot(z.x - P.pos.x, z.z - P.pos.z) < z.act) this.populate(z);
     // walking into another position makes it the objective
     for (const z of this.zones) if (z !== this.cur && z.state === 'live' && Math.hypot(z.x - P.pos.x, z.z - P.pos.z) < z.r + 70 && !(this.cur?.state === 'live' && Math.hypot(this.cur.x - P.pos.x, this.cur.z - P.pos.z) < this.cur.r + 70)) { this.cur = z; this._lastTxt = null; }
+    // a squad at the base: walk up to one of them
+    if (!P.vehicle && !P.dead) for (const g of this.reserves || []) { if (g.joined) continue; const a = g.list.find((m) => !m.dead && m.pos.distanceTo(P.pos) < 3.2); if (a) { G.hud.prompt(`<b>F</b> צרף את חוליית ${g.name} (${a.M.short} ועוד ${g.list.filter((m) => !m.dead).length - 1})`); if (G.input.hit('KeyF')) { G.input.pressed.delete('KeyF'); this.recruit(g, 'walk'); } break; } }
     // cleared?
     for (const z of this.zones) if (z.state === 'live' && z.list.length && z.list.every((a) => a.dead)) this.onCleared(z);
+    if (this.sandbox) {
+      // positions fill up again a few minutes after you leave them; patrols wander in
+      for (const z of this.zones) if (z.state === 'clear' && G.time - z.clearT > 180 && Math.hypot(z.x - P.pos.x, z.z - P.pos.z) > z.act + 50) { z.state = 'idle'; z.list = []; }
+      this.roamers = this.roamers.filter((a) => !a.dead);
+      if ((this.roamT -= dt) < 0) { this.roamT = 75; if (this.roamers.length < 6 && !this.roamBusy) { this.roamBusy = true; this.spawnRoamers().finally(() => { this.roamBusy = false; }); } }
+      if (Math.abs(P.pos.x) < 85 && Math.abs(P.pos.z) < 75 && G.time - (this.supT || -99) > 30 && !P.vehicle) { const low = P.inv.some((id) => P.ammo[id] && P.ammo[id].res < WEAPONS[id].reserve * 0.6) || P.grenades < 3; if (low) { this.supT = G.time; this.resupply(); G.hud.toast('תחמושת', 'התחמשת מחדש בבסיס', 1.8); } }
+      return;
+    }
     // resupply at the base
     if (Math.abs(P.pos.x) < 85 && Math.abs(P.pos.z) < 75 && G.time - (this.supT || -99) > 30 && !P.vehicle) { const low = P.inv.some((id) => P.ammo[id] && P.ammo[id].res < WEAPONS[id].reserve * 0.6) || P.grenades < 3; if (low) { this.supT = G.time; this.resupply(); G.hud.toast('תחמושת', 'התחמשת מחדש בבסיס', 1.8); } }
     // the objective text (only when it changes)
@@ -630,7 +696,8 @@ export class OpenWorld extends Mission {
   }
   resupply() { const P = this.G.player; for (const id of P.inv) if (P.ammo[id]) P.ammo[id].res = WEAPONS[id].reserve; P.grenades = 3; this.G.audio.mech('magIn'); }
   onCleared(z) {
-    const G = this.G; z.state = 'clear'; this.cleared++;
+    const G = this.G; z.state = 'clear'; z.clearT = G.time; this.cleared++;
+    if (this.sandbox) { this.resupply(); G.hud.toast(`✓ ${z.name} נוקה`, 'תחמושת מולאה · העמדה תתמלא שוב בעוד כמה דקות', 3); G.audio.ui('objective'); return; }
     G.stats.kills = G.stats.kills || 0; this.resupply();
     G.hud.toast(`✓ ${z.name} נוקה`, `${this.cleared}/${this.zones.length} עמדות · תחמושת ורימונים מולאו`, 3.5); G.audio.ui('objective');
     const a = this.team.find((t) => !t.dead); if (a) this.say(a.who, ['נקי! העמדה שלנו.', 'שטח נקי. יפה מאוד.', 'זהו, אין יותר תנועה. נקי.'][Math.floor(Math.random() * 3)], { local: a.pos.distanceTo(G.player.pos) < 30 });
@@ -661,4 +728,4 @@ export class OpenWorld extends Mission {
   }
 }
 
-export const MISSION_CLASSES = { hawk: HawkEye, dawn: Breach, depot: Depot, base: BaseRoam, open: OpenWorld };
+export const MISSION_CLASSES = { hawk: HawkEye, dawn: Breach, depot: Depot, base: BaseRoam, open: OpenWorld, sandbox: OpenWorld };

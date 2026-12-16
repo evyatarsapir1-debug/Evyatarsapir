@@ -260,3 +260,4 @@ body.touch #objective .o-dist { font-size: 11px; margin-top: 0; }
   body.touch #minimap { width: 88px; height: 88px; top: 60px; }
   body.touch #squadHud { top: 62px; left: 108px; }
 }
+#hud.ordOpen #away, #hud.ordOpen #radio { visibility: hidden; }

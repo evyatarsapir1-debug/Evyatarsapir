@@ -31,14 +31,15 @@ const MAT = {
   seat: () => cached('seat', () => std({ color: 0x2a2924, roughness: 0.92 })),
   dash: () => cached('dash', () => std({ color: 0x1c1c1a, roughness: 0.8 })),
   chrome: () => cached('chrome', () => std({ color: 0xc8c8c0, metalness: 0.95, roughness: 0.18 })),
-  glass: () => cached('glass', () => std({ color: 0x8ea6b3, metalness: 0.2, roughness: 0.04, transparent: true, opacity: 0.2, depthWrite: false })),
+  glass: () => cached('glass', () => new THREE.MeshPhysicalMaterial({ color: 0x9fb4bf, metalness: 0.1, roughness: 0.02, transparent: true, opacity: 0.28, depthWrite: false, clearcoat: 1, envMapIntensity: 1.6, side: THREE.DoubleSide })),
   glassThick: () => cached('glassT', () => std({ color: 0x5c7480, metalness: 0.3, roughness: 0.05, transparent: true, opacity: 0.32, depthWrite: false })),
   lamp: () => cached('lamp', () => std({ color: 0xfff6e0, emissive: 0xfff0d0, emissiveIntensity: 1.6 })),
   tail: () => cached('tail', () => std({ color: 0x5a0a08, emissive: 0xc01810, emissiveIntensity: 0.7 })),
   canvas: () => cached('canvas', () => pbr('canvas', { color: 0x8a8462 })),
   grip: () => cached('grip', () => std({ color: 0x111111, roughness: 0.7 })),
 };
-const paint = (hex, metal = 0.35) => pbr('metal', { color: hex, metalness: metal, roughness: 0.75 });
+// paint: a clean coat (no stretched texture): matte for the army's vehicles, glossy lacquer for the cars
+const paint = (hex, metal = 0.35, gloss = 0.35) => new THREE.MeshPhysicalMaterial({ color: hex, metalness: Math.min(0.5, metal), roughness: 0.62 - gloss * 0.4, clearcoat: gloss, clearcoatRoughness: 0.25, envMapIntensity: 1.1 });   // one per vehicle (a wreck darkens its own)
 
 function part(parent, geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
   const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz, 'YXZ'); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m;
@@ -104,16 +105,17 @@ function policeDecal() {
 
 // ------------------------------------------------------------------------------------------- vehicle types
 export const TYPES = {
-  jeep: { name: "ג'יפ צבאי", kind: 'car', L: 4.5, W: 1.9, C: 0.62, wr: 0.42, ww: 0.3, wb: 2.7, track: 1.62, roof: 1.45, vmax: 34, acc: 6.2, brake: 12, steer: 0.62, hull: 140, armor: 0.12, color: 0x67664a, eng: { idle: 780, red: 5200, cyl: 4 }, cam: [7.5, 2.6] },
-  police: { name: 'ניידת משטרה', kind: 'car', L: 4.8, W: 1.95, C: 0.55, wr: 0.38, ww: 0.28, wb: 2.85, track: 1.66, roof: 1.3, vmax: 46, acc: 8.0, brake: 13, steer: 0.6, hull: 120, armor: 0.14, color: 0xf2f2ee, eng: { idle: 700, red: 6300, cyl: 6 }, cam: [7.5, 2.5], siren: true },
-  mrap: { name: 'נגמ"ש ממוגן', kind: 'car', L: 6.3, W: 2.5, C: 1.15, wr: 0.6, ww: 0.44, wb: 3.7, track: 2.06, roof: 1.75, vmax: 26, acc: 3.6, brake: 9, steer: 0.55, hull: 420, armor: 0.02, color: 0xbca784, eng: { idle: 600, red: 3200, cyl: 6, diesel: true }, cam: [10, 3.4] },
-  heli: { name: 'מסוק', kind: 'heli', hull: 260, armor: 0.05, cam: [17, 5] },
-  plane: { name: 'מטוס', kind: 'plane', hull: 160, armor: 0.1, cam: [15, 3.5] },
+  jeep: { name: "ג'יפ צבאי", sc: 0.9, kind: 'car', L: 4.5, W: 1.9, C: 0.62, wr: 0.42, ww: 0.3, wb: 2.7, track: 1.62, roof: 1.45, vmax: 34, acc: 6.2, brake: 12, steer: 0.62, hull: 140, armor: 0.12, color: 0x67664a, eng: { idle: 780, red: 5200, cyl: 4 }, cam: [7.5, 2.6] },
+  police: { name: 'ניידת משטרה', sc: 0.9, kind: 'car', L: 4.8, W: 1.95, C: 0.55, wr: 0.38, ww: 0.28, wb: 2.85, track: 1.66, roof: 1.3, vmax: 46, acc: 8.0, brake: 13, steer: 0.6, hull: 120, armor: 0.14, color: 0xf2f2ee, eng: { idle: 700, red: 6300, cyl: 6 }, cam: [7.5, 2.5], siren: true },
+  mrap: { name: 'נגמ"ש ממוגן', sc: 0.86, kind: 'car', L: 6.3, W: 2.5, C: 1.15, wr: 0.6, ww: 0.44, wb: 3.7, track: 2.06, roof: 1.75, vmax: 26, acc: 3.6, brake: 9, steer: 0.55, hull: 420, armor: 0.02, color: 0xbca784, eng: { idle: 600, red: 3200, cyl: 6, diesel: true }, cam: [10, 3.4] },
+  civcar: { name: 'רכב שטח', sc: 0.9, civ: true, kind: 'car', L: 4.8, W: 1.95, C: 0.55, wr: 0.38, ww: 0.28, wb: 2.85, track: 1.66, roof: 1.3, vmax: 42, acc: 7.2, brake: 13, steer: 0.6, hull: 110, armor: 0.14, color: 0xe6e3da, eng: { idle: 720, red: 6000, cyl: 6 }, cam: [7.5, 2.5] },
+  heli: { name: 'מסוק', kind: 'heli', hull: 260, armor: 0.05, cam: [11, 4] },
+  plane: { name: 'מטוס', kind: 'plane', hull: 160, armor: 0.1, cam: [12, 3.2] },
 };
 
 // ------------------------------------------------------------------------------------------- models
 function buildJeep(V) {
-  const D = V.D, g = V.body, C = D.C, W = D.W, L = D.L, P = V.paintMat = paint(D.color);
+  const D = V.D, g = V.body, C = D.C, W = D.W, L = D.L, P = V.paintMat = paint(V.color ?? D.color, 0.2, 0.15);
   part(g, rb(W - 0.5, 0.22, L - 0.5, 0.04), MAT.dark(), 0, C - 0.2, 0);
   part(g, rb(W - 0.1, 0.06, 2.3, 0.02), MAT.dark(), 0, C, -0.05);
   part(g, rb(W - 0.1, 0.06, 1.25, 0.02), P, 0, C, -L / 2 + 0.66);
@@ -166,7 +168,7 @@ function buildJeep(V) {
   wheels(V, [[1, 1], [-1, 1], [1, -1], [-1, -1]]);
 }
 function buildPolice(V) {
-  const D = V.D, g = V.body, C = D.C, W = D.W, L = D.L, belt = C + 0.62, roof = C + 1.28, P = V.paintMat = paint(D.color, 0.4);
+  const D = V.D, g = V.body, C = D.C, W = D.W, L = D.L, belt = C + 0.62, roof = C + 1.28, P = V.paintMat = paint(V.color ?? D.color, 0.4, 0.9);
   const blue = paint(0x1d3f9e, 0.4);
   part(g, rb(W - 0.5, 0.22, L - 0.5, 0.04), MAT.dark(), 0, C - 0.18, 0);
   part(g, rb(W - 0.1, 0.06, L - 0.4, 0.02), MAT.dark(), 0, C, -0.1);
@@ -198,9 +200,9 @@ function buildPolice(V) {
   for (const k of [-1, 1]) rod(g, MAT.black(), [k * 0.45, C - 0.1, L / 2 + 0.2], [k * 0.45, C + 0.45, L / 2 + 0.2], 0.035);
   rod(g, MAT.black(), [-0.5, C + 0.42, L / 2 + 0.2], [0.5, C + 0.42, L / 2 + 0.2], 0.035);
   // light bar
-  part(g, rb(1.25, 0.08, 0.28, 0.03), MAT.dark(), 0, roof + 0.07, 0.15);
+  if (!D.civ) { part(g, rb(1.25, 0.08, 0.28, 0.03), MAT.dark(), 0, roof + 0.07, 0.15);
   const lb = (col, x) => { const m = part(g, rb(0.52, 0.1, 0.22, 0.04), std({ color: col, emissive: col, emissiveIntensity: 0.15, roughness: 0.2, transparent: true, opacity: 0.85 }), x, roof + 0.16, 0.15); const s = glow(col, 1.6); s.position.set(x, roof + 0.18, 0.15); g.add(s); return { m, s }; };
-  V.bar = [lb(0x2a5cff, 0.33), lb(0xff2020, -0.33)];
+  V.bar = [lb(0x2a5cff, 0.33), lb(0xff2020, -0.33)]; } else part(g, rb(W - 0.3, 0.04, 1.6, 0.02), MAT.dark(), 0, roof + 0.03, -0.3);   // roof rails
   // interior
   part(g, rb(W - 0.16, 0.36, 0.34, 0.04), MAT.dash(), 0, C + 0.5, 1.0);
   part(g, rb(0.7, 0.07, 0.24, 0.03), MAT.dash(), 0.42, C + 0.72, 0.93);
@@ -213,7 +215,7 @@ function buildPolice(V) {
   V.doors = [[1, 0.98, 0.98], [-1, 0.98, 0.98], [1, -0.05, 0.9], [-1, -0.05, 0.9]].map(([k, hz, len]) => {
     const pv = new THREE.Group(); pv.position.set(k * (W / 2 - 0.03), C + 0.3, hz); g.add(pv);
     part(pv, rb(0.06, belt - C - 0.12, len, 0.03), P, 0, 0, -len / 2);
-    const dec = new THREE.Mesh(new THREE.PlaneGeometry(len * 0.96, 0.3), policeDecal()); dec.position.set(k * 0.035, 0.05, -len / 2); dec.rotation.y = k * Math.PI / 2; pv.add(dec);
+    if (!D.civ) { const dec = new THREE.Mesh(new THREE.PlaneGeometry(len * 0.96, 0.3), policeDecal()); dec.position.set(k * 0.035, 0.05, -len / 2); dec.rotation.y = k * Math.PI / 2; pv.add(dec); }
     part(pv, new THREE.BoxGeometry(0.012, roof - belt - 0.12, len - 0.12), MAT.glass(), 0, (roof - belt) / 2 + belt - C - 0.3 + 0.02, -len / 2);
     part(pv, rb(0.045, 0.045, len, 0.015), MAT.dark(), 0, roof - C - 0.33, -len / 2);
     part(pv, rb(0.03, 0.03, 0.14, 0.01), MAT.chrome(), k * 0.04, 0.12, -len + 0.16);
@@ -223,7 +225,7 @@ function buildPolice(V) {
   wheels(V, [[1, 1], [-1, 1], [1, -1], [-1, -1]]);
 }
 function buildMrap(V) {
-  const D = V.D, g = V.body, C = D.C, W = D.W, L = D.L, roof = C + 1.75, belt = C + 0.95, P = V.paintMat = paint(D.color, 0.3);
+  const D = V.D, g = V.body, C = D.C, W = D.W, L = D.L, roof = C + 1.75, belt = C + 0.95, P = V.paintMat = paint(V.color ?? D.color, 0.2, 0.15);
   // V-hull + chassis
   part(g, new THREE.BoxGeometry(1.25, 1.25, L - 1.4), MAT.dark(), 0, C - 0.5, -0.2, 0, 0, Math.PI / 4).scale.set(1, 0.7, 1);
   part(g, rb(W - 0.2, 0.18, L - 0.8, 0.04), P, 0, C - 0.05, -0.1);
@@ -356,13 +358,14 @@ export class Vehicle {
     const G = this.G = V.G; this.V = V; this.type = type; this.D = TYPES[type]; this.kind = this.D.kind;
     this.group = new THREE.Group(); this.body = new THREE.Group(); this.group.add(this.body);
     this.pos = new THREE.Vector3(x, G.physics.groundAt(x, z, 1e9), z); this.yaw = yaw; this.pitch = 0; this.roll = 0;
-    this.home = { x, z, yaw }; this.mission = !!o.mission;
+    this.home = { x, z, yaw, color: o.color }; this.mission = !!o.mission; this.color = o.color;
     this.speed = 0; this.vel = new THREE.Vector3(); this.vy = 0; this.steer = 0; this.rpm = 0; this.thr = 0; this.engineOn = false; this.hull = this.D.hull; this.dead = false;
     this.lights = false; this.siren = false; this.wheelA = 0; this.gear = 'N'; this.dashT = 0; this.landed = true; this.throttle = 0; this.sink = 0; this.rotor = 0;
-    if (type === 'jeep') buildJeep(this); else if (type === 'police') buildPolice(this); else if (type === 'mrap') buildMrap(this); else if (type === 'heli') buildHeli(this, o.model); else buildPlane(this);
+    if (type === 'jeep') buildJeep(this); else if (type === 'police' || type === 'civcar') buildPolice(this); else if (type === 'mrap') buildMrap(this); else if (type === 'heli') buildHeli(this, o.model); else buildPlane(this);
     for (const s of this.seats) s.occ = null;
+    const sc = this.D.sc || 1; if (sc !== 1) this.group.scale.setScalar(sc);   // a touch smaller than full size: easier to drive and see around
     G.scene.add(this.group);
-    const bx = { car: [this.D.W / 2 + 0.05, (this.D.C + this.D.roof) / 2 - 0.05, this.D.L / 2 + 0.1, 0, (this.D.C + this.D.roof) / 2], heli: [1.45, 1.5, 4.6, -0.95, 1.9], plane: [0.7, 0.95, 3.9, -0.9, 1.3] }[this.kind];
+    const bx = { car: [(this.D.W / 2 + 0.05) * sc, ((this.D.C + this.D.roof) / 2 - 0.05) * sc, (this.D.L / 2 + 0.1) * sc, 0, (this.D.C + this.D.roof) / 2 * sc], heli: [1.45, 1.5, 4.6, -0.95, 1.9], plane: [0.7, 0.95, 3.9, -0.9, 1.3] }[this.kind];
     this.boxOff = { z: bx[3], y: bx[4] };
     this.box = G.physics.addDynamic({ hx: bx[0], hy: bx[1], hz: bx[2], veh: this, tag: 'vehicle', mat: 'metal' });
     this.place();
@@ -685,12 +688,14 @@ export class Vehicles {
     this.spawn('jeep', -8, 22, 0); this.spawn('police', -1.5, 22, 0); this.spawn('mrap', 6.5, 24, 0);
     G.scene.remove(W.heli); const h = this.spawn('heli', 52, -24, -0.6, { model: W.heli }); W.heli = h.model;
     const s = W.spots.plane || { x: A.x - A.len / 2 + 40, z: A.z + 60, yaw: Math.PI }; this.spawn('plane', s.x, s.z, s.yaw);
+    // every vehicle parked around the world is a real one: get in and drive it
+    for (const c of W.cars || []) this.spawn(c.t, c.x, c.z, c.yaw, { color: c.color });
   }
   spawn(type, x, z, yaw, o) { const v = new Vehicle(this, type, x, z, yaw, o); this.list.push(v); return v; }
   remove(v) { this.G.scene.remove(v.group); this.G.physics.removeDynamic(v.box); v.snd?.stop(); v.sirenSnd?.stop(); this.list.splice(this.list.indexOf(v), 1); }
   respawn(v) {
     const t = v.type, h = v.home; this.remove(v);
-    const n = this.spawn(t, h.x, h.z, h.yaw, t === 'heli' ? {} : undefined); if (t === 'heli') this.G.world.heli = n.model;
+    const n = this.spawn(t, h.x, h.z, h.yaw, t === 'heli' ? {} : { color: h.color }); if (t === 'heli') this.G.world.heli = n.model;
   }
   // a mission begins: everyone out, base vehicles home and repaired, mission vehicles gone
   reset() {
@@ -739,7 +744,8 @@ export class Vehicles {
     }
     const cars = this.list.filter((v) => v.kind === 'car' && !v.dead && !v.seats[0].occ && !v.seats[0].res && v.pos.distanceTo(P.pos) < 160);
     if (!cars.length) { G.hud.toast('אין רכב פנוי קרוב', 'צריך ג׳יפ, ניידת או נגמ״ש עד 160 מ׳ ממך', 2.2); return 'nocar'; }
-    const v = cars.reduce((b, c) => (c.pos.distanceTo(P.pos) < b.pos.distanceTo(P.pos) ? c : b));
+    const cost = (c) => c.pos.distanceTo(P.pos) * (c.type === 'mrap' ? 2.5 : 1);   // a light car is quicker through the base than the armoured one
+    const v = cars.reduce((b, c) => (cost(c) < cost(b) ? c : b));
     const free = team.filter((a) => !a.seatedIn && !a.board && !a.script);
     if (!free.length) { G.hud.toast('אין נהג פנוי', '', 1.5); return 'nodriver'; }
     const a = free.reduce((b, c) => (c.pos.distanceTo(v.pos) < b.pos.distanceTo(v.pos) ? c : b));
@@ -783,12 +789,20 @@ export class Vehicles {
       A.path = G.nav.path(v.pos.x, v.pos.z, tx, tz, 25000) || [{ x: tx, z: tz }]; A.pi = 0; A.repath = G.time + 2.5;
     }
     while (A.pi < A.path.length - 1 && Math.hypot(A.path[A.pi].x - v.pos.x, A.path[A.pi].z - v.pos.z) < 8) A.pi++;
-    const t = A.path[A.pi] || d;
+    let t = A.path[A.pi] || d;
+    if (A.detour) { if (G.time > A.detour.t || Math.hypot(A.detour.x - v.pos.x, A.detour.z - v.pos.z) < 3) A.detour = null; else t = A.detour; }
     const want = Math.atan2(t.x - v.pos.x, t.z - v.pos.z); let diff = want - v.yaw; diff = Math.atan2(Math.sin(diff), Math.cos(diff));
     // stuck against something: back up with the wheel the other way
     if (A.revT > 0) { A.revT -= dt; return { thr: -0.8, steer: diff > 0 ? 1 : -1, hand: false }; }
     A.stuck = (Math.abs(v.speed) < 0.7 && A.t > 2) ? (A.stuck || 0) + dt : 0;
-    if (A.stuck > 1.6) { A.stuck = 0; A.revT = 1.8; A.path = null; return hold; }
+    if (A.stuck > 1.6) {
+      // stuck again in the same place: back up further, then go round by the side with more room
+      const same = A.lastStuck && Math.hypot(A.lastStuck.x - v.pos.x, A.lastStuck.z - v.pos.z) < 12; A.stuckN = same ? (A.stuckN || 0) + 1 : 0; A.lastStuck = { x: v.pos.x, z: v.pos.z };
+      A.stuck = 0; A.revT = 1.8 + Math.min(3, A.stuckN) * 0.9; A.path = null;
+      if (A.stuckN >= 1) { const ph = G.physics, best = [-1, 1].map((k) => { const a = v.yaw + k * Math.PI / 2, dx = Math.sin(a), dz = Math.cos(a), h = ph.ray(v.pos.x, v.pos.y + 1, v.pos.z, dx, 0, dz, 25, v.box); return { k, room: h ? h.t : 25, dx, dz }; }).sort((p, q) => q.room - p.room)[0];
+        const r = Math.min(14, best.room - 3), f = -4; A.detour = { x: v.pos.x + best.dx * r + Math.sin(v.yaw) * f, z: v.pos.z + best.dz * r + Math.cos(v.yaw) * f, t: G.time + A.revT + 6 }; }
+      return hold;
+    }
     const vmax = Math.min(v.D.vmax * 0.6, 20), turn = Math.min(1, Math.abs(diff) / 1.1);
     let spT = vmax * (1 - turn * 0.75); spT = Math.min(spT, (dist - d.stop) * 0.5 + 3);
     const sp = v.speed, thr = sp < spT - 0.5 ? clamp((spT - sp) / 4, 0.25, 1) : sp > spT + 2 ? -0.7 : 0.1;
@@ -823,7 +837,7 @@ export class Vehicles {
     seat.occ = 'player'; this.pSeat = si;
     this.cur = v; this.state = 'entering'; this.t = 0; P.vehicle = v; P.ads = false;
     this.from = { p: cam.position.clone(), q: cam.quaternion.clone() };
-    this.camMode = this.camPref?.[v.kind] || 'cockpit'; this.look = { y: 0, p: 0, idle: 0 };
+    this.camMode = this.camPref?.[v.kind] || 'cockpit'; this.look = { y: 0, p: 0, idle: 0 }; this.vz = this.camMode === 'cockpit' ? 0.45 : Math.max(0.6, this.vzPref?.[v.kind] || 1);
     v.openDoor(seat.door, 0.95);
     G.hud.prompt(''); this.prompted = null;
     if (si) G.hud.toast(v.name, `${v.ai?.driver?.M.short || 'הצוות'} נוהג · ${G.input.touch ? '<b>יציאה</b>' : 'F'} לעצור ולרדת`, 3); else G.hud.toast(v.name, (G.input.touch ? { car: 'המקל: גז, בלם והגה', heli: 'למעלה / למטה · המקל: קדימה וסיבוב', plane: 'מצערת+ עד 120 קמ״ש, ואז המקל למעלה' } : { car: 'W/S גז ובלם · A/D הגה', heli: 'Space עולה · C יורד · W/S קדימה ואחורה', plane: 'Space מצערת עד 120 קמ״ש, ואז W להמריא' })[v.kind], 3);
@@ -848,6 +862,7 @@ export class Vehicles {
       if (fHit) this.tryExit();
       if (this.wantOut && this.canExit(v)) { this.wantOut = false; this.tryExit(); }
       if (I.hit('KeyV')) this.toggleCam();
+      if (I.hit('Equal') || I.hit('NumpadAdd')) this.setCamZoom(this.camZoom * 1.4); if (I.hit('Minus') || I.hit('NumpadSubtract')) this.setCamZoom(this.camZoom / 1.4);
       if (I.hit('KeyH')) G.audio.horn?.(v.pos.x, v.pos.y + 1, v.pos.z, v.type);
       if (I.hit('KeyL') && v.D.siren) this.toggleSiren();
       if (G.time > (this.later || 0)) { this.later = G.time + 1; this.boardTeam(); }
@@ -871,7 +886,7 @@ export class Vehicles {
       const A = this.state === 'entering' ? this.from : want, B = this.state === 'entering' ? want : this.to;
       cam.position.lerpVectors(A.p, B.p, e); cam.quaternion.slerpQuaternions(A.q, B.q, e);
     } else { cam.position.copy(want.p); cam.quaternion.copy(want.q); }
-    const fov = (G.settings.fov || 72) / (G.player.zoomMul || 1); cam.fov = damp(cam.fov, this.camMode === 'chase' ? fov + 4 + Math.min(10, v.hspeed * 0.12) : fov, 4, dt); cam.updateProjectionMatrix();
+    const fov = (G.settings.fov || 72) / Math.max(1, G.player.zoomMul || 1); cam.fov = damp(cam.fov, this.camMode === 'chase' ? fov + 4 + Math.min(10, v.hspeed * 0.12) : fov, 4, dt); cam.updateProjectionMatrix();
   }
   camPose(v) {
     const p = new THREE.Vector3(), q = new THREE.Quaternion();
@@ -879,7 +894,7 @@ export class Vehicles {
       if (this.pSeat) { const so = v.seats[this.pSeat].obj.position, d0 = v.seats[0].obj.position; _w.set(v.eye.x + so.x - d0.x, v.eye.y + so.y - d0.y, v.eye.z + so.z - d0.z); v.toWorld(_w, p); } else v.toWorld(v.eye, p);
       v.body.getWorldQuaternion(q); q.multiply(_q2.setFromAxisAngle(UP, Math.PI)); _e.set(this.look.p, this.look.y, 0, 'YXZ'); q.multiply(_q.setFromEuler(_e));
     } else {
-      const [dist, h] = v.D.cam, yaw = v.yaw + Math.PI + this.look.y, pt = -0.12 + this.look.p * 0.8;
+      const vz = Math.max(0.55, this.vz || 1), [d0, h] = v.D.cam, dist = d0 * vz, yaw = v.yaw + Math.PI + this.look.y, pt = clamp(-0.12 - Math.max(0, vz - 1) * 0.32 + this.look.p * 0.8, -1.2, 0.8);
       const tgt = _w.copy(v.pos).setY(v.pos.y + h * 0.6);
       p.set(tgt.x + Math.sin(yaw) * dist * Math.cos(pt), tgt.y + h * 0.5 - Math.sin(pt) * dist, tgt.z + Math.cos(yaw) * dist * Math.cos(pt));
       const g = this.G.physics.heightAt(p.x, p.z) + 0.8; if (p.y < g) p.y = g;
@@ -888,7 +903,16 @@ export class Vehicles {
     }
     return { p, q };
   }
-  toggleCam() { this.camMode = this.camMode === 'cockpit' ? 'chase' : 'cockpit'; this.chaseP = null; (this.camPref ||= {})[this.cur.kind] = this.camMode; this.G.audio.ui?.('toggle'); }
+  // pinch / + - inside: closer goes into the cockpit, further pulls the outside camera back and up over the vehicle
+  get camZoom() { return 1 / (this.vz || 1); }
+  setCamZoom(z) {
+    const v = this.cur; if (!v) return;
+    this.vz = clamp(1 / z, 0.35, 2.6); const m = this.vz < 0.55 ? 'cockpit' : 'chase';
+    if (m !== this.camMode) { this.camMode = m; this.chaseP = null; this.G.audio.ui?.('toggle'); }
+    (this.camPref ||= {})[v.kind] = m; if (m === 'chase') (this.vzPref ||= {})[v.kind] = this.vz;
+    this.G.hud.zoom?.(m === 'cockpit' ? 1 : 0.5, m === 'cockpit' ? 'תא נהג' : 'מבחוץ ×' + this.vz.toFixed(1));
+  }
+  toggleCam() { this.camMode = this.camMode === 'cockpit' ? 'chase' : 'cockpit'; this.vz = this.camMode === 'cockpit' ? 0.45 : 1; this.chaseP = null; (this.camPref ||= {})[this.cur.kind] = this.camMode; this.G.audio.ui?.('toggle'); }
   toggleSiren() {
     const v = this.cur; if (!v?.D.siren) return; v.siren = !v.siren;
     if (v.siren && !v.sirenSnd) v.sirenSnd = this.G.audio.siren?.() || null;

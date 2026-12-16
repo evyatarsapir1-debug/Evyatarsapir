@@ -270,7 +270,7 @@ export class Teammate extends Agent {
     return best;
   }
   slotOff() {
-    const G = this.G, yaw = G.leadHeading ?? G.leaderYaw(), S = [[-1.8, 3.2], [1.9, 4.4], [-2.2, 6.0], [2.1, 7.4]][this.slot % 4];
+    const G = this.G, yaw = G.leadHeading ?? G.leaderYaw(), S = [[-1.8, 3.2], [1.9, 4.4], [-2.2, 6.0], [2.1, 7.4], [-2.8, 9.0], [2.7, 10.4], [-3.2, 12.0], [3.1, 13.4], [-3.6, 15.0], [3.5, 16.4], [-4.0, 18.0], [3.9, 19.4]][this.slot % 12];
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);   // leader forward / right
     return { x: rx * S[0] - fx * S[1], z: rz * S[0] - fz * S[1] };
   }

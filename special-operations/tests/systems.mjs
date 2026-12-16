@@ -210,7 +210,7 @@ async function open(ctxOpts) {
   await tapB('orders'); const om = await g(() => ({ open: __game.ordersOpen, n: document.querySelectorAll('#orders > div').length }));
   await shot('sys9-touch-orders');
   const o = await g(() => { const d = document.querySelectorAll('#orders > div')[1], r = d.getBoundingClientRect(); document.getElementById('touch').dispatchEvent(new PointerEvent('pointerdown', { pointerId: 9, bubbles: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 })); __sim(0.2); return { open: __game.ordersOpen, orders: __game.mission.team.map((a) => a.order) }; });
-  check('touch: orders menu with 8 orders, tap picks one', om.open && om.n === 8 && !o.open && o.orders.every((x) => x === 'hold'), { om, o });
+  check('touch: orders menu with 9 orders, tap picks one', om.open && om.n === 9 && !o.open && o.orders.every((x) => x === 'hold'), { om, o });
   await ctx.close();
 }
 

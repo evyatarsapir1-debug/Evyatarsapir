@@ -168,7 +168,7 @@ export class Player {
     // scope sway: a slow drift while scoped (holding breath steadies it), more when tired
     let swX = 0, swY = 0;
     if (this.ads && W && (W.type === 'sniper' || W.type === 'dmr')) {
-      const t = G.time, a = (this.holdBreath ? 0.08 : 1) * (1.6 - this.stamina * 0.6) * [1, 0.6, 0.3][this.stance] * 0.0045;
+      const t = G.time, a = 0;   // no drift: the crosshair stays exactly where you put it (wanted on a phone)
       swX = (Math.sin(t * 0.9) + Math.sin(t * 2.3) * 0.4) * a; swY = (Math.sin(t * 1.3 + 1) + Math.cos(t * 0.7) * 0.6) * a;
     }
     // head bob (subtle: most of the motion is in the weapon)

@@ -14,6 +14,7 @@ export class World {
     this.game = game; this.scene = game.scene; this.physics = game.physics;
     this.lights = []; this.covers = []; this.dynamic = [];
     this.spots = {};       // named positions for missions
+    this.cars = [];        // parked vehicles anyone can get in and drive (made by the vehicle system)
   }
   build(quality) {
     const S = this.scene;
@@ -39,7 +40,7 @@ export class World {
     // --- the camp
     P.tent(B, C.x - 10, C.z - 8, 0.15); P.tent(B, C.x + 6, C.z - 12, -0.1, 8, 5);
     P.camoNet(B, C.x + 12, C.z + 9, 12, 8, 2.8, 0.2);
-    P.pickup(B, C.x + 9, C.z + 8, 1.75, 'white'); P.pickup(B, C.x + 15, C.z + 10, 1.4, 'metalDark');
+    this.cars.push({ t: 'civcar', x: C.x + 9, z: C.z + 8, yaw: 1.75 + Math.PI / 2, color: 0xe6e3da }, { t: 'jeep', x: C.x + 15, z: C.z + 10, yaw: 1.4 + Math.PI / 2, color: 0x4a4a44 });
     P.container(B, C.x - 18, C.z + 10, 0.4, 'containerR'); P.container(B, C.x - 13, C.z + 16, 1.3, 'containerG');
     P.guardTower(B, C.x + 22, C.z - 20, -0.7);
     P.sandbagWall(B, C.x - 26, C.z - 24, C.x - 14, C.z - 26, 3); P.sandbagWall(B, C.x + 24, C.z + 2, C.x + 26, C.z + 14, 3);
@@ -53,7 +54,7 @@ export class World {
     P.guardTower(B, R.x + 14, R.z - 12, 0.6);
     const ring = 12; for (let i = 0; i < 8; i++) { if (i === 2) continue; const a0 = i / 8 * Math.PI * 2, a1 = (i + 0.8) / 8 * Math.PI * 2; P.sandbagWall(B, R.x + Math.cos(a0) * ring, R.z + Math.sin(a0) * ring, R.x + Math.cos(a1) * ring, R.z + Math.sin(a1) * ring, 3); }
     P.camoNet(B, R.x - 3, R.z - 6, 7, 6, 2.4, 0.3); P.crate(B, R.x - 2, R.z - 6, 1, 0.2); P.crate(B, R.x - 4, R.z - 5, 1, -0.3); P.barrel(B, R.x + 6, R.z - 4, 'olive');
-    P.pickup(B, R.x - 20, R.z + 14, 0.9, 'white');
+    this.cars.push({ t: 'civcar', x: R.x - 20, z: R.z + 14, yaw: 0.9 + Math.PI / 2, color: 0xd9d4c6 });
     S.camp = { x: C.x, z: C.z, tower: { x: C.x + 22, z: C.z - 20, y: C.h + 4.3 } };
     S.radar = { x: R.x, z: R.z, tower: { x: R.x + 14, z: R.z - 12, y: R.h + 4.3 } };
     // a few sandbags at the old road checkpoint
@@ -130,9 +131,9 @@ export class World {
     // motor pool: containers, MRAPs under camo nets
     P.container(B, -72, 15, Math.PI / 2, 'containerG'); P.container(B, -72, 22, Math.PI / 2, 'container'); P.container(B, -72, 22, Math.PI / 2, 'containerR', 2.6);
     P.container(B, -72, 29, Math.PI / 2, 'containerB'); P.container(B, -72, 50, Math.PI / 2, 'container'); P.container(B, -64, 62, 0, 'containerG'); P.container(B, -56, 62, 0, 'containerR');
-    P.mrap(B, 22, -48, Math.PI / 2, 'tan'); P.mrap(B, 30, -48, Math.PI / 2, 'tan'); P.mrap(B, 38, -48, Math.PI / 2, 'olive');
+    for (const [x, c] of [[22, 0xbca784], [30, 0xbca784], [38, 0x5f6248]]) this.cars.push({ t: 'mrap', x, z: -48, yaw: Math.PI, color: c });
     P.camoNet(B, 30, -48, 26, 9, 4.6, 0);
-    P.mrap(B, -48, 8, 0.1, 'tan'); P.pickup(B, -56, -4, 1.2, 'olive');
+    this.cars.push({ t: 'mrap', x: -48, z: 8, yaw: 0.1 + Math.PI / 2 }, { t: 'jeep', x: -56, z: -4, yaw: 1.2 + Math.PI / 2, color: 0x5b6142 });
     this.spots.convoy = [{ x: 22, z: -48 }, { x: 30, z: -48 }, { x: 38, z: -48 }];
     // fuel + generators + water
     P.generator(B, -60, -40, 0); P.generator(B, 60, 10, Math.PI / 2); P.waterTank(B, 70, 50); P.waterTank(B, 70, 56);
@@ -239,8 +240,7 @@ export class World {
     }
     P.palm(B, sq.x + 12, sq.z - 6, 8, h); P.palm(B, sq.x - 11, sq.z + 9, 9, h); P.palm(B, sq.x - 13, sq.z - 12, 7, h);
     P.pickup(B, sq.x + 4, sq.z + 13, 0.4, 'white', h, true);
-    P.pickup(B, V.x - 70, V.z + 75, 2.2, 'containerB', h);
-    P.pickup(B, V.x + 62, V.z - 15, -0.3, 'white', h);
+    this.cars.push({ t: 'civcar', x: V.x - 70, z: V.z + 75, yaw: 2.2 + Math.PI / 2, color: 0x2f4f7a }, { t: 'civcar', x: V.x + 62, z: V.z - 15, yaw: -0.3 + Math.PI / 2, color: 0xe6e3da });
     // power line along the main street
     for (let k = -4; k <= 4; k++) P.powerPole(B, V.x - 16, V.z + k * 25, 0);
     this.wires = [];
@@ -442,7 +442,7 @@ export class World {
     for (let i = 0; i < 4; i++) B.box('red', S.depotCache.x - 2.4 + i * 1.3, 0.55, S.depotCache.z + 0.95, 0.5, 0.25, 0.02, 0, { collide: false });
     for (let i = 0; i < 5; i++) P.barrel(B, hx1 - 1.2, hz1 - 6 - i * 0.75, i % 2 ? 'olive' : 'red');
     // the yard: trucks, containers, pallets, barrels, sandbags - cover all the way from the gate to the door
-    P.pickup(B, X - 20, Z + 12, 0.4, 'white'); P.pickup(B, X + 18, Z + 20, -0.3, 'tan');
+    this.cars.push({ t: 'civcar', x: X - 20, z: Z + 12, yaw: 0.4 + Math.PI / 2, color: 0xe6e3da }, { t: 'jeep', x: X + 18, z: Z + 20, yaw: -0.3 + Math.PI / 2, color: 0xa48d68 });
     P.container(B, X - 30, Z - 8, Math.PI / 2, 'containerG'); P.container(B, X - 30, Z + 2, Math.PI / 2, 'containerR');
     P.container(B, X + 28, Z + 6, 0.1, 'containerB'); P.container(B, X + 30, Z - 20, Math.PI / 2, 'container');
     for (const [px, pz] of [[X - 8, Z + 16], [X - 6, Z + 17.2], [X + 9, Z + 9], [X + 26, Z + 26], [X - 34, Z + 24], [X - 14, Z + 25]]) P.crate(B, px, pz, 1, Math.random() * 0.6);

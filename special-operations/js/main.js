@@ -130,7 +130,9 @@ class Game {
     this.vm.model?.traverse((o) => { if (o.isSkinnedMesh) o.material.color.setHex(tint); });
   }
   // zoom the view (two-finger pinch on a phone, + / - on a keyboard): 1x to 4x, on top of the scope
+  zoomNow() { return this.player.vehicle ? this.vehicles.camZoom : this.player.zoomMul || 1; }
   setZoom(z) {
+    if (this.player.vehicle) { this.vehicles.setCamZoom(z); return; }
     const P = this.player, old = P.zoomMul || 1; P.zoomMul = THREE.MathUtils.clamp(z, 0.4, 2);   // 0.4–0.95: third person · 1–2: closer
     if (Math.abs(P.zoomMul - old) > 0.01) this.hud.zoom?.(P.zoomMul);
   }
@@ -230,10 +232,11 @@ class Game {
     // in free roam the team was off duty: an order brings them in
     if (M.def.free) for (const a of M.team) if (a.roam) { a.roam = false; a.h.gesture = null; }
     const team = M.team.filter((a) => !a.dead && !a.offTeam && !a.roam);
-    const pick = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8'].findIndex((k) => I.hit(k)); if (pick < 0) return;
+    const pick = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9'].findIndex((k) => I.hit(k)); if (pick < 0) return;
     this.ordersOpen = false; this.hud.orders(false);
     this.audio.ui('order');
     const say = (k) => { const a = team.find((t) => !t.dead); if (a) this.radio.say(a.who, ORDER_LINES[k][Math.floor(Math.random() * ORDER_LINES[k].length)], { local: a.pos.distanceTo(this.player.pos) < 12 }); };
+    if (pick === 8) { if (M.callReserve) M.callReserve(); else this.hud.toast('אין תגבורת במשימה הזו', '', 1.8); return; }
     if (!team.length) { this.hud.toast('אין צוות זמין', '', 1.5); return; }
     const V = this.vehicles, P = this.player;
     // orders that send them somewhere get them out of a vehicle first

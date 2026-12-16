@@ -31,7 +31,7 @@ export class Menu {
     document.querySelectorAll('.menu-list button').forEach((b) => b.classList.toggle('on', b.dataset.go === what));
     document.querySelectorAll('.panel').forEach((p) => p.classList.remove('show'));
     if (what === 'freeroam') { this.brief(MISSIONS.find((m) => m.id === 'base')); return; }
-    if (what === 'open') { this.brief(MISSIONS.find((m) => m.id === 'open')); return; }
+    if (what === 'open' || what === 'sandbox') { this.brief(MISSIONS.find((m) => m.id === what)); return; }
     $('p-' + what)?.classList.add('show');
     if (what === 'campaign') {
       $('missionList').innerHTML = MISSIONS.filter((m) => !m.free && !m.open).map((m) => {
