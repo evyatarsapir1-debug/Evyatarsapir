@@ -28,7 +28,7 @@ async function open(ctxOpts) {
 {
   const { g, shot, ctx } = await open({ viewport: { width: 1280, height: 720 } });
   const st = await g(() => { const G = __game, P = G.player, M = G.mission; return { inv: P.inv, team: M.team.length, zones: M.zones.length, obj: document.getElementById('objective').textContent, cur: M.cur?.id }; });
-  check('open world starts: 3 weapons, 4 teammates, 6 positions, objective set', st.inv.length === 3 && st.inv.includes('sniper') && st.team === 4 && st.zones === 6 && /היעד/.test(st.obj), st);
+  check('open world starts: 3 weapons, 4 teammates, 6 positions, objective set', st.inv.length === 3 && st.inv.includes('sniper') && st.team === 4 && st.zones === 6 && /סע אל/.test(st.obj), st);
   // weapons: X cycles carbine -> sniper -> pistol
   const w = await g(() => { const G = __game, P = G.player, out = [P.cur]; for (let i = 0; i < 3; i++) { G.input.tap('KeyX'); __sim(0.6); out.push(P.cur); } return out; });
   check('X switches through all three weapons (incl. the sniper)', w[1] === 'sniper' && w[2] === 'pistol' && w[3] === w[0], w);

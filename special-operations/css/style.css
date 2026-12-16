@@ -244,3 +244,19 @@ body.touch #squadHud .sq { font-size: 11px; }
 #zoomBadge.show { opacity: 1; }
 #touch.pass [data-a=vmain], #touch.pass [data-a=valt], #touch.pass [data-a=vextra] { display: none !important; }
 #hud.inveh #subtitle { bottom: 150px; } body.touch #hud.inveh #subtitle { bottom: 120px; }
+/* phones: compact objective (one line + distance), never under the buttons */
+body.touch #objective .o-title { display: none; }
+body.touch #objective .o-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px; margin-top: 0; }
+body.touch #objective .o-dist { font-size: 11px; margin-top: 0; }
+/* short screens (the game in a frame, small phones): the button columns sit lower and a little smaller */
+@media (max-height: 380px) {
+  body.touch #touch .t-m { width: 54px; height: 54px; font-size: 11px; }
+  body.touch #touch .t-big { width: 86px; height: 86px; }
+  body.touch #touch [style*="bottom:124px"] { bottom: 110px !important; }
+  body.touch #touch [style*="bottom:110px"] { bottom: 92px !important; }
+  body.touch #touch [style*="bottom:196px"] { bottom: 174px !important; }
+  body.touch #touch [style*="right:122px"] { right: 112px !important; }
+  body.touch #touch [style*="right:204px"], body.touch #touch [style*="right:200px"] { right: 180px !important; }
+  body.touch #minimap { width: 88px; height: 88px; top: 60px; }
+  body.touch #squadHud { top: 62px; left: 108px; }
+}

@@ -622,9 +622,9 @@ export class OpenWorld extends Mission {
     let txt, tgt, quiet = false;
     if (z.state === 'live' && d < z.r + 60) {
       const alive = z.list.filter((a) => !a.dead).length;
-      txt = `[${k}/${N}] ${z.name}: חסל את החמושים — נותרו ${alive}`; tgt = z.list; quiet = this._lastZone === z.id;
+      txt = `[${k}/${N}] ${z.name}: נותרו ${alive} חמושים`; tgt = z.list; quiet = this._lastZone === z.id;
     } else {
-      txt = `[${k}/${N}] היעד: ${z.name} — התקדם לשם`; tgt = [{ pos: new THREE.Vector3(z.x, 0, z.z) }];
+      txt = `[${k}/${N}] סע אל ${z.name}`; tgt = [{ pos: new THREE.Vector3(z.x, 0, z.z) }];
     }
     if (txt !== this._lastTxt) { this._lastTxt = txt; this.setObj(txt, tgt, { quiet }); this._lastZone = z.state === 'live' && d < z.r + 60 ? z.id : null; }
   }
