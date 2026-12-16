@@ -391,7 +391,7 @@ CH4_SCENES.ch4End = async (c, g) => {
   await c.narrate('Far out at sea, on a black skiff, a prince watched the iron ships limp home, and understood that the boy he hunted was no longer a boy.', 'רחוק בלב הים, על סירה שחורה, נסיך צפה בספינות הברזל צולעות הביתה, והבין שהילד שהוא צד כבר לא ילד.');
   await c.fade(1, 1.2);
   await c.card('סוף פרק 4', 'המים נשמעו לאווטאר', 'עכשיו ארין יודע אוויר ומים', 5);
-  c.after(() => { g.hud.banner('פרק 5 — בקרוב', 'בינתיים: חקור/י את איסקרה, תרגל/י מים וחקור/י את העולם', 6); g.save.auto(); });
+  c.after(() => g.save.auto());
 };
 
 // ---------------- the chapter's helper ----------------
@@ -560,6 +560,6 @@ export class Ch4 {
     const g = this.game; g.flag('ch4Done', 1); this.dropShips(); this.clearIce();
     g.sky.weatherTimer = 300;
     g.chapters.complete(3);
-    g.saga.scene('ch4End');
+    g.saga.scene('ch4End').then(() => g.saga.ch5?.toCh5());   // and on to Chapter Five
   }
 }

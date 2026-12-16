@@ -17,6 +17,7 @@ import { rand, pick, clamp } from '../core/util.js';
 import { Spar } from './spar.js';
 import { SAGE, AP_DIALOGUES, AP_QUESTS, AP_SCENES, AvatarPath } from './avatarpath.js';
 import { CHIEF, NALA, CH4_DIALOGUES, CH4_QUESTS, CH4_SCENES, Ch4 } from './ch4.js';
+import { ELDER, TALIA, CH5_DIALOGUES, CH5_QUESTS, CH5_SCENES, Ch5 } from './ch5.js';
 
 const P = PLACES, S0 = PLACES.sanctum;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -78,6 +79,7 @@ export const SAGA_CAST = [
 ];
 SAGA_CAST.push(SAGE);   // Sage Elun of the Cloud Hermitage (Chapter Three)
 SAGA_CAST.push(CHIEF, NALA);   // Chief Tarvos and Master Nala of Iskarra (Chapter Four)
+SAGA_CAST.push(ELDER, TALIA);   // Elder Garvin of Oakhollow and Talia of Dewstone (Chapter Five)
 
 // ---------------- conversations ----------------
 const line = (who, en, he, next, x = {}) => ({ who, en, he, next, ...x });
@@ -323,7 +325,7 @@ export const SAGA_DIALOGUES = {
     b: line('tam', "Here. I marked every healing spring in the valley for you. And a potion I definitely didn't make myself.", 'הנה. סימנתי לך כל מעיין מרפא בעמק. וגם שיקוי שבהחלט לא הכנתי בעצמי.', 'end'),
   } },
 };
-Object.assign(SAGA_DIALOGUES, AP_DIALOGUES, CH4_DIALOGUES);
+Object.assign(SAGA_DIALOGUES, AP_DIALOGUES, CH4_DIALOGUES, CH5_DIALOGUES);
 
 // ---------------- quests ----------------
 const sp = (g, k) => g.sanctum?.spots[k];
@@ -402,7 +404,7 @@ export const SAGA_QUESTS = {
     { type: 'talk', npc: 'tam', dlg: 'tam_maps_done', text: 'החזר/י לנאור את המפות', marker: npcAt('tam'), onStart: (g) => g.saga.pages(false), onLoad: (g) => g.saga.pages(false) },
   ] },
 };
-Object.assign(SAGA_QUESTS, AP_QUESTS, CH4_QUESTS);
+Object.assign(SAGA_QUESTS, AP_QUESTS, CH4_QUESTS, CH5_QUESTS);
 
 // shouts of the monks defending the Sanctum
 const SHOUTS = [['Protect the novices!', 'הגנו על הטירונים!'], ['Hold the terrace!', 'תחזיקו את המרפסת!'], ['Arin, behind you!', 'ארין, מאחוריך!'], ['For the Sanctum!', 'למען המקדש!'], ['Push them back down the mountain!', 'תדחפו אותם בחזרה במורד ההר!'], ['Breathe! Then strike!', 'לנשום! ואז להכות!']];
@@ -440,7 +442,7 @@ function mulberryIce(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t
 
 // ---------------- the director ----------------
 export class Saga {
-  constructor(game) { this.game = game; this.soldiers = []; this.past = []; this.trainees = []; this.debris = null; this.path = new AvatarPath(game, this); this.ch4 = new Ch4(game, this); }
+  constructor(game) { this.game = game; this.soldiers = []; this.past = []; this.trainees = []; this.debris = null; this.path = new AvatarPath(game, this); this.ch4 = new Ch4(game, this); this.ch5 = new Ch5(game, this); }
   get on() { return this.game.chapters.on; }
   get ch() { return this.game.chapters.index; }
   // the part of Chapter One that happens a hundred years ago
@@ -471,7 +473,7 @@ export class Saga {
       } catch (e) { console.warn('saga cast', o.id, e); }
     }
     if (this.rhea) { this.rhea.leave?.(); this.rhea.o.calm = 'story'; }
-    this.path.place(); this.ch4.place();
+    this.path.place(); this.ch4.place(); this.ch5.place();
   }
   // the present-day people are off stage in the past (and the past ones in the present)
   _era(past) {
@@ -532,7 +534,8 @@ export class Saga {
       else if (Q.done('c1_patrol') && !Q.started('c1_ruins')) Q.start('c1_ruins');
       else if (Q.done('c1_ruins')) this.path.toCh3();
     } else if (this.ch === 2) { if (this.game.flag('avatarMaster')) this.ch4.toCh4(); else this.path.resume(); }
-    else if (this.ch === 3) this.ch4.resume();
+    else if (this.ch === 3) { if (this.game.flag('ch4Done')) this.ch5.toCh5(); else this.ch4.resume(); }
+    else if (this.ch === 4) this.ch5.resume();
   }
   // the elders gather at the tower for the evening council
   council() {
@@ -567,7 +570,7 @@ export class Saga {
     if (fresh || !this.met()) { for (const n of [M, N]) if (n) { n.leave(); n.setOffstage(true); } }
     else if (g.quests.started('c1_maps') && !g.quests.done('c1_maps')) this.pages(g.quests.is('c1_maps', 0));
     g.sky.weatherTimer = rand(200, 400);
-    this.path.place(); this.ch4.place();
+    this.path.place(); this.ch4.place(); this.ch5.place();
   }
   // ---- helpers the quests use ----
   bisonHome() {
@@ -650,7 +653,7 @@ export class Saga {
   }
   freeKelo(place) { const g = this.game; g.bison.noMount = false; if (this.debris) this.debris.grp.visible = false; if (place) this.bisonHome(); }
   _clearDebris() { if (this.debris) { this.debris.grp.removeFromParent(); this.debris = null; } }
-  targets() { return [...(this.debris?.grp.visible ? [this.debris] : []), ...this.ch4.targets()]; }
+  targets() { return [...(this.debris?.grp.visible ? [this.debris] : []), ...this.ch4.targets(), ...this.ch5.targets()]; }
   storm() { const g = this.game; g.sky.setWeather('storm'); g.sky.weatherTimer = 99999; this.stormT = 0; g.water?.setSea(0.7); }
   stormPoint() { return V(60, 16, 336); }   // out over the great southern sea
   inStorm() { const p = this.game.player.pos, s = this.stormPoint(); return Math.hypot(p.x - s.x, p.z - s.z) < 60; }
@@ -728,6 +731,7 @@ export class Saga {
   // things to use in the world (shown as the E prompt)
   interact(p) {
     const g = this.game, Q = g.quests;
+    { const i5 = this.ch5.interact(p); if (i5) return i5; }
     if (Q.is('p_melons', 0)) for (const m of g.sanctum.melons) if (!m.taken && m.pos.distanceTo(p) < 2.3) return { label: 'קטוף/קטפי מלון־שמיים', act: () => { m.taken = true; m.m.visible = false; g.audio.play('pickup'); Q.event('interact', { id: 'melon' }); } };
     if (Q.is('p_night', 0) && g.sanctum.spots.dorm.distanceTo(p) < 3.2) return { label: 'קח/י את המפה והתיק', act: () => { g.audio.play('pickup'); if (!g.inv.count('old_map')) g.inv.add('old_map'); Q.event('interact', { id: 'pack' }); g.hud.toast('🗺️ לקחת את המפה הישנה של המקדש. עכשיו — בשקט, אל הביזון.'); } };
     if (Q.is('c1_ruins', 1) && g.sanctum.memorialPos.distanceTo(p) < 3.4) return { label: 'גע/י בפעמון הרוח', act: () => Q.event('interact', { id: 'memorial' }) };
@@ -738,6 +742,7 @@ export class Saga {
   // who says what when you talk to them outside a quest
   talk(npc) {
     const g = this.game, Q = g.quests, id = npc.id;
+    if (this.ch5.talk(npc)) return true;
     const say = (en, he) => g.dialogue.run({ start: 'a', focus: id, nodes: { a: { who: id, en, he, next: 'end' } } }, { [id]: npc });
     if (id === 'oren') { if (Q.done('p_morning') && !Q.started('p_melons') && !Q.started('p_attack')) { g.talkTo('oren', 'oren_melons'); return true; } say(...pick([['Taste everything. Regret nothing. That is my whole philosophy.', 'לטעום הכול. לא להתחרט על כלום. זו כל הפילוסופיה שלי.'], ['If you see the bison near my melons, shout!', 'אם תראה את הביזון ליד המלונים שלי, תצעק!']])); return true; }
     if (id === 'pim') { g.talkTo('pim', 'pim_chat'); return true; }
@@ -756,11 +761,11 @@ export class Saga {
     if (id === 'ivo' && this.ch >= 1) { say(...pick([['The old books speak of you, Arin. I never thought I would read them aloud again.', 'הספרים העתיקים מדברים עלייך, ארין. לא חשבתי שאקרא אותם שוב בקול.'], ['The Quieting grows. Be careful out there.', 'ההשתקה מתפשטת. תיזהר שם בחוץ.']])); return true; }
     return false;
   }
-  respawnPoint() { if (this.on && this.ch === 2) return this.path.respawn(); if (this.on && this.ch === 3) return this.ch4.respawn(); if (this.isPast()) return this.game.sanctum.spots.court; if (this.on && this.ch === 0) { const S = P.south; return V(S.x, S.h, S.z); } return null; }
+  respawnPoint() { if (this.on && this.ch === 2) return this.path.respawn(); if (this.on && this.ch === 3) return this.ch4.respawn(); if (this.on && this.ch === 4) return this.ch5.respawn(); if (this.isPast()) return this.game.sanctum.spots.court; if (this.on && this.ch === 0) { const S = P.south; return V(S.x, S.h, S.z); } return null; }
   // ---- every frame ----
   update(dt) {
     const g = this.game, Q = g.quests, pl = g.player; if (!this.on || !pl) return;
-    this.path.update(dt); this.ch4.update(dt);
+    this.path.update(dt); this.ch4.update(dt); this.ch5.update(dt);
     if (this.sphere) this.sphere.light.position.copy(this.sphere.grp.position);
     // Mira and Naor always come along once you have met them: whatever a scene, a save or an old 'wait here' left them
     // doing, out of scenes and talks they are back at your side (and catch up if you got far ahead)
@@ -2213,6 +2218,6 @@ export const SCENES = {
   },
 };
 SCENES.ch1End = SCENES.ch2End;   // (old saves)
-Object.assign(SCENES, AP_SCENES, CH4_SCENES);
+Object.assign(SCENES, AP_SCENES, CH4_SCENES, CH5_SCENES);
 export const CHAPTER_LIST = CHAPTERS;
 Saga.SCENES = SCENES;   // (the warm-up of main.js builds the story's props from here)

@@ -1,0 +1,453 @@
+// Chapter Five, "The Torrem River": south along the great river, through the villages of the Earth Kingdom.
+// The friends fly south from Iskarra to look for an earth teacher. In Oakhollow they find soldiers of the Cinder Throne
+// raiding the village and drive them off. In snowy Dewstone a girl named Talia, who hides that she is an earthbender,
+// asks them to free the people the soldiers took to a camp on the road. Talia goes ahead through the earth, and in
+// Millbrook Prince Kaelan is waiting for them: their first real fight. He escapes in a cloud of smoke. At sunset the
+// friends cross Lake Veyl in a fishing boat, and Talia sends them on to Master Borga in Bar Torrem.
+import * as THREE from 'three';
+import { OUTER } from '../world/layout.js';
+import { Soldier } from '../actors/soldier.js';
+import { dress } from '../actors/attire.js';
+import { rand, pick } from '../core/util.js';
+import { SCENES } from './saga.js';   // (used only at run time, so the circular import is safe)
+
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const LITE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+const ground = (g, p, dy = 0) => p.clone().setY(g.terrain.heightAt(p.x, p.z) + dy);
+const O1 = OUTER.v1, O2 = OUTER.v2, O3 = OUTER.v3, L = OUTER.lakeV;
+export const C5 = {
+  oak: V(O1.x, 0, O1.z), elder: V(O1.x - 6, 0, O1.z + 7),
+  dew: V(O2.x, 0, O2.z), talia: V(O2.x - 7, 0, O2.z + 6),
+  camp: V(-1965, 0, -1350),
+  mill: V(O3.x, 0, O3.z), taliaMill: V(O3.x - 7, 0, O3.z - 5), kaelan: V(O3.x + 5, 0, O3.z + 9),
+};
+// the shore of Lake Veyl in one direction: the first dry ground going out from the middle
+const _shore = {};
+function shore(g, a) {
+  if (_shore[a]) return _shore[a];
+  const dx = Math.cos(a), dz = Math.sin(a); let d = 120;
+  while (d < L.r * 1.7 && g.terrain.heightAt(L.x + dx * d, L.z + dz * d) < 0.5) d += 3;
+  const P = (k) => V(L.x + dx * k, 0, L.z + dz * k);
+  return (_shore[a] = { land: P(d + 6), boat: P(d - 14), dir: V(-dx, 0, -dz) });
+}
+const EAST = -0.5, WEST = Math.PI + 0.25;
+
+export const ELDER = { id: 'oakelder', era: 'present', name: 'הזקן גרווין', nameEn: 'Elder Garvin', head: 'Male_Adult_13', body: 'Male_Adult_13', height: 1.72,
+  attire: ['earth', 'teacher'], grey: 0.85, voice: { g: 'm', pitch: 0.7, rate: 0.86, idx: 3 } };
+export const TALIA = { id: 'talia', era: 'present', name: 'טליה', nameEn: 'Talia', head: 'Female_Adult_08', body: 'Female_Adult_08', height: 1.56, young: 1.1,
+  attire: ['earth', 'citizen', { acc: ['belt'], shirt: 0x557a32 }], voice: { g: 'f', pitch: 1.18, rate: 1.04, idx: 2 } };
+const KAELAN = { name: 'הנסיך קאלן', nameEn: 'Prince Kaelan', voice: { g: 'm', pitch: 0.92, rate: 1.05, idx: 1 } };
+
+const line = (who, en, he, next, x = {}) => ({ who, en, he, next, ...x });
+export const CH5_DIALOGUES = {
+  oak_thanks: { start: 'a', focus: 'oakelder', nodes: {
+    a: line('oakelder', 'They are running… they are really running. Three times this season they came for our grain. Nobody ever stood up to them.', 'הם בורחים… הם באמת בורחים. שלוש פעמים העונה הם באו לקחת לנו את התבואה. אף אחד אף פעם לא עמד מולם.', 'b'),
+    b: line('hero', 'Is anyone hurt? Mira can heal, and I am learning.', 'מישהו נפגע? מירה יודעת לרפא, ואני לומד.', 'c'),
+    c: line('oakelder', 'A few burns. Nothing that will not heal. You fly a sky bison and bend the wind… the old stories were true, then. The Avatar.', 'כמה כוויות. שום דבר שלא יחלים. אתה עף על ביזון שמיים ומכופף את הרוח… אז הסיפורים הישנים היו נכונים. האווטאר.', 'd'),
+    d: { choices: [
+      { en: 'I need an earth teacher. Do you know one?', he: 'אני צריך מורה אדמה. אתה מכיר מישהו?', next: 'e' },
+      { en: 'Where did the soldiers come from?', he: 'מאיפה החיילים האלה באו?', next: 'e2' },
+    ] },
+    e: line('oakelder', 'Every earthbender in these villages hides now. The soldiers take them away. But in Dewstone, up in the snow, people whisper about a girl who moves stones when nobody is looking.', 'כל כשף אדמה בכפרים האלה מתחבא עכשיו. החיילים לוקחים אותם. אבל באבן־טל, למעלה בשלג, לוחשים על ילדה שמזיזה אבנים כשאף אחד לא מסתכל.', 'f'),
+    e2: line('oakelder', 'From a camp on the Dewstone road, to the northwest. They take earthbenders there in cages. And in Dewstone, people whisper about a girl who moves stones when nobody is looking.', 'ממחנה על הדרך לאבן־טל, בצפון־מערב. הם לוקחים לשם כשפי אדמה בכלובים. ובאבן־טל לוחשים על ילדה שמזיזה אבנים כשאף אחד לא מסתכל.', 'f'),
+    f: line('tam', 'A secret earthbender in a snowy village. I am putting it on the map. With a little star. A very secret star.', 'כשפית אדמה סודית בכפר מושלג. אני מסמן את זה על המפה. עם כוכב קטן. כוכב סודי מאוד.', 'end', { face: 'smile' }),
+  } },
+  talia_meet: { start: 'a', focus: 'talia', nodes: {
+    a: line('talia', 'You are not from here. Nobody comes to Dewstone in winter unless they are lost, or soldiers. You do not look like soldiers.', 'אתם לא מפה. אף אחד לא מגיע לאבן־טל בחורף, חוץ ממי שהלך לאיבוד, או חיילים. אתם לא נראים כמו חיילים.', 'b'),
+    b: line('hero', 'I am Arin. We are looking for someone who can teach me earth. People say there is a girl here who can move stones.', 'אני ארין. אנחנו מחפשים מישהו שילמד אותי אדמה. אומרים שיש פה ילדה שיודעת להזיז אבנים.', 'c'),
+    c: line('talia', 'Shh! Do you want them to come back? Last week they took my father, and everyone else who could bend, to their camp on the road.', 'שש! אתה רוצה שהם יחזרו? בשבוע שעבר הם לקחו את אבא שלי, ואת כל מי שיודע לכשף, למחנה שלהם על הדרך.', 'd', { face: 'concern' }),
+    d: line('miraw', 'Then we get them out. Today.', 'אז נוציא אותם משם. היום.', 'e'),
+    e: line('talia', 'Four soldiers guard it, and the cages have iron locks. You would really do that? For people you do not even know?', 'ארבעה חיילים שומרים עליו, ולכלובים יש מנעולי ברזל. באמת תעשו את זה? בשביל אנשים שאתם בכלל לא מכירים?', 'f'),
+    f: { choices: [
+      { en: 'That is what the Avatar is for.', he: 'בשביל זה יש אווטאר.', next: 'g' },
+      { en: 'Nobody should be locked in a cage for what they are.', he: 'אף אחד לא צריך להיות בכלוב בגלל מי שהוא.', next: 'g' },
+    ] },
+    g: line('talia', 'The camp is on the road east, before the forest. Free them, and I will tell you everything I know about earth.', 'המחנה על הדרך מזרחה, לפני היער. תשחררו אותם, ואני אספר לכם כל מה שאני יודעת על אדמה.', 'end'),
+  } },
+  talia_free: { start: 'a', focus: 'talia', nodes: {
+    a: line('talia', 'Father! He is safe… they are all safe. I followed you here under the snow. I could not just wait.', 'אבא! הוא בטוח… כולם בטוחים. עקבתי אחריכם לפה מתחת לשלג. לא יכולתי סתם לחכות.', 'b', { face: 'smile' }),
+    b: line('hero', 'Under the snow? You tunnelled all the way here?', 'מתחת לשלג? חפרת מנהרה כל הדרך לפה?', 'c', { face: 'surprised' }),
+    c: line('talia', 'Earth listens if you are patient with it. But I am not a teacher, Arin. I only know a little. You need a master.', 'האדמה מקשיבה אם אתה סבלני איתה. אבל אני לא מורה, ארין. אני יודעת רק קצת. אתה צריך מאסטר.', 'd'),
+    d: line('talia', 'One of the guards said a prince is waiting for the Avatar in Millbrook, by the river. Go carefully. I know the way under the ground, so I will be there before you.', 'אחד השומרים אמר שנסיך מחכה לאווטאר בכפר הטחנות, ליד הנהר. לכו בזהירות. אני מכירה את הדרך מתחת לאדמה, אז אגיע לשם לפניכם.', 'end'),
+  } },
+  talia_mill: { start: 'a', focus: 'talia', nodes: {
+    a: line('talia', 'You fought a prince of the Fire Nation and won! The whole village saw it from the windows.', 'נלחמת בנסיך של אומת האש וניצחת! כל הכפר ראה את זה מהחלונות.', 'b', { face: 'smile' }),
+    b: line('hero', 'He got away. He always gets away. And he will come back.', 'הוא ברח. הוא תמיד בורח. והוא יחזור.', 'c', { face: 'concern' }),
+    c: line('tam', 'Then let us not be here when he does. Where does a person find an earth master around here?', 'אז בוא לא נהיה פה כשהוא יחזור. איפה מוצאים פה מאסטר אדמה?', 'd'),
+    d: line('talia', 'In Bar Torrem, the capital. But the road along the river is full of soldiers now. The fishermen of Lake Veyl can take you across the water instead. Meet me on the eastern shore.', 'בבר־טורם, הבירה. אבל הדרך לאורך הנהר מלאה עכשיו בחיילים. הדייגים של אגם ויל יכולים להעביר אתכם במים במקום. פגשו אותי בחוף המזרחי.', 'end'),
+  } },
+  talia_bye: { start: 'a', focus: 'talia', nodes: {
+    a: line('talia', 'From here the road goes west to Bar Torrem. Ask for Master Borga. They say he can split a mountain and does not like anyone.', 'מכאן הדרך הולכת מערבה לבר־טורם. תשאלו על המורה בורגה. אומרים שהוא יכול לבקע הר, ושהוא לא אוהב אף אחד.', 'b'),
+    b: line('miraw', 'He sounds lovely.', 'נשמע נחמד.', 'c', { face: 'smile' }),
+    c: line('hero', 'Come with us, Talia. You could learn with me.', 'בואי איתנו, טליה. את יכולה ללמוד איתי.', 'd'),
+    d: line('talia', 'My village needs me now, more than ever. But one day, Arin, when you are an earth master, come back and teach me. Promise?', 'הכפר שלי צריך אותי עכשיו, יותר מתמיד. אבל יום אחד, ארין, כשתהיה מאסטר אדמה, תחזור ותלמד אותי. מבטיח?', 'e'),
+    e: line('hero', 'I promise.', 'מבטיח.', 'end', { face: 'smile' }),
+  } },
+};
+
+const elderM = (g) => g.npcById.oakelder?.pos;
+const taliaM = (g) => g.npcById.talia?.pos;
+export const CH5_QUESTS = {
+  c5_south: { main: true, chapter: 4, title: 'דרומה, לאורך הנהר', titleEn: 'South, along the River', reward: { xp: 60 }, stages: [
+    { type: 'reach', r: 45, text: 'עוף/עופי עם הביזון (B) דרומה, אל כפר אלונים שעל נהר הטורם', marker: (g) => ground(g, C5.oak, 3), journal: 'מים כבר יש לי. עכשיו אדמה. ממלכת האדמה נמצאת דרומה, לאורך נהר הטורם.' },
+  ], onComplete: (g) => g.saga.scene('oakRaid').then(() => { if (!g.quests.started('c5_raid')) g.quests.start('c5_raid'); }) },
+  c5_raid: { main: true, chapter: 4, title: 'פשיטה על כפר אלונים', titleEn: 'The Raid on Oakhollow', reward: { xp: 150, items: { draught: 2 } }, stages: [
+    { type: 'kill', tag: 'raid', count: 6, text: 'הדוף/הדפי את חיילי אומת האש מכפר אלונים', marker: (g) => g.saga.nearestFoe('raid') || ground(g, C5.oak, 1), onStart: (g) => g.saga.ch5.raid(), onLoad: (g) => g.saga.ch5.raid(), journal: 'חיילי אומת האש פושטים על כפר אלונים ושורפים את הבתים.' },
+    { type: 'talk', npc: 'oakelder', dlg: 'oak_thanks', text: 'דבר/י עם הזקן גרווין, ראש הכפר', marker: elderM },
+  ], onComplete: (g) => g.quests.start('c5_dew') },
+  c5_dew: { main: true, chapter: 4, title: 'הילדה מאבן־טל', titleEn: 'The Girl from Dewstone', reward: { xp: 200, items: { coin: 30 } }, stages: [
+    { type: 'reach', r: 40, text: 'עוף/עופי לכפר אבן־טל המושלג, בצפון־מערב', marker: (g) => ground(g, C5.dew, 3), journal: 'באבן־טל לוחשים על ילדה שמזיזה אבנים כשאף אחד לא מסתכל.' },
+    { type: 'talk', npc: 'talia', dlg: 'talia_meet', text: 'מצא/י את הילדה שמזיזה אבנים', marker: taliaM },
+    { type: 'kill', tag: 'camp', count: 4, text: 'הבס/הביסי את שומרי המחנה שעל הדרך', marker: (g) => g.saga.nearestFoe('camp') || ground(g, C5.camp, 1.5), onStart: (g) => g.saga.ch5.camp(true), onLoad: (g) => g.saga.ch5.camp(true), journal: 'החיילים לקחו את אבא של טליה ואת כל כשפי האדמה של הכפר למחנה על הדרך.' },
+    { type: 'interact', id: 'cage', count: 3, text: 'שבור/שברי את שלושת הכלובים (פגע/י בהם ביסוד, או לחץ/י E)', marker: (g) => g.saga.ch5.cageMarker(), onStart: (g) => g.saga.ch5.camp(false), onLoad: (g) => g.saga.ch5.camp(false) },
+    { type: 'talk', npc: 'talia', dlg: 'talia_free', text: 'דבר/י עם טליה', marker: taliaM, onStart: (g) => g.saga.ch5.place(), onLoad: (g) => g.saga.ch5.place() },
+  ], onComplete: (g) => { g.saga.ch5.clearCamp(); g.quests.start('c5_kaelan'); } },
+  c5_kaelan: { main: true, chapter: 4, title: 'הנסיך קאלן', titleEn: 'Prince Kaelan', reward: { xp: 300, items: { draught: 2, coin: 40 } }, stages: [
+    { type: 'reach', r: 40, text: 'לך/לכי לכפר הטחנות שליד הנהר. בזהירות', marker: (g) => ground(g, C5.mill, 3), onDone: (g) => g.saga.scene('kaelanAmbush'), journal: 'טליה שמעה שנסיך מחכה לאווטאר בכפר הטחנות.' },
+    { type: 'kill', tag: 'kaelanmen', count: 3, text: 'הבס/הביסי את חיילי הנסיך', marker: (g) => g.saga.nearestFoe('kaelanmen') || ground(g, C5.mill, 1), onStart: (g) => g.saga.ch5.duel(false), onLoad: (g) => g.saga.ch5.duel(false) },
+    { type: 'kill', tag: 'kaelan', count: 1, text: 'הבס/הביסי את הנסיך קאלן', marker: (g) => g.saga.nearestFoe('kaelan') || ground(g, C5.mill, 1), onStart: (g) => g.saga.ch5.duel(true), onLoad: (g) => g.saga.ch5.duel(true), onDone: (g) => g.saga.scene('kaelanEscape') },
+    { type: 'talk', npc: 'talia', dlg: 'talia_mill', text: 'דבר/י עם טליה', marker: taliaM },
+  ], onComplete: (g) => { g.saga.ch5.place(); g.quests.start('c5_lake'); } },
+  c5_lake: { main: true, chapter: 4, title: 'השיט באגם ויל', titleEn: 'Crossing Lake Veyl', reward: { xp: 200 }, stages: [
+    { type: 'reach', r: 14, text: 'פגוש/פגשי את טליה בחוף המזרחי של אגם ויל, בדרום', marker: (g) => ground(g, shore(g, EAST).land, 2), journal: 'הדרך לבר־טורם מלאה בחיילים. הדייגים של אגם ויל יעבירו אותנו במים.', onDone: (g) => g.saga.scene('veylCrossing') },
+    { type: 'talk', npc: 'talia', dlg: 'talia_bye', text: 'דבר/י עם טליה', marker: taliaM, onStart: (g) => g.saga.ch5.place(), onLoad: (g) => g.saga.ch5.place() },
+  ], onComplete: (g) => g.saga.ch5.finale() },
+};
+
+// ---------------- scenes ----------------
+export const CH5_SCENES = {
+  // Chapter Five opens in Iskarra: water learned, now earth
+  async riverCall(c, g) {
+    const hero = g.player, M = g.companion, N = g.companion2;
+    await c.fade(1, 1); c.mood('hope');
+    await g.chapters.titleCard(c, 4);
+    await c.fade(0, 1);
+    c.closeUp(hero);
+    await c.say(hero, 'Air, and now water. Earth is next. The Chief said the Earth Kingdom is far.', 'אוויר, ועכשיו מים. האדמה היא הבאה. הצ׳יף אמר שממלכת האדמה רחוקה.');
+    if (N) { c.closeUp(N); await c.say(N, 'Far, but easy to find. You fly south until you hit the Torrem, the biggest river in the world, and then you follow it. Even I can not get lost on that.', 'רחוקה, אבל קל למצוא אותה. עפים דרומה עד שפוגשים את הטורם, הנהר הכי גדול בעולם, ואז הולכים אחריו. אפילו אני לא יכול ללכת שם לאיבוד.'); }
+    if (M) { c.closeUp(M); await c.say(M, 'And this time, Arin, we do not fly over the villages pretending we do not see the smoke.', 'והפעם, ארין, אנחנו לא עפים מעל הכפרים ומעמידים פנים שאנחנו לא רואים את העשן.', { face: 'concern' }); }
+    c.after(() => g.hud.banner('פרק 5 — נהר הטורם', 'עוף/עופי דרומה עם הביזון (B), אל כפר אלונים', 5));
+  },
+  // smoke over Oakhollow: the soldiers are already there
+  async oakRaid(c, g, saga) {
+    const hero = g.player, M = g.companion, ctr = ground(g, C5.oak);
+    saga.ch5.smokeOn = true;
+    c.mood('battle');
+    if (hero.mount) hero.mount.dismount(true);
+    const P = ground(g, C5.oak.clone().add(V(0, 0, 34))); hero.place(P.x, P.z, Math.PI);
+    for (const [n, k] of [[g.companion, 1.6], [g.companion2, -1.6]]) n?.placeAt(P.clone().add(V(k, 0, 1.8)), Math.PI);
+    c.shot(ctr.clone().add(V(-70, 34, 80)), ctr.clone().setY(ctr.y + 6), { to: ctr.clone().add(V(-40, 22, 56)), dur: 9, fov: 48 });
+    await c.wait(1.2);
+    await c.card('כפר אלונים', 'על גדת נהר הטורם', '', 3);
+    await c.narrate('Oakhollow had stood by the river for three hundred years. That morning, black smoke rose over its roofs.', 'כפר אלונים עמד על גדת הנהר שלוש מאות שנה. באותו בוקר, עשן שחור עלה מעל הגגות שלו.');
+    c.closeUp(hero);
+    await c.say(hero, 'Soldiers of the Fire Nation. They are burning the houses!', 'חיילים של אומת האש. הם שורפים את הבתים!', { face: 'concern' });
+    if (M) { c.closeUp(M); await c.say(M, 'Then we do not fly over. We land.', 'אז אנחנו לא עפים מעל. אנחנו נוחתים.', { anim: null }); }
+    c.after(() => g.hud.banner('פשיטה!', 'הדוף/הדפי את החיילים מהכפר', 4));
+  },
+  // the prince waits in Millbrook
+  async kaelanAmbush(c, g, saga) {
+    const hero = g.player, kp = await saga.ch5.kaelan(true);
+    c.mood('tension');
+    if (hero.mount) hero.mount.dismount(true);
+    if (!kp) return;
+    const P = kp.pos.clone().add(V(0, 0, 9)); hero.place(P.x, P.z, Math.PI);
+    kp.yaw = 0;
+    for (const [n, k] of [[g.companion, 1.6], [g.companion2, -1.6]]) n?.placeAt(P.clone().add(V(k, 0, 2)), Math.PI);
+    c.shot(c.rel(kp, -2.5, 2.2, 6), c.head(kp), { to: c.rel(kp, -1.5, 1.9, 4.2), dur: 6, fov: 42 });
+    await c.wait(0.8);
+    await c.say(kp, 'You took your time, Avatar. I have been waiting in this village of windmills for two days.', 'לקח לך זמן, אווטאר. אני מחכה בכפר הטחנות הזה כבר יומיים.');
+    c.closeUp(hero, kp);
+    await c.say(hero, 'You again. How did you know I would come here?', 'שוב אתה. איך ידעת שאגיע לפה?');
+    c.closeUp(kp, hero);
+    await c.say(kp, 'Because you can not fly past a village in trouble. It is your weakness. And today, there is no fleet to save you, and no sea to hide in.', 'כי אתה לא מסוגל לעוף מעל כפר בצרה. זאת החולשה שלך. והיום אין צי שיציל אותך, ואין ים להתחבא בו.');
+    if (g.companion2) { c.closeUp(g.companion2); await c.say(g.companion2, 'Technically there is a river. Right there. Just saying.', 'טכנית יש נהר. ממש שם. סתם אומר.'); }
+    c.closeUp(kp, hero);
+    await c.say(kp, 'Take him.', 'תפסו אותו.', { face: 'angry' });
+    c.after(() => g.hud.banner('הנסיך קאלן', 'קודם החיילים שלו, ואז הוא', 4));
+  },
+  // beaten, the prince throws fire into the ground and is gone in the smoke; Talia comes up out of the earth
+  async kaelanEscape(c, g, saga) {
+    const hero = g.player, kp = saga.ch5.prince, T = g.npcById.talia;
+    c.mood('tension');
+    if (hero.mount) hero.mount.dismount(true);
+    if (kp && kp.alive) {
+      kp.passive = true; kp.aggro = false; kp.state = 'idle'; kp.vel?.set(0, 0, 0); kp.char.play('crouch', 0.3);
+      c.shot(c.rel(kp, 1.6, 1.4, 3.4), c.head(kp, -0.3), { dur: 5, fov: 40 });
+      await c.say(kp, 'This is not over, Avatar. I will follow you to the end of the world if I have to.', 'זה לא נגמר, אווטאר. אני אלך אחריך עד סוף העולם אם אצטרך.', { face: 'angry', anim: null });
+      const p = kp.pos.clone();
+      g.audio.play('fireBoom', p); c.shake(0.4); c.flash(0.4);
+      g.particles.emit({ pos: p.clone().setY(p.y + 0.6), count: 120, radius: 1.6, radial: 5, life: [1, 2.2], size: [1, 3], color: 0x3a3430, alpha: [0.85, 0], sprite: 'smoke', drag: 1.4 });
+      g.particles.emit({ pos: p.clone().setY(p.y + 0.6), count: 50, radius: 1, radial: 6, life: [0.4, 0.9], size: [0.3, 1], color: 0xff7a30, intensity: 2.5, alpha: [1, 0], sprite: 'glow', add: true });
+      await c.wait(0.5);
+      saga.ch5.dropPrince();
+      await c.wait(1.6);
+    }
+    c.closeUp(hero);
+    await c.say(hero, 'Gone. Again.', 'נעלם. שוב.', { face: 'concern' });
+    if (T) {
+      const q = ground(g, hero.pos.clone().add(V(2.4, 0, -2)));
+      T.setOffstage(false); T.placeAt(q, Math.atan2(hero.pos.x - q.x, hero.pos.z - q.z));
+      g.particles.emit({ pos: q.clone().setY(q.y + 0.2), count: 60, radius: 1, radial: 4, vel: V(0, 3, 0), life: [0.6, 1.3], size: [0.3, 1.2], color: 0x8a7458, alpha: [0.8, 0], sprite: 'dust', drag: 1.5 });
+      g.audio.play('stomp', q); c.shake(0.25);
+      c.shot(c.rel(T, 1.2, 1.4, 3), c.head(T), { dur: 4, fov: 40 });
+      await c.say(T, 'Is he gone? I came up under the mill. I saw everything!', 'הוא הלך? יצאתי מתחת לטחנה. ראיתי הכול!', { face: 'smile' });
+    }
+    saga.ch5.place();
+  },
+  // sunset on Lake Veyl: Mira bends the water and the boat flies across the lake
+  async veylCrossing(c, g, saga) {
+    const hero = g.player, M = g.companion, N = g.companion2, T = g.npcById.talia, b = g.bison;
+    const E = shore(g, EAST), W = shore(g, WEST);
+    await c.fade(1, 1);
+    g.sky.time = 18.3; g.sky.envTimer = 0; g.sky.setWeather('clear'); g.sky.weatherTimer = 600;
+    c.mood('hope');
+    if (hero.mount) hero.mount.dismount(true);
+    const from = E.boat.clone(), stop = W.boat.clone(), bdir = stop.clone().sub(from).setY(0).normalize(), byaw = Math.atan2(bdir.x, bdir.z);
+    const boat = SCENES.makeBoat.call(saga);
+    const crew = [[hero, 1.25], [M, 0.4], [T, -0.45], [N, -1.3]].filter(([n]) => n && !n.offstage);
+    for (const [n] of crew) if (n !== hero) { n.leave?.(); n.held = true; n.char.pose = null; }
+    hero.scripted = true;
+    let k = 0, t = 0; const dur = 22;
+    const put = () => { const tt = performance.now() / 1000, e = k * k * (3 - 2 * k), p = from.clone().lerp(stop, e); p.y = (g.terrain.waterAt?.(p.x, p.z) ?? 0) + 0.17 + Math.sin(tt * 1.3) * 0.03;
+      boat.position.copy(p); boat.rotation.set(Math.sin(tt * 1.1) * 0.015, byaw, Math.sin(tt * 0.9) * 0.02);
+      for (const [n, o] of crew) { n.pos.copy(p).addScaledVector(bdir, o).setY(p.y - 0.1); n.yaw = byaw; } };
+    put();
+    if (M) M.char.pose = { kind: 'sweep', k: 0.3, dur: 3, hold: true, turns: 1 };
+    c.onUpdate = (dt) => { t += dt; k = Math.min(1, t / dur); put();
+      if (Math.random() < dt * 30) { const s = boat.position.clone().addScaledVector(bdir, -2.4); g.particles.emit({ pos: s.setY(s.y + 0.05), count: 4, radius: 0.6, vel: bdir.clone().multiplyScalar(-2).setY(1.2), life: [0.5, 1], size: [0.2, 0.6], color: 0xf2f8ff, alpha: [0.7, 0], sprite: 'dust', drag: 1.2 }); } };
+    await c.fade(0, 1.2);
+    c.shot(from.clone().addScaledVector(bdir, -14).add(V(10, 6, 0)), from.clone().setY(1.5), { to: from.clone().addScaledVector(bdir, 30).add(V(18, 9, 0)), lookTo: from.clone().addScaledVector(bdir, 60).setY(1.5), dur: 8, fov: 46 });
+    await c.narrate('That evening a fishing boat crossed Lake Veyl. It had no sail and nobody rowed, and still it flew over the water like a bird.', 'באותו ערב חצתה סירת דייגים את אגם ויל. לא היה לה מפרש ואף אחד לא חתר, ובכל זאת היא טסה על המים כמו ציפור.');
+    if (M) { c.shot(c.rel(M, 1.2, 1.3, 2.4), c.head(M), { dur: 5, fov: 40 }); await c.say(M, 'Push and pull, like the tide. Master Nala would be proud of me. Probably. A little.', 'לדחוף ולמשוך, כמו הגאות. המורה נאלה הייתה גאה בי. כנראה. קצת.', { face: 'smile', anim: null }); }
+    if (T) { c.shot(c.rel(T, -1.2, 1.3, 2.4), c.head(T), { dur: 5, fov: 40 }); await c.say(T, 'I have lived by this lake all my life, and I have never seen it from the middle. It is so big.', 'גרתי ליד האגם הזה כל החיים, ואף פעם לא ראיתי אותו מהאמצע. הוא כל כך גדול.', { anim: null }); }
+    c.shot(boat.position.clone().add(V(0, 26, 0)).addScaledVector(bdir, -30), boat.position.clone(), { to: boat.position.clone().add(V(0, 40, 0)).addScaledVector(bdir, -10), dur: 7, fov: 50 });
+    await c.say(hero, 'Kelo will meet us on the other side. He always finds me. Usually when there is food.', 'קלו יפגוש אותנו בצד השני. הוא תמיד מוצא אותי. בדרך כלל כשיש אוכל.', { face: 'smile', anim: null });
+    for (let i = 0; i < 90 && k < 1 && !c.skipping; i++) await c.wait(0.3);
+    await c.fade(1, 1);
+    c.onUpdate = null;
+    boat.removeFromParent();
+    const land = ground(g, W.land), side = V(W.dir.z, 0, -W.dir.x), yawIn = Math.atan2(-W.dir.x, -W.dir.z);
+    hero.scripted = false; hero.place(land.x, land.z, yawIn);
+    for (const [n] of crew) if (n !== hero) { n.held = false; n.char.pose = null; }
+    M?.placeAt(land.clone().addScaledVector(side, 1.6).addScaledVector(W.dir, 1.5), yawIn);
+    N?.placeAt(land.clone().addScaledVector(side, -1.6).addScaledVector(W.dir, 1.5), yawIn);
+    if (b) saga.placeBison(ground(g, land.clone().addScaledVector(side, -9).addScaledVector(W.dir, -6)), yawIn);
+    saga.ch5.place();
+    await c.fade(0, 1);
+    c.after(() => { for (const n of [M, N]) n?.join?.(); });
+  },
+};
+
+CH5_SCENES.ch5End = async (c, g) => {
+  c.mood('hope');
+  const W = shore(g, WEST), p = ground(g, W.land);
+  c.shot(p.clone().add(V(30, 20, 40)), p.clone().setY(p.y + 4), { to: p.clone().add(V(60, 40, 80)), dur: 12, fov: 50 });
+  await c.narrate('Far behind them, on the road along the river, a prince in a torn red coat walked on alone, toward the west.', 'הרחק מאחוריהם, על הדרך שלאורך הנהר, נסיך במעיל אדום קרוע המשיך ללכת לבד, מערבה.');
+  await c.fade(1, 1.2);
+  await c.card('סוף פרק 5', 'הכפרים של נהר הטורם', 'בדרך לבר־טורם, אל המורה בורגה', 5);
+  c.after(() => { g.hud.banner('פרק 6 — בקרוב', 'בינתיים: חקור/י את כפרי ממלכת האדמה ואת אגם ויל', 6); g.save.auto(); });
+};
+
+// ---------------- the chapter's helper ----------------
+export class Ch5 {
+  constructor(game, saga) { this.game = game; this.saga = saga; this.actors = []; this.cages = []; this.camp3d = null; this.prince = null; this.smokeOn = false; this._spawnT = 0; this._chk = 0; this._spot = ''; }
+
+  // where Elder Garvin and Talia stand: they come on stage in this chapter, and Talia moves on with the story
+  _taliaSpot() {
+    const Q = this.game.quests;
+    if (Q.is('c5_dew', 4)) return ['camp', C5.camp.clone().add(V(-3, 0, 9)), 0];
+    if (!Q.done('c5_dew')) return ['dew', C5.talia, Math.PI * 0.75];
+    if (!Q.done('c5_kaelan')) return Q.is('c5_kaelan', 3) ? ['millNear', null, 0] : ['mill', C5.taliaMill, 0.6];
+    if (Q.is('c5_lake', 0) || !Q.started('c5_lake')) { const E = shore(this.game, EAST); return ['east', E.land.clone().addScaledVector(E.dir, -2), Math.atan2(E.dir.x, E.dir.z)]; }
+    const W = shore(this.game, WEST); return ['west', W.land.clone().addScaledVector(W.dir, -3), Math.atan2(W.dir.x, W.dir.z) + Math.PI];
+  }
+  place() {
+    const g = this.game, on = this.saga.ch >= 4 && !this.saga.isPast();
+    const put = (id, p, yaw) => { const n = g.npcById[id]; if (!n) return; n.setOffstage(!on); if (!on || !p) return; n.placeAt(ground(g, p), yaw); n.home = n.pos.clone(); n.o.x = p.x; n.o.z = p.z; n.o.yaw = yaw; n.o.stay = true; };
+    put('oakelder', C5.elder, Math.PI);
+    const [key, p, yaw] = this._taliaSpot(); this._spot = key;
+    if (key === 'millNear') { const n = g.npcById.talia; if (n) { n.setOffstage(!on); if (on && n.pos.distanceTo(C5.mill) > 60) put('talia', C5.taliaMill, 0.6); } } else put('talia', p, yaw);
+  }
+  // the end of Chapter Four leads here (also for saves that finished it before this chapter existed)
+  toCh5() {
+    const g = this.game; if (g.chapters.index !== 3) return;
+    g.chapters.complete(3); g.chapters.set(4); this.place();
+    g.saga.scene('riverCall').then(() => { if (!g.quests.started('c5_south')) g.quests.start('c5_south'); });
+  }
+  resume() {
+    const g = this.game, Q = g.quests; this.place();
+    if (!Q.started('c5_south')) Q.start('c5_south');
+    else if (Q.done('c5_south') && !Q.started('c5_raid')) Q.start('c5_raid');
+    else if (Q.done('c5_raid') && !Q.started('c5_dew')) Q.start('c5_dew');
+    else if (Q.done('c5_dew') && !Q.started('c5_kaelan')) Q.start('c5_kaelan');
+    else if (Q.done('c5_kaelan') && !Q.started('c5_lake')) Q.start('c5_lake');
+    else if (Q.done('c5_lake') && !g.flag('ch5Done')) this.finale();
+  }
+  respawn() {
+    const Q = this.game.quests, at = !Q.done('c5_raid') ? C5.oak : !Q.done('c5_dew') ? (Q.is('c5_dew', 2) || Q.is('c5_dew', 3) ? C5.camp.clone().add(V(-20, 0, 25)) : C5.dew) : !Q.done('c5_kaelan') ? C5.mill : shore(this.game, Q.is('c5_lake', 1) ? WEST : EAST).land;
+    return ground(this.game, at.clone().add(V(4, 0, 8)), 1);
+  }
+
+  // ---- the raid on Oakhollow: soldiers come in twos and threes, smoke over the roofs ----
+  raid() { const g = this.game; this.smokeOn = true; if (g.quests.is('c5_raid', 0)) g.audio.setMood('battle'); this._raidWave(); }
+  _alive(tag) { return this.game.enemies.filter((e) => e.alive && e.tag === tag).length; }
+  _raidWave() {
+    const g = this.game, Q = g.quests; if (!Q.is('c5_raid', 0)) return;
+    const left = 6 - (Q.state.c5_raid?.n || 0) - this._alive('raid'); if (left <= 0) return;
+    const n = Math.min(left, LITE ? 2 : 3), a = rand(0, Math.PI * 2);
+    return this.saga._soldiers(n, 'raid', V(C5.oak.x + Math.cos(a) * 12, 0, C5.oak.z + Math.sin(a) * 12), { spread: 5, officer: left >= 5, dmg: 8 }).then((L) => { for (const s of L || []) s.aggro = true; });
+  }
+  _smoke(dt) {
+    const g = this.game; if (g.player.pos.distanceTo(C5.oak) > 320) return;
+    for (let i = 0; i < 3; i++) {
+      if (Math.random() > dt * (LITE ? 6 : 12)) continue;
+      const a = 0.5 + i * 2.05, r = O1.r * 0.48, p = ground(g, V(C5.oak.x + Math.cos(a) * r, 0, C5.oak.z + Math.sin(a) * r), 4);
+      g.particles.emit({ pos: p, count: 2, radius: 1.5, vel: V(0.6, 3.2, 0.3), velSpread: 0.6, life: [3, 5.5], size: [2.5, 7], color: 0x2c2826, alpha: [0.55, 0], sprite: 'smoke', drag: 0.25 });
+      if (Math.random() < 0.6) g.particles.emit({ pos: p.clone().setY(p.y - 1), count: 2, radius: 1.2, spread: 0.3, vel: V(0, 2, 0), life: [0.4, 0.9], size: [0.9, 0.2], color: 0xffb060, color1: 0xc0300a, intensity: 3, alpha: [1, 0], sprite: 'flame', add: true, gravity: -1.5 });
+    }
+  }
+
+  // ---- the prison camp on the Dewstone road: tents, a fire and three cages ----
+  async camp(guards) {
+    const g = this.game, Q = g.quests;
+    this._build();
+    if (guards && Q.is('c5_dew', 2)) { const left = 4 - (Q.state.c5_dew?.n || 0) - this._alive('camp'); if (left > 0) await this.saga._soldiers(left, 'camp', C5.camp.clone().add(V(0, 0, 4)), { spread: 7, officer: true, dmg: 8 }); }
+  }
+  _build() {
+    const g = this.game; if (this.camp3d) return;
+    const grp = new THREE.Group(); g.scene.add(grp); this.camp3d = grp;
+    const cloth = new THREE.MeshStandardMaterial({ color: 0x5a1a12, roughness: 0.95 }), wood = new THREE.MeshStandardMaterial({ color: 0x4a3626, roughness: 0.9 }), iron = new THREE.MeshStandardMaterial({ color: 0x2e2c2a, roughness: 0.5, metalness: 0.7 });
+    const at = (x, z) => ground(g, C5.camp.clone().add(V(x, 0, z)));
+    for (const [x, z, s] of [[-9, -6, 1], [8, -8, 1.2], [-2, -12, 0.9]]) { const p = at(x, z), t = new THREE.Mesh(new THREE.ConeGeometry(2.4 * s, 3 * s, 4), cloth); t.position.copy(p).setY(p.y + 1.5 * s); t.rotation.y = Math.PI / 4; t.castShadow = true; grp.add(t); }
+    { const p = at(0, -2); this.fire = p.clone().setY(p.y + 0.3); for (let i = 0; i < 4; i++) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 1.2, 6), wood); l.position.copy(p).setY(p.y + 0.12); l.rotation.set(Math.PI / 2, i * Math.PI / 4, 0); grp.add(l); } }
+    // a flag of the Cinder Throne
+    { const p = at(4, -4), pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 6, 6), wood); pole.position.copy(p).setY(p.y + 3); grp.add(pole);
+      const fl = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.1), new THREE.MeshStandardMaterial({ color: 0x8a120c, roughness: 0.9, side: THREE.DoubleSide })); fl.position.copy(p).add(V(0.9, 5.3, 0)); grp.add(fl); this.flag = fl; }
+    const barG = new THREE.CylinderGeometry(0.04, 0.04, 2, 5), beamG = new THREE.BoxGeometry(1.9, 0.14, 0.14);
+    [[-6, 6], [0, 8], [6, 6]].forEach(([x, z], i) => {
+      const p = at(x, z), cg = new THREE.Group(); cg.position.copy(p); grp.add(cg);
+      const base = new THREE.Mesh(new THREE.BoxGeometry(2, 0.16, 2), wood); base.position.y = 0.08; cg.add(base);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(2, 0.16, 2), wood); roof.position.y = 2.1; cg.add(roof);
+      const bars = new THREE.Group(); cg.add(bars);
+      for (let s = 0; s < 4; s++) for (let j = 0; j < 6; j++) { const b = new THREE.Mesh(barG, iron), u = -0.9 + j * 0.36, a = s * Math.PI / 2; b.position.set(Math.cos(a) * 0.95 - Math.sin(a) * u, 1.08, Math.sin(a) * 0.95 + Math.cos(a) * u); b.castShadow = true; bars.add(b); }
+      for (let s = 0; s < 4; s++) { const m = new THREE.Mesh(beamG, iron), a = s * Math.PI / 2; m.position.set(Math.cos(a) * 0.95, 1.1, Math.sin(a) * 0.95); m.rotation.y = -a + Math.PI / 2; bars.add(m); }
+      const cage = { i, cg, bars, pos: p.clone().setY(p.y + 1.1), center: p.clone().setY(p.y + 1.1), radius: 1.1, broken: !!g.flag('c5cage' + i), cd: 0, captive: null,
+        hit: (d, el, dir, k, src) => { if (!src?.isPlayer || cage.broken || cage.cd > 0) return; cage.cd = 0.3; if (!g.quests.is('c5_dew', 3)) { if (g.quests.is('c5_dew', 2)) g.hud.toast('קודם השומרים!'); return; } this._break(cage, el, dir); } };
+      if (cage.broken) { bars.visible = false; cage.radius = 0.01; }
+      this.cages.push(cage);
+    });
+    this._captives();
+  }
+  // one prisoner in every cage that is still shut (the heads are already loaded for the story's people)
+  async _captives() {
+    const g = this.game, looks = [['Male_Adult_07', 1.78], ['Female_Adult_10', 1.64], ['Male_Adult_03', 1.74]];
+    for (const cage of this.cages) {
+      if (cage.broken || cage.captive) continue;
+      try {
+        const [head, h] = looks[cage.i], c = await g.humans.make(head, head, { height: h });
+        dress(c, 'earth', 'citizen'); if (cage.i === 0) c.greyHair?.(0.5);
+        const p = cage.cg.position.clone();
+        if (g.presend) await g.presend(c, p);
+        if (!this.camp3d || cage.broken) { try { c.dispose?.(); } catch (e) { /* */ } continue; }
+        c.addTo(g.scene);
+        const a = { char: c, pos: p.clone(), yaw: rand(-0.6, 0.6) + Math.PI, run: null, t: 0 };
+        c.play('crouch', 0.2); cage.captive = a; this.actors.push(a);
+      } catch (e) { console.warn('captive', e); }
+    }
+  }
+  _break(cage, el, dir) {
+    const g = this.game; if (cage.broken) return;
+    cage.broken = true; cage.radius = 0.01; g.flag('c5cage' + cage.i, 1);
+    cage.bars.visible = false;
+    const c = cage.center, D = (dir?.clone?.() || c.clone().sub(g.player.pos)).setY(0).normalize();
+    g.particles.emit({ pos: c, count: 40, radius: 0.9, vel: D.clone().multiplyScalar(4).setY(3), velSpread: 3, life: [0.6, 1.2], size: [0.1, 0.04], color: 0x6a625a, alpha: [1, 0.3], sprite: 'drop', gravity: 12, exact: true });
+    g.particles.emit({ pos: c, count: 30, radius: 1, radial: 3, life: [0.6, 1.3], size: [0.6, 1.8], color: 0x9a8a78, alpha: [0.6, 0], sprite: 'dust', drag: 1.5 });
+    g.audio.play(el === 'fire' ? 'fireBoom' : 'shatter', c); g.magic.shake?.(0.2, c);
+    const a = cage.captive;
+    if (a) { a.char.play(null, 0.3); a.run = C5.dew.clone().sub(a.pos).setY(0).normalize(); a.yaw = Math.atan2(a.run.x, a.run.z); a.t = 0; }
+    g.hud.toast(pick(['תודה! תודה לכם!', 'אנחנו חופשיים!', 'הביתה, לאבן־טל!']));
+    g.quests.event('interact', { id: 'cage' });
+  }
+  cageMarker() { const c = this.cages.find((q) => !q.broken); return c ? c.center : ground(this.game, C5.camp, 1); }
+  clearCamp() {
+    const g = this.game;
+    if (this.camp3d) { this.camp3d.removeFromParent(); this.camp3d = null; }
+    for (const q of this.cages) if (q.captive) this._dropActor(q.captive);
+    this.cages = [];
+  }
+  _dropActor(a) { const g = this.game; a.char.removeFrom(g.scene); try { a.char.dispose(); } catch (e) { /* */ } this.actors = this.actors.filter((x) => x !== a); }
+  targets() { const Q = this.game.quests; return Q.is('c5_dew', 2) || Q.is('c5_dew', 3) ? this.cages.filter((q) => !q.broken) : []; }
+  interact(p) {
+    const g = this.game; if (!g.quests.is('c5_dew', 3)) return null;
+    for (const q of this.cages) if (!q.broken && q.cg.position.distanceTo(p) < 2.6) return { label: 'שבור/שברי את המנעול', act: () => { if (g.quests.is('c5_dew', 3)) this._break(q, 'air', null); } };
+    return null;
+  }
+
+  // ---- Prince Kaelan and his men in Millbrook ----
+  kaelan(passive) {   // (asked twice at once - by the scene and by the quest - it is still one prince)
+    if (this.prince && this.prince.alive) return Promise.resolve(this.prince);
+    return this._kp ||= this._makeKaelan(passive).finally(() => { this._kp = null; });
+  }
+  async _makeKaelan(passive) {
+    const g = this.game;
+    try {
+      const s = await Soldier.create(g, C5.kaelan.clone(), { tag: 'kaelan', hp: LITE ? 300 : 380, dmg: 12, yaw: 0, head: 'Male_Adult_08', body: 'Male_Adult_09', height: 1.76, cape: 0x1a0c0a, capeLen: 1.1, passive,
+        prep: (c) => { c.fairSkin?.(); c.makeBald(false); dress(c, null, null, { shirt: 0x6a1210, pants: 0x141010, boots: 0x0c0a09, acc: ['pauldrons', 'belt', 'topknot', 'scar', 'collar'], collar: 0x3a0c0a, metal: 0xc89a3a, armor: 0x2a1c18, belt: 0xc89a3a, hair: 0x120e0c }); } });
+      s.name = KAELAN.name; s.nameEn = KAELAN.nameEn; s.voice = KAELAN.voice; s.boss = true; s.armor = 0.8;
+      if (!passive) s.aggro = true;
+      // he is never killed: beaten, he stays on his feet just long enough to escape
+      s.die = () => { s.hp = 1; if (s._beaten || !g.quests.is('c5_kaelan', 2)) return; s._beaten = true; s.passive = true; s.aggro = false; s.state = 'idle'; g.quests.event('kill', { tag: 'kaelan' }); };
+      g.enemies.push(s); this.saga.soldiers.push(s); this.prince = s;
+      return s;
+    } catch (e) { console.warn('kaelan', e); return null; }
+  }
+  dropPrince() { const s = this.prince; if (s) { s.remove(); this.game.enemies = this.game.enemies.filter((e) => e !== s); } this.prince = null; }
+  async duel(him) {
+    const g = this.game, Q = g.quests;
+    for (let i = 0; i < 400 && g.cinema.active; i++) await new Promise((r) => setTimeout(r, 300));   // (the fight starts when the scene is over)
+    g.audio.setMood('battle');
+    if (Q.is('c5_kaelan', 1)) {
+      const kp = await this.kaelan(true); if (kp) { kp.passive = true; kp.aggro = false; kp.armor = 0; }   // he watches his men fight, out of reach
+      const left = 3 - (Q.state.c5_kaelan?.n || 0) - this._alive('kaelanmen');
+      if (left > 0) { const L = await this.saga._soldiers(left, 'kaelanmen', C5.kaelan.clone().add(V(0, 0, 4)), { spread: 4, officer: false, dmg: 9 }); for (const s of L || []) s.aggro = true; }
+    }
+    if (him && Q.is('c5_kaelan', 2)) {
+      const kp = await this.kaelan(false);
+      if (kp) { kp.passive = false; kp.aggro = true; kp.state = 'hunt'; kp.armor = 0.8; g.hud.banner('הנסיך קאלן', 'עכשיו הוא נלחם בעצמו', 3); }
+    }
+  }
+
+  update(dt) {
+    const g = this.game, Q = g.quests;
+    for (const a of [...this.actors]) {
+      if (a.run) { a.t += dt; a.pos.addScaledVector(a.run, dt * 3.4); a.pos.y = g.terrain.heightAt(a.pos.x, a.pos.z); a.char.speed = 3.4; a.char.grounded = true; if (a.t > 6) { this._dropActor(a); continue; } }
+      a.char.root.position.copy(a.pos); a.char.root.rotation.y = a.yaw; a.char.update(dt, g.camera);
+    }
+    for (const q of this.cages) q.cd -= dt;
+    if (this.smokeOn && !Q.done('c5_raid')) this._smoke(dt); else this.smokeOn = false;
+    if (this.camp3d && this.fire && g.player.pos.distanceTo(this.fire) < 120 && Math.random() < dt * 20) g.particles.emit({ pos: this.fire, count: 2, radius: 0.3, spread: 0.2, vel: V(0, 1.6, 0), life: [0.4, 0.8], size: [0.55, 0.12], color: 0xffc070, color1: 0xc0300a, intensity: 3, alpha: [1, 0], sprite: 'flame', add: true, gravity: -1.5 });
+    if (this.flag) this.flag.rotation.y = Math.sin(performance.now() / 600) * 0.25;
+    if (g.cinema.active) return;
+    // the raid comes in waves
+    if (Q.is('c5_raid', 0) && (this._spawnT -= dt) < 0) { this._spawnT = 1.5; if (this._alive('raid') < 2) this._raidWave(); }
+    // the story's people keep to where the story wants them (Talia moves on through the earth)
+    if ((this._chk -= dt) < 0) { this._chk = 2; const want = this.saga.ch >= 4 && !this.saga.isPast(), T = g.npcById.talia, E = g.npcById.oakelder;
+      if (T && E && (T.offstage === want || E.offstage === want || this._taliaSpot()[0] !== this._spot) && !T.talking) this.place();
+      // (all three cages open but the count fell short, as after an old save: the quest still moves on)
+      if (Q.is('c5_dew', 3) && this.cages.length === 3 && this.cages.every((q) => q.broken) && (Q.state.c5_dew?.n || 0) < 3) Q.event('interact', { id: 'cage' }); }
+  }
+  // outside the quests
+  talk(npc) {
+    const g = this.game, id = npc.id; if (id !== 'talia' && id !== 'oakelder') return false;
+    const say = (en, he) => g.dialogue.run({ start: 'a', focus: id, nodes: { a: { who: id, en, he, next: 'end' } } }, { [id]: npc });
+    if (id === 'oakelder') say(...pick([['Oakhollow will not forget what you did, Avatar.', 'כפר אלונים לא ישכח מה עשית, אווטאר.'], ['The river gives us everything: fish, water, and the road south.', 'הנהר נותן לנו הכול: דגים, מים, ואת הדרך דרומה.']]));
+    else say(...pick([['Earth is not stubborn. It is patient. There is a difference.', 'אדמה היא לא עקשנית. היא סבלנית. יש הבדל.'], ['When you are a master, you promised to come back and teach me.', 'כשתהיה מאסטר, הבטחת לחזור וללמד אותי.']]));
+    return true;
+  }
+  finale() {
+    const g = this.game; g.flag('ch5Done', 1); this.clearCamp();
+    g.chapters.complete(4);
+    g.saga.scene('ch5End');
+  }
+}
