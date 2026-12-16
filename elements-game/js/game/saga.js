@@ -1515,23 +1515,30 @@ export const SCENES = {
         for (let k = 0; k < Math.min(7, all.length); k++) { bolt(all[k], sefa.pos.clone().setY(sefa.pos.y + 1.1)); await c.wait(0.12); } }
       await c.wait(0.45);
       // the fire takes her: the tornado breaks apart and she falls
-      T.on = false; T.burn = 2.6; T.fall = { v: 0, k: 0 }; sefa.char.pose = null; c.flash(0.5); c.shake(0.6); g.audio.play('fireWave', sefa.pos); g.audio.play('hurt', sefa.pos);
+      // the fire takes her: the tornado breaks apart in a burst of flame and smoke, and when it clears she is gone (her end is not shown)
+      T.on = false; sefa.char.pose = null; c.flash(0.7); c.shake(0.6); g.audio.play('fireWave', sefa.pos); g.audio.play('fireBoom', sefa.pos, 0.7);
+      { const bp = sefa.pos.clone().add(V(0, 1.1, 0)); g.particles.emit({ pos: bp, count: 60, radius: 1.1, spread: 0.5, velSpread: 3, vel: V(0, 2.5, 0), life: [0.5, 1.1], size: [0.8, 2.6], color: 0xffc060, color1: 0xc0300a, intensity: 3, alpha: [0.95, 0], sprite: 'flame', add: true });
+        g.particles.emit({ pos: bp, count: 26, radius: 1.3, spread: 0.6, velSpread: 1.5, vel: V(0, 1.6, 0), life: [1.6, 2.8], size: [1.6, 4.5], color: 0x2a201a, alpha: [0.7, 0], sprite: 'smoke', drag: 0.6, gravity: -0.3 }); }
+      await c.wait(0.35); sefa.setOffstage(true);
       await c.wait(1.6);
-      c.mood(null);
-      c.shot(sefa.pos.clone().add(V(3.2, 1.6, 2.6)), sefa.pos.clone().add(V(0, 0.3, 0)), { to: sefa.pos.clone().add(V(2.8, 1.3, 2.2)), dur: 5, fov: 40 });
-      await c.wait(2.6);
-      c.mood('battle');
     }
     // the whole army at once: a storm of fire rolls over the courtyard, and the Sky Orders are gone
     { const mid = s.court.clone().lerp(gp, 0.45); c.shot(s.court.clone().add(V(10, 9, 17)), s.court.clone().add(V(0, 1, 1.5)), { to: s.court.clone().add(V(7, 7.5, 14)), dur: 6, fov: 58 });
       for (const f of foes) { f.faceYaw = Math.PI; f.char && (f.char.pose = { kind: 'push', k: 0, dur: 1.6, aim: V(0, 0.05, -1) }); }
       if (varn) varn.char.pose = { kind: 'push', k: 0, dur: 1.6, aim: V(0, 0.05, -1) };
       g.audio.play('fireCast', mid); g.audio.play('fireWave', mid);
+      // every monk still in the courtyard is struck by the fire, falls back onto the stones and burns
+      const victims = [lio, oren, tal, mei, ...extra].filter((n) => n?.char && n.char.root.visible !== false && !n.offstage), falls = [], prevU2 = c.onUpdate;
+      const strike = (n) => { if (n._struck) return; n._struck = true; n.downed = true; n.held = true; n.heldSpeed = 0; n.char.pose = null; n.char.play?.(null); n.char.lookTarget = null; falls.push({ n, k: 0, burn: 2.2, yaw: n.yaw, at: n.pos.clone() }); g.audio.play('hurt', n.pos, 0.6); };
+      c.onUpdate = (dt) => { prevU2?.(dt); for (const F of falls) { const n = F.n; F.k = Math.min(1, F.k + dt * 1.6); n.pos.copy(F.at); n.yaw = F.yaw; n.char.root.rotation.order = 'YXZ'; n.char.root.rotation.x = -F.k * F.k * Math.PI / 2 * 0.95;
+        if (F.k >= 1 && !F.thud) { F.thud = true; g.magic.dust?.(n.pos.clone(), 0.7); }
+        if (F.burn > 0) { F.burn -= dt; if (Math.random() < 0.7) g.particles.emit({ pos: n.pos.clone().add(V(0, F.thud ? 0.25 : 1, 0)), count: 2, radius: 0.5, spread: 0.3, vel: V(0, 1.6, 0), life: [0.35, 0.7], size: [0.4, 1.1], color: 0xffb050, color1: 0xc0300a, intensity: 3, alpha: [0.9 * Math.min(1, F.burn), 0], sprite: 'flame', add: true }); } } };
       for (let i = 0; i < 30; i++) {
         for (const f of foes.length ? foes : [varn].filter(Boolean)) if (Math.random() < 0.45) { const fp = f.pos.clone().setY(f.pos.y + 1.3); g.particles.emit({ pos: fp, count: 6, radius: 0.3, spread: 0.2, vel: V(rand(-1, 1), 0.5, -18), life: [0.5, 0.9], size: [0.6, 2.2], color: 0xffa040, color1: 0xc0300a, intensity: 2.4, alpha: [0.95, 0], sprite: 'flame', add: true }); }
         g.particles.emit({ pos: s.court.clone().add(V(rand(-10, 10), rand(0.3, 2.5), rand(-2, 9))), count: 12, radius: 1.8, spread: 0.4, vel: V(0, 4, 0), life: [0.7, 1.4], size: [2, 5], color: 0xffc060, color1: 0xc0300a, intensity: 4, alpha: [0.95, 0], sprite: 'flame', add: true, gravity: -3 });
         if (i % 3 === 0) g.particles.emit({ pos: s.court.clone().add(V(rand(-10, 10), 2, rand(-2, 9))), count: 2, radius: 2, vel: V(0, 2.5, 0), life: [2.5, 4], size: [3, 8], color: 0x1c1410, color1: 0x403630, alpha: [0.6, 0], sprite: 'smoke', drag: 0.5, gravity: -0.4 });
-        if (i === 14) { c.flash(0.6); c.shake(0.7); for (const n of [lio, oren, tal, mei]) if (n) n.setOffstage(true); for (const n of extra) { n.char.root.visible = false; if (n.char.cape) n.char.cape.mesh.visible = false; } }
+        if (i === 14) { c.flash(0.6); c.shake(0.7); }
+        { const k = i - 6; if (k >= 0 && k < victims.length) strike(victims[k]); if (k + 8 >= 0 && k + 8 < victims.length && i > 6) strike(victims[k + 8]); }
         await c.wait(0.08);
       } }
     await c.wait(0.6);
@@ -1541,6 +1548,7 @@ export const SCENES = {
     await c.fade(1, 1.2);
     g.sanctum.burn(0); for (const f of foes) { f.remove?.(); const i = g.enemies.indexOf(f); if (i >= 0) g.enemies.splice(i, 1); }
     if (sefa) { sefa.held = false; sefa.char.root.rotation.x = 0; sefa.char.root.rotation.order = 'XYZ'; }
+    for (const n of [lio, oren, sefa, varn, tal, mei, ...extra]) { if (n?._struck) { n._struck = false; n.downed = false; n.held = false; n.char.root.rotation.x = 0; n.char.root.rotation.order = 'XYZ'; } }
     for (const n of [lio, oren, sefa, varn, tal, mei]) { if (n) { n.faceYaw = undefined; n.setOffstage(true); } }
     for (const L of fl) g.magic.freeLight(L); g._visionFire = 0;
     if (elder) { elder.char.root.removeFromParent(); elder.char.cape?.mesh.removeFromParent(); try { elder.char.dispose(); } catch (e) { /* */ } }
@@ -1671,10 +1679,10 @@ export const SCENES = {
     SCENES.tan(c, q(want.r, have.r), q(want.g, have.g), q(want.b, have.b)); c.skinColor = want; },
   async makeElder() {
     const g = this.game, c = await g.humans.make('Male_Adult_07', 'Male_Adult_09', { height: 1.74, cape: 0x6a0e0c, capeLen: 1.25 });
-    SCENES.tan(c, 1.14, 1.2, 1.22); { const had = new Set(); c.root.traverse((o) => had.add(o)); c.makeBald?.(false); c.root.traverse((o) => { if (o.isMesh && !had.has(o) && !o.isSkinnedMesh && o.material?.map) o.material.color.multiply(c._tan); }); if (c.skinColor) c.skinColor.multiply(c._tan); } c.greyHair?.(1);   // a plain light complexion, the scalp in the same tone as the face
+    c.fairSkin?.(0xdcb090); c.makeBald?.(false); c.greyHair?.(1);   // the same beige skin as everyone else in the game (face, hands and scalp)
     dress(c, null, null, { shirt: 0x8a1410, pants: 0x100a08, boots: 0x0c0908, acc: ['longBeard', 'collar', 'pauldrons', 'belt', 'sash', 'topknot'], beard: 0xe6e2da, beardF: 0.022, hair: 0xe0dcd4, collar: 0x120606, metal: 0xd4a640, armor: 0x161010, sash: 0xd4a640, belt: 0x1a0e08 });
     // a little light from within, so the face reads in the dark courtyard (the fire does the rest)
-    SCENES.warm(c, 0.17, new THREE.Color(1, 0.82, 0.68)); await g.presend(c, g.player.pos); c.addTo(g.scene);
+    SCENES.warm(c, 0.07, new THREE.Color(1, 0.82, 0.68)); await g.presend(c, g.player.pos); c.addTo(g.scene);
     return { char: c, pos: new THREE.Vector3(), yaw: 0, vel: new THREE.Vector3(), name: 'הלורד סוראת', nameEn: 'Lord Sorath', voice: { g: 'm', pitch: 0.58, rate: 0.8, idx: 3 } };
   },
   async makeShipCast() {
