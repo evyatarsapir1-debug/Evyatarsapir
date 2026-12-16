@@ -17,8 +17,17 @@ export const HQ = { name: 'חמ"ל', call: 'נשר', hq: true, voice: 4, pitch: 
 export const PILOT = { name: 'סרן מיכל לוי', call: 'עוף 6', hq: true, voice: 5, pitch: 1.2 };
 export const DIRS = ['צפון', 'צפון־מזרח', 'מזרח', 'דרום־מזרח', 'דרום', 'דרום־מערב', 'מערב', 'צפון־מערב'];
 export function bearing(fx, fz, tx, tz) { const a = Math.atan2(tx - fx, -(tz - fz)); return DIRS[((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8]; }
+// lines every teammate can say (in addition to their own)
+const GENERIC = {
+  sector: ['מכסה {dir}.', 'אני על {dir}.', 'גזרה {dir} שלי.', 'מחזיק {dir}, נקי.'],
+  clearLine: ['זהירות, אני בקו האש!', 'זז לך מהקו.', 'רגע, אני מולך — זז הצידה.'],
+  drive: ['אני נוהג. עלו.', 'תפסתי הגה. עולים!', 'אני לוקח את הרכב, תעלו.'],
+  pickup: ['בדרך אליך עם הרכב.', 'מביא את הרכב, חכה שם.'],
+  arrive: ['הגענו. יורדים.', 'זהו, מכאן ברגל.', 'עצרתי. כולם החוצה.'],
+  go: ['כולם בפנים, זזים.', 'יוצאים לדרך.', 'נוסעים.'],
+};
 export function line(member, kind, vars = {}) {
-  const L = member.lines?.[kind]; if (!L) return '';
+  const L = member.lines?.[kind] || GENERIC[kind]; if (!L) return '';
   return L[Math.floor(Math.random() * L.length)].replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
 }
 // ranks / progression

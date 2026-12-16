@@ -128,7 +128,13 @@ class Game {
     const tint = UNIFORMS[this.loadout.uniform]?.[1] ?? 0xffffff;
     this.vm.model?.traverse((o) => { if (o.isSkinnedMesh) o.material.color.setHex(tint); });
   }
+  // zoom the view (two-finger pinch on a phone, + / - on a keyboard): 1x to 4x, on top of the scope
+  setZoom(z) {
+    const P = this.player, old = P.zoomMul || 1; P.zoomMul = THREE.MathUtils.clamp(z, 1, 4);
+    if (Math.abs(P.zoomMul - old) > 0.01) this.hud.zoom?.(P.zoomMul);
+  }
   loadoutFor(role) {
+    if (role === 'operator') return { primary: this.loadout.primary, third: 'sniper', secondary: 'pistol' };
     if (role === 'sniper') return { primary: 'sniper', secondary: 'pistol' };
     return { primary: this.loadout.primary, secondary: 'pistol' };
   }
@@ -139,7 +145,7 @@ class Game {
     for (const a of this.actors) a.dispose(); this.actors = []; this.agents = [];
     this.vehicles?.reset(); this.teamMarker = null;
     if (this.mission?.heli) this.scene.remove(this.mission.heli); this.mission?.heliSnd?.stop(); this.mission?.dispose?.(); this.grenades?.clear(); this.shake = 0;
-    this.mission = null; this.leader = null; this.commander = false; this.radio.clear(); this.ballistics.list = []; this.flags = {};
+    this.mission = null; this.leader = null; this.commander = false; this.leadHeading = null; this.leadVel = null; this._lp = null; this.radio.clear(); this.ballistics.list = []; this.flags = {};
   }
   async startMission(def, role) {
     this.clearMission(); this.audio.init(); this.menu.hide();
@@ -183,7 +189,7 @@ class Game {
       $('result').classList.add('show');
     }, win ? 1500 : 2500);
   }
-  onPlayerDeath() { this.hud.toast('נפגעת', 'המשימה נכשלה', 4); this.mission?.fail('נפגעת אנושות.'); }
+  onPlayerDeath() { if (this.mission?.onPlayerDown?.()) return; this.hud.toast('נפגעת', 'המשימה נכשלה', 4); this.mission?.fail('נפגעת אנושות.'); }
   // test helper: a free camera view of the world (tests/shot.mjs)
   look(x, y, z, tx, ty, tz, time) { if (time) this.sky.set(time); this.state = 'look'; this.menu.hide(); this.vm.root.visible = false; this.camera.position.set(x, y, z); this.camera.lookAt(tx, ty, tz); this.sky.update(0, this.camera.position); this.render(0); }
   toMenu() { this.clearMission(); this.state = 'menu'; this.hud.show(false); ['pause', 'result', 'howto'].forEach((i) => $(i).classList.remove('show')); this.input.unlock(); this.sky.set('morning'); this.menu.show(); }
@@ -195,7 +201,7 @@ class Game {
   alertNoise(p, radius, src) { for (const a of this.agents) if (a.team === 'red' && a !== src) a.hear(p, radius); }
   leaderPos() { return this.leader ? this.leader.pos : this.player.pos; }
   leaderYaw() { return this.leader ? this.leader.h.yaw + Math.PI : this.player.yaw; }
-  leaderSpeed() { return this.leader ? this.leader.h.speed : this.player.hSpeed; }
+  leaderSpeed() { return this.leader ? this.leader.h.speed : this.player.vehicle ? 0 : this.player.hSpeed; }
   leaderStance() { return this.leader ? (this.leader.stance === 'crouch' ? 1 : 0) : this.player.stance; }
   // squad orders (commander): T opens the menu, 1-5 picks
   orders() {
@@ -205,7 +211,7 @@ class Game {
     // in free roam the team was off duty: an order brings them in
     if (M.def.free) for (const a of M.team) if (a.roam) { a.roam = false; a.h.gesture = null; }
     const team = M.team.filter((a) => !a.dead && !a.offTeam && !a.roam);
-    const pick = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7'].findIndex((k) => I.hit(k)); if (pick < 0) return;
+    const pick = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8'].findIndex((k) => I.hit(k)); if (pick < 0) return;
     this.ordersOpen = false; this.hud.orders(false);
     this.audio.ui('order');
     const say = (k) => { const a = team.find((t) => !t.dead); if (a) this.radio.say(a.who, ORDER_LINES[k][Math.floor(Math.random() * ORDER_LINES[k].length)], { local: a.pos.distanceTo(this.player.pos) < 12 }); };
@@ -216,6 +222,10 @@ class Game {
     this.teamMarker = null;
     if (pick === 0) { team.forEach((a) => { a.order = 'follow'; a.script = null; a.returning = false; }); say('follow'); }
     if (pick === 1) { out(); team.forEach((a) => { a.order = 'hold'; a.holdAt = { x: a.pos.x, z: a.pos.z }; a.holdRun = false; a.holdFace = null; a.stop(); }); say('hold'); }
+    if (pick === 2 && P.vehicle && V.pSeat) {   // riding: mark where the driver should go
+      const c = this.camera, d = new THREE.Vector3(0, 0, -1).applyQuaternion(c.quaternion), h = this.physics.ray(c.position.x, c.position.y, c.position.z, d.x, d.y, d.z, 400, P.vehicle.box);
+      const p = c.position.clone().addScaledVector(d, h ? h.t - 1 : 150); this.teamMarker = { x: p.x, z: p.z, t: this.time + 120 }; if (P.vehicle.ai) { P.vehicle.ai.path = null; if (P.vehicle.ai.mode === 'arrived') P.vehicle.ai.mode = 'drive'; } say('move'); return;
+    }
     if (pick === 2) {
       const c = this.camera, d = new THREE.Vector3(0, 0, -1).applyQuaternion(c.quaternion), h = this.physics.ray(c.position.x, c.position.y, c.position.z, d.x, d.y, d.z, 200);
       const p = c.position.clone().addScaledVector(d, h ? h.t - 1 : 30);
@@ -239,6 +249,7 @@ class Game {
       team.forEach((a) => { a.order = 'breach'; a.breach = B; a.goal = null; }); sp('נערמים על הדלת.');
       this.breachOp = B;
     }
+    if (pick === 7) V.callDriver();
   }
   updateBreach() {
     const B = this.breachOp; if (!B) return;
@@ -291,6 +302,12 @@ class Game {
     if (I.hit('KeyK') && window.__dev) this.god = !this.god;
     P.update(dt);
     this.vehicles.update(dt);
+    // which way the leader is travelling (the team's formation follows that, not where he looks)
+    { const L = this.leaderPos(); if (this._lp && dt > 0) { const vx = (L.x - this._lp.x) / dt, vz = (L.z - this._lp.z) / dt, sp = Math.hypot(vx, vz);
+        if (sp < 25) { const k = Math.min(1, dt * 6); this.leadVel = { x: (this.leadVel?.x || 0) * (1 - k) + vx * k, z: (this.leadVel?.z || 0) * (1 - k) + vz * k }; }
+        const lv = Math.hypot(this.leadVel?.x || 0, this.leadVel?.z || 0);
+        if (lv > 1.0) { const y = Math.atan2(-this.leadVel.x, -this.leadVel.z); if (this.leadHeading == null) this.leadHeading = y; else { const d = Math.atan2(Math.sin(y - this.leadHeading), Math.cos(y - this.leadHeading)); this.leadHeading += d * Math.min(1, dt * 2.5); } } }
+      this._lp = { x: L.x, z: L.z }; }
     if (this.shake > 0.01) { const k = this.shake * 0.03; this.camera.rotateX((Math.random() - 0.5) * k); this.camera.rotateY((Math.random() - 0.5) * k); this.shake = Math.max(0, this.shake - dt * 1.6); }
     this.orders(); this.updateBreach();
     for (const a of this.agents) a.update(dt);

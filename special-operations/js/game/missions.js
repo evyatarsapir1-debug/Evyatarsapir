@@ -49,6 +49,20 @@ export const MISSIONS = [
         ['ליד דלת המחסן לחץ <b>פעולה</b> — מטען פריצה. התרחק, בום, והצוות נכנס איתך.', 'ליד דלת המחסן לחץ <b>F</b> — מטען פריצה. התרחק, בום, והצוות נכנס איתך.'],
         ['בפנים: בכלוב הנשק (פינה שמאלית אחורית) <b>פעולה</b> ליד שולחן = נשק חדש, ליד ארגז = תחמושת ורימונים.', 'בפנים: בכלוב הנשק (פינה שמאלית אחורית) <b>F</b> ליד שולחן = נשק חדש, ליד ארגז = תחמושת ורימונים.'],
         'בסוף — מטען על ערימת הארגזים עם הסימון האדום, ויש לך 45 שניות לברוח לנקודת האיסוף!'] } },
+  { id: 'open', n: '∞', code: 'OPEN WORLD — AREA OF OPERATIONS', title: 'עולם פתוח — שטח הפעולה', place: 'כל המפה: בסיס, כבישים, מדבר, כפר', time: 'morning', timeName: 'בוקר, 08:30', roles: ['operator'], tag: 'עולם פתוח', open: true,
+    text: `כל שטח הפעולה פתוח. האויב מחזיק שש עמדות ברחבי המפה: מחסום על הכביש, מחנה במדבר המערבי, מחסן הנשק, עמדת אנטנה על הגבעות במזרח, קן צלפים על הרכס וכפר סאחל.
+
+אתה מפקד צוות עקרב: ארבעה לוחמים שהולכים איתך, מחליטים לבד איפה לעמוד ומקשיבים לפקודות. לרשותך ג׳יפים, ניידת, נגמ״ש, מסוק ומטוס — אפשר לנהוג בעצמך או לבקש מהצוות לנהוג (פקודה 8).
+
+בחר בכל סדר שתרצה. היעד הקרוב תמיד מסומן על המסך ובמפה, עם הסבר מה מחכה שם ואיך כדאי לתקוף.`,
+    obj: ['נקה את כל שש העמדות', 'השתמש בצוות ובכלי הרכב', 'צלף מרחוק כשיש צלפי אויב'],
+    howto: { goal: 'עולם פתוח: שש עמדות אויב ברחבי המפה. אתה והצוות מנקים אותן בכל סדר שתבחרו — ברגל, ברכב או מהאוויר.',
+      steps: ['היעד הקרוב מסומן ביהלום צהוב ◇ עם המרחק, ובמפה העגולה (עיגולים אדומים = עמדות אויב, ירוק = נוקה). למעלה מימין כתוב מה יש שם ואיך כדאי לתקוף.',
+        ['יש לך שלושה נשקים: קרבין, <b>רובה צלפים</b> (טווח 1,200 מ׳) ואקדח. <b>החלף נשק</b> עובר ביניהם.', 'יש לך שלושה נשקים: קרבין, <b>רובה צלפים</b> (טווח 1,200 מ׳) ואקדח. <b>1/2/3</b> או <b>X</b> או הגלגלת מחליפים.'],
+        ['<b>שתי אצבעות</b> על המסך — מרחיקים ביניהן כדי להגדיל (זום עד ×4), מקרבים כדי להקטין. עובד גם בתוך הכוונת של הצלף.', '<b>+</b> / <b>−</b> מגדילים ומקטינים את התצוגה (זום עד ×4), גם בתוך הכוונת.'],
+        ['הצוות הולך איתך ובוחר לבד עמדות. <b>פקודות</b>: עקבו, המתינו, התקדמו לנקודה, התכנסו, חזרו, תקפו — ו־<b>8 נהג</b>: לוחם לוקח רכב, אוסף אותך ונוסע ליעד.', 'הצוות הולך איתך ובוחר לבד עמדות. <b>T</b> ואז מספר: 1 עקבו · 2 המתינו · 3 התקדמו לנקודה · 4 התכנסו · 5 חזרו · 6 תקפו · <b>8 נהג</b> — לוחם לוקח רכב, אוסף אותך ונוסע ליעד.'],
+        ['ליד רכב — <b>פעולה</b> כדי לנהוג בעצמך. ברכב שהצוות נוהג — <b>פעולה</b> עולה כנוסע, <b>יציאה</b> עוצר ומוריד.', 'ליד רכב — <b>F</b> כדי לנהוג בעצמך. ברכב שהצוות נוהג — <b>F</b> עולה כנוסע, ושוב <b>F</b> עוצר ומוריד.'],
+        'כל עמדה שמנוקה ממלאת לך תחמושת ורימונים. נפגעת? חוזרים לבסיס אחרי כמה שניות, והעמדות שניקית נשארות נקיות.'] } },
   { id: 'base', n: '—', code: 'FOB GIDEON', title: 'בסיס גדעון — סיור חופשי', place: 'בסיס גדעון', time: 'morning', timeName: 'בוקר, 09:40', roles: ['soldier'], tag: 'חופשי', free: true,
     text: 'הבסיס של היחידה. סייר בין האוהלים, חדר המבצעים, מגרש הרכבים ומנחת המסוקים. חברי הצוות כאן - גש ודבר איתם (F). מטווח בצפון־מזרח הבסיס לתרגול ירי.', obj: ['סייר בבסיס', 'דבר עם חברי הצוות'],
     howto: { goal: 'סיור חופשי בבסיס — אין אויבים, אפשר ללמוד את השליטה בנחת.',
@@ -60,6 +74,7 @@ export const MISSIONS = [
 export const ROLES = {
   sniper: { name: 'צלף', desc: 'M24 עם כוונת 6x/12x, עמדה על הרכס, חיפוי לצוות', primary: 'sniper', secondary: 'pistol' },
   commander: { name: 'מפקד צוות', desc: 'אתה מוביל ונותן פקודות לצוות (T)', primary: null, secondary: 'pistol' },
+  operator: { name: 'מפקד צוות — עולם פתוח', desc: 'קרבין + רובה צלפים + אקדח, 4 לוחמים איתך', primary: null, secondary: 'pistol' },
   soldier: { name: 'לוחם יחידה מיוחדת', desc: 'חלק מהצוות, אבי מוביל', primary: null, secondary: 'pistol' },
   police: { name: 'שוטר — ימ"מ', desc: 'משימות משטרתיות, סיורים ואבטחה — בשלב 6', locked: true },
   pilot: { name: 'טייס מסוק', desc: 'הטסת מסוק ותמיכה אווירית — בשלב 6', locked: true },
@@ -514,4 +529,136 @@ const TALK = {
   yoni: ['...', 'המקלע נקי. אני נקי. אנחנו מוכנים.', 'תשמור על הגב של שועל. הוא רץ מהר מדי.'],
   omer: ['רוח של 3 קשר ממערב הבוקר. בערב זה יתהפך — תזכור את זה כשאתה על הרכס.', 'מכיר את החוק? טווח, רוח, נשימה. בדיוק בסדר הזה.', 'בין משמרות אני פותר תרגילים באינפי. מרגיע אותי.'],
 };
-export const MISSION_CLASSES = { hawk: HawkEye, dawn: Breach, depot: Depot, base: BaseRoam };
+// ======================================================================================= the open world
+// Six enemy positions across the map. Each is populated when you come within a few hundred metres, and is cleared
+// when everyone there is down. The objective always points at the position you are working on (the nearest one
+// otherwise), says what is waiting there and how to take it. You can respawn at the base; cleared stays cleared.
+export class OpenWorld extends Mission {
+  async start() {
+    const G = this.G, W = G.world, S = W.spots, s = S.spawnBase;
+    G.player.spawn(s.x, s.z, s.yaw, G.loadoutFor('operator'));
+    G.sky.set('morning');
+    const pos = [[s.x - 2, s.z + 3], [s.x + 2, s.z + 3.5], [s.x - 3, s.z + 6], [s.x + 3, s.z + 6.5]];
+    await this.spawnTeam(TEAM, pos);
+    this.team.forEach((a, i) => { a.order = 'follow'; a.slot = i; });
+    G.commander = true; G.leader = null;
+    const V = PLACES.village, D = PLACES.depot, C = PLACES.camp, Rd = PLACES.radar, Rg = PLACES.ridge;
+    this.zones = [
+      { id: 'cp', name: 'המחסום בכביש', x: -4, z: -298, r: 40, act: 380, n: 6, hint: 'מחסום קטן על הכביש צפונה, כ־6 חמושים מאחורי שקי חול. אפשר לנסוע עד 200 מ׳ ולהמשיך ברגל, או לצלוף מהדיונות.' },
+      { id: 'camp', name: 'מחנה המחבלים', x: C.x, z: C.z, r: 50, act: 420, n: 9, hint: 'מחנה במדבר המערבי: אוהלים, טנדרים ומגדל שמירה. כ־9 חמושים. הורד קודם את השומר במגדל בסנייפר.' },
+      { id: 'depot', name: 'מחסן הנשק', x: D.x, z: D.z, r: 60, act: 420, n: 12, hint: 'חצר מוקפת חומה עם שני מגדלים וצלף על הגג. כ־12 חמושים. תקוף מהשער הדרומי, עם הצוות.' },
+      { id: 'radar', name: 'עמדת האנטנה', x: Rd.x, z: Rd.z, r: 45, act: 650, n: 7, hint: 'על הגבעות במזרח. במגדל יש צלף — חפש נצנוץ, תפוס מחסה וענה לו בסנייפר מ־300 מ׳.' },
+      { id: 'ridge', name: 'קן הצלפים ברכס', x: Rg.x, z: Rg.z, r: 35, act: 700, n: 3, hint: 'שני צלפים ותצפיתן על הרכס המערבי. הם רואים רחוק — התקדם ממחסה למחסה, או צלוף בהם מ־500 מ׳.' },
+      { id: 'village', name: 'כפר סאחל', x: V.x, z: V.z, r: 130, act: 480, n: 15, hint: 'המעוז הגדול: כ־15 חמושים בין הבתים ושני תצפיתנים על הגגות. הורד את התצפיתנים מרחוק ואז היכנס עם הצוות.' },
+    ];
+    for (const z of this.zones) { z.state = 'idle'; z.list = []; }
+    this.stage = { x: V.x + 40, z: V.z + 170 };   // the village's lookouts face the south (where you come from)
+    this.cleared = 0; this.tObj = 0; this.setObj('צא מהבסיס לעבר היעד הראשון', null);
+    this.later(1.2, () => this.say(HQ, 'עקרב, כאן נשר. שטח הפעולה פתוח לפניכם: שש עמדות אויב מסומנות לכם במפה. בחרו סדר, נקו אותן אחת אחת. נשר, סוף.'));
+    this.later(6, () => this.say(this.team[0].who, 'הג׳יפים בחניה מאחורינו. רוצה שאחד מאיתנו ינהג — תגיד (פקודה 8).'));
+    this.pickNext(true);
+  }
+  // populate a position (the avatars are already loaded, this is quick)
+  async populate(z) {
+    z.state = 'loading'; const W = this.G.world, S = W.spots, j = [], E = (x, zz, o) => j.push(this.spawnEnemy(x, zz, o));
+    if (z.id === 'cp') {
+      E(-1, -292, { kind: 'guard', gesture: 'talk', face: Math.PI }); E(1.2, -293, { kind: 'guard', gesture: 'look', face: Math.PI });
+      E(-11, -291, { kind: 'guard', gesture: 'look', face: Math.PI, view: 140 }); E(8, -308, { kind: 'guard', gesture: 'talk' });
+      E(-8, -302, { kind: 'guard', gesture: 'nervous' }); E(-4, -270, { kind: 'patrol', patrol: [[-4, -262], [-6, -330], [-14, -300]], view: 90 });
+    } else if (z.id === 'camp') {
+      const C = S.camp; E(C.tower.x, C.tower.z, { roof: true, y: C.tower.y, view: 200, kind: 'guard', gesture: 'look', face: 0.8 });
+      E(C.x - 4, C.z - 3, { kind: 'guard', gesture: 'talk' }); E(C.x - 2.5, C.z - 4.5, { kind: 'guard', gesture: 'talk' }); E(C.x + 10, C.z + 4, { kind: 'guard', gesture: 'look' });
+      E(C.x + 2, C.z + 8, { kind: 'guard', gesture: 'nervous' }); E(C.x - 15, C.z + 6, { kind: 'guard', gesture: 'look' }); E(C.x - 5, C.z - 18, { kind: 'guard', gesture: 'idle' });
+      E(C.x + 25, C.z + 20, { kind: 'patrol', patrol: [[C.x + 25, C.z + 20], [C.x - 25, C.z + 24], [C.x - 28, C.z - 22], [C.x + 26, C.z - 24]], view: 90 });
+      E(C.x - 20, C.z - 10, { kind: 'guard', gesture: 'look', weapon: 'dmr', view: 160 });
+    } else if (z.id === 'depot') {
+      const X = PLACES.depot.x, Z = PLACES.depot.z, g = S.depotGate;
+      for (const t of S.depotTowers) E(t.x, t.z, { roof: true, y: t.y, view: 140, kind: 'guard', gesture: 'look', face: t.z > Z ? 0 : Math.PI });
+      E(g.x - 2.5, g.z - 2, { kind: 'guard', gesture: 'talk', face: 0 }); E(g.x + 2.2, g.z - 2.6, { kind: 'guard', gesture: 'look', face: 0 });
+      for (const [yx, yz] of S.depotYard.slice(0, 5)) E(yx, yz, { kind: 'guard', gesture: Math.random() < 0.5 ? 'talk' : 'look' });
+      E(X - 30, Z + 20, { kind: 'patrol', patrol: [[X - 30, Z + 20], [X - 30, Z - 22], [X + 30, Z - 22], [X + 30, Z + 20]], view: 70 });
+      for (const [ix, iz] of S.depotInside.slice(0, 2)) E(ix, iz, { kind: 'guard', view: 30, gesture: 'nervous' });
+      j.push(this.spawnSniper(X - 9, Z - 15, 6.9, { face: 0 }));
+    } else if (z.id === 'radar') {
+      const R = S.radar; j.push(this.spawnSniper(R.tower.x, R.tower.z, R.tower.y, { face: Math.atan2(-R.x, -R.z) }));
+      E(R.x + 5, R.z - 5, { kind: 'guard', gesture: 'talk' }); E(R.x + 6.5, R.z - 3.5, { kind: 'guard', gesture: 'talk' }); E(R.x - 6, R.z + 7, { kind: 'guard', gesture: 'look' });
+      E(R.x - 9, R.z + 1, { kind: 'guard', gesture: 'idle' }); E(R.x + 2, R.z + 4, { kind: 'guard', gesture: 'nervous' });
+      E(R.x + 16, R.z + 4, { kind: 'patrol', patrol: [[R.x + 16, R.z], [R.x, R.z + 16], [R.x - 16, R.z], [R.x, R.z - 16]], view: 90 });
+    } else if (z.id === 'ridge') {
+      const N = S.sniper, f = Math.atan2(-N.x, -N.z);
+      j.push(this.spawnSniper(N.x, N.z, N.y, { face: f })); j.push(this.spawnSniper(N.x + 9, N.z + 6, null, { face: f + 0.3 }));
+      E(N.x - 4, N.z - 3, { kind: 'guard', gesture: 'look', face: f, view: 220, weapon: 'dmr' });
+    } else if (z.id === 'village') {
+      j.push(this.spawnVillage().then((L) => L));
+    }
+    const out = (await Promise.all(j)).flat();
+    for (const a of out) a.zone = z;
+    z.list = out; z.state = 'live';
+  }
+  pickNext(first) {
+    const P = this.G.player.pos, open = this.zones.filter((z) => z.state !== 'clear');
+    this.cur = open.reduce((b, z) => (!b || Math.hypot(z.x - P.x, z.z - P.z) < Math.hypot(b.x - P.x, b.z - P.z) ? z : b), null);
+    this._lastTxt = null;
+  }
+  // the driver stops short of an enemy position (you go in on foot)
+  driveStop(o) { const z = this.cur; return z && Math.hypot(o.x - z.x, o.z - z.z) < 5 ? z.r + 110 : 25; }
+  tick(dt) {
+    const G = this.G, P = G.player;
+    if (this.done) return;
+    // populate positions as you approach
+    for (const z of this.zones) if (z.state === 'idle' && Math.hypot(z.x - P.pos.x, z.z - P.pos.z) < z.act) this.populate(z);
+    // walking into another position makes it the objective
+    for (const z of this.zones) if (z !== this.cur && z.state === 'live' && Math.hypot(z.x - P.pos.x, z.z - P.pos.z) < z.r + 70 && !(this.cur?.state === 'live' && Math.hypot(this.cur.x - P.pos.x, this.cur.z - P.pos.z) < this.cur.r + 70)) { this.cur = z; this._lastTxt = null; }
+    // cleared?
+    for (const z of this.zones) if (z.state === 'live' && z.list.length && z.list.every((a) => a.dead)) this.onCleared(z);
+    // resupply at the base
+    if (Math.abs(P.pos.x) < 85 && Math.abs(P.pos.z) < 75 && G.time - (this.supT || -99) > 30 && !P.vehicle) { const low = P.inv.some((id) => P.ammo[id] && P.ammo[id].res < WEAPONS[id].reserve * 0.6) || P.grenades < 3; if (low) { this.supT = G.time; this.resupply(); G.hud.toast('תחמושת', 'התחמשת מחדש בבסיס', 1.8); } }
+    // the objective text (only when it changes)
+    if ((this.tObj -= dt) > 0) return; this.tObj = 0.4;
+    const z = this.cur; if (!z) return;
+    // the briefing for each target, once, on the radio (what is there, how to take it)
+    if (this._hintZ !== z && this.t > 3) { this._hintZ = z; this.say(HQ, `${z.name}: ${z.hint}`); }
+    const d = Math.hypot(z.x - P.pos.x, z.z - P.pos.z), k = this.cleared + 1, N = this.zones.length;
+    let txt, tgt, quiet = false;
+    if (z.state === 'live' && d < z.r + 60) {
+      const alive = z.list.filter((a) => !a.dead).length;
+      txt = `[${k}/${N}] ${z.name}: חסל את החמושים — נותרו ${alive}`; tgt = z.list; quiet = this._lastZone === z.id;
+    } else {
+      txt = `[${k}/${N}] היעד: ${z.name} — התקדם לשם`; tgt = [{ pos: new THREE.Vector3(z.x, 0, z.z) }];
+    }
+    if (txt !== this._lastTxt) { this._lastTxt = txt; this.setObj(txt, tgt, { quiet }); this._lastZone = z.state === 'live' && d < z.r + 60 ? z.id : null; }
+  }
+  resupply() { const P = this.G.player; for (const id of P.inv) if (P.ammo[id]) P.ammo[id].res = WEAPONS[id].reserve; P.grenades = 3; this.G.audio.mech('magIn'); }
+  onCleared(z) {
+    const G = this.G; z.state = 'clear'; this.cleared++;
+    G.stats.kills = G.stats.kills || 0; this.resupply();
+    G.hud.toast(`✓ ${z.name} נוקה`, `${this.cleared}/${this.zones.length} עמדות · תחמושת ורימונים מולאו`, 3.5); G.audio.ui('objective');
+    const a = this.team.find((t) => !t.dead); if (a) this.say(a.who, ['נקי! העמדה שלנו.', 'שטח נקי. יפה מאוד.', 'זהו, אין יותר תנועה. נקי.'][Math.floor(Math.random() * 3)], { local: a.pos.distanceTo(G.player.pos) < 30 });
+    if (this.cleared >= this.zones.length) { this.later(3, () => this.say(HQ, 'עקרב, כאן נשר. כל שטח הפעולה נקי. עבודה מצוינת. חוזרים הביתה.')); this.later(6, () => this.win('כל שש העמדות נוקו.')); return; }
+    if (z === this.cur) this.pickNext();
+  }
+  // down: back at the base after a few seconds, positions you cleared stay clear
+  onPlayerDown() {
+    const G = this.G; G.hud.toast('נפגעת', 'מפונה לבסיס — חוזר לפעולה בעוד 5 שניות', 4.5);
+    this.later(5, () => {
+      const P = G.player, s = G.world.spots.spawnBase; G.vehicles.forceOut(true);
+      const inv = P.inv.slice(); P.spawn(s.x, s.z, s.yaw, { primary: inv[0], third: inv.length > 2 ? inv[1] : null, secondary: inv[inv.length - 1] });
+      for (const a of this.team) if (!a.dead) { const p = [s.x + (Math.random() - 0.5) * 6, s.z + 3 + Math.random() * 3]; a.h.setPos(p[0], p[1], 0); a.stop(); a.order = 'follow'; a.settled = null; }
+      G.vm.equip(P.cur); this.say(HQ, 'עקרב 6, חזרת לבסיס. תתארגן וצא שוב.');
+    });
+    return true;
+  }
+  // a fallen teammate is replaced from the base after a minute
+  onTeamDeath(a) {
+    this.say(HQ, `${a.M.short} נפגע. מחליף יגיע מהבסיס בעוד דקה.`, { pri: true });
+    for (const t of this.team) if (!t.dead && t !== a) { t.bark('hurt', {}, { force: true }); break; }
+    this.later(60, async () => {
+      if (this.done) return; const s = this.G.world.spots.spawnBase, i = this.team.indexOf(a);
+      const [n] = await this.spawnTeam([a.M], [[s.x + 2, s.z + 4]]); n.slot = a.slot; n.order = 'follow';
+      this.team.splice(this.team.indexOf(a), 1); if (i >= 0) { this.team.splice(this.team.indexOf(n), 1); this.team.splice(i, 0, n); }
+      this.say(n.who, 'הגעתי מהבסיס. איפה אתם?');
+    });
+  }
+}
+
+export const MISSION_CLASSES = { hawk: HawkEye, dawn: Breach, depot: Depot, base: BaseRoam, open: OpenWorld };

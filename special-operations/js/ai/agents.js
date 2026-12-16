@@ -205,16 +205,72 @@ export class Teammate extends Agent {
       if ((this.coverT -= dt) <= 0) { this.coverT = rnd(3, 5); const towards = _v.copy(t).sub(this.pos).setY(0); const d = towards.length(); towards.normalize(); const step = Math.min(d - 8, 12); if (step > 1) { const c = { x: this.pos.x + towards.x * step + rnd(-3, 3), z: this.pos.z + towards.z * step + rnd(-3, 3) }; this.goTo(c.x, c.z, 3.8); } }
       this.stance = this.path ? 'stand' : 'crouch'; return;
     }
-    // follow: formation behind/beside the leader
-    const off = this.slotOff(), tx = leaderPos.x + off.x, tz = leaderPos.z + off.z;
-    const d = Math.hypot(tx - this.pos.x, tz - this.pos.z);
-    const lsp = G.leaderSpeed();
-    if (d > 2.2) { const sp = d > 8 || lsp > 4 ? 4.6 : lsp > 2 ? 3.5 : 1.6; if (!this.path || Math.hypot(this.goal.x - tx, this.goal.z - tz) > 2) this.goTo(tx, tz, sp); else this.runSpeed = sp; }
+    this.follow(dt, leaderPos, lyaw);
+  }
+  // follow, with a mind of its own. Moving off: a loose wedge behind the way you are WALKING (not where you look,
+  // so turning round never sends them behind your back). Stopped, or walking towards them: each one stays where he
+  // is, or picks a spot near you on his own side - behind cover if there is some - and watches his own sector.
+  // They keep out of your line of fire and step aside if you walk into them.
+  follow(dt, L, lyaw) {
+    const G = this.G, P = G.player, lsp = G.leaderSpeed(), hv = G.leader ? (G.leadVel || { x: 0, z: 0 }) : P.vehicle ? { x: 0, z: 0 } : P.vel;
+    const rx = this.pos.x - L.x, rz = this.pos.z - L.z, dl = Math.hypot(rx, rz);
+    const towards = lsp > 0.8 && (hv.x * rx + hv.z * rz) / (lsp * Math.max(dl, 0.1)) > 0.35;   // you are walking at him
+    const moving = lsp > 1.0 && !(towards && dl < 14);
     this.stance = G.leaderStance() >= 1 ? 'crouch' : 'stand';
-    if (!this.path) { this.h.faceYaw = lyaw + (this.slot % 2 ? 0.6 : -0.6); this.h.lookAt = this.alert > 0.3 && this.lastSeen ? this.lastSeen.clone().setY(this.lastSeen.y + 1.5) : null; }
+    if (moving) {
+      this.settled = null;
+      const off = this.slotOff(), tx = L.x + off.x, tz = L.z + off.z, d = Math.hypot(tx - this.pos.x, tz - this.pos.z);
+      // already in a decent place beside / behind you and keeping up: don't shuffle about
+      const hy = G.leadHeading ?? lyaw, ahead = rx * -Math.sin(hy) + rz * -Math.cos(hy);
+      const okBand = dl > 2.2 && dl < 8.5 && ahead < 1.5;
+      if (d > (okBand ? 4.5 : 2.2)) { const sp = d > 8 || lsp > 4 ? 4.6 : lsp > 2 ? 3.6 : 1.8; if (!this.path || Math.hypot(this.goal.x - tx, this.goal.z - tz) > 2) this.goTo(tx, tz, sp); else this.runSpeed = sp; }
+      else if (okBand && this.path && d < 3) { this.runSpeed = Math.max(1.4, lsp); }
+    } else {
+      // stopped: choose (or keep) a spot of my own
+      const S = this.settled;
+      if (!S || Math.hypot(S.cx - L.x, S.cz - L.z) > 10 || dl > 16) {
+        let b = dl > 0.5 ? Math.atan2(rx, rz) : (this.slot % 2 ? 1 : -1) * 2.2 + lyaw;
+        // spread out: don't take a side a mate is already watching
+        for (const o of G.mission?.team || []) if (o !== this && o.settled && !o.dead) { let db = Math.atan2(o.settled.x - L.x, o.settled.z - L.z) - b; db = Math.atan2(Math.sin(db), Math.cos(db)); if (Math.abs(db) < 0.7) b += (db > 0 ? -1 : 1) * (0.9 - Math.abs(db)); }
+        const r = THREE.MathUtils.clamp(dl, 3.2, 7);
+        let x = L.x + Math.sin(b) * r, z = L.z + Math.cos(b) * r;
+        if (!G.nav.freeAt(x, z)) { x = this.pos.x; z = this.pos.z; }
+        // cover facing outwards, close to that spot
+        const c = this.findCoverNear?.(x, z, L.x + Math.sin(b) * 40, L.z + Math.cos(b) * 40);
+        if (c) { x = c.x; z = c.z; }
+        // where I stand now is good enough? stay (no running round you)
+        if (dl >= 2.5 && dl <= 9 && Math.hypot(x - this.pos.x, z - this.pos.z) < 2.5) { x = this.pos.x; z = this.pos.z; }
+        this.settled = { x, z, face: b, cx: L.x, cz: L.z, cover: !!c };
+        if (Math.random() < 0.25 && G.time - (G.lastSectorBark || -99) > 25) { G.lastSectorBark = G.time; this.bark('sector', { dir: bearing(L.x, L.z, L.x + Math.sin(b) * 10, L.z + Math.cos(b) * 10) }, { cool: 20 }); }
+      }
+      const T = this.settled, dT = Math.hypot(T.x - this.pos.x, T.z - this.pos.z);
+      if (dT > 1.0) { if (!this.path || !this.goal || Math.hypot(this.goal.x - T.x, this.goal.z - T.z) > 1.5) this.goTo(T.x, T.z, dT > 8 ? 4.4 : 2.4); }
+      else if (!this.path) { this.h.faceYaw = T.face + Math.PI; if (T.cover || this.alert > 0.3) this.stance = 'crouch'; }
+    }
+    // personal space: you walk into me -> I step aside (to the side away from where you are heading)
+    if (dl < 1.5 && lsp > 0.6) { const sx = -hv.z / lsp, sz = hv.x / lsp, k = (sx * rx + sz * rz) >= 0 ? 1 : -1; this.goTo(this.pos.x + sx * k * 2.2, this.pos.z + sz * k * 2.2, 3.2); if (this.settled) { this.settled.x = this.pos.x + sx * k * 2.2; this.settled.z = this.pos.z + sz * k * 2.2; } }
+    // never stand in your line of fire while you aim or shoot
+    if ((P.ads || G.input.mouse(0)) && !P.vehicle && !G.leader) {
+      const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), px = this.pos.x - P.pos.x, pz = this.pos.z - P.pos.z, along = px * fx + pz * fz, side = px * fz - pz * fx;
+      if (along > 0.5 && along < 40 && Math.abs(side) < 1.2) { const k = side >= 0 ? 1 : -1, nx = this.pos.x + fz * k * 2.5, nz = this.pos.z - fx * k * 2.5; this.goTo(nx, nz, 3.6); if (this.settled) { this.settled.x = nx; this.settled.z = nz; } if (G.time - (this.losBark || -99) > 12) { this.losBark = G.time; this.bark('clearLine', {}, { cool: 10 }); } }
+    }
+    if (!this.path) this.h.lookAt = this.alert > 0.3 && this.lastSeen ? this.lastSeen.clone().setY(this.lastSeen.y + 1.5) : null;
+  }
+  // a spot near (x, z) with something between it and a point out there
+  findCoverNear(x, z, tx, tz) {
+    const G = this.G, ph = G.physics; let best = null, bs = 1e9;
+    for (let i = 0; i < 10; i++) {
+      const a = rnd(0, 6.28), r = rnd(0, 3.5), cx = x + Math.cos(a) * r, cz = z + Math.sin(a) * r;
+      if (!G.nav.freeAt(cx, cz)) continue;
+      const y = ph.groundAt(cx, cz, this.pos.y + 1), dx = tx - cx, dz = tz - cz, L = Math.hypot(dx, dz);
+      const hit = ph.ray(cx, y + 0.7, cz, dx / L, 0, dz / L, 2.2); if (!hit || hit.t < 0.5) continue;
+      if (G.mission?.team.some((o) => o !== this && o.settled && Math.hypot(o.settled.x - cx, o.settled.z - cz) < 1.5)) continue;
+      const sc = r + hit.t; if (sc < bs) { bs = sc; best = { x: cx, z: cz }; }
+    }
+    return best;
   }
   slotOff() {
-    const G = this.G, yaw = G.leaderYaw(), S = [[-1.6, 3.0], [1.7, 4.4], [-1.8, 6.2], [1.6, 7.8]][this.slot % 4];
+    const G = this.G, yaw = G.leadHeading ?? G.leaderYaw(), S = [[-1.8, 3.2], [1.9, 4.4], [-2.2, 6.0], [2.1, 7.4]][this.slot % 4];
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);   // leader forward / right
     return { x: rx * S[0] - fx * S[1], z: rz * S[0] - fz * S[1] };
   }

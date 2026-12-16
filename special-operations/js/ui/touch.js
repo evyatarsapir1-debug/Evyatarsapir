@@ -42,11 +42,16 @@ export class Touch {
       if (G.ordersOpen) { const items = [...document.querySelectorAll('#orders > div')], o = items.findIndex((n) => { const r = n.getBoundingClientRect(); return e.clientX >= r.left - 4 && e.clientX <= r.right + 4 && e.clientY >= r.top - 4 && e.clientY <= r.bottom + 4; });
         if (o >= 0) { I.tap('Digit' + (o + 1)); G.audio.ui?.('select'); return; } }
       const b = e.target.closest('button');
-      if (b) { this.button(b.dataset.a, true, e); if (b.dataset.a === 'fire') this.looks.set(e.pointerId, { x: e.clientX, y: e.clientY }); return; }
+      if (b) { this.button(b.dataset.a, true, e); if (b.dataset.a === 'fire') this.looks.set(e.pointerId, { x: e.clientX, y: e.clientY, btn: true }); return; }
       if (e.clientX < innerWidth * 0.42 && this.stick.id === null) {
         this.stick = { id: e.pointerId, x: e.clientX, y: e.clientY };
         const s = $('tStick'); s.style.left = e.clientX + 'px'; s.style.top = e.clientY + 'px'; s.classList.add('on');
-      } else this.looks.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      } else {
+        this.looks.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        // a second finger on the view: pinch to zoom
+        const fingers = [...this.looks.entries()].filter(([, l]) => !l.btn);
+        if (fingers.length === 2) { const [a, b2] = fingers; this.pinch = { a: a[0], b: b2[0], d0: Math.hypot(a[1].x - b2[1].x, a[1].y - b2[1].y) || 1, z0: G.player.zoomMul || 1 }; }
+      }
       try { el.setPointerCapture(e.pointerId); } catch {}
     });
     el.addEventListener('pointermove', (e) => {
@@ -57,11 +62,16 @@ export class Touch {
         $('tStick').firstElementChild.style.transform = `translate(${dx}px,${dy}px)`;
       }
       const L = this.looks.get(e.pointerId);
-      if (L) { I.mx += (e.clientX - L.x) * LOOK; I.my += (e.clientY - L.y) * LOOK; L.x = e.clientX; L.y = e.clientY; }
+      const pin = this.pinch && (e.pointerId === this.pinch.a || e.pointerId === this.pinch.b);
+      if (L && pin) {
+        L.x = e.clientX; L.y = e.clientY; const A = this.looks.get(this.pinch.a), B = this.looks.get(this.pinch.b);
+        if (A && B) G.setZoom(this.pinch.z0 * Math.hypot(A.x - B.x, A.y - B.y) / this.pinch.d0);
+      } else if (L) { I.mx += (e.clientX - L.x) * LOOK; I.my += (e.clientY - L.y) * LOOK; L.x = e.clientX; L.y = e.clientY; }
     });
     const up = (e) => {
       if (e.pointerId === this.stick.id) { this.stick.id = null; I.joyX = I.joyY = 0; $('tStick').classList.remove('on'); $('tStick').firstElementChild.style.transform = ''; }
       this.looks.delete(e.pointerId);
+      if (this.pinch && (e.pointerId === this.pinch.a || e.pointerId === this.pinch.b)) this.pinch = null;
       const b = this.held?.get(e.pointerId); if (b) { this.button(b, false, e); this.held.delete(e.pointerId); }
     };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
@@ -96,7 +106,7 @@ export class Touch {
       case 'zoom': I.wheel += 1; break;
       case 'zup': I.tap('PageUp'); break;
       case 'zdn': I.tap('PageDown'); break;
-      case 'switch': I.tap(P.inv.indexOf(P.cur) === 0 ? 'Digit2' : 'Digit1'); this.aim = false; break;
+      case 'switch': I.tap('KeyX'); this.aim = false; break;
       case 'pause': this.aim = false; G.pause(true); break;
     }
   }
@@ -114,6 +124,7 @@ export class Touch {
       const L = { car: ['בלם', 'צופר', veh.D.siren ? 'סירנה' : ''], heli: ['למעלה', 'למטה', ''], plane: ['מצערת<br>+', 'מצערת<br>−', ''] }[veh.kind], key = veh.type;
       if (this.vkind !== key) { this.vkind = key; const q = (n) => this.el.querySelector(`[data-a=${n}]`); q('vmain').innerHTML = L[0]; q('valt').innerHTML = L[1]; q('vextra').innerHTML = L[2]; q('vextra').style.display = L[2] ? '' : 'none'; }
       this.el.querySelector('[data-a=vextra]').classList.toggle('on', !!veh.siren);
+      this.el.classList.toggle('pass', !!V.pSeat);
       this.el.querySelector('[data-a=orders]').style.display = (G.commander || G.missionDef?.free) ? '' : 'none';
       return;
     }

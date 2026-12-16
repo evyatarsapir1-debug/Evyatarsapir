@@ -41,7 +41,7 @@ export class Minimap {
     }
     // names
     x.font = 'bold 13px Arial'; x.textAlign = 'center'; x.fillStyle = 'rgba(255,240,210,.9)'; x.strokeStyle = 'rgba(0,0,0,.6)'; x.lineWidth = 3;
-    for (const [t, px, pz] of [['בסיס גדעון', 0, -95], ['כפר סאחל', PLACES.village.x, PLACES.village.z - 140], ['מחסן הנשק', PLACES.depot.x, PLACES.depot.z - 60], ['מסלול', A.x, A.z + 36], ['הרכס', PLACES.ridge.x - 40, PLACES.ridge.z]]) { const [a, b] = W(px, pz); x.strokeText(t, a, b); x.fillText(t, a, b); }
+    for (const [t, px, pz] of [['בסיס גדעון', 0, -95], ['כפר סאחל', PLACES.village.x, PLACES.village.z - 140], ['מחסן הנשק', PLACES.depot.x, PLACES.depot.z - 60], ['מסלול', A.x, A.z + 36], ['הרכס', PLACES.ridge.x - 40, PLACES.ridge.z], ['מחנה', PLACES.camp.x, PLACES.camp.z - 50], ['אנטנה', PLACES.radar.x, PLACES.radar.z - 45], ['מחסום', -4, -330]]) { const [a, b] = W(px, pz); x.strokeText(t, a, b); x.fillText(t, a, b); }
     this.bg = c; this.k = k; this.x0 = x0; this.z0 = z0;
   }
   update(dt) {
@@ -70,6 +70,13 @@ export class Minimap {
       for (const e of M2.enemies) if (!e.dead && (spotted.has(e) || G.time - (e.lastShotT || -99) < 2.5)) dot(e.pos.x, e.pos.z, '#e0402f', 3.4, 'rgba(0,0,0,.5)');
       for (const a of M2.team) if (!a.dead && !a.seatedIn && !a.offTeam) dot(a.pos.x, a.pos.z, '#58a6ff', 3.4, 'rgba(0,0,0,.5)');
       if (M2.hostage && !M2.hostage.dead) dot(M2.hostage.pos.x, M2.hostage.pos.z, '#ffffff', 3);
+    }
+    // open world: enemy positions (red = held by the enemy, green = cleared), pinned to the rim when far
+    for (const z of M2?.zones || []) {
+      let [a, b] = M(z.x, z.z); const dd = Math.hypot(a - r, b - r), lim = r - 6, col = z.state === 'clear' ? '#5fbf6a' : '#e0402f';
+      if (dd > lim) { if (z.state === 'clear') continue; const ang = Math.atan2(b - r, a - r); a = r + Math.cos(ang) * lim; b = r + Math.sin(ang) * lim; x.fillStyle = col; x.beginPath(); x.arc(a, b, z === M2.cur ? 4 : 2.6, 0, Math.PI * 2); x.fill(); continue; }
+      x.strokeStyle = col; x.lineWidth = 2; x.setLineDash(z.state === 'clear' ? [] : [4, 3]); x.beginPath(); x.arc(a, b, Math.max(5, z.r * s), 0, Math.PI * 2); x.stroke(); x.setLineDash([]);
+      if (z.state === 'clear') { x.fillStyle = col; x.font = 'bold 12px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('✓', a, b); }
     }
     // a squad move order
     const tm = G.teamMarker; if (tm && G.time < tm.t) { const [a, b] = M(tm.x, tm.z); x.strokeStyle = '#58a6ff'; x.lineWidth = 2; x.beginPath(); x.moveTo(a - 4, b - 4); x.lineTo(a + 4, b + 4); x.moveTo(a + 4, b - 4); x.lineTo(a - 4, b + 4); x.stroke(); }

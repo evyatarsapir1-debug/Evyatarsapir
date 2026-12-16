@@ -31,9 +31,10 @@ export class Menu {
     document.querySelectorAll('.menu-list button').forEach((b) => b.classList.toggle('on', b.dataset.go === what));
     document.querySelectorAll('.panel').forEach((p) => p.classList.remove('show'));
     if (what === 'freeroam') { this.brief(MISSIONS.find((m) => m.id === 'base')); return; }
+    if (what === 'open') { this.brief(MISSIONS.find((m) => m.id === 'open')); return; }
     $('p-' + what)?.classList.add('show');
     if (what === 'campaign') {
-      $('missionList').innerHTML = MISSIONS.filter((m) => !m.free).map((m) => {
+      $('missionList').innerHTML = MISSIONS.filter((m) => !m.free && !m.open).map((m) => {
         const locked = m.unlockAfter && !G.progress.done[m.unlockAfter];
         return `<div class="mission ${locked ? 'locked' : ''}" data-id="${m.id}"><div class="num">${m.n}</div><div><div class="t">${m.title}</div><div class="d">${m.place} · ${m.timeName}</div>${G.progress.done[m.id] ? '<div class="done">✓ הושלמה</div>' : ''}</div><div class="tag">${locked ? '🔒 נעולה' : m.tag}</div></div>`;
       }).join('') + `<div class="mission locked"><div class="num">04</div><div><div class="t">משמר העיר</div><div class="d">ימ"מ — סיור, מחסום וחילוץ בני ערובה בעיר (שוטר) · בשלב הבא</div></div><div class="tag">🔒 שלב 6</div></div>
@@ -60,7 +61,7 @@ export class Menu {
     $('menu').classList.remove('show'); $('briefing').classList.add('show');
     $('bCode').textContent = m.code; $('bTitle').textContent = m.title; $('bMeta').textContent = `${m.place} · ${m.timeName}`;
     $('bText').textContent = m.text; $('bObj').innerHTML = m.obj.map((o) => `<li>${o}</li>`).join('');
-    const roles = [...m.roles, ...(m.free ? [] : ['police', 'pilot'])];
+    const roles = [...m.roles, ...(m.free || m.open ? [] : ['police', 'pilot'])];
     const draw = () => { $('bRoles').innerHTML = roles.map((r) => { const R = ROLES[r], lock = R.locked || !m.roles.includes(r); return `<div class="role ${this.role === r ? 'on' : ''} ${lock ? 'locked' : ''}" data-r="${r}">${R.name}<small>${lock && !R.locked ? 'לא זמין במשימה זו' : R.desc}</small></div>`; }).join('');
       $('bRoles').querySelectorAll('.role').forEach((e) => e.onclick = () => { const r = e.dataset.r; if (ROLES[r].locked || !m.roles.includes(r)) return; this.role = r; draw(); }); };
     draw();

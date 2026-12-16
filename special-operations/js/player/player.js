@@ -22,7 +22,7 @@ export class Player {
   spawn(x, z, yaw, loadout) {
     const ph = this.game.physics; this.pos.set(x, ph.groundAt(x, z, 1e9), z); this.vel.set(0, 0, 0);
     this.yaw = yaw; this.pitch = 0; this.stance = 0; this.eye = EYE[0]; this.health = 100; this.dead = false; this.stamina = 1; this.breath = 1;
-    this.inv = [loadout.primary, loadout.secondary]; this.ammo = {};
+    this.inv = [loadout.primary, loadout.third, loadout.secondary].filter(Boolean); this.ammo = {}; this.zoomMul = 1;
     for (const id of this.inv) { const W = WEAPONS[id]; this.ammo[id] = { mag: W.mag, res: W.reserve }; }
     this.cur = this.inv[0]; this.mode = 0; this.reloadT = 0; this.boltT = 0; this.kills = this.shots = this.hits = 0; this.grenades = 3; this.lastHurt = -99;
     this.game.vm.equip(this.cur);
@@ -50,7 +50,7 @@ export class Player {
       G.hud.toast('רימון!', `נשארו ${this.grenades}`, 1.2); G.audio.click(2900, 0.3, 0.03); G.audio.mech('equip');
     }
     // ---- look
-    const zoomK = this.ads ? G.camera.fov / this.fov : 1;
+    const zoomK = G.camera.fov / this.fov;
     let dx = I.mx * sens * zoomK, dy = I.my * sens * zoomK;
     this.yaw -= dx; this.pitch = THREE.MathUtils.clamp(this.pitch - dy, -1.45, 1.45);
     this.lookDelta.x = dx / Math.max(dt, 1e-3) * 0.016; this.lookDelta.y = dy / Math.max(dt, 1e-3) * 0.016;
@@ -107,8 +107,10 @@ export class Player {
     const G = this.game, I = G.input, W = this.W, A = this.ammo[this.cur], vm = G.vm;
     this.fireT -= dt; this.boltT -= dt;
     // switch
-    const want = I.hit('Digit1') ? 0 : I.hit('Digit2') ? 1 : (I.wheel && !I.mouse(2) ? (this.inv.indexOf(this.cur) + 1) % 2 : -1);
-    if (want >= 0 && this.inv[want] && this.inv[want] !== this.cur && !G.ordersOpen) { this.cur = this.inv[want]; this.reloadT = 0; this.mode = 0; vm.equip(this.cur); this.fireT = 0.45; this.zoomIdx = 0; return; }
+    const nx = (this.inv.indexOf(this.cur) + 1) % this.inv.length;
+    const want = G.ordersOpen ? -1 : I.hit('Digit1') ? 0 : I.hit('Digit2') ? 1 : I.hit('Digit3') && this.inv.length > 2 ? 2 : I.hit('KeyX') || (I.wheel && !I.mouse(2)) ? nx : -1;
+    if (want >= 0 && this.inv[want] && this.inv[want] !== this.cur && !G.ordersOpen) { this.cur = this.inv[want]; this.reloadT = 0; this.mode = 0; vm.equip(this.cur); this.fireT = 0.45; this.zoomIdx = 0; G.hud?.toast(WEAPONS[this.cur].name, this.inv.map((id, i) => (id === this.cur ? '▶ ' : '') + WEAPONS[id].short).join(' · '), 1.1); return; }
+    if (I.hit('Equal') || I.hit('NumpadAdd')) G.setZoom((this.zoomMul || 1) * 1.4); if (I.hit('Minus') || I.hit('NumpadSubtract')) G.setZoom((this.zoomMul || 1) / 1.4);
     if (I.hit('KeyB')) { this.mode = (this.mode + 1) % W.modes.length; G.audio.click(1800, 0.2); }
     // reload
     if ((I.hit('KeyR') || (A.mag === 0 && I.click(0))) && A.mag < W.mag && A.res > 0 && this.reloadT <= 0) { this.reloadT = W.reload; vm.reload(W.reload); G.audio.mech('magOut'); this._magIn = false; G.squad?.onPlayerReload?.(); }
@@ -176,7 +178,9 @@ export class Player {
     _e.set(this.pitch + swY + this.kickP, this.yaw + swX + this.kickY, leanRoll + Math.sin(ph) * 0.004 * bob, 'YXZ'); cam.quaternion.setFromEuler(_e);
     // field of view: aim zoom, sniper scope magnification, wider when sprinting
     let fov = G.settings.fov || 72;
-    if (this.ads && W) fov = W.type === 'sniper' ? fov / W.zoom[this.zoomIdx] : W.optic === 'acog' || G.loadout?.optic === 'acog' && this.cur === G.loadout.primary ? fov / 2.2 : fov / 1.25;
+    const zm = this.zoomMul || 1;   // pinch / +- zoom
+    if (this.ads && W) fov = W.type === 'sniper' ? fov / Math.min(24, W.zoom[this.zoomIdx] * zm) : (W.optic === 'acog' || G.loadout?.optic === 'acog' && this.cur === G.loadout.primary ? fov / 2.2 : fov / 1.25) / zm;
+    else fov /= zm;
     if (this.sprinting) fov *= 1.06;
     this.fov = G.settings.fov || 72;
     cam.fov = damp(cam.fov, fov, this.ads && W.type === 'sniper' ? 20 : 10, dt); cam.updateProjectionMatrix();

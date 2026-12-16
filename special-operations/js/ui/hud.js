@@ -5,7 +5,7 @@ import * as THREE from 'three';
 
 const $ = (id) => document.getElementById(id);
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
-export const ORDERS = [['1', 'עקבו אחריי', '➜'], ['2', 'המתינו כאן', '✋'], ['3', 'התקדמו לנקודה', '⌖'], ['4', 'התכנסו לידי', '◎'], ['5', 'חזרו אליי', '↩'], ['6', 'תקפו', '✦'], ['7', 'פריצה לבית', '⇥']];
+export const ORDERS = [['1', 'עקבו אחריי', '➜'], ['2', 'המתינו כאן', '✋'], ['3', 'התקדמו לנקודה', '⌖'], ['4', 'התכנסו לידי', '◎'], ['5', 'חזרו אליי', '↩'], ['6', 'תקפו', '✦'], ['7', 'פריצה לבית', '⇥'], ['8', 'נהג — אסוף אותי', '🚙']];
 const _p = new THREE.Vector3();
 export class HUD {
   constructor(game) {
@@ -77,7 +77,7 @@ export class HUD {
     this.el.classList.toggle('inveh', !!R);
     if (R) {
       const vh = G.vehicles.cur, kind = vh.kind;
-      const hint = G.input.touch ? '' : { car: 'W/S גז·בלם · A/D הגה · Space בלם יד · H צופר' + (vh.D.siren ? ' · L סירנה' : '') + ' · V מצלמה · F יציאה', heli: 'Space עלייה · C ירידה · W/S קדימה·אחורה · A/D סיבוב · Q/E הצידה · V מצלמה · F יציאה (על הקרקע)', plane: 'Space/C מצערת · W/S אף למעלה·למטה · A/D הטיה · V מצלמה · F יציאה (בעצירה)' }[kind];
+      const hint = R.pass ? (G.input.touch ? '' : 'נוסע · F לעצור ולרדת · V מצלמה · T פקודות') : G.input.touch ? '' : { car: 'W/S גז·בלם · A/D הגה · Space בלם יד · H צופר' + (vh.D.siren ? ' · L סירנה' : '') + ' · V מצלמה · F יציאה', heli: 'Space עלייה · C ירידה · W/S קדימה·אחורה · A/D סיבוב · Q/E הצידה · V מצלמה · F יציאה (על הקרקע)', plane: 'Space/C מצערת · W/S אף למעלה·למטה · A/D הטיה · V מצלמה · F יציאה (בעצירה)' }[kind];
       const html = `<div class="v-name">${vh.name}</div><div class="v-speed">${R.speed}<small>קמ״ש</small></div><div class="v-sub">${R.sub}</div><div class="v-hull"><i style="width:${Math.max(0, R.hull * 100)}%;background:${R.hull < 0.3 ? '#d2483c' : '#e8e4d8'}"></i></div>${hint ? `<div class="v-hint">${hint}</div>` : ''}`;
       if (html !== this._vh) { $('veh').innerHTML = html; this._vh = html; }
     }
@@ -104,6 +104,8 @@ export class HUD {
     this.dmg = Math.max(0, this.dmg - dt * 0.8); $('damage').style.opacity = Math.max(this.dmg, P.health < 30 ? 0.35 + Math.sin(G.time * 4) * 0.1 : 0);
     if (this.toastT > 0) { this.toastT -= dt; if (this.toastT <= 0) $('toast').style.opacity = 0; }
   }
+  // zoom level readout (pinch): a small badge that fades
+  zoom(z) { const e = $('zoomBadge'); if (!e) return; e.textContent = z < 1.05 ? '1×' : z.toFixed(1) + '×'; e.classList.add('show'); clearTimeout(this._zbT); this._zbT = setTimeout(() => e.classList.remove('show'), 900); }
   mkHtml(mk, h) { if (mk._h !== h) { mk.innerHTML = h; mk._h = h; } }
   objPos() {
     const M = this.G.mission; if (!M?.objTarget) return null;

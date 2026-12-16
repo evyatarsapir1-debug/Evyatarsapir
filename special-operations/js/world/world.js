@@ -24,9 +24,45 @@ export class World {
     this.buildDesert(B, quality);
     this.buildDepot(B);
     this.buildAirstrip(B);
+    this.buildOutposts(B);
     B.finish();
     this.scatter(quality);
   }
+  // --------------------------------------------------------------------------------------- open-world outposts
+  // An enemy camp in the western desert (tents, a camo-netted vehicle park, containers, a guard tower, sandbag
+  // positions) and an antenna post on the eastern hills (mast, generator, bunkered sandbag ring, tower).
+  buildOutposts(B0) {
+    const C = PLACES.camp, R = PLACES.radar, S = this.spots;
+    // the props are made for ground level 0: lift them onto a pad at height Y
+    const lift = (Y) => ({ box: (m, x, y, z, ...r) => B0.box(m, x, y + Y, z, ...r), geo: (m, g, x = 0, y = 0, z = 0, ...r) => B0.geo(m, g, x, y + Y, z, ...r), physics: { add: (x, y, z, ...r) => B0.physics.add(x, y + Y, z, ...r) } });
+    let B = lift(C.h);
+    // --- the camp
+    P.tent(B, C.x - 10, C.z - 8, 0.15); P.tent(B, C.x + 6, C.z - 12, -0.1, 8, 5);
+    P.camoNet(B, C.x + 12, C.z + 9, 12, 8, 2.8, 0.2);
+    P.pickup(B, C.x + 9, C.z + 8, 1.75, 'white'); P.pickup(B, C.x + 15, C.z + 10, 1.4, 'metalDark');
+    P.container(B, C.x - 18, C.z + 10, 0.4, 'containerR'); P.container(B, C.x - 13, C.z + 16, 1.3, 'containerG');
+    P.guardTower(B, C.x + 22, C.z - 20, -0.7);
+    P.sandbagWall(B, C.x - 26, C.z - 24, C.x - 14, C.z - 26, 3); P.sandbagWall(B, C.x + 24, C.z + 2, C.x + 26, C.z + 14, 3);
+    P.sandbagWall(B, C.x - 4, C.z + 22, C.x + 6, C.z + 22, 3); P.sandbagWall(B, C.x - 30, C.z, C.x - 30, C.z + 10, 3);
+    for (const [dx, dz] of [[-2, 4], [-1.3, 4.6], [-2.5, 5.2], [3, -2]]) P.barrel(B, C.x + dx, C.z + dz, dx > 0 ? 'red' : 'olive');
+    P.crate(B, C.x + 1, C.z + 6, 1, 0.3); P.crate(B, C.x + 2.6, C.z + 6.4, 1, -0.2); P.crate(B, C.x + 1.7, C.z + 6.2, 0.8, 0.1, 0.8);
+    P.generator(B, C.x - 4, C.z - 16, 0.15); P.antenna(B, C.x - 6, C.z - 20, 12);
+    // --- the antenna post
+    B = lift(R.h);
+    P.antenna(B, R.x, R.z, 24); P.generator(B, R.x + 4, R.z + 2, 1.57); P.container(B, R.x - 8, R.z + 4, 1.57, 'container');
+    P.guardTower(B, R.x + 14, R.z - 12, 0.6);
+    const ring = 12; for (let i = 0; i < 8; i++) { if (i === 2) continue; const a0 = i / 8 * Math.PI * 2, a1 = (i + 0.8) / 8 * Math.PI * 2; P.sandbagWall(B, R.x + Math.cos(a0) * ring, R.z + Math.sin(a0) * ring, R.x + Math.cos(a1) * ring, R.z + Math.sin(a1) * ring, 3); }
+    P.camoNet(B, R.x - 3, R.z - 6, 7, 6, 2.4, 0.3); P.crate(B, R.x - 2, R.z - 6, 1, 0.2); P.crate(B, R.x - 4, R.z - 5, 1, -0.3); P.barrel(B, R.x + 6, R.z - 4, 'olive');
+    P.pickup(B, R.x - 20, R.z + 14, 0.9, 'white');
+    S.camp = { x: C.x, z: C.z, tower: { x: C.x + 22, z: C.z - 20, y: C.h + 4.3 } };
+    S.radar = { x: R.x, z: R.z, tower: { x: R.x + 14, z: R.z - 12, y: R.h + 4.3 } };
+    // a few sandbags at the old road checkpoint
+    B = B0;
+    const hy = (x, z) => heightAt(x, z) - 0.05;
+    P.sandbagWall(B, -12, -296, -12, -288, 3, hy(-12, -292)); P.sandbagWall(B, -16, -306, -10, -308, 2, hy(-13, -307));
+    P.barrel(B, -9, -292, 'red', hy(-9, -292)); P.barrel(B, -9.6, -291.3, 'olive', hy(-9.6, -291.3));
+  }
+
   // --------------------------------------------------------------------------------------- the airstrip
   // a runway south of the base: asphalt, painted markings, a hangar, a small control tower and a windsock
   buildAirstrip(B) {
@@ -427,7 +463,7 @@ export class World {
     const nRock = { low: 500, medium: 900, high: 1400, ultra: 2000 }[quality] || 900;
     const nBush = { low: 700, medium: 1400, high: 2400, ultra: 3600 }[quality] || 1400;
     const nGrass = { low: 1500, medium: 4000, high: 8000, ultra: 14000 }[quality] || 4000;
-    const avoid = (x, z) => (Math.abs(x) < 92 && Math.abs(z) < 82) || Math.hypot(x - PLACES.village.x, z - PLACES.village.z) < 112 || Math.hypot(x - PLACES.ridge.x, z - PLACES.ridge.z) < 9 || (Math.abs(x - PLACES.depot.x) < 60 && Math.abs(z - PLACES.depot.z) < 50) || (Math.abs(x - PLACES.airstrip.x) < PLACES.airstrip.len / 2 + 30 && Math.abs(z - PLACES.airstrip.z) < 30) || (Math.abs(x - PLACES.airstrip.x + PLACES.airstrip.len / 2 - 40) < 40 && z > PLACES.airstrip.z && z < PLACES.airstrip.z + 100) || (x > -26 && x < -12 && z > 70 && z < PLACES.airstrip.z);
+    const avoid = (x, z) => (Math.abs(x) < 92 && Math.abs(z) < 82) || Math.hypot(x - PLACES.village.x, z - PLACES.village.z) < 112 || Math.hypot(x - PLACES.ridge.x, z - PLACES.ridge.z) < 9 || (Math.abs(x - PLACES.depot.x) < 60 && Math.abs(z - PLACES.depot.z) < 50) || (Math.abs(x - PLACES.airstrip.x) < PLACES.airstrip.len / 2 + 30 && Math.abs(z - PLACES.airstrip.z) < 30) || (Math.abs(x - PLACES.airstrip.x + PLACES.airstrip.len / 2 - 40) < 40 && z > PLACES.airstrip.z && z < PLACES.airstrip.z + 100) || (x > -26 && x < -12 && z > 70 && z < PLACES.airstrip.z) || (Math.abs(x - PLACES.camp.x) < 45 && Math.abs(z - PLACES.camp.z) < 40) || (Math.abs(x - PLACES.radar.x) < 45 && Math.abs(z - PLACES.radar.z) < 40);
     // rocks: deformed icosahedra
     const rg = new THREE.IcosahedronGeometry(1, 2), p = rg.attributes.position;
     for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(p, i); const n = 0.75 + Math.sin(v.x * 3.1) * 0.12 + Math.sin(v.y * 4.7 + 1) * 0.1 + Math.sin(v.z * 5.3) * 0.08; v.multiplyScalar(n); v.y *= 0.65; p.setXYZ(i, v.x, v.y, v.z); }

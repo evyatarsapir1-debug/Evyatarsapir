@@ -11,6 +11,7 @@ import { helicopter, spinHeli } from '../world/props.js';
 import { pbr } from '../world/textures.js';
 import { MAP, PLACES } from '../world/terrain.js';
 import { Human } from '../people/human.js';
+import { line } from './unit.js';
 
 const rb = (w, h, d, r = 0.05, s = 2) => new RoundedBoxGeometry(w, h, d, s, Math.min(r, w / 2 - 0.001, h / 2 - 0.001, d / 2 - 0.001));
 const damp = THREE.MathUtils.damp, clamp = THREE.MathUtils.clamp;
@@ -393,7 +394,7 @@ export class Vehicle {
     }
     // seated people follow the seats
     for (const s of this.seats) if (s.occ && s.occ !== 'player') this.seatHuman(s.occ.h || s.occ, s);
-    if (this.V.body && this.seats[0].occ === 'player') this.seatHuman(this.V.body, this.seats[0]);
+    if (this.V.body && this.V.cur === this) { const ps = this.seats.find((x) => x.occ === 'player'); if (ps) this.seatHuman(this.V.body, ps); }
     // sound
     if (this.snd) {
       const inside = this.V.cur === this && this.V.camMode === 'cockpit';
@@ -704,8 +705,8 @@ export class Vehicles {
   // ---------------------------------------------------------------- per frame
   update(dt) {
     const G = this.G, I = G.input, P = G.player;
-    const ctl = this.cur && this.state === 'in' ? this.controls() : null;
-    for (const v of this.list) v.update(dt, v === this.cur ? ctl : null);
+    const ctl = this.cur && this.state === 'in' && !this.pSeat ? this.controls() : null;
+    for (const v of this.list) v.update(dt, v === this.cur && !this.pSeat ? ctl : v.ai ? this.aiCtl(v, dt) : null);
     if (this.body) this.body.update(dt);
     if (this.cur && this.G.player.dead) this.forceOut(true);   // killed at the wheel
     if (this.cur) this.inside(dt);
@@ -719,35 +720,113 @@ export class Vehicles {
       up: I.down('Space') || B.up, down: I.down('KeyC') || I.down('ControlLeft') || B.down, hand: I.down('Space') || B.brake,
     };
   }
+  // ---------------------------------------------------------------- a teammate drives
+  // order 8: the nearest teammate takes the nearest car, picks you up, waits for the team and drives to the
+  // objective (or to the point you marked), stopping short of it so you go in on foot.
+  callDriver() {
+    const G = this.G, P = G.player, M = G.mission; if (!M) return 'none';
+    const team = M.team.filter((a) => !a.dead && !a.offTeam && !a.roam);
+    if (P.vehicle) {
+      const v = P.vehicle;
+      if (v.kind !== 'car') { G.hud.toast('רק ברכב', 'הצוות לא מטיס — רק נוהג ברכבים', 2); return 'air'; }
+      if (this.pSeat) return 'already';
+      // swap: a teammate in the car takes the wheel, you move over
+      const si = v.seats.findIndex((x) => x.occ && x.occ !== 'player'), a = si > 0 ? v.seats[si].occ : null;
+      if (!a) { G.hud.toast('אין מי שינהג', 'תן לצוות לעלות קודם', 2); return 'empty'; }
+      v.seats[0].occ = a; a.seat = v.seats[0]; v.seats[si].occ = 'player'; this.pSeat = si; v.seatHuman(a.h, v.seats[0]);
+      v.ai = { driver: a, mode: 'board', t: 0 }; G.radio.say(a.who, line(a.M, 'drive'), { local: true }); this.chaseP = null;
+      return 'swap';
+    }
+    const cars = this.list.filter((v) => v.kind === 'car' && !v.dead && !v.seats[0].occ && !v.seats[0].res && v.pos.distanceTo(P.pos) < 160);
+    if (!cars.length) { G.hud.toast('אין רכב פנוי קרוב', 'צריך ג׳יפ, ניידת או נגמ״ש עד 160 מ׳ ממך', 2.2); return 'nocar'; }
+    const v = cars.reduce((b, c) => (c.pos.distanceTo(P.pos) < b.pos.distanceTo(P.pos) ? c : b));
+    const free = team.filter((a) => !a.seatedIn && !a.board && !a.script);
+    if (!free.length) { G.hud.toast('אין נהג פנוי', '', 1.5); return 'nodriver'; }
+    const a = free.reduce((b, c) => (c.pos.distanceTo(v.pos) < b.pos.distanceTo(v.pos) ? c : b));
+    a.order = 'follow'; a.returning = false; a.breach = null; a.stop();
+    v.seats[0].res = a; a.board = { v, seat: v.seats[0], drive: true };
+    G.radio.say(a.who, line(a.M, 'drive'), { local: a.pos.distanceTo(P.pos) < 15 });
+    return 'ok';
+  }
+  // where the driver is going: you (to pick you up), then the objective
+  aiDest(v) {
+    const G = this.G, A = v.ai, P = G.player;
+    if (A.mode === 'pickup') return { x: P.pos.x, z: P.pos.z, stop: 7 };
+    const m = G.teamMarker; if (m && G.time < m.t) return { x: m.x, z: m.z, stop: 12 };
+    const o = G.hud.objPos(); if (o) return { x: o.x, z: o.z, stop: G.mission?.driveStop?.(o) ?? 30 };
+    return null;
+  }
+  aiCtl(v, dt) {
+    const G = this.G, A = v.ai, P = G.player;
+    if (v.dead || !A.driver || A.driver.dead || v.seats[0].occ !== A.driver) { v.ai = null; v.stop(); return null; }
+    if (!v.engineOn) v.start();
+    A.t += dt;
+    const hold = { thr: 0, steer: 0, hand: true };
+    if (A.mode === 'pickup' && P.vehicle === v) { A.mode = 'board'; A.t = 0; }
+    if (A.mode === 'board') {
+      const pending = v.seats.some((x) => x.res); if ((pending && A.t < 14) || A.t < 1.5) return hold;
+      A.mode = 'drive'; A.path = null; const d = this.aiDest(v);
+      if (!d) { G.radio.say(A.driver.who, 'אין יעד. תסמן לי נקודה (פקודה 3) ואסע לשם.', { local: true }); A.mode = 'wait'; return hold; }
+      G.radio.say(A.driver.who, line(A.driver.M, 'go'), { local: true });
+    }
+    if (A.mode === 'wait') { if (G.teamMarker && G.time < G.teamMarker.t) { A.mode = 'drive'; A.path = null; } return hold; }
+    if (A.stopReq || A.mode === 'arrived') return hold;
+    const d = this.aiDest(v); if (!d) return hold;
+    const dist = Math.hypot(d.x - v.pos.x, d.z - v.pos.z);
+    if (dist < d.stop) {
+      if (A.mode === 'drive' && P.vehicle === v) { A.mode = 'arrived'; G.radio.say(A.driver.who, line(A.driver.M, 'arrive'), { local: true }); G.hud.toast('הגעתם', G.input.touch ? 'לחץ <b>יציאה</b> לרדת' : 'F לרדת מהרכב', 2.5); }
+      return hold;
+    }
+    // follow a path to (at most) 220 m ahead, re-planned every few seconds
+    if (!A.path || G.time > A.repath) {
+      const k = Math.min(1, 220 / dist), tx = v.pos.x + (d.x - v.pos.x) * k, tz = v.pos.z + (d.z - v.pos.z) * k;
+      A.path = G.nav.path(v.pos.x, v.pos.z, tx, tz, 25000) || [{ x: tx, z: tz }]; A.pi = 0; A.repath = G.time + 2.5;
+    }
+    while (A.pi < A.path.length - 1 && Math.hypot(A.path[A.pi].x - v.pos.x, A.path[A.pi].z - v.pos.z) < 8) A.pi++;
+    const t = A.path[A.pi] || d;
+    const want = Math.atan2(t.x - v.pos.x, t.z - v.pos.z); let diff = want - v.yaw; diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+    // stuck against something: back up with the wheel the other way
+    if (A.revT > 0) { A.revT -= dt; return { thr: -0.8, steer: diff > 0 ? 1 : -1, hand: false }; }
+    A.stuck = (Math.abs(v.speed) < 0.7 && A.t > 2) ? (A.stuck || 0) + dt : 0;
+    if (A.stuck > 1.6) { A.stuck = 0; A.revT = 1.8; A.path = null; return hold; }
+    const vmax = Math.min(v.D.vmax * 0.6, 20), turn = Math.min(1, Math.abs(diff) / 1.1);
+    let spT = vmax * (1 - turn * 0.75); spT = Math.min(spT, (dist - d.stop) * 0.5 + 3);
+    const sp = v.speed, thr = sp < spT - 0.5 ? clamp((spT - sp) / 4, 0.25, 1) : sp > spT + 2 ? -0.7 : 0.1;
+    return { thr, steer: clamp(-diff * 2.0, -1, 1), hand: false };
+  }
   // on foot: is a door close? show the prompt, F gets in
   nearby() {
     const G = this.G, P = G.player, hud = G.hud;
     let best = null, bd = 1e9;
     for (const v of this.list) {
-      if (v.dead || v.seats[0].occ) continue;
+      if (v.dead || (v.seats[0].occ && !(v.ai && v.kind === 'car'))) continue;
+      if (v.ai && Math.abs(v.speed) > 2) continue;
       const dc = v.pos.distanceTo(P.pos); if (dc > 12) continue;
       for (let i = 0; i < v.doors.length; i++) { const e = v.entryWorld(i, _v), d = Math.hypot(e.x - P.pos.x, e.z - P.pos.z); if (d < bd) { bd = d; best = v; } }
       if (dc < (v.kind === 'car' ? 3.2 : 4.5) && dc < bd) { bd = Math.min(bd, dc); best = v; }
     }
     const reach = best && bd < 2.4;
     const verb = !best ? '' : best.kind === 'car' ? 'נהג ב' : 'הטס את ה';
-    const txt = reach ? `<b>F</b> ${best.kind === 'car' ? 'היכנס ו' + verb : verb}${best.name}` : '';
+    const pass = best?.ai ? best.seats.findIndex((s) => !s.occ && !s.driver) : 0;
+    const txt = reach && pass >= 0 ? (best.ai ? `<b>F</b> עלה ל${best.name} — ${best.ai.driver.M.short} נוהג` : `<b>F</b> ${best.kind === 'car' ? 'היכנס ו' + verb : verb}${best.name}`) : '';
     const busy = hud._want && hud.setFrame === G.frameNo && hud.owner !== 'veh';   // the mission is asking for something here
     if (txt && !busy) { hud.prompt(txt, 'veh'); this.prompted = txt; }
     else if (this.prompted) { if (hud.owner === 'veh') hud.prompt(''); this.prompted = null; }
-    if (reach && this.prompted && G.input.hit('KeyF')) { G.input.pressed.delete('KeyF'); this.enter(best); }
+    if (reach && this.prompted && G.input.hit('KeyF')) { G.input.pressed.delete('KeyF'); this.enter(best, best.ai ? pass : 0); }
   }
   // ---------------------------------------------------------------- getting in
-  enter(v) {
+  enter(v, si = 0) {
     const G = this.G, P = G.player, cam = G.camera;
     if (v.dead || this.cur) return;
-    const seat = v.seats[0]; seat.occ = 'player';
+    const seat = v.seats[si]; if (!seat || (seat.occ && seat.occ !== 'player')) return;
+    if (seat.res) { seat.res.board = null; seat.res = null; }
+    seat.occ = 'player'; this.pSeat = si;
     this.cur = v; this.state = 'entering'; this.t = 0; P.vehicle = v; P.ads = false;
     this.from = { p: cam.position.clone(), q: cam.quaternion.clone() };
     this.camMode = this.camPref?.[v.kind] || 'cockpit'; this.look = { y: 0, p: 0, idle: 0 };
     v.openDoor(seat.door, 0.95);
     G.hud.prompt(''); this.prompted = null;
-    G.hud.toast(v.name, (G.input.touch ? { car: 'המקל: גז, בלם והגה', heli: 'למעלה / למטה · המקל: קדימה וסיבוב', plane: 'מצערת+ עד 120 קמ״ש, ואז המקל למעלה' } : { car: 'W/S גז ובלם · A/D הגה', heli: 'Space עולה · C יורד · W/S קדימה ואחורה', plane: 'Space מצערת עד 120 קמ״ש, ואז W להמריא' })[v.kind], 3);
+    if (si) G.hud.toast(v.name, `${v.ai?.driver?.M.short || 'הצוות'} נוהג · ${G.input.touch ? '<b>יציאה</b>' : 'F'} לעצור ולרדת`, 3); else G.hud.toast(v.name, (G.input.touch ? { car: 'המקל: גז, בלם והגה', heli: 'למעלה / למטה · המקל: קדימה וסיבוב', plane: 'מצערת+ עד 120 קמ״ש, ואז המקל למעלה' } : { car: 'W/S גז ובלם · A/D הגה', heli: 'Space עולה · C יורד · W/S קדימה ואחורה', plane: 'Space מצערת עד 120 קמ״ש, ואז W להמריא' })[v.kind], 3);
     this.ensureBody();
     // the team gets in with you
     this.later = G.time + 1.2;
@@ -762,11 +841,12 @@ export class Vehicles {
     const G = this.G, v = this.cur, I = G.input, cam = G.camera, P = G.player;
     this.t += dt;
     // keep you where the vehicle is (the team follows you, enemies see you there)
-    v.seats[0].obj.getWorldPosition(_v); P.pos.set(_v.x, _v.y - 1.0, _v.z); P.vel.set(0, 0, 0); P.hSpeed = v.hspeed;
+    v.seats[this.pSeat || 0].obj.getWorldPosition(_v); P.pos.set(_v.x, _v.y - 1.0, _v.z); P.vel.set(0, 0, 0); P.hSpeed = v.hspeed;
     const fHit = I.hit('KeyF'); I.pressed.delete('KeyF');   // F belongs to the vehicle while you are in one
-    if (this.state === 'entering' && this.t > 0.9) { this.state = 'in'; v.start(); }
+    if (this.state === 'entering' && this.t > 0.9) { this.state = 'in'; if (!this.pSeat) v.start(); }
     if (this.state === 'in') {
       if (fHit) this.tryExit();
+      if (this.wantOut && this.canExit(v)) { this.wantOut = false; this.tryExit(); }
       if (I.hit('KeyV')) this.toggleCam();
       if (I.hit('KeyH')) G.audio.horn?.(v.pos.x, v.pos.y + 1, v.pos.z, v.type);
       if (I.hit('KeyL') && v.D.siren) this.toggleSiren();
@@ -791,12 +871,12 @@ export class Vehicles {
       const A = this.state === 'entering' ? this.from : want, B = this.state === 'entering' ? want : this.to;
       cam.position.lerpVectors(A.p, B.p, e); cam.quaternion.slerpQuaternions(A.q, B.q, e);
     } else { cam.position.copy(want.p); cam.quaternion.copy(want.q); }
-    const fov = G.settings.fov || 72; cam.fov = damp(cam.fov, this.camMode === 'chase' ? fov + 4 + Math.min(10, v.hspeed * 0.12) : fov, 4, dt); cam.updateProjectionMatrix();
+    const fov = (G.settings.fov || 72) / (G.player.zoomMul || 1); cam.fov = damp(cam.fov, this.camMode === 'chase' ? fov + 4 + Math.min(10, v.hspeed * 0.12) : fov, 4, dt); cam.updateProjectionMatrix();
   }
   camPose(v) {
     const p = new THREE.Vector3(), q = new THREE.Quaternion();
     if (this.camMode === 'cockpit') {
-      v.toWorld(v.eye, p);
+      if (this.pSeat) { const so = v.seats[this.pSeat].obj.position, d0 = v.seats[0].obj.position; _w.set(v.eye.x + so.x - d0.x, v.eye.y + so.y - d0.y, v.eye.z + so.z - d0.z); v.toWorld(_w, p); } else v.toWorld(v.eye, p);
       v.body.getWorldQuaternion(q); q.multiply(_q2.setFromAxisAngle(UP, Math.PI)); _e.set(this.look.p, this.look.y, 0, 'YXZ'); q.multiply(_q.setFromEuler(_e));
     } else {
       const [dist, h] = v.D.cam, yaw = v.yaw + Math.PI + this.look.y, pt = -0.12 + this.look.p * 0.8;
@@ -818,8 +898,9 @@ export class Vehicles {
   canExit(v) { return v.kind === 'car' ? Math.abs(v.speed) < 3 : v.landed; }
   tryExit() {
     const G = this.G, v = this.cur;
+    if (this.pSeat && !this.canExit(v)) { this.wantOut = true; if (v.ai) v.ai.stopReq = true; G.hud.toast('עוצרים...', `${v.ai?.driver?.M.short || 'הנהג'} עוצר בצד`, 1.5); return; }
     if (!this.canExit(v)) { G.hud.toast(v.kind === 'car' ? 'האט כדי לצאת' : 'נחת כדי לצאת', v.kind === 'car' ? 'עצור את הרכב קודם' : 'הנמך עד הקרקע ועצור', 1.8); G.audio.ui?.('error'); return; }
-    const seat = v.seats[0];
+    const seat = v.seats[this.pSeat || 0];
     // a free spot beside a door (or behind)
     const ph = G.physics, P = G.player; let spot = null;
     for (const i of [seat.door, ...v.doors.keys()]) { const e = v.entryWorld(i, new THREE.Vector3()), r = ph.resolve(e.x, e.z, e.y, 1.7, 0.35, v.box); if (!r.hit) { spot = e; this.exitDoor = i; break; } }
@@ -830,11 +911,13 @@ export class Vehicles {
     this.to = { p: spot.clone().setY(spot.y + 1.64), q: new THREE.Quaternion().setFromEuler(_e) };
     if (this.camMode === 'chase') this.to.p.copy(spot).setY(spot.y + 1.64);
     if (v.kind === 'car') v.stop();
+    v.ai = null;
   }
   finishExit() {
     const G = this.G, v = this.cur, P = G.player, s = this.exitSpot;
     P.vehicle = null; P.pos.copy(s); P.vel.set(0, 0, 0); P.yaw = v.yaw + Math.PI; P.pitch = 0; P.stance = 0;
-    v.seats[0].occ = null; if (v.kind !== 'car') v.stop();
+    for (const st of v.seats) if (st.occ === 'player') st.occ = null;
+    if (v.kind !== 'car') v.stop(); v.ai = null; this.pSeat = 0; this.wantOut = false;
     this.cur = null; this.state = null; this.body?.setVisible(false);
     G.vm.equip(P.cur);
     // the team gets out with you
@@ -846,10 +929,11 @@ export class Vehicles {
   // out at once (mission restart, death, explosion)
   forceOut(silent) {
     const G = this.G, v = this.cur, P = G.player;
-    for (const w of this.list) for (const s of w.seats) if (s.occ && s.occ !== 'player') this.unseat(s.occ, true);
+    for (const w of this.list) { for (const s of w.seats) { if (s.occ && s.occ !== 'player') this.unseat(s.occ, true); if (s.res) { s.res.board = null; s.res = null; } } if (w.ai) { w.ai = null; w.stop(); } }
     if (!v) return;
-    v.seats[0].occ = null; if (!silent) { const e = v.entryWorld(v.seats[0].door, new THREE.Vector3()); P.pos.copy(e); }
-    P.vehicle = null; this.cur = null; this.state = null; v.stop(); this.body?.setVisible(false);
+    const ps = v.seats[this.pSeat || 0]; for (const st of v.seats) if (st.occ === 'player') st.occ = null;
+    if (!silent) { const e = v.entryWorld(ps.door, new THREE.Vector3()); P.pos.copy(e); }
+    P.vehicle = null; this.cur = null; this.state = null; v.stop(); v.ai = null; this.pSeat = 0; this.wantOut = false; this.body?.setVisible(false);
   }
   edgeWarn() { if (this.cur && this.G.time > (this.edgeT || 0)) { this.edgeT = this.G.time + 6; this.G.hud.toast('קצה אזור הפעילות', 'פנה חזרה', 2.5); } }
   // ---------------------------------------------------------------- the team
@@ -867,7 +951,7 @@ export class Vehicles {
   // called from a teammate's think() while boarding
   boardStep(a) {
     const G = this.G, B = a.board, v = B.v;
-    if (v.dead || v !== this.cur || a.dead) { B.seat.res = null; a.board = null; return; }
+    if (v.dead || (v !== this.cur && !B.drive) || a.dead || (B.seat.occ && B.seat.occ !== a)) { B.seat.res = null; a.board = null; return; }
     const e = v.entryWorld(B.seat.door, _v), d = Math.hypot(e.x - a.pos.x, e.z - a.pos.z);
     if (d > 90) { B.seat.res = null; a.board = null; return; }
     // the door is on the far side: walk round the nearer end of the vehicle first (never through it)
@@ -882,7 +966,8 @@ export class Vehicles {
     a.stance = 'stand';
     B.t = (B.t || 0) + (this.G.dt || 1 / 30); if (d < 3) B.near = (B.near || 0) + (this.G.dt || 1 / 30);
     if (d < 1.3 || (d < 2.6 && a.h.blocked) || B.near > 4 || (B.t > 20 && d < 12)) {
-      v.openDoor(B.seat.door, 0.8); this.seatIn(a, v, B.seat);
+      const drive = B.drive; v.openDoor(B.seat.door, 0.8); this.seatIn(a, v, B.seat);
+      if (drive) { v.ai = { driver: a, mode: this.cur === v ? 'board' : 'pickup', t: 0 }; v.start(); G.radio.say(a.who, line(a.M, this.cur === v ? 'drive' : 'pickup'), { local: a.pos.distanceTo(G.player.pos) < 20 }); return; }
       const want = v.seats.filter((s) => s.res && s.occ !== s.res).length;
       if (!want) G.radio.say(a.who, pick(SAY.allIn[v.kind]), { local: true });
     }
@@ -910,6 +995,7 @@ export class Vehicles {
   // HUD numbers for the vehicle panel
   readout() {
     const v = this.cur; if (!v) return null;
+    if (v.kind === 'car' && this.pSeat) { const A = v.ai, d = A && this.aiDest(v); return { speed: Math.round(Math.abs(v.speed) * KMH), sub: A ? `${A.driver.M.short} נוהג · ${A.mode === 'board' ? 'מחכה שכולם יעלו' : A.mode === 'arrived' ? 'הגענו' : A.mode === 'wait' ? 'אין יעד — סמן נקודה' : d ? 'ליעד: ' + Math.round(Math.hypot(d.x - v.pos.x, d.z - v.pos.z)) + ' מ׳' : ''}` : 'נוסע', hull: v.hull / v.D.hull, pass: true }; }
     if (v.kind === 'car') return { speed: Math.round(Math.abs(v.speed) * KMH), sub: `הילוך ${v.gear}`, hull: v.hull / v.D.hull };
     if (v.kind === 'heli') return { speed: Math.round(Math.hypot(v.vel.x, v.vel.z) * KMH), sub: `גובה ${Math.round(v.alt || 0)} מ׳ · ${v.vs > 0.5 ? '▲' : v.vs < -0.5 ? '▼' : '■'} ${Math.abs(v.vs || 0).toFixed(1)} מ׳/ש · רוטור ${Math.round(v.rotor * 100)}%`, hull: v.hull / v.D.hull };
     return { speed: Math.round(v.speed * KMH), sub: `גובה ${Math.round(v.alt || 0)} מ׳ · מצערת ${Math.round(v.throttle * 100)}%${v.stall ? ' · ⚠ הזדקרות' : ''}`, hull: v.hull / v.D.hull };

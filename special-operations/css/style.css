@@ -240,3 +240,7 @@ body.touch #hud #orders div { padding: 12px 12px; font-size: 14px; border-radius
 #touch .t-veh.t-big { background: rgba(40,70,120,.45); border-color: rgba(160,200,255,.6); }
 body.touch #radio { left: calc(50% + 50px); width: min(340px, 42vw); }
 body.touch #squadHud .sq { font-size: 11px; }
+#zoomBadge { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); font-size: 22px; font-weight: 600; color: #fff; text-shadow: 0 1px 4px #000; background: rgba(0,0,0,.35); padding: 4px 12px; border-radius: 14px; opacity: 0; transition: opacity .3s; }
+#zoomBadge.show { opacity: 1; }
+#touch.pass [data-a=vmain], #touch.pass [data-a=valt], #touch.pass [data-a=vextra] { display: none !important; }
+#hud.inveh #subtitle { bottom: 150px; } body.touch #hud.inveh #subtitle { bottom: 120px; }
