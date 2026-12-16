@@ -52,10 +52,10 @@ export class CameraRig {
     const aim = player.aiming ? 1 : 0; this.aimK = damp(this.aimK, aim, 10, dt);
     const swim = player.state === 'swim' ? 0.6 : 0;
     this.rideK = damp(this.rideK || 0, player.mount ? 1 : 0, 3, dt);   // riding the bison: further back and higher, so it never hides the way ahead
-    const fh = player.pos.y + (player.char?.height || 1.8) * 0.88 - swim + this.rideK * 1.5;
+    const fh = player.pos.y + (player.char?.height || 1.8) * 0.88 - swim - this.rideK * 1.28;   // riding: aimed at the saddle (it used to aim 1.5 m over the rider's head, which put the bison at the bottom of a phone screen, under the buttons)
     this.focus.x = damp(this.focus.x, player.pos.x, 18, dt); this.focus.z = damp(this.focus.z, player.pos.z, 18, dt); this.focus.y = damp(this.focus.y, fh, 9, dt);
     if (this.focus.distanceTo(player.pos) > 8) this.focus.set(player.pos.x, fh, player.pos.z);
-    this.dist = damp(this.dist, lerp(this.distWant, 2.3, this.aimK) * (1 - 0.2 * (this.push || 0)) + this.rideK * 7, 8, dt);
+    this.dist = damp(this.dist, lerp(this.distWant, 2.3, this.aimK) * (1 - 0.2 * (this.push || 0)) + this.rideK * 8, 8, dt);
     // a great power: the camera draws back and looks up a little, so the whole of it is in the picture, then comes home by itself
     this.wideT = Math.max(0, (this.wideT || 0) - dt); this.wide = damp(this.wide || 0, this.wideT > 0 && !player.mount ? 1 : 0, this.wideT > 0 ? 5 : 2.2, dt); const far = this.dist + this.wide * 1.1;
     const cp = Math.cos(this.pitch), dir = _d.set(Math.sin(this.yaw) * cp, Math.sin(this.pitch), Math.cos(this.yaw) * cp);   // from focus towards camera
@@ -66,6 +66,7 @@ export class CameraRig {
     const free = C.rayBlock(pivot, dir, far + 0.3);
     const d = Math.min(far, free - 0.2);
     this.cam.position.copy(pivot).addScaledVector(dir, Math.max(0.4, d));
+    if (this.rideK > 0.01) this.cam.position.y += this.rideK * 1.2 * Math.min(1, d / far);   // riding: a little above the line, looking down past the rider, so the bison's back never hides him
     const gy = g.terrain.heightAt(this.cam.position.x, this.cam.position.z) + 0.35; if (this.cam.position.y < gy) this.cam.position.y = gy;
     const wy = g.terrain.waterAt(this.cam.position.x, this.cam.position.z); if (wy !== null && Math.abs(this.cam.position.y - wy) < 0.25) this.cam.position.y = wy + 0.25;
     this.look.copy(pivot).addScaledVector(dir, -10); this.look.y += this.wide * 1.9;
