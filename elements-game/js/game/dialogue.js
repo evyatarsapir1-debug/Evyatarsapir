@@ -254,7 +254,7 @@ export class Dialogue {
         const back = g.player.pos.clone().sub(c).setY(0); if (back.lengthSq() < 0.01) back.set(0, 0, 1); back.normalize();
         const pos = c.clone().addScaledVector(back, r + 4.2); pos.y = c.y + 2.6; const gy = g.terrain.heightAt(pos.x, pos.z) + 1.2; if (pos.y < gy) pos.y = gy;
         const look = c.clone(); look.y += 1.2; g.cam.setCine(pos, look);
-        for (const a of this._group) { a.talkLook = who.char.headPos; (this._lookers ||= new Set()).add(a); } g.player.talkLook = who.char.headPos;
+        for (const a of this._group) { a.talkLook = a === who ? g.player.char.headPos : who.char.headPos; (this._lookers ||= new Set()).add(a); } g.player.talkLook = who === g.player ? this._group[0]?.char.headPos || null : who.char.headPos;   // (the speaker looks at the hero, not at their own face)
         return; } }
     const sh = who.char.headPos, lh = listener.char.headPos;
     const d = sh.clone().sub(lh).setY(0); const dist = d.length(); d.normalize();
@@ -262,7 +262,7 @@ export class Dialogue {
     const wide = kind === 'wide' || dist > 6;
     this._shotN = (this._shotN || 0) + 1;
     let pos, look;
-    if (who !== g.player && listener === g.player && this._shotN % 2 === 0 && !wide) {
+    if (who !== g.player && listener === g.player && this._shotN % 2 === 0 && !wide && dist <= 2.4) {   // (only two standing close: in a circle both faces fell out of the side shot)
       // a two-shot from the side: the other speaks, and we see the hero's face listening and reacting
       const mid = sh.clone().lerp(lh, 0.5); pos = mid.clone(); pos.x += right.x * 1.25; pos.z += right.z * 1.25; pos.y += 0.05;
       look = mid.clone().lerp(lh, 0.25); look.y -= 0.08;

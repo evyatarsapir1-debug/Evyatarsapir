@@ -339,7 +339,7 @@ export class Magic {
   _dash(c, dist, el) {
     const self = this, f = c.moveDir?.() || new THREE.Vector3(Math.sin(c.yaw), 0, Math.cos(c.yaw));
     c.dash = { dir: f.clone(), speed: dist / 0.25, t: 0.25, el };
-    this.audio.play('dash', c.pos);
+    this.audio.play('dash', c.pos); if (el === 'fire') this.audio.play('fireCast', c.pos, 0.6); else if (el === 'air') this.audio.play('airPush', c.pos, 0.7);   // each element's dash sounds like it: fire roars, air gusts
     const hitSet = new Set(); let t = 0;
     this.add({ update(dt) {
       t += dt; const p = c.pos.clone().add(_v.set(0, 1, 0));
