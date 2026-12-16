@@ -28,7 +28,7 @@ export class Player {
     this.game.vm.equip(this.cur);
   }
   get W() { return WEAPONS[this.cur]; }
-  get eyePos() { return this.game.camera.position; }
+  get eyePos() { return this.eyeW || this.game.camera.position; }   // the eyes (not the camera, which may be behind you)
   hurt(dmg, from) {
     if (this.dead || this.game.god) return;
     this.health -= dmg; this.lastHurt = this.game.time; this.game.hud?.hurt(from);
@@ -139,13 +139,16 @@ export class Player {
     let spread = (this.ads ? W.aimSpread : W.spread) * (1 + mv * 3) * st * (this.grounded ? 1 : 3);
     if (this.ads && W.type === 'sniper') spread = W.aimSpread * (1 + mv * 40);
     const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion);
+    // third person: the camera is behind your shoulder, so the bullet leaves your eyes toward what the crosshair is on
+    const eye = this.tpD > 0.3 && this.eyeW ? this.eyeW : cam.position;
+    if (eye !== cam.position) { const c = cam.position, h = G.physics.ray(c.x, c.y, c.z, dir.x, dir.y, dir.z, 400), t = Math.max(8, h ? h.t : 400); dir.set(c.x + dir.x * t - eye.x, c.y + dir.y * t - eye.y, c.z + dir.z * t - eye.z).normalize(); }
     // the scope is zeroed: the barrel points up just enough for the bullet to drop onto the crosshair at the zero range
     const R = (W.type === 'sniper' || W.type === 'dmr') ? (this.zero || 300) : 100, drop = Math.atan((0.5 * 9.81 * (R / W.vel) ** 2) / R);
     dir.applyAxisAngle(new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion), drop);
     dir.x += (Math.random() - 0.5) * 2 * spread; dir.y += (Math.random() - 0.5) * 2 * spread; dir.z += (Math.random() - 0.5) * 2 * spread; dir.normalize();
     // the bullet starts at the eye (where you aim), the tracer at the muzzle
-    const muzzle = G.vm.muzzleWorld(cam) || cam.position.clone();
-    G.ballistics.fire({ from: cam.position.clone(), dir, W, owner: 'player', tracerFrom: this.ads ? null : muzzle, tracer: W.type !== 'sniper' ? 0.35 : 0 });
+    const muzzle = (eye !== cam.position ? G.tpBody?.muzzle() : G.vm.muzzleWorld(cam)) || eye.clone();
+    G.ballistics.fire({ from: eye.clone(), dir, W, owner: 'player', tracerFrom: this.ads ? null : muzzle, tracer: W.type !== 'sniper' ? 0.35 : 0 });
     G.audio.shot(W.sound, 0, 0, 0, true);
     G.vm.fire(W); this.shots++;
     // camera recoil
@@ -176,9 +179,20 @@ export class Player {
     if (Math.abs(this.lean) > 0.05) { const h = G.physics.ray(this.pos.x, this.pos.y + this.eye, this.pos.z, Math.sign(this.lean) * Math.cos(this.yaw), 0, -Math.sign(this.lean) * Math.sin(this.yaw), Math.abs(leanX) + 0.2); if (h) _v.multiplyScalar(Math.max(0, (h.t - 0.2) / Math.abs(leanX))); }
     cam.position.set(this.pos.x + _v.x, this.pos.y + this.eye - this.land * 0.12 + Math.abs(Math.sin(ph)) * 0.025 * bob, this.pos.z + _v.z);
     _e.set(this.pitch + swY + this.kickP, this.yaw + swX + this.kickY, leanRoll + Math.sin(ph) * 0.004 * bob, 'YXZ'); cam.quaternion.setFromEuler(_e);
+    (this.eyeW ||= new THREE.Vector3()).copy(cam.position);
+    // pinch out (zoom under 1): the camera pulls back over your shoulder and you see yourself; aiming brings it back to your eyes
+    const zm0 = this.zoomMul || 1, tpWant = zm0 < 0.95 && !this.ads && !this.dead ? 1.5 + (0.95 - zm0) / 0.55 * 2.5 : 0;
+    this.tpD = damp(this.tpD || 0, tpWant, tpWant ? 6 : 14, dt); if (this.tpD < 0.02 && !tpWant) this.tpD = 0;
+    if (this.tpD > 0.02) {
+      const k = Math.min(1, this.tpD / 1.5), b = _v.set(0, 0, 1).applyQuaternion(cam.quaternion), r = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion).setY(0).normalize();
+      const off = b.multiplyScalar(this.tpD).addScaledVector(r, 0.55 * k); off.y += 0.25 * k + (this.stance === 2 ? 0.5 * k : 0);
+      const L = off.length(); off.divideScalar(L);
+      const h = G.physics.ray(cam.position.x, cam.position.y, cam.position.z, off.x, off.y, off.z, L + 0.3);
+      cam.position.addScaledVector(off, h ? Math.max(0.05, h.t - 0.3) : L);
+    }
     // field of view: aim zoom, sniper scope magnification, wider when sprinting
     let fov = G.settings.fov || 72;
-    const zm = this.zoomMul || 1;   // pinch / +- zoom
+    const zm = Math.max(1, this.zoomMul || 1);   // pinch / +- zoom (under 1 is the camera behind you, not a wider lens)
     if (this.ads && W) fov = W.type === 'sniper' ? fov / Math.min(24, W.zoom[this.zoomIdx] * zm) : (W.optic === 'acog' || G.loadout?.optic === 'acog' && this.cur === G.loadout.primary ? fov / 2.2 : fov / 1.25) / zm;
     else fov /= zm;
     if (this.sprinting) fov *= 1.06;

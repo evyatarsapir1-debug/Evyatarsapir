@@ -24,7 +24,8 @@ import { Grenades } from './game/grenades.js';
 import { Vehicles } from './game/vehicles.js';
 import { Minimap } from './ui/minimap.js';
 import { loadAvatar, loadClips } from './people/loader.js';
-import { WEAPONS } from './game/weapons.js';
+import { WEAPONS, buildWeapon } from './game/weapons.js';
+import { Human } from './people/human.js';
 
 const $ = (id) => document.getElementById(id);
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
@@ -130,7 +131,7 @@ class Game {
   }
   // zoom the view (two-finger pinch on a phone, + / - on a keyboard): 1x to 4x, on top of the scope
   setZoom(z) {
-    const P = this.player, old = P.zoomMul || 1; P.zoomMul = THREE.MathUtils.clamp(z, 1, 4);
+    const P = this.player, old = P.zoomMul || 1; P.zoomMul = THREE.MathUtils.clamp(z, 0.4, 2);   // 0.4–0.95: third person · 1–2: closer
     if (Math.abs(P.zoomMul - old) > 0.01) this.hud.zoom?.(P.zoomMul);
   }
   loadoutFor(role) {
@@ -139,7 +140,25 @@ class Game {
     return { primary: this.loadout.primary, secondary: 'pistol' };
   }
   // -------------------------------------------------------------------------------------------- missions
+  // your own soldier, seen when you pinch out to the camera behind you: walks, crouches and aims where you aim
+  updateTpBody(dt) {
+    const P = this.player, on = P.tpD > 0.3 && !P.vehicle && !P.dead && this.state === 'playing';
+    if (on && !this.tpBody && !this.tpLoading) {
+      this.tpLoading = true; const h = new Human(this, { body: 'Military_Male_01', weapon: P.cur, team: 'blue', hp: 100 }); h.noCollide = true; h.silent = true; h.wid = P.cur;
+      h.load().then(() => { this.tpBody = h; }).catch(() => h.dispose()).finally(() => { this.tpLoading = false; });
+    }
+    const h = this.tpBody; if (!h) return;
+    h.setVisible(on); if (!on) return;
+    if (h.wid !== P.cur) { h.wid = P.cur; if (h.gun) this.scene.remove(h.gun.group); h.gun = buildWeapon(P.cur, false, { fde: true }); this.scene.add(h.gun.group); }
+    h.wish.set(P.vel.x, 0, P.vel.z); h.vel.copy(h.wish);
+    h.pos.set(P.pos.x - h.vel.x * dt, P.pos.y, P.pos.z - h.vel.z * dt);
+    const f = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
+    h.aimAt = (h._aim ||= new THREE.Vector3()).copy(P.eyeW).addScaledVector(f, 40);
+    h.wantCrouch = P.stance > 0;
+    h.update(dt, false);
+  }
   clearMission() {
+    if (this.tpBody) this.tpBody.setVisible(false);
     this.vehicles?.forceOut(true);
     for (const a of this.agents) if (a.glint) this.scene.remove(a.glint);
     for (const a of this.actors) a.dispose(); this.actors = []; this.agents = [];
@@ -320,7 +339,8 @@ class Game {
     this.hud.update(dt);
     this.minimap.update(dt);
     if (this.vm.ready) { this.vm.update(dt, P.vmState()); this.vm.light(this.sky, this.camera.quaternion, P.shade); }
-    if (P.dead || P.vehicle) this.vm.root.visible = false;   // no gun in your hands at the wheel (or when down)
+    this.updateTpBody(dt);
+    if (P.dead || P.vehicle || P.tpD > 0.3) this.vm.root.visible = false;   // no gun in your hands at the wheel (or when down, or seen from behind)
     // suppression: blur/desaturate a little while bullets snap past
     P.suppress = Math.max(0, (P.suppress || 0) - dt * 0.5);
     this.post.U.uHurt.value = Math.max(this.hud.dmg * 0.8, (1 - P.health / 100) * 0.35, P.suppress * 0.3);

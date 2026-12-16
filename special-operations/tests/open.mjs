@@ -34,7 +34,16 @@ async function open(ctxOpts) {
   check('X switches through all three weapons (incl. the sniper)', w[1] === 'sniper' && w[2] === 'pistol' && w[3] === w[0], w);
   // zoom (+/-), and in the scope
   const z = await g(() => { const G = __game, P = G.player, I = G.input; const f0 = G.camera.fov; I.tap('Equal'); __sim(0.05); I.tap('Equal'); __sim(0.6); const f1 = G.camera.fov, z1 = P.zoomMul; I.tap('Minus'); I.tap('Minus'); __sim(0.05); I.tap('Minus'); __sim(0.6); return { f0: Math.round(f0), f1: Math.round(f1), z1: +z1.toFixed(2), back: P.zoomMul }; });
-  check('+ / - zoom the view', z.z1 > 1.9 && z.f1 < z.f0 * 0.6 && z.back === 1, z);
+  check('+ / - zoom the view (closer at most ×2)', z.z1 > 1.9 && z.z1 <= 2 && z.f1 < z.f0 * 0.6 && Math.abs(z.back - 1) < 0.01, z);
+  // zoomed out past 1: the camera goes behind you and you see your own soldier, aiming brings it back to your eyes
+  const tp = await g(() => new Promise((res) => { const G = __game, P = G.player; G.setZoom(0.4); let n = 0; const step = () => { __sim(0.2); if (G.tpBody?.ready || ++n > 300) {
+    __sim(1.0); const back = G.camera.position.distanceTo(P.eyeW), vis = G.tpBody?.root.visible, vm = G.vm.root.visible, feet = G.tpBody ? G.tpBody.root.position.distanceTo(P.pos) : -1;
+    const shots0 = P.shots; G.input.clicks.add(0); G.input.buttons |= 1; __sim(0.1); G.input.buttons = 0; const fired = P.shots - shots0;
+    G.input.press('KeyW'); __sim(1.0); G.input.release('KeyW'); const walkFeet = G.tpBody.root.position.distanceTo(P.pos);
+    G.input.buttons |= 4; __sim(0.6); const adsBack = G.camera.position.distanceTo(P.eyeW); G.input.buttons = 0; G.setZoom(1); __sim(0.6);
+    res({ back: +back.toFixed(2), vis, vm, feet: +feet.toFixed(2), fired, walkFeet: +walkFeet.toFixed(2), adsBack: +adsBack.toFixed(2), after: +G.camera.position.distanceTo(P.eyeW).toFixed(2), bodyAfter: G.tpBody.root.visible }); } else setTimeout(step, 50); }; step(); }));
+  check('pinch out = third person: you see your soldier, he fires and walks with you', tp.back > 2.5 && tp.vis && !tp.vm && tp.feet < 0.3 && tp.walkFeet < 0.4 && tp.fired === 1, tp);
+  check('aiming / zoom 1 returns to your own eyes', tp.adsBack < 0.3 && tp.after < 0.05 && !tp.bodyAfter, tp);
   // ---- the team keeps where you can see them when you turn round
   const T = await g(() => { const G = __game, P = G.player, M = G.mission; P.pos.set(-20, 0, 20); P.vel.set(0, 0, 0); __sim(10);
     const p0 = M.team.map((a) => a.pos.clone()); let maxMove = 0;
@@ -123,7 +132,16 @@ async function open(ctxOpts) {
     for (let i = 9; i >= -2; i--) { ev('pointermove', 21, cx - 30 - i * 9, cy); ev('pointermove', 22, cx + 30 + i * 9, cy); __sim(0.03); }
     ev('pointerup', 21, cx, cy); ev('pointerup', 22, cx, cy); __sim(0.6);
     return { z1: +z1.toFixed(2), fov1: Math.round(fov1), dyaw: +dyaw.toFixed(3), z2: G.player.zoomMul, badge: document.getElementById('zoomBadge').textContent }; });
-  check('two-finger pinch zooms in (and back out), without turning the view', pz.z1 > 2 && pz.fov1 < 40 && pz.z2 === 1 && pz.dyaw < 0.05, pz);
+  check('two-finger pinch zooms in (at most ×2) and out to third person, without turning the view', pz.z1 >= 1.99 && pz.z1 <= 2 && pz.fov1 < 40 && pz.z2 < 0.95 && pz.dyaw < 0.05, pz);
+  await g(() => { __game.setZoom(1); __sim(0.6); });
+  // a tap on the screen (not the fire button) never fires: the phone's own "mouse click" after a tap is ignored
+  const tap = await g(() => { const G = __game, P = G.player, el = document.getElementById('touch'), s0 = P.shots, x = innerWidth * 0.6, y = innerHeight * 0.4;
+    for (let i = 0; i < 3; i++) { el.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 60 + i, bubbles: true, clientX: x, clientY: y, pointerType: 'touch' })); el.dispatchEvent(new PointerEvent('pointerup', { pointerId: 60 + i, bubbles: true, clientX: x, clientY: y, pointerType: 'touch' }));
+      window.dispatchEvent(new MouseEvent('mousedown', { button: 0, clientX: x, clientY: y })); __sim(0.1); window.dispatchEvent(new MouseEvent('mouseup', { button: 0 })); __sim(0.2); }
+    const tapShots = P.shots - s0; const b = document.querySelector('#touch [data-a=fire]'), r = b.getBoundingClientRect();
+    b.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 70, bubbles: true, clientX: r.x + 30, clientY: r.y + 30, pointerType: 'touch' })); __sim(0.05); el.dispatchEvent(new PointerEvent('pointerup', { pointerId: 70, bubbles: true, clientX: r.x + 30, clientY: r.y + 30, pointerType: 'touch' })); __sim(0.2);
+    return { tapShots, fireBtn: P.shots - s0 - tapShots }; });
+  check('tapping the screen does not fire, only the fire button does', tap.tapShots === 0 && tap.fireBtn >= 1, tap);
   // the switch button cycles to the sniper
   const sw = await g(() => { const b = document.querySelector('#touch [data-a=switch]'), r = b.getBoundingClientRect(); const ev = (t) => (t === 'pointerdown' ? b : document.getElementById('touch')).dispatchEvent(new PointerEvent(t, { pointerId: 30, bubbles: true, clientX: r.x + 5, clientY: r.y + 5 })); ev('pointerdown'); __sim(0.1); ev('pointerup'); __sim(0.6); return __game.player.cur; });
   check('touch: "החלף נשק" goes to the sniper rifle', sw === 'sniper', sw);

@@ -8,7 +8,10 @@ export class Input {
     addEventListener('keydown', (e) => { if (e.repeat) return; this.keys.add(e.code); this.pressed.add(e.code); if (['Tab', 'Space'].includes(e.code) && this.locked) e.preventDefault(); });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('mousemove', (e) => { if (this.locked) { this.mx += e.movementX; this.my += e.movementY; } });
-    addEventListener('mousedown', (e) => { if (!this.locked) return; this.buttons |= 1 << e.button; this.clicks.add(e.button); });
+    // a finger on the screen also sends a "mouse click" (iPhone does this after a tap): that is not the fire button
+    addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' || e.pointerType === 'pen') this.touchT = performance.now(); }, true);
+    addEventListener('touchstart', () => { this.touchT = performance.now(); }, { capture: true, passive: true });
+    addEventListener('mousedown', (e) => { if (!this.locked || performance.now() - (this.touchT || -1e9) < 1500 || e.sourceCapabilities?.firesTouchEvents) return; this.buttons |= 1 << e.button; this.clicks.add(e.button); });
     addEventListener('mouseup', (e) => { this.buttons &= ~(1 << e.button); });
     addEventListener('wheel', (e) => { if (this.locked) this.wheel += Math.sign(e.deltaY); }, { passive: true });
     addEventListener('contextmenu', (e) => e.preventDefault());

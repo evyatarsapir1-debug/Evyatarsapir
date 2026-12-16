@@ -36,6 +36,7 @@ for (const [name, vp] of [['iPhone in a frame', { width: 750, height: 340 }], ['
     const bad = []; for (const x of boxes) for (const b of btns) if (hit(x, b)) bad.push(x.n + '×' + b.n);
     for (let i = 0; i < btns.length; i++) for (let j = i + 1; j < btns.length; j++) if (hit(btns[i], btns[j])) bad.push(btns[i].n + '×' + btns[j].n);
     const off = btns.filter((b) => b.t < 0 || b.l < 0 || b.r > innerWidth || b.b > innerHeight).map((b) => b.n);
+    if (document.getElementById('oTitle').textContent.trim()) bad.push('yellow title shown');
     return { bad, off, obj: document.getElementById('objective').textContent.trim().slice(0, 60), n: btns.length };
   });
   check(`${name} ${vp.width}×${vp.height}: no overlaps`, !r.bad.length && !r.off.length && r.n >= 7, r);

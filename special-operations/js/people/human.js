@@ -76,7 +76,7 @@ export class Human {
     if (this.dead) { this.updateDeath(dt); return; }
     if (this.seat) { this.updateSeated(dt); return; }
     // footsteps you can hear (people near the listener)
-    if (this.speed > 0.6) { const ph0 = this.stepPh || 0; this.stepPh = (ph0 + this.speed * dt / (this.speed > 4 ? 2.6 : 1.5)) % 1; if (Math.floor(ph0 * 2) !== Math.floor(this.stepPh * 2)) { const A = G.audio, L = A.listener, d = Math.hypot(this.pos.x - L.x, this.pos.z - L.z); if (d < 28) A.step(this.pos.y - G.physics.heightAt(this.pos.x, this.pos.z) > 0.12 ? 'concrete' : 'sand', this.pos.x, this.pos.y + 0.05, this.pos.z, (this.crouch > 0.5 ? 0.35 : 0.6) * Math.min(1.3, this.speed / 3)); } }
+    if (this.speed > 0.6 && !this.silent) { const ph0 = this.stepPh || 0; this.stepPh = (ph0 + this.speed * dt / (this.speed > 4 ? 2.6 : 1.5)) % 1; if (Math.floor(ph0 * 2) !== Math.floor(this.stepPh * 2)) { const A = G.audio, L = A.listener, d = Math.hypot(this.pos.x - L.x, this.pos.z - L.z); if (d < 28) A.step(this.pos.y - G.physics.heightAt(this.pos.x, this.pos.z) > 0.12 ? 'concrete' : 'sand', this.pos.x, this.pos.y + 0.05, this.pos.z, (this.crouch > 0.5 ? 0.35 : 0.6) * Math.min(1.3, this.speed / 3)); } }
     // movement toward the wished velocity (AI sets wish)
     const acc = 7;
     this.vel.x = damp(this.vel.x, this.wish.x, acc, dt); this.vel.z = damp(this.vel.z, this.wish.z, acc, dt);

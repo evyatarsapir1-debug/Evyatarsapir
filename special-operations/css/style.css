@@ -193,7 +193,7 @@ body.touch #hud #orders { bottom: auto; top: 64px; } body.touch #hud #orders div
 #touch .t-m { width: 60px; height: 60px; font-size: 12px; line-height: 1.1; }
 #touch .t-use.hot { width: 68px; height: 68px; }
 #touch.scoped .t-use { display: none !important; }
-body.touch #objective { top: 12px; right: 16px; max-width: 210px; } body.touch #objective .o-text { font-size: 13px; }
+body.touch #objective { top: 4px; right: 16px; max-width: 210px; } body.touch #objective .o-text { font-size: 13px; }
 body.touch #compass { width: 300px; margin-left: -150px; }
 #touch .t-use { display: none; } #touch .t-use.hot { display: block; background: rgba(214,177,94,.5); border-color: var(--acc); }
 #touch .t-scope { display: none; } #touch.scoped .t-scope { display: block; }

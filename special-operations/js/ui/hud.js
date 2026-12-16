@@ -17,7 +17,7 @@ export class HUD {
   }
   show(v) { this.el.classList.toggle('show', v); }
   objective(title, text, quiet) {
-    $('oTitle').textContent = title; $('oText').textContent = text;
+    $('oTitle').textContent = this.G.input.touch ? '' : title; $('oText').textContent = text;
     if (!quiet) { const e = $('objective'); e.classList.remove('new'); void e.offsetWidth; e.classList.add('new'); this.G.audio.ui?.('objective'); this.minD = 1e9; this.awayOn = false; }
   }
   // prompts are collected during the frame and shown once (whoever asks last this frame wins; owner says who)
@@ -105,7 +105,7 @@ export class HUD {
     if (this.toastT > 0) { this.toastT -= dt; if (this.toastT <= 0) $('toast').style.opacity = 0; }
   }
   // zoom level readout (pinch): a small badge that fades
-  zoom(z) { const e = $('zoomBadge'); if (!e) return; e.textContent = z < 1.05 ? '1×' : z.toFixed(1) + '×'; e.classList.add('show'); clearTimeout(this._zbT); this._zbT = setTimeout(() => e.classList.remove('show'), 900); }
+  zoom(z) { const e = $('zoomBadge'); if (!e) return; e.textContent = z < 0.95 ? 'מבט מאחור' : z < 1.05 ? '1×' : z.toFixed(1) + '×'; e.classList.add('show'); clearTimeout(this._zbT); this._zbT = setTimeout(() => e.classList.remove('show'), 900); }
   mkHtml(mk, h) { if (mk._h !== h) { mk.innerHTML = h; mk._h = h; } }
   objPos() {
     const M = this.G.mission; if (!M?.objTarget) return null;
