@@ -223,7 +223,7 @@ export class Teammate extends Agent {
       // already in a decent place beside / behind you and keeping up: don't shuffle about
       const hy = G.leadHeading ?? lyaw, ahead = rx * -Math.sin(hy) + rz * -Math.cos(hy);
       const okBand = dl > 2.2 && dl < 8.5 && ahead < 1.5;
-      if (d > (okBand ? 4.5 : 2.2)) { const sp = d > 8 || lsp > 4 ? 4.6 : lsp > 2 ? 3.6 : 1.8; if (!this.path || Math.hypot(this.goal.x - tx, this.goal.z - tz) > 2) this.goTo(tx, tz, sp); else this.runSpeed = sp; }
+      if (d > (okBand ? 4.5 : 2.2)) { const sp = d > 14 ? 6.2 : d > 8 || lsp > 4 ? Math.max(4.6, Math.min(6.2, lsp + 0.6)) : lsp > 2 ? 3.6 : 1.8; if (!this.path || Math.hypot(this.goal.x - tx, this.goal.z - tz) > 2) this.goTo(tx, tz, sp); else this.runSpeed = sp; }
       else if (okBand && this.path && d < 3) { this.runSpeed = Math.max(1.4, lsp); }
     } else {
       // stopped: choose (or keep) a spot of my own
@@ -244,7 +244,7 @@ export class Teammate extends Agent {
         if (Math.random() < 0.25 && G.time - (G.lastSectorBark || -99) > 25) { G.lastSectorBark = G.time; this.bark('sector', { dir: bearing(L.x, L.z, L.x + Math.sin(b) * 10, L.z + Math.cos(b) * 10) }, { cool: 20 }); }
       }
       const T = this.settled, dT = Math.hypot(T.x - this.pos.x, T.z - this.pos.z);
-      if (dT > 1.0) { if (!this.path || !this.goal || Math.hypot(this.goal.x - T.x, this.goal.z - T.z) > 1.5) this.goTo(T.x, T.z, dT > 8 ? 4.4 : 2.4); }
+      if (dT > 1.0) { if (!this.path || !this.goal || Math.hypot(this.goal.x - T.x, this.goal.z - T.z) > 1.5) this.goTo(T.x, T.z, dT > 16 ? 6 : dT > 8 ? 4.4 : 2.4); }
       else if (!this.path) { this.h.faceYaw = T.face + Math.PI; if (T.cover || this.alert > 0.3) this.stance = 'crouch'; }
     }
     // personal space: you walk into me -> I step aside (to the side away from where you are heading)

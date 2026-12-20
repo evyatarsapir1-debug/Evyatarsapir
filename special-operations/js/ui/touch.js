@@ -15,7 +15,9 @@ export class Touch {
     el.innerHTML = `
       <div id="tStick"><i></i></div>
       <button data-a="pause" class="t-s" style="left:14px;top:12px">❚❚</button>
-      <button data-a="orders" class="t-p" style="left:70px;top:15px">פקודות</button>
+      <button data-a="orders" class="t-p t-noscope" style="left:70px;top:15px">פקודות</button>
+      <button data-a="squads" class="t-p t-noscope" style="left:146px;top:15px">צוותים</button>
+      <button data-a="use" class="t-p t-act t-noscope t-foot" style="left:222px;top:15px">פעולה</button>
       <button data-a="zdn" class="t-s t-scope t-foot" style="left:70px;top:12px">−</button>
       <button data-a="zup" class="t-s t-scope t-foot" style="left:126px;top:12px">+</button>
       <button data-a="fire" class="t-big t-foot" style="right:16px;bottom:16px">ירי</button>
@@ -25,7 +27,6 @@ export class Touch {
       <button data-a="jump" class="t-m t-noscope t-foot" style="right:122px;bottom:124px">קפיצה</button>
       <button data-a="prone" class="t-m t-noscope t-foot" style="right:122px;bottom:196px">שכיבה</button>
       <button data-a="switch" class="t-m t-noscope t-foot" style="right:204px;bottom:30px">החלף<br>נשק</button>
-      <button data-a="use" class="t-use t-foot" style="right:200px;bottom:110px">פעולה</button>
       <button data-a="sout" class="t-m t-scope t-foot t-pm" style="right:204px;bottom:30px">−</button>
       <button data-a="sin" class="t-m t-scope t-foot t-pm" style="right:204px;bottom:110px">+</button>
       <button data-a="vmain" class="t-big t-veh" style="right:16px;bottom:16px">בלם</button>
@@ -91,7 +92,7 @@ export class Touch {
     }
     if (!down) return;
     G.audio.init?.();
-    if (['aim', 'orders', 'pause', 'use', 'sin', 'sout', 'zup', 'zdn', 'vcam', 'vexit', 'vextra', 'switch'].includes(a)) G.audio.ui?.(a === 'aim' || a === 'vcam' ? 'toggle' : 'btn');
+    if (['aim', 'orders', 'squads', 'pause', 'use', 'sin', 'sout', 'zup', 'zdn', 'vcam', 'vexit', 'vextra', 'switch'].includes(a)) G.audio.ui?.(a === 'aim' || a === 'vcam' ? 'toggle' : 'btn');
     switch (a) {
       case 'vcam': I.tap('KeyV'); break;
       case 'vexit': I.tap('KeyF'); break;
@@ -103,6 +104,7 @@ export class Touch {
       case 'use': I.tap('KeyF'); break;
       case 'nade': I.tap('KeyG'); break;
       case 'orders': I.tap('KeyT'); break;
+      case 'squads': I.tap('KeyY'); break;
       case 'sin': I.tap('Equal'); break;     // scope closer
       case 'sout': I.tap('Minus'); break;    // scope further
       case 'zup': I.tap('PageUp'); break;

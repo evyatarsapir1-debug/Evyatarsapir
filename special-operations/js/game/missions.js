@@ -62,7 +62,7 @@ export const MISSIONS = [
         ['<b>שתי אצבעות</b> על המסך — מרחיקים ביניהן כדי להגדיל (עד ×2), מקרבים כדי לראות את עצמך מאחור. ברכב ובמסוק: מקרבים = מצלמה מבחוץ ולמעלה, מרחיקים = תא הנהג.', '<b>+</b> / <b>−</b> מגדילים (עד ×2) ומקטינים — מתחת ל־×1 רואים את עצמך מאחור. ברכב: מצלמה מבחוץ ולמעלה.'],
         ['הצוות הולך איתך ובוחר לבד עמדות. <b>פקודות</b>: עקבו, המתינו, התקדמו לנקודה, התכנסו, חזרו, תקפו — ו־<b>8 נהג</b>: לוחם לוקח רכב, אוסף אותך ונוסע ליעד.', 'הצוות הולך איתך ובוחר לבד עמדות. <b>T</b> ואז מספר: 1 עקבו · 2 המתינו · 3 התקדמו לנקודה · 4 התכנסו · 5 חזרו · 6 תקפו · <b>8 נהג</b> — לוחם לוקח רכב, אוסף אותך ונוסע ליעד.'],
         ['ליד רכב — <b>פעולה</b> כדי לנהוג בעצמך. ברכב שהצוות נוהג — <b>פעולה</b> עולה כנוסע, <b>יציאה</b> עוצר ומוריד.', 'ליד רכב — <b>F</b> כדי לנהוג בעצמך. ברכב שהצוות נוהג — <b>F</b> עולה כנוסע, ושוב <b>F</b> עוצר ומוריד.'],
-        ['בבסיס מחכות <b>שלוש חוליות</b> — גש לחייל ולחץ <b>פעולה</b> כדי לצרף את החוליה שלו. מכל מקום: פקודה <b>9 תגבורת</b>.', 'בבסיס מחכות <b>שלוש חוליות</b> — גש לחייל ולחץ <b>F</b> כדי לצרף את החוליה שלו. מכל מקום: <b>T</b> ואז <b>9 תגבורת</b>.'],
+        ['בבסיס מחכות <b>שלוש חוליות</b> — גש לחייל ולחץ <b>פעולה</b> כדי לצרף את החוליה שלו. מכל מקום: כפתור <b>צוותים</b> למעלה — בוחרים חוליה, ושולחים אותה אליך ברכב או ברגל.', 'בבסיס מחכות <b>שלוש חוליות</b> — גש לחייל ולחץ <b>F</b> כדי לצרף את החוליה שלו. מכל מקום: <b>Y</b> — תפריט צוותים: בוחרים חוליה, ברכב או ברגל.'],
         'כל עמדה שמנוקה ממלאת לך תחמושת ורימונים. נפגעת? חוזרים לבסיס אחרי כמה שניות, והעמדות שניקית נשארות נקיות.'] } },
   { id: 'sandbox', n: '∞', code: 'FREE PLAY', title: 'משחק חופשי', place: 'כל המפה', time: 'morning', timeName: 'בוקר, 08:30', roles: ['operator'], tag: 'חופשי', open: true, sandbox: true,
     text: `בלי משימות ובלי מטרות — סתם לשחק. כל המפה פתוחה: חמושים מחזיקים עמדות ומסיירים במדבר, ועמדה שניקית מתמלאת שוב אחרי כמה דקות.
@@ -72,7 +72,7 @@ export const MISSIONS = [
     howto: { goal: 'משחק חופשי: אין משימה. נוסעים, טסים, נלחמים במחבלים, מצרפים חוליות — מה שבא לך.',
       steps: ['עיגולים אדומים במפה = עמדות אויב. יש גם סיורים של חמושים שמסתובבים בשטח.',
         ['כל רכב בעולם נוסע: גש אליו ולחץ <b>פעולה</b>. ברכב, <b>שתי אצבעות</b>: מקרבים = מבחוץ ולמעלה, מרחיקים = תא הנהג.', 'כל רכב בעולם נוסע: גש אליו ולחץ <b>F</b>. ברכב, <b>+ / −</b>: מבחוץ ולמעלה או תא הנהג.'],
-        ['בבסיס מחכות חוליות — גש לחייל ולחץ <b>פעולה</b> כדי לצרף. מכל מקום: <b>פקודות ← 9 תגבורת</b>.', 'בבסיס מחכות חוליות — גש לחייל ולחץ <b>F</b> כדי לצרף. מכל מקום: <b>T</b> ואז <b>9</b>.'],
+        ['בבסיס מחכות חוליות — גש לחייל ולחץ <b>פעולה</b> כדי לצרף. מכל מקום: כפתור <b>צוותים</b> — ברכב או ברגל.', 'בבסיס מחכות חוליות — גש לחייל ולחץ <b>F</b> כדי לצרף. מכל מקום: <b>Y</b> — ברכב או ברגל.'],
         'נפגעת? חוזרים לבסיס אחרי כמה שניות.'] } },
   { id: 'base', n: '—', code: 'FOB GIDEON', title: 'בסיס גדעון — סיור חופשי', place: 'בסיס גדעון', time: 'morning', timeName: 'בוקר, 09:40', roles: ['soldier'], tag: 'חופשי', free: true,
     text: 'הבסיס של היחידה. סייר בין האוהלים, חדר המבצעים, מגרש הרכבים ומנחת המסוקים. חברי הצוות כאן - גש ודבר איתם (F). מטווח בצפון־מזרח הבסיס לתרגול ירי.', obj: ['סייר בבסיס', 'דבר עם חברי הצוות'],
@@ -602,6 +602,26 @@ export class OpenWorld extends Mission {
     } else if (live.length) this.say(live[0].who, ['מצטרפים! אנחנו איתך.', 'קיבלתי, החוליה שלי איתך.', 'סוף סוף קצת אקשן. הולכים.'][Math.floor(Math.random() * 3)], { local: from !== 'radio' });
     G.hud.toast(`חוליית ${g.name} הצטרפה`, `${this.team.filter((a) => !a.dead).length} לוחמים בצוות`, 2.5); G.audio.ui?.('objective');
   }
+  // the squads menu: send one to you by car (they drive out and get out beside you) or on foot
+  sendSquad(g, byCar) {
+    const G = this.G, V = G.vehicles, P = G.player; if (!g || g.joined || g.coming) return false;
+    const live = g.list.filter((a) => !a.dead); if (!live.length) return false;
+    if (live[0].pos.distanceTo(P.pos) < 60) { this.recruit(g, 'walk'); return true; }   // they are right here
+    if (!byCar) { this.recruit(g, 'radio'); return true; }
+    let v = V.list.find((c) => c.kind === 'car' && c.type !== 'mrap' && !c.dead && !c.ai && V.cur !== c && c.seats.length >= live.length && c.seats.every((s) => !s.occ && !s.res) && c.pos.distanceTo(live[0].pos) < 140);
+    if (!v) v = V.spawn('jeep', g.x + 5, g.z + 5, Math.atan2(P.pos.x - g.x, P.pos.z - g.z), { mission: true });
+    g.coming = true;
+    live.forEach((a, i) => { a.stop(); V.seatIn(a, v, v.seats[i]); });
+    v.start(); v.ai = { driver: live[0], mode: 'deliver', t: 0, onArrive: (car, late) => {
+      const P2 = G.player.pos;
+      for (const a of live) if (a.seatedIn === car) V.unseat(a, false);
+      if (late) live.forEach((a, i) => { if (!a.dead) a.h.setPos(P2.x + 8 + i * 1.5, P2.z + 8); });   // stuck on the way: they made it on foot
+      g.coming = false; this.recruit(g, 'car'); this.say(live[0].who, ['הגענו! יורדים.', 'פה. החוליה איתך.', 'עצרנו לידך — אנחנו בפנים.'][Math.floor(Math.random() * 3)], { local: true });
+    } };
+    this.say(live[0].who, `כאן ${g.name}. עולים על ${v.name} ויוצאים אליך.`);
+    G.hud.toast(`חוליית ${g.name} בדרך`, `ב${v.name} · ${Math.round(live[0].pos.distanceTo(P.pos))} מ׳ ממך`, 2.5);
+    return true;
+  }
   callReserve() { const g = this.reserves?.find((r) => !r.joined && r.list.some((a) => !a.dead)); if (!g) { this.G.hud.toast('אין עוד חוליות בבסיס', '', 2); return; } this.recruit(g, 'radio'); }
   // free play: armed patrols wander the desert, a few at a time, out of sight of you
   async spawnRoamers() {
@@ -666,7 +686,8 @@ export class OpenWorld extends Mission {
     // walking into another position makes it the objective
     for (const z of this.zones) if (z !== this.cur && z.state === 'live' && Math.hypot(z.x - P.pos.x, z.z - P.pos.z) < z.r + 70 && !(this.cur?.state === 'live' && Math.hypot(this.cur.x - P.pos.x, this.cur.z - P.pos.z) < this.cur.r + 70)) { this.cur = z; this._lastTxt = null; }
     // a squad at the base: walk up to one of them
-    if (!P.vehicle && !P.dead) for (const g of this.reserves || []) { if (g.joined) continue; const a = g.list.find((m) => !m.dead && m.pos.distanceTo(P.pos) < 3.2); if (a) { G.hud.prompt(`<b>F</b> צרף את חוליית ${g.name} (${a.M.short} ועוד ${g.list.filter((m) => !m.dead).length - 1})`); if (G.input.hit('KeyF')) { G.input.pressed.delete('KeyF'); this.recruit(g, 'walk'); } break; } }
+    let rp = false; if (!P.vehicle && !P.dead) for (const g of this.reserves || []) { if (g.joined) continue; const a = g.list.find((m) => !m.dead && m.pos.distanceTo(P.pos) < 3.2); if (a) { rp = true; this._rp = true; G.hud.prompt(`<b>F</b> צרף את חוליית ${g.name} (${a.M.short} ועוד ${g.list.filter((m) => !m.dead).length - 1})`); if (G.input.hit('KeyF')) { G.input.pressed.delete('KeyF'); this.recruit(g, 'walk'); } break; } }
+    if (!rp && this._rp) { this._rp = false; if (!G.hud.owner) G.hud.prompt(''); }   // walked away: the prompt goes too
     // cleared?
     for (const z of this.zones) if (z.state === 'live' && z.list.length && z.list.every((a) => a.dead)) this.onCleared(z);
     if (this.sandbox) {

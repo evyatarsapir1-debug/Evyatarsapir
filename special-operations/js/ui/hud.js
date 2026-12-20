@@ -27,6 +27,14 @@ export class HUD {
   hurt(from) { this.dmg = Math.min(1, this.dmg + 0.45); }
   cine(on, big = '', small = '') { $('cine').classList.toggle('show', on); $('cineText').innerHTML = on ? `${small}<big>${big}</big>` : ''; }
   fade(v) { $('fade').style.opacity = v; }
+  squads(open, list, pick) {
+    let e = $('squadMenu'); if (!e) { e = document.createElement('div'); e.id = 'squadMenu'; document.body.appendChild(e);
+      e.addEventListener('pointerup', (ev) => { const b = ev.target.closest('[data-k]'); if (b && !b.disabled) { ev.preventDefault(); this._pick?.(+b.dataset.k); } }); }
+    this._pick = pick; e.classList.toggle('show', open); if (!open) return;
+    const P = this.G.player.pos;
+    e.innerHTML = `<div class="sm-h">צוותים — מי יגיע אליך?<button data-k="0" class="sm-x">✕</button></div>` + list.map((g, i) => { const live = g.list.filter((a) => !a.dead), d = live[0] ? Math.round(live[0].pos.distanceTo(P)) : 0, st = g.joined ? 'איתך' : g.coming ? 'בדרך אליך' : !live.length ? 'אין' : '', off = !!st;
+      return `<div class="sm-row"><div class="sm-n"><b>חוליית ${g.name}</b><span>${live.length} לוחמים${off ? ' · ' + st : ' · ' + d + ' מ׳'}</span></div><button data-k="${i * 2 + 1}" ${off ? 'disabled' : ''}>🚙 ברכב<i>${i * 2 + 1}</i></button><button data-k="${i * 2 + 2}" ${off ? 'disabled' : ''}>🏃 ברגל<i>${i * 2 + 2}</i></button></div>`; }).join('');
+  }
   orders(open) { const e = $('orders'); e.classList.toggle("show", open); $("hud").classList.toggle("ordOpen", open); if (open) e.innerHTML = ORDERS.map(([k, t, ic]) => `<div><i>${ic}</i><b>${k}</b>${t}</div>`).join(''); }
   update(dt) {
     const G = this.G, P = G.player, cam = G.camera;

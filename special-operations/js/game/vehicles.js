@@ -12,6 +12,39 @@ import { pbr } from '../world/textures.js';
 import { MAP, PLACES } from '../world/terrain.js';
 import { Human } from '../people/human.js';
 import { line } from './unit.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+// A vehicle is built from a few hundred small parts; drawn one by one that is hundreds of draw calls per vehicle
+// (twice with shadows) - the main cause of stutter on a phone. In every group, the parts that never move on their own
+// are merged into one mesh per material. Anything the code reaches for (the dash, light bars, rotor...) is kept as is.
+function mergeStatic(root, keep) {
+  const groups = []; root.traverse((o) => { if (o.isGroup || o === root) groups.push(o); });
+  for (const g of groups) {
+    const bins = new Map();
+    for (const m of g.children) {
+      if (!m.isMesh || m.isSkinnedMesh || m.isInstancedMesh || keep.has(m) || keep.has(m.material) || m.children.length || Array.isArray(m.material) || !m.visible) continue;
+      const geo = m.geometry, key = m.material.uuid + '|' + Object.keys(geo.attributes).sort().join(',') + '|' + !!geo.index + '|' + m.castShadow;
+      (bins.get(key) || bins.set(key, []).get(key)).push(m);
+    }
+    for (const list of bins.values()) {
+      if (list.length < 2) continue;
+      const geos = list.map((m) => { m.updateMatrix(); const c = m.geometry.clone().applyMatrix4(m.matrix); for (const k of Object.keys(c.morphAttributes)) delete c.morphAttributes[k]; return c; });
+      let merged = null; try { merged = mergeGeometries(geos, false); } catch { merged = null; }
+      geos.forEach((x) => x.dispose());
+      if (!merged) continue;
+      const one = new THREE.Mesh(merged, list[0].material); one.castShadow = list[0].castShadow; one.receiveShadow = true; one.renderOrder = list[0].renderOrder;
+      for (const m of list) g.remove(m);
+      g.add(one);
+    }
+  }
+}
+// everything a vehicle's code holds on to (meshes and their materials) stays separate
+function heldParts(V) {
+  const keep = new Set(), add = (x, d = 0) => { if (!x || d > 3) return; if (x.isMesh || x.isSprite) { keep.add(x); keep.add(x.material); return; } if (x.isObject3D) return; if (Array.isArray(x)) { x.forEach((y) => add(y, d + 1)); return; } if (typeof x === 'object' && !(x instanceof THREE.Material) && !(x instanceof THREE.Texture) && !x.isVector3) for (const k in x) add(x[k], d + 1); };
+  for (const k of Object.keys(V)) if (!['G', 'V', 'group', 'body', 'D', 'box', 'home', 'ai'].includes(k)) add(V[k]);
+  if (V.paintMat) keep.delete(V.paintMat);   // the paint is only recoloured (a wreck), merging keeps it
+  return keep;
+}
 
 const rb = (w, h, d, r = 0.05, s = 2) => new RoundedBoxGeometry(w, h, d, s, Math.min(r, w / 2 - 0.001, h / 2 - 0.001, d / 2 - 0.001));
 const damp = THREE.MathUtils.damp, clamp = THREE.MathUtils.clamp;
@@ -363,6 +396,7 @@ export class Vehicle {
     this.lights = false; this.siren = false; this.wheelA = 0; this.gear = 'N'; this.dashT = 0; this.landed = true; this.throttle = 0; this.sink = 0; this.rotor = 0;
     if (type === 'jeep') buildJeep(this); else if (type === 'police' || type === 'civcar') buildPolice(this); else if (type === 'mrap') buildMrap(this); else if (type === 'heli') buildHeli(this, o.model); else buildPlane(this);
     for (const s of this.seats) s.occ = null;
+    mergeStatic(this.body, heldParts(this));
     const sc = this.D.sc || 1; if (sc !== 1) this.group.scale.setScalar(sc);   // a touch smaller than full size: easier to drive and see around
     G.scene.add(this.group);
     const bx = { car: [(this.D.W / 2 + 0.05) * sc, ((this.D.C + this.D.roof) / 2 - 0.05) * sc, (this.D.L / 2 + 0.1) * sc, 0, (this.D.C + this.D.roof) / 2 * sc], heli: [1.45, 1.5, 4.6, -0.95, 1.9], plane: [0.7, 0.95, 3.9, -0.9, 1.3] }[this.kind];
@@ -758,6 +792,7 @@ export class Vehicles {
   aiDest(v) {
     const G = this.G, A = v.ai, P = G.player;
     if (A.mode === 'pickup') return { x: P.pos.x, z: P.pos.z, stop: 7 };
+    if (A.mode === 'deliver') return { x: P.pos.x, z: P.pos.z, stop: 11 };   // a squad from the base, coming to you
     const m = G.teamMarker; if (m && G.time < m.t) return { x: m.x, z: m.z, stop: 12 };
     const o = G.hud.objPos(); if (o) return { x: o.x, z: o.z, stop: G.mission?.driveStop?.(o) ?? 30 };
     return null;
@@ -779,6 +814,8 @@ export class Vehicles {
     if (A.stopReq || A.mode === 'arrived') return hold;
     const d = this.aiDest(v); if (!d) return hold;
     const dist = Math.hypot(d.x - v.pos.x, d.z - v.pos.z);
+    // a squad delivered: they get out next to you (and if the road beat them, they still arrive)
+    if (A.mode === 'deliver' && (dist < d.stop && Math.abs(v.speed) < 1.5 || A.t > 150)) { const f = A.onArrive; v.ai = null; f?.(v, A.t > 150); return hold; }
     if (dist < d.stop) {
       if (A.mode === 'drive' && P.vehicle === v) { A.mode = 'arrived'; G.radio.say(A.driver.who, line(A.driver.M, 'arrive'), { local: true }); G.hud.toast('הגעתם', G.input.touch ? 'לחץ <b>יציאה</b> לרדת' : 'F לרדת מהרכב', 2.5); }
       return hold;

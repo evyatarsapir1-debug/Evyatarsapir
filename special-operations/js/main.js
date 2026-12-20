@@ -164,6 +164,7 @@ class Game {
     h.update(dt, false);
   }
   clearMission() {
+    if (this.squadsOpen) this.squadsMenu(false);
     if (this.tpBody) this.tpBody.setVisible(false);
     this.vehicles?.forceOut(true);
     for (const a of this.agents) if (a.glint) this.scene.remove(a.glint);
@@ -229,8 +230,22 @@ class Game {
   leaderSpeed() { return this.leader ? this.leader.h.speed : this.player.vehicle ? 0 : this.player.hSpeed; }
   leaderStance() { return this.leader ? (this.leader.stance === 'crouch' ? 1 : 0) : this.player.stance; }
   // squad orders (commander): T opens the menu, 1-5 picks
+  // the squads menu (Y / the "צוותים" button): choose a squad at the base and how it comes to you
+  squadsMenu(open) {
+    const M = this.mission; if (open && !M?.reserves) { this.hud.toast('אין חוליות במשימה הזו', 'יש חוליות בעולם הפתוח ובמשחק החופשי', 2); return; }
+    this.squadsOpen = open; if (open && this.ordersOpen) { this.ordersOpen = false; this.hud.orders(false); }
+    this.hud.squads(open, M?.reserves || [], (k) => this.pickSquad(k));
+  }
+  pickSquad(k) {
+    const M = this.mission; if (!k) { this.squadsMenu(false); return; }
+    const g = M?.reserves?.[Math.floor((k - 1) / 2)]; this.audio.ui('order');
+    if (g && !M.sendSquad(g, (k - 1) % 2 === 0)) this.hud.toast(g.joined ? `חוליית ${g.name} כבר איתך` : g.coming ? `חוליית ${g.name} כבר בדרך` : 'אין לוחמים בחוליה', '', 1.8);
+    this.squadsMenu(false);
+  }
   orders() {
     const I = this.input, M = this.mission; if (!M) return;
+    if (I.hit('KeyY')) this.squadsMenu(!this.squadsOpen);
+    if (this.squadsOpen) { const k = ['Digit0', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Escape'].findIndex((c) => I.hit(c)); if (k >= 0) this.pickSquad(k === 7 ? 0 : k); return; }
     if (I.hit('KeyT') && (this.commander || M.def.free)) { this.ordersOpen = !this.ordersOpen; this.hud.orders(this.ordersOpen); }
     if (!this.ordersOpen) return;
     // in free roam the team was off duty: an order brings them in

@@ -238,7 +238,7 @@ body.touch #hud #orders div { padding: 12px 12px; font-size: 14px; border-radius
 /* touch: vehicle buttons replace the weapon ones */
 #touch .t-veh { display: none; } #touch.veh .t-veh { display: block; } #touch.veh .t-foot { display: none !important; }
 #touch .t-veh.t-big { background: rgba(40,70,120,.45); border-color: rgba(160,200,255,.6); }
-body.touch #radio { left: calc(50% + 50px); width: min(340px, 42vw); }
+body.touch #radio { left: max(calc(50% + 50px), calc(302px + min(150px, 19vw))); width: min(300px, 38vw); }
 body.touch #squadHud .sq { font-size: 11px; }
 #zoomBadge { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); font-size: 22px; font-weight: 600; color: #fff; text-shadow: 0 1px 4px #000; background: rgba(0,0,0,.35); padding: 4px 12px; border-radius: 14px; opacity: 0; transition: opacity .3s; }
 #zoomBadge.show { opacity: 1; }
@@ -266,3 +266,17 @@ body.touch #objective .o-dist { font-size: 11px; margin-top: 0; }
 #radio .rmsg.local { border-color: rgba(214,177,94,.7); }
 #scope .sc-rng { position: absolute; left: calc(50% + min(16vh, 16vw)); top: calc(50% + min(14vh, 14vw)); font: 600 20px/1 system-ui, sans-serif; color: #fff; direction: ltr; text-shadow: 0 1px 3px #000, 0 0 8px rgba(0,0,0,.6); }
 #scope .sc-ret circle { fill: #ff2a1a; filter: drop-shadow(0 0 1.5px #ff2a1a); }
+/* top-left pills: orders · squads · action (lights up when there is something to do) */
+#touch .t-p { width: 70px; }
+#touch .t-act { opacity: .4; }
+#touch .t-act.hot { opacity: 1; background: rgba(214,177,94,.55); border-color: var(--acc); color: #fff; font-weight: 600; }
+#squadMenu { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 14; display: none; min-width: min(520px, 92vw); max-height: 86vh; overflow: auto; background: rgba(14,16,14,.88); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; direction: rtl; color: #fff; font: 14px system-ui, sans-serif; touch-action: manipulation; }
+#squadMenu.show { display: block; }
+#squadMenu .sm-h { display: flex; justify-content: space-between; align-items: center; font-size: 15px; color: var(--acc); margin-bottom: 8px; }
+#squadMenu .sm-x { background: none; border: 0; color: #fff; font-size: 20px; padding: 2px 8px; }
+#squadMenu .sm-row { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid rgba(255,255,255,.08); }
+#squadMenu .sm-n { flex: 1; display: flex; flex-direction: column; } #squadMenu .sm-n span { font-size: 12px; color: #bbb; }
+#squadMenu button[data-k]:not(.sm-x) { background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.25); color: #fff; border-radius: 8px; padding: 10px 12px; font-size: 14px; min-width: 92px; }
+#squadMenu button i { font-style: normal; color: var(--acc); margin-right: 6px; font-size: 11px; }
+body.touch #squadMenu button i { display: none; }
+#squadMenu button:disabled { opacity: .35; }

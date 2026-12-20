@@ -97,11 +97,13 @@ export class ViewModel {
     s.breathe += dt * (P.breath ? 0.6 : 1.4 + (1 - (P.stamina ?? 1)) * 2.2);
     const br = Math.sin(s.breathe) * (P.holdBreath ? 0.1 : 1) * (1 - s.ads * 0.6);
     s.land = damp(s.land, 0, 6, dt); if (P.landedK) s.land = Math.max(s.land, P.landedK);
+    // in the air: going up the weapon lags down, coming down it floats up, then lands with a dip
+    s.air = damp(s.air || 0, THREE.MathUtils.clamp((P.vy || 0) / 4.6, -1, 1), 10, dt);
     // recoil recovery
     s.kick = damp(s.kick, 0, 14, dt); s.kickR = damp(s.kickR, 0, 10, dt); s.kickX = damp(s.kickX, 0, 10, dt);
     // ---- base pose: hip / aim / sprint / reload, in camera space (x right, y up, -z forward)
     const hip = W.type === 'pistol' ? V(0.12, -0.15, -0.38) : W.type === 'sniper' ? V(0.15, -0.19, -0.4) : V(0.15, -0.17, -0.36);
-    const sight = w.sight.position, ads = V(-sight.x, -sight.y, -sight.z + (W.type === 'sniper' ? 0.0 : 0.02));
+    const sight = w.sight.position, ads = V(-sight.x, -sight.y, -sight.z + (W.type === 'sniper' ? 0.0 : W.type === 'pistol' ? -0.4 : 0.02));   // a pistol is aimed at arm's length (isosceles): rear sight ~45 cm from the eye
     const pos = hip.clone().lerp(ads, ease(s.ads));
     const rot = new THREE.Euler(0, 0.05 * (1 - s.ads), 0, 'YXZ');
     // sprint: weapon swung across the chest, muzzle down-left
@@ -110,6 +112,7 @@ export class ViewModel {
     rot.x -= 0.6 * s.lower; pos.y -= 0.05 * s.lower;
     // bob + breathe + sway + landing
     pos.x += Math.sin(ph) * 0.012 * ba + s.swayX * 0.5; pos.y += -Math.abs(Math.cos(ph)) * 0.014 * ba + br * 0.0025 + s.swayY * 0.4 - s.land * 0.04;
+    pos.y -= s.air * 0.022 * (1 - s.ads * 0.7); rot.x -= s.air * 0.06 * (1 - s.ads * 0.7);
     rot.z += Math.sin(ph) * 0.02 * ba + s.swayR + s.lean * -0.12 * (1 - s.ads * 0.5); rot.x += br * 0.004 + s.swayY * 0.8 - s.land * 0.05; rot.y += s.swayX * 1.2;
     // recoil: back + up + random roll
     pos.z += s.kick; pos.y += s.kick * 0.15; rot.x += s.kickR; rot.z += s.kickX; rot.y += s.kickX * 0.4;
@@ -145,14 +148,16 @@ export class ViewModel {
     this.root.updateMatrixWorld(true);
     // ---- arms: shoulders sit below/behind the eye; hands IK to the weapon
     const crouchK = s.crouch;
-    this.shoulder(this.R, V(0.19 - s.ads * 0.07, -0.245 + crouchK * 0.01, 0.1 - s.ads * 0.03));
-    this.shoulder(this.L, V(-0.15 + s.ads * 0.02, -0.25, -0.08 - s.ads * 0.02));
+    const pa = W.type === 'pistol' ? s.ads : 0;   // pistol aimed: both shoulders square and pushed forward, arms almost straight
+    this.shoulder(this.R, V(0.19 - s.ads * 0.07 - pa * 0.01, -0.245 + crouchK * 0.01 - pa * 0.02, 0.1 - s.ads * 0.03 - pa * 0.1));
+    this.shoulder(this.L, V(-0.15 + s.ads * 0.02 - pa * 0.02, -0.25 - pa * 0.02, -0.08 - s.ads * 0.02 + pa * 0.06));
     const wq = new THREE.Quaternion(); w.group.getWorldQuaternion(wq);
     const wx = V(1, 0, 0).applyQuaternion(wq), wy = V(0, 1, 0).applyQuaternion(wq), wz = V(0, 0, 1).applyQuaternion(wq), fwd = wz.clone().negate();
     // right hand on the pistol grip: fingers forward around the grip, palm to the left, thumb up
     const grip = w.grip.getWorldPosition(V(0, 0, 0));
     let rFinger = fwd.clone().addScaledVector(wy, -0.35).normalize(), rPalm = wx.clone().negate();
     let rTarget = grip.clone().addScaledVector(rFinger, -0.07).addScaledVector(wx, 0.028).addScaledVector(wy, 0.035);
+    if (W.type === 'pistol') { rFinger = fwd.clone().addScaledVector(wy, 0.1).normalize(); rTarget = grip.clone().addScaledVector(rFinger, -0.075).addScaledVector(wx, 0.026).addScaledVector(wy, -0.012 - pa * 0.02); }   // a low wrist under a high grip: the slide and sights stay clear
     if (W.type === 'sniper' && rhBolt > 0) { const bp = w.bolt.getWorldPosition(V(0, 0, 0)).addScaledVector(wx, 0.05); rTarget.lerp(bp.addScaledVector(wy, -0.02), rhBolt); rFinger.lerp(wx.clone().negate().addScaledVector(fwd, 0.3), rhBolt).normalize(); rPalm.lerp(wy.clone().negate(), rhBolt).normalize(); }
     reachArm(this.R, rTarget, V(0.9, -1, 0.3).normalize(), rFinger, rPalm);
     curlFingers(this.R, 0.82 - rhBolt * 0.3, 0.9);
@@ -162,7 +167,7 @@ export class ViewModel {
     const fore = w.fore.getWorldPosition(V(0, 0, 0));
     let lFinger = wx.clone().addScaledVector(fwd, 0.35).normalize(), lPalm = wy.clone();
     let lTarget = fore.clone().addScaledVector(wy, -0.045).addScaledVector(wx, -0.055).addScaledVector(wz, 0.03);
-    if (W.type === 'pistol') { lTarget = grip.clone().addScaledVector(wx, -0.05).addScaledVector(wy, -0.02).addScaledVector(fwd, -0.02); lFinger = fwd.clone().addScaledVector(wy, -0.5).addScaledVector(wx, 0.4).normalize(); lPalm = wx.clone(); }
+    if (W.type === 'pistol') { lTarget = grip.clone().addScaledVector(wx, -0.045).addScaledVector(wy, -0.035 - pa * 0.02).addScaledVector(fwd, -0.03); lFinger = fwd.clone().addScaledVector(wy, -0.5).addScaledVector(wx, 0.4).normalize(); lPalm = wx.clone(); }
     if (magHand || lhOverride) {
       const mp = (w.mag || w.group).getWorldPosition(V(0, 0, 0)).addScaledVector(wy, -0.06).addScaledVector(wx, -0.03);
       let tgt = mp, k = lhOverride ? lhOverride.k : 1;

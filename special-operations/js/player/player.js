@@ -43,7 +43,7 @@ export class Player {
     if (this.vehicle) { this.ads = false; this.sprinting = false; return; }   // driving / flying: the vehicle has the controls and the camera
     if (this.dead) { this.eye = damp(this.eye, 0.25, 3, dt); this.updateCamera(dt); return; }
     // frag grenade (G)
-    if (I.hit('KeyG') && this.grenades > 0 && !G.ordersOpen && G.grenades && (this.nadeT ?? 0) <= G.time) {
+    if (I.hit('KeyG') && this.grenades > 0 && !(G.ordersOpen || G.squadsOpen) && G.grenades && (this.nadeT ?? 0) <= G.time) {
       this.grenades--; this.nadeT = G.time + 1.0;
       const cp = Math.cos(this.pitch), d = new THREE.Vector3(-Math.sin(this.yaw) * cp, Math.sin(this.pitch), -Math.cos(this.yaw) * cp);
       G.grenades.throw(new THREE.Vector3(this.pos.x, this.pos.y + this.eye - 0.1, this.pos.z).addScaledVector(d, 0.5), d);
@@ -108,8 +108,8 @@ export class Player {
     this.fireT -= dt; this.boltT -= dt;
     // switch
     const nx = (this.inv.indexOf(this.cur) + 1) % this.inv.length;
-    const want = G.ordersOpen ? -1 : I.hit('Digit1') ? 0 : I.hit('Digit2') ? 1 : I.hit('Digit3') && this.inv.length > 2 ? 2 : I.hit('KeyX') || (I.wheel && !I.mouse(2)) ? nx : -1;
-    if (want >= 0 && this.inv[want] && this.inv[want] !== this.cur && !G.ordersOpen) { this.cur = this.inv[want]; this.reloadT = 0; this.mode = 0; vm.equip(this.cur); this.fireT = 0.45; this.zoomIdx = 0; G.hud?.toast(WEAPONS[this.cur].name, this.inv.map((id, i) => (id === this.cur ? '▶ ' : '') + WEAPONS[id].short).join(' · '), 1.1); return; }
+    const want = (G.ordersOpen || G.squadsOpen) ? -1 : I.hit('Digit1') ? 0 : I.hit('Digit2') ? 1 : I.hit('Digit3') && this.inv.length > 2 ? 2 : I.hit('KeyX') || (I.wheel && !I.mouse(2)) ? nx : -1;
+    if (want >= 0 && this.inv[want] && this.inv[want] !== this.cur && !(G.ordersOpen || G.squadsOpen)) { this.cur = this.inv[want]; this.reloadT = 0; this.mode = 0; vm.equip(this.cur); this.fireT = 0.45; this.zoomIdx = 0; G.hud?.toast(WEAPONS[this.cur].name, this.inv.map((id, i) => (id === this.cur ? '▶ ' : '') + WEAPONS[id].short).join(' · '), 1.1); return; }
     if (I.hit('Equal') || I.hit('NumpadAdd')) G.setZoom(G.zoomNow() * 1.4); if (I.hit('Minus') || I.hit('NumpadSubtract')) G.setZoom(G.zoomNow() / 1.4);
     if (I.hit('KeyB')) { this.mode = (this.mode + 1) % W.modes.length; G.audio.click(1800, 0.2); }
     // reload
@@ -120,14 +120,14 @@ export class Player {
       if (this.reloadT <= 0) { const n = Math.min(W.mag - A.mag, A.res); A.mag += n; A.res -= n; G.audio.mech(W.type === 'sniper' ? 'boltSniper' : 'bolt'); }
     }
     // aim
-    this.ads = I.mouse(2) && !this.sprinting && this.reloadT <= 0 && !G.ordersOpen;
+    this.ads = I.mouse(2) && !this.sprinting && this.reloadT <= 0 && !(G.ordersOpen || G.squadsOpen);
     if (W.type === 'sniper' && this.ads && I.wheel) G.setZoom(G.zoomNow() * (I.wheel < 0 ? 1.4 : 1 / 1.4));
     // hold breath while scoped (Shift)
     this.holdBreath = this.ads && (W.type === 'sniper' || W.type === 'dmr') && I.down('ShiftLeft') && this.breath > 0.02;
     this.breath = THREE.MathUtils.clamp(this.breath + (this.holdBreath ? -dt / 6 : dt / 4), 0, 1);
     // fire
     const auto = W.modes[this.mode] === 'AUTO', trig = auto ? I.mouse(0) : I.click(0);
-    if (trig && !G.ordersOpen && this.fireT <= 0 && this.reloadT <= 0 && this.boltT <= 0 && !this.sprinting && vm.s.equip < 0.2) {
+    if (trig && !(G.ordersOpen || G.squadsOpen) && this.fireT <= 0 && this.reloadT <= 0 && this.boltT <= 0 && !this.sprinting && vm.s.equip < 0.2) {
       if (A.mag > 0) { this.fire(); A.mag--; this.fireT = 60 / W.rpm; if (W.bolt) { this.boltT = W.bolt; setTimeout(() => { vm.bolt(W.bolt * 0.9); G.audio.mech('boltSniper'); }, 250); } }
       else if (I.click(0)) G.audio.click(3500, 0.3, 0.02);
     }
@@ -178,7 +178,7 @@ export class Player {
     // block leaning into walls
     if (Math.abs(this.lean) > 0.05) { const h = G.physics.ray(this.pos.x, this.pos.y + this.eye, this.pos.z, Math.sign(this.lean) * Math.cos(this.yaw), 0, -Math.sign(this.lean) * Math.sin(this.yaw), Math.abs(leanX) + 0.2); if (h) _v.multiplyScalar(Math.max(0, (h.t - 0.2) / Math.abs(leanX))); }
     cam.position.set(this.pos.x + _v.x, this.pos.y + this.eye - this.land * 0.12 + Math.abs(Math.sin(ph)) * 0.025 * bob, this.pos.z + _v.z);
-    _e.set(this.pitch + swY + this.kickP, this.yaw + swX + this.kickY, leanRoll + Math.sin(ph) * 0.004 * bob, 'YXZ'); cam.quaternion.setFromEuler(_e);
+    _e.set(this.pitch + swY + this.kickP - this.land * 0.035 + (this.grounded ? 0 : THREE.MathUtils.clamp(this.vel.y, -6, 5) * 0.003), this.yaw + swX + this.kickY, leanRoll + Math.sin(ph) * 0.004 * bob, 'YXZ'); cam.quaternion.setFromEuler(_e);
     (this.eyeW ||= new THREE.Vector3()).copy(cam.position);
     // pinch out (zoom under 1): the camera pulls back over your shoulder and you see yourself; aiming brings it back to your eyes
     const zm0 = this.zoomMul || 1, tpWant = zm0 < 0.95 && !this.ads && !this.dead ? 1.5 + (0.95 - zm0) / 0.55 * 2.5 : 0;
@@ -203,5 +203,6 @@ export class Player {
     this.shade = damp(this.shade, this._shade || 0, 6, dt);
   }
   // state for the view model
-  vmState() { return { ads: this.ads, sprinting: this.sprinting, stance: this.stance, lean: this.lean, strafe: this.strafe || 0, lookDelta: this.lookDelta, hSpeed: this.hSpeed, grounded: this.grounded, stepPhase: this.stepPhase, stamina: this.stamina, holdBreath: this.holdBreath, landedK: this.landedK, lowered: false }; }
+  vmState() { return { ads: this.ads, sprinting: this.sprinting, stance: this.stance, lean: this.lean, strafe: this.strafe || 0, lookDelta: this.lookDelta, hSpeed: this.hSpeed, grounded: this.grounded, stepPhase: this.stepPhase, stamina: this.stamina, holdBreath: this.holdBreath, landedK: this.takeLanding(), vy: this.grounded ? 0 : this.vel.y, lowered: false }; }
+  takeLanding() { const k = this.landedK; this.landedK = 0; return k; }   // a one-off kick for the weapon, not a state
 }
