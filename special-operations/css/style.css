@@ -264,3 +264,5 @@ body.touch #objective .o-dist { font-size: 11px; margin-top: 0; }
 #touch .t-pm { font-size: 30px; font-weight: 600; line-height: 1; }
 #subtitle { display: none; }   /* people near you speak in the message box at the top, not in the middle of the screen */
 #radio .rmsg.local { border-color: rgba(214,177,94,.7); }
+#scope .sc-rng { position: absolute; left: calc(50% + min(16vh, 16vw)); top: calc(50% + min(14vh, 14vw)); font: 600 20px/1 system-ui, sans-serif; color: #fff; direction: ltr; text-shadow: 0 1px 3px #000, 0 0 8px rgba(0,0,0,.6); }
+#scope .sc-ret circle { fill: #ff2a1a; filter: drop-shadow(0 0 1.5px #ff2a1a); }

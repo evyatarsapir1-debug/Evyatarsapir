@@ -105,7 +105,7 @@ export class Agent {
     const m = h.muzzle(new THREE.Vector3()), e = h.eyePos(new THREE.Vector3()), d = e.distanceTo(tp);
     // inaccuracy: a miss radius that shrinks as the aim settles, grows with distance, target motion and suppression
     const tv = t.isPlayer ? this.G.player.hSpeed : t.speed || 0;
-    const miss = (0.25 + d * 0.022) * (1.6 - this.aimSettle) * (1 + tv * 0.25) * (1 + (this.suppress || 0)) / this.acc * (t.isPlayer && this.G.player.stance ? 1.3 : 1);
+    const miss = (0.25 + d * 0.022) * (1.6 - this.aimSettle) * (1 + tv * 0.25) * (1 + (this.suppress || 0)) / this.acc * (t.isPlayer && this.G.player.stance ? 1.3 : 1) * (this.h.downed ? 1.8 : 1);
     const aim = tp.clone().add(_c.set(rnd(-1, 1), rnd(-0.7, 1), rnd(-1, 1)).multiplyScalar(miss));
     const dir = aim.sub(e).normalize();
     this.G.ballistics.fire({ from: e.clone().addScaledVector(dir, 0.6), dir, W: this.W, owner: this.team, shooter: h, tracerFrom: m, tracer: this.team === 'red' ? 0.3 : 0.2, dmgK: this.team === 'red' ? (this.G.diff?.dmg ?? 1) * (this.W.type === 'sniper' ? (t.isPlayer ? 0.42 : 0.5) : 1) : 1 });

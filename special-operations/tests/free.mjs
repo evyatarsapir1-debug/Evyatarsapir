@@ -87,6 +87,28 @@ async function open(ctxOpts) {
   check('no dark blob: a body right on the camera is hidden, your own body only shows with the camera clear of it', B.hid && B.back && !B.closeShown, B);
   await ctx.close();
 }
+// ---- realistic hits: red mist and spray (bigger for the sniper than the pistol), a wound that stays on the body,
+// blood on the ground, a leg hit puts him down sitting (not dead), a pool spreads under the fallen; the scope shows the range
+{
+  const { g, shot, ctx } = await open({ viewport: { width: 1280, height: 720 } });
+  const H = await g(async () => { const G = __game, P = G.player, M = G.mission, fx = G.fx;
+    P.pos.set(-20, G.physics.groundAt(-20, -120, 99), -120); P.yaw = Math.PI; for (const a of M.team) { a.h.setPos(-60, -60); a.order = 'hold'; a.holdAt = { x: -60, z: -60 }; }
+    const e = await M.spawnEnemy(-20, -185, { kind: 'guard', view: 1 }), e2 = await M.spawnEnemy(-14, -185, { kind: 'guard', view: 1 }); __sim(0.5);
+    window.__E = [e, e2]; return 'ok'; });
+  const R = await g(async () => { const G = __game, P = G.player, fx = G.fx, { WEAPONS } = await import('/js/game/weapons.js');
+    const [e, e2] = window.__E; const alive = () => { let n = 0; for (let i = 3; i < fx.pCol.length; i += 4) if (fx.pCol[i] > 0) n++; return n; };
+    const shoot = (h, bone, wid) => { __sim(3); const t = h.B[bone].getWorldPosition(h.pos.clone()), o = G.camera.position.clone(), n0 = alive(), s0 = fx.splats.count; G.ballistics.fire({ from: o, dir: t.sub(o).normalize(), W: { ...WEAPONS[wid], vel: 3000 }, owner: 'player' }); __sim(0.06); return { parts: alive() - n0, splats: fx.splats.count - s0 }; };
+    const pistol = shoot(e2.h, 'spine1', 'pistol'); const sniperLeg = shoot(e.h, 'lc', 'sniper'); __sim(2);
+    const down = { downed: e.h.downed, dead: e.h.dead, wounds: e.h.wounds?.length, hp: e.h.hp, pelvis: +(e.h.B.pelvis.getWorldPosition(e.h.pos.clone()).y - G.physics.groundAt(e.h.pos.x, e.h.pos.z, e.h.pos.y + 2)).toFixed(2) };
+    const p0 = fx.pools.length; shoot(e.h, 'spine2', 'sniper'); __sim(4); const kill = { dead: e.h.dead, pools: fx.pools.length - p0, size: +(fx.pools.at(-1)?.t || 0).toFixed(1) };
+    return { pistol, sniperLeg, down, kill }; });
+  check('a hit throws red mist and spray, bigger for the sniper than the pistol; blood lands on the ground', R.sniperLeg.parts > R.pistol.parts * 1.4 && R.pistol.parts >= 8 && R.sniperLeg.splats >= 2, R);
+  check('shot in the leg: he goes down sitting on the ground (not dead, not under the sand), the wound stays on him', R.down.downed && !R.down.dead && R.down.wounds >= 1 && R.down.pelvis > -0.05 && R.down.pelvis < 0.4, R.down);
+  check('killed: a pool of blood spreads under him', R.kill.dead && R.kill.pools >= 1 && R.kill.size > 2, R.kill);
+  const S = await g(async () => { const G = __game, P = G.player, e = await G.mission.spawnEnemy(-26, -190, { kind: 'guard', view: 1 }); e.h.hp = e.h.maxHp = 1e6; __sim(0.3); while (P.cur !== 'sniper') { G.input.tap('KeyX'); __sim(0.6); } G.input.buttons |= 4; __sim(1.2); let d; for (let k = 0; k < 3; k++) { const t = e.h.B.spine2.getWorldPosition(e.h.pos.clone()); d = t.sub(G.camera.position); P.yaw = Math.atan2(-d.x, -d.z); P.pitch = Math.atan2(d.y, Math.hypot(d.x, d.z)); __sim(0.3); } G.hud.update(0.016); const r = document.getElementById('scRng').textContent; G.input.buttons = 0; return { r, d: Math.round(d.length()), dead: e.dead }; });
+  check('scope: the range next to the crosshair, measured to the man you aim at', /^\d+m$/.test(S.r) && Math.abs(parseInt(S.r) - S.d) < 6, S);
+  await ctx.close();
+}
 // ---- free play: no objective, patrols wander in, cleared positions fill up again
 {
   const { g, shot, ctx } = await open({ viewport: { width: 1280, height: 720 }, mission: 'sandbox' });

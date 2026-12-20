@@ -16,7 +16,23 @@ function holeTex() {
   for (let i = 0; i < 8; i++) { const a = Math.random() * 6.28; x.strokeStyle = 'rgba(20,16,12,0.5)'; x.lineWidth = 1; x.beginPath(); x.moveTo(32, 32); x.lineTo(32 + Math.cos(a) * (10 + Math.random() * 16), 32 + Math.sin(a) * (10 + Math.random() * 16)); x.stroke(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
-const COLORS = { sand: 0xc7a77c, rock: 0xa89478, concrete: 0xb8b4aa, plaster: 0xd2b98e, wood: 0x8a6a48, metal: 0x9a9a9a, cloth: 0x6f6a50, flesh: 0x6a0c08, glass: 0xdddddd, smoke: 0x8a8580, fire: 0xffa040, soot: 0x2a2724 };
+// blood on the ground: an irregular splash (drops around it), dark and wet
+function bloodTex(pool) {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+  const blob = (cx, cy, r, a) => { const g = x.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, `rgba(120,8,5,${a})`); g.addColorStop(0.75, `rgba(140,14,8,${a * 0.92})`); g.addColorStop(1, 'rgba(130,10,6,0)'); x.fillStyle = g; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill(); };
+  if (pool) { for (let i = 0; i < 9; i++) blob(64 + (Math.random() - 0.5) * 34, 64 + (Math.random() - 0.5) * 34, 22 + Math.random() * 18, 0.95); }
+  else { blob(64, 64, 20, 0.95); for (let i = 0; i < 26; i++) { const a = Math.random() * 6.28, d = 14 + Math.random() * 44; blob(64 + Math.cos(a) * d, 64 + Math.sin(a) * d * 0.7, 2 + Math.random() * 6 * (1 - d / 70), 0.9); } }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+// a bullet wound on clothing: a dark hole with the cloth soaked around it
+function woundTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+  const g = x.createRadialGradient(32, 32, 0, 32, 32, 30); g.addColorStop(0, 'rgba(20,0,0,1)'); g.addColorStop(0.15, 'rgba(60,2,2,1)'); g.addColorStop(0.45, 'rgba(110,10,8,0.85)'); g.addColorStop(1, 'rgba(100,8,6,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  x.fillStyle = 'rgba(95,8,6,0.8)'; for (let i = 0; i < 3; i++) { const w = 3 + Math.random() * 3; x.fillRect(32 - w / 2 + (Math.random() - 0.5) * 10, 34, w, 12 + Math.random() * 18); }   // runs down
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const COLORS = { sand: 0xc7a77c, rock: 0xa89478, concrete: 0xb8b4aa, plaster: 0xd2b98e, wood: 0x8a6a48, metal: 0x9a9a9a, cloth: 0x6f6a50, flesh: 0x6a0c08, mist: 0x8a1410, glass: 0xdddddd, smoke: 0x8a8580, fire: 0xffa040, soot: 0x2a2724 };
 
 export class FX {
   constructor(scene) {
@@ -54,6 +70,55 @@ export class FX {
     this.flashMat = new THREE.SpriteMaterial({ map: ft, color: 0xffc070, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
     this.flashLight = new THREE.PointLight(0xffa050, 0, 14, 2); scene.add(this.flashLight);
     this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._s = new THREE.Vector3(); this._n = new THREE.Vector3();
+    // blood on the ground: splashes behind a hit, pools that spread under the fallen (wet: shiny)
+    const bl = (pool) => new THREE.MeshStandardMaterial({ map: bloodTex(pool), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, roughness: 0.3, metalness: 0, color: 0xb02018, envMapIntensity: 0.4 });
+    this.splats = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), bl(false), 160); this.splats.count = 0; this.sNext = 0; this.splats.frustumCulled = false; scene.add(this.splats);
+    this.poolMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), bl(true), 60); this.poolMesh.count = 0; this.poolNext = 0; this.poolMesh.frustumCulled = false; scene.add(this.poolMesh);
+    this.pools = []; this.woundMat = new THREE.MeshStandardMaterial({ map: woundTex(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, roughness: 0.35 }); this.woundGeo = new THREE.PlaneGeometry(1, 1);
+  }
+  // a person is hit: a red mist where the bullet goes in and a spray out the back (bigger for heavier rounds), drops falling,
+  // splashes on the ground behind; power ~0.3 (pistol) .. 1.5 (sniper)
+  hitBlood(p, dir, power, groundAt) {
+    const k = Math.max(0.25, Math.min(1.6, power));
+    this.puff(p.x, p.y, p.z, 'mist', Math.round(4 + 5 * k), 0.18 + 0.2 * k, 0.8 + k, 0.6 + 0.45 * k, 0.4);
+    for (let i = 0; i < Math.round(6 + 10 * k); i++) {   // the spray through and out the back
+      const j = this.pNext = (this.pNext + 1) % this.N, s = (0.5 + Math.random()) * (2.5 + 4 * k);
+      this.pPos[j * 3] = p.x; this.pPos[j * 3 + 1] = p.y; this.pPos[j * 3 + 2] = p.z;
+      this.pVel[j * 3] = dir.x * s + (Math.random() - 0.5) * 2; this.pVel[j * 3 + 1] = dir.y * s + Math.random() * 1.2; this.pVel[j * 3 + 2] = dir.z * s + (Math.random() - 0.5) * 2;
+      this.pCol[j * 4] = 0.42; this.pCol[j * 4 + 1] = 0.03; this.pCol[j * 4 + 2] = 0.02; this.pCol[j * 4 + 3] = 1;
+      this.pSize[j * 2] = 0.05 + Math.random() * 0.08 * k; this.pSize[j * 2 + 1] = Math.random() * 6.28; this.pLife[j * 2] = 0; this.pLife[j * 2 + 1] = 0.5 + Math.random() * 0.4; this.pKind[j] = 1;
+    }
+    if (!groundAt) return;
+    const n = 1 + Math.round(k * 1.5);
+    for (let i = 0; i < n; i++) { const d = 0.6 + Math.random() * (1 + 2 * k), x = p.x + dir.x * d + (Math.random() - 0.5) * 0.6, z = p.z + dir.z * d + (Math.random() - 0.5) * 0.6, y = groundAt(x, z, p.y); if (p.y - y < 3) this.splat(x, y, z, 0.35 + Math.random() * 0.4 * k); }
+  }
+  // lying on the ground: turned to its slope (a flat stain on a dune would sink into it)
+  flatQ(x, y, z, spin) {
+    const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), spin), G = this.groundAt; if (!G) return q;
+    const d = 0.4, hx = G(x + d, z, y + 1) - G(x - d, z, y + 1), hz = G(x, z + d, y + 1) - G(x, z - d, y + 1);
+    if (Math.abs(hx) > 0.6 || Math.abs(hz) > 0.6) return q;   // an edge (a wall, a step): keep it flat
+    const n = new THREE.Vector3(-hx, 2 * d, -hz).normalize(); return new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), n).multiply(q);
+  }
+  splat(x, y, z, s) {
+    const k = this.sNext = (this.sNext + 1) % 160; this.splats.count = Math.max(this.splats.count, k + 1);
+    this._q.copy(this.flatQ(x, y, z, Math.random() * 6.28)); this._s.set(s, 1, s * (0.7 + Math.random() * 0.5));
+    this._m.compose(new THREE.Vector3(x, y + 0.03, z), this._q, this._s); this.splats.setMatrixAt(k, this._m); this.splats.instanceMatrix.needsUpdate = true;
+  }
+  // a pool that spreads slowly under someone lying down (or sitting wounded)
+  pool(x, y, z, size = 1.4, dur = 7) {
+    const k = this.poolNext = (this.poolNext + 1) % 60; this.poolMesh.count = Math.max(this.poolMesh.count, k + 1);
+    this.pools = this.pools.filter((P) => P.k !== k);
+    this._m.makeScale(0.001, 1, 0.001).setPosition(x, y, z); this.poolMesh.setMatrixAt(k, this._m); this.poolMesh.instanceMatrix.needsUpdate = true;
+    this.pools.push({ k, p: new THREE.Vector3(x, y + 0.025 + k * 0.0003, z), q: this.flatQ(x, y, z, Math.random() * 6.28), size, dur, t: 0, a: 0.6 + Math.random() * 0.5 });
+  }
+  // the wound stays on the body: a small decal stuck to the nearest bone, so it moves with him
+  wound(bone, p, dir) {
+    if (!bone) return null;
+    const m = new THREE.Mesh(this.woundGeo, this.woundMat); m.renderOrder = 2;
+    bone.updateMatrixWorld(true); const ws = new THREE.Vector3(); bone.getWorldScale(ws);
+    m.position.copy(bone.worldToLocal(p.clone().addScaledVector(dir, -0.02)));
+    const bq = new THREE.Quaternion(); bone.getWorldQuaternion(bq); const wq = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir.clone().negate());
+    m.quaternion.copy(bq.invert().multiply(wq)); m.scale.setScalar((0.09 + Math.random() * 0.04) / (ws.x || 1)); bone.add(m); return m;
   }
   puff(x, y, z, kind, n = 6, size = 0.4, speed = 1.2, life = 1.4, up = 0.6) {
     const col = new THREE.Color(COLORS[kind] ?? COLORS.sand);
@@ -63,7 +128,7 @@ export class FX {
       this.pVel[k * 3] = (Math.random() - 0.5) * speed; this.pVel[k * 3 + 1] = Math.random() * speed * up; this.pVel[k * 3 + 2] = (Math.random() - 0.5) * speed;
       const v = 0.85 + Math.random() * 0.3; this.pCol[k * 4] = col.r * v; this.pCol[k * 4 + 1] = col.g * v; this.pCol[k * 4 + 2] = col.b * v; this.pCol[k * 4 + 3] = 1;
       this.pSize[k * 2] = size * (0.6 + Math.random() * 0.8); this.pSize[k * 2 + 1] = Math.random() * 6.28;
-      this.pLife[k * 2] = 0; this.pLife[k * 2 + 1] = life * (0.6 + Math.random() * 0.8); this.pKind[k] = kind === 'flesh' ? 1 : kind === 'smoke' ? 2 : 0;
+      this.pLife[k * 2] = 0; this.pLife[k * 2 + 1] = life * (0.6 + Math.random() * 0.8); this.pKind[k] = kind === 'flesh' ? 1 : kind === 'smoke' ? 2 : kind === 'mist' ? 3 : 0;
     }
   }
   impact(p, n, mat) {
@@ -110,11 +175,11 @@ export class FX {
       if (this.pCol[k * 4 + 3] <= 0) continue;
       const L = this.pLife; L[k * 2] += dt; const t = L[k * 2] / L[k * 2 + 1];
       if (t >= 1) { this.pCol[k * 4 + 3] = 0; continue; }
-      const kind = this.pKind[k], drag = kind === 1 ? 2.5 : 1.8;
-      this.pVel[k * 3] *= 1 - dt * drag; this.pVel[k * 3 + 1] = this.pVel[k * 3 + 1] * (1 - dt * drag) - (kind === 1 ? 4 : -0.05) * dt; this.pVel[k * 3 + 2] *= 1 - dt * drag;
+      const kind = this.pKind[k], drag = kind === 1 ? 1.2 : kind === 3 ? 3.2 : 1.8;
+      this.pVel[k * 3] *= 1 - dt * drag; this.pVel[k * 3 + 1] = this.pVel[k * 3 + 1] * (1 - dt * drag) - (kind === 1 ? 9 : kind === 3 ? 0.35 : -0.05) * dt; this.pVel[k * 3 + 2] *= 1 - dt * drag;
       this.pPos[k * 3] += this.pVel[k * 3] * dt + (kind === 0 ? 0.15 * dt : 0); this.pPos[k * 3 + 1] += this.pVel[k * 3 + 1] * dt; this.pPos[k * 3 + 2] += this.pVel[k * 3 + 2] * dt;
-      this.pSize[k * 2] *= 1 + dt * (kind === 1 ? 0.8 : 0.9); this.pSize[k * 2 + 1] += dt * 0.3;
-      this.pCol[k * 4 + 3] = (1 - t) * (1 - t) * (kind === 1 ? 0.9 : 0.75) * Math.min(1, t * 12);
+      this.pSize[k * 2] *= 1 + dt * (kind === 1 ? 0.1 : kind === 3 ? 1.1 : 0.9); this.pSize[k * 2 + 1] += dt * 0.3;
+      this.pCol[k * 4 + 3] = (kind === 1 ? 1 - t * t : (1 - t) * (1 - t)) * (kind === 1 ? 0.95 : kind === 3 ? 0.7 : 0.75) * Math.min(1, t * 12);
     }
     const g = this.pMesh.geometry; g.attributes.iPos.needsUpdate = g.attributes.iCol.needsUpdate = g.attributes.iSize.needsUpdate = true;
     // sparks
@@ -125,6 +190,8 @@ export class FX {
     this.tracers = this.tracers.filter((T) => { T.t += dt * T.speed; if (T.t > T.L) { this.scene.remove(T.m); return false; } T.m.position.copy(T.from).addScaledVector(T.dir, T.t); return true; });
     // shells
     for (const S of this.shells) { if (S.t <= 0) continue; S.t -= dt; S.v.y -= 9.8 * dt; S.m.position.addScaledVector(S.v, dt); S.m.rotation.x += S.spin.x * dt; S.m.rotation.y += S.spin.y * dt; const h = heightAt(S.m.position.x, S.m.position.z); if (S.m.position.y < h + 0.005) { S.m.position.y = h + 0.005; S.v.y = Math.abs(S.v.y) * 0.3; S.v.x *= 0.5; S.v.z *= 0.5; S.spin.multiplyScalar(0.5); } }
+    // pools spread (fast at first, then slower)
+    if (this.pools.length) { for (const P of this.pools) { if (P.t >= P.dur) continue; P.t = Math.min(P.dur, P.t + dt); const e = 1 - Math.pow(1 - P.t / P.dur, 2.2), s = 0.05 + P.size * e; this._s.set(s, 1, s * P.a); this._m.compose(P.p, P.q, this._s); this.poolMesh.setMatrixAt(P.k, this._m); } this.poolMesh.instanceMatrix.needsUpdate = true; }
     // flashes
     this.flashes = this.flashes.filter((f) => { f.t -= dt; if (f.t <= 0) { this.scene.remove(f.s); return false; } return true; });
     this.flashLight.intensity = Math.max(0, this.flashLight.intensity - dt * 600);

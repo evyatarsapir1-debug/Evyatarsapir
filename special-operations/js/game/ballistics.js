@@ -41,9 +41,11 @@ export class Ballistics {
           const p = _a.clone().addScaledVector(_d, best);
           if (who === 'player') { G.player.hurt(B.W.dmg * 0.55 * B.dmgK, B.shooter); G.fx.impact(p, _d.clone().negate(), 'flesh'); return false; }
           if (who) {
-            const dmg = B.W.dmg * B.dmgK * (zone === 'head' ? 4 : zone === 'limb' ? 0.6 : 1) * (B.dist > B.W.range ? 0.7 : 1);
-            G.fx.impact(p, _d.clone().negate(), 'flesh'); G.audio.impact('flesh', p.x, p.y, p.z);
-            who.damage(dmg, _d, zone, B.owner === 'player' ? 'player' : B.shooter);
+            let dmg = B.W.dmg * B.dmgK * (zone === 'head' ? 4 : zone === 'limb' ? 0.6 : 1) * (B.dist > B.W.range ? 0.7 : 1);
+            if (zone === 'limb' && who.hp > who.maxHp * 0.5) dmg = Math.min(dmg, who.hp - 12);   // an arm or a leg puts a healthy man down, it does not kill him
+            const pw = B.W.dmg / 100 * (zone === 'head' ? 1.3 : 1);   // pistol ~0.3, rifle ~0.35-0.6, sniper 1.5
+            G.fx.hitBlood(p, _d, pw, (x, z, y) => ph.groundAt(x, z, y)); G.audio.impact('flesh', p.x, p.y, p.z);
+            who.damage(dmg, _d, zone, B.owner === 'player' ? 'player' : B.shooter, p, pw);
             if (B.owner === 'player') { G.player.hits++; G.hud?.hitmark(who.dead); }
             return false;
           }

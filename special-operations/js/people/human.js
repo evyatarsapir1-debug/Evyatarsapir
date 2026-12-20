@@ -77,7 +77,8 @@ export class Human {
     if (this.seat) { this.updateSeated(dt); return; }
     // footsteps you can hear (people near the listener)
     if (this.speed > 0.6 && !this.silent) { const ph0 = this.stepPh || 0; this.stepPh = (ph0 + this.speed * dt / (this.speed > 4 ? 2.6 : 1.5)) % 1; if (Math.floor(ph0 * 2) !== Math.floor(this.stepPh * 2)) { const A = G.audio, L = A.listener, d = Math.hypot(this.pos.x - L.x, this.pos.z - L.z); if (d < 28) A.step(this.pos.y - G.physics.heightAt(this.pos.x, this.pos.z) > 0.12 ? 'concrete' : 'sand', this.pos.x, this.pos.y + 0.05, this.pos.z, (this.crouch > 0.5 ? 0.35 : 0.6) * Math.min(1.3, this.speed / 3)); } }
-    // movement toward the wished velocity (AI sets wish)
+    // movement toward the wished velocity (AI sets wish); down on the ground, he does not walk
+    if (this.downed) { this.wish.set(0, 0, 0); this.wantCrouch = true; }
     const acc = 7;
     this.vel.x = damp(this.vel.x, this.wish.x, acc, dt); this.vel.z = damp(this.vel.z, this.wish.z, acc, dt);
     let nx = this.pos.x + this.vel.x * dt, nz = this.pos.z + this.vel.z * dt;
@@ -91,6 +92,12 @@ export class Human {
     else if (this.speed > 0.4) fy = Math.atan2(this.vel.x, this.vel.z);
     if (fy != null) { let d = fy - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); this.yaw += d * Math.min(1, dt * (this.aimAt ? 9 : 6)); }
     this.root.position.copy(this.pos); this.root.rotation.y = this.yaw;
+    if (this.kick) { this.root.position.add(this.kick); this.kick.multiplyScalar(Math.max(0, 1 - dt * 9)); if (this.kick.lengthSq() < 1e-6) this.kick = null; }
+    if (this.downed) {
+      this.downT += dt; const k = Math.min(1, this.downT / 0.6), e = k * k * (3 - 2 * k);
+      this.root.position.y -= 0.36 * e; this.root.rotation.set(0, this.yaw, 0); this.root.rotateX(-0.22 * e);   // sitting back on the ground
+      if (!this.downPool && this.downT > 1.2) { this.downPool = true; this.game.fx?.pool(this.pos.x, this.game.physics.groundAt(this.pos.x, this.pos.z, this.pos.y + 0.5), this.pos.z, 0.9, 12); }
+    }
     // animation (far away: lower rate)
     this.acc = (this.acc || 0) + dt; if (far && this.acc < 0.1) return;
     const adt = this.acc; this.acc = 0;
@@ -179,24 +186,37 @@ export class Human {
     test(p(B.lu), p(B.lfo), 0.06, 'limb'); test(p(B.lfo), p(B.lh), 0.05, 'limb'); test(p(B.ru), p(B.rfo), 0.06, 'limb'); test(p(B.rfo), p(B.rh), 0.05, 'limb');
     return best;
   }
-  damage(dmg, dir, zone, from) {
+  damage(dmg, dir, zone, from, p, power = 0.5) {
     if (this.dead) return;
-    this.hp -= dmg; this.flinch = 1; this.lastHit = { dir: dir.clone(), zone, from, t: this.game.time };
+    this.hp -= dmg; this.flinch = 1; this.lastHit = { dir: dir.clone(), zone, from, t: this.game.time, power };
+    // the wound stays on him, the body jolts with the hit (harder for a heavy round)
+    if (p && this.B) { const W = this.wounds || (this.wounds = []); if (W.length < 6) { const bone = this.nearestBone(p); const m = this.game.fx?.wound(bone, p, dir); if (m) W.push(m); } }
+    this.kick = (this.kick || new THREE.Vector3()).set(dir.x, 0, dir.z).normalize().multiplyScalar(0.06 + 0.12 * Math.min(1.5, power));
     this.onHurt?.(dmg, from, zone);
-    if (this.hp <= 0) this.die(dir, from, zone);
+    if (this.hp <= 0) { this.die(dir, from, zone); return; }
+    // shot in the leg (or badly hurt): he goes down - sits on the ground clutching the wound, still dangerous
+    const leg = p && p.y - this.pos.y < 0.95 && !this.seat;
+    if (!this.downed && this.team === 'red' && !this.seat && (leg && Math.random() < 0.8 || this.hp < this.maxHp * 0.3 && Math.random() < 0.5)) { this.downed = true; this.downT = 0; this.downAt = p ? p.clone() : null; }
+  }
+  nearestBone(p) {
+    let best = null, bd = 1e9; const v = V();
+    for (const k of ['head', 'neck', 'spine', 'spine1', 'spine2', 'pelvis', 'lt', 'lc', 'rt', 'rc', 'lu', 'lfo', 'ru', 'rfo']) { const b = this.B[k]; if (!b) continue; b.getWorldPosition(v); const d = v.distanceToSquared(p); if (d < bd) { bd = d; best = b; } }
+    return best;
   }
   die(dir, from, zone) {
     this.dead = true; this.hp = 0; this.fallT = 0; this.wish.set(0, 0, 0); this.vel.set(0, 0, 0);
     this.fallDir = dir ? new THREE.Vector3(dir.x, 0, dir.z).normalize() : new THREE.Vector3(Math.sin(this.yaw + Math.PI), 0, Math.cos(this.yaw + Math.PI));
     // fall forward or backward relative to the body (whichever the bullet pushes)
     this.fallBack = this.fallDir.dot(_v.set(Math.sin(this.yaw), 0, Math.cos(this.yaw))) < 0;
-    this.headshot = zone === 'head';
+    this.headshot = zone === 'head'; this.fallK = 1 + Math.min(1, (this.lastHit?.power || 0.5) * 0.6); this.pooled = false;
     this.onDeath?.(from, zone);
     if (this.gun) { this.dropGun = { p: this.gun.group.position.clone(), q: this.gun.group.quaternion.clone(), v: new THREE.Vector3((Math.random() - 0.5), 1.2, (Math.random() - 0.5)), t: 0 }; }
   }
   updateDeath(dt) {
     if (this.fallT > 3) return;
     this.fallT += dt; const t = this.fallT;
+    // once he is on the ground, blood spreads under him
+    if (!this.pooled && t > 0.9 && this.B?.spine1) { this.pooled = true; const c = this.B.spine1.getWorldPosition(V()); this.game.fx?.pool(c.x, this.game.physics.groundAt(c.x, c.z, c.y + 0.5), c.z, 1.3 + Math.random() * 0.6, 8); }
     // knees buckle (crouch clip), then the whole body topples onto the ground
     const k1 = Math.min(1, t / 0.32);
     for (const k in this.A) this.A[k].setEffectiveWeight(k === 'crouch' ? k1 : k === 'idle' ? 1 - k1 : 0);
@@ -204,7 +224,7 @@ export class Human {
     const k2 = THREE.MathUtils.clamp((t - 0.18) / 0.55, 0, 1), fall = k2 * k2 * (this.headshot ? 1.15 : 1);
     const ang = Math.min(1, fall) * (Math.PI / 2 - 0.12) * (this.fallBack ? -1 : 1);
     this.root.rotation.set(0, 0, 0); this.root.rotation.y = this.yaw; this.root.rotateX(ang);
-    const drop = Math.min(1, fall) * 0.28; this.root.position.set(this.pos.x - Math.sin(this.yaw) * drop * (this.fallBack ? 1 : -1), this.pos.y - k1 * 0.05 + Math.min(1, fall) * 0.05, this.pos.z - Math.cos(this.yaw) * drop * (this.fallBack ? 1 : -1));
+    const drop = Math.min(1, fall) * 0.28 * (this.fallK || 1); this.root.position.set(this.pos.x - Math.sin(this.yaw) * drop * (this.fallBack ? 1 : -1), this.pos.y - k1 * 0.05 + Math.min(1, fall) * 0.05, this.pos.z - Math.cos(this.yaw) * drop * (this.fallBack ? 1 : -1));
     this.root.updateMatrixWorld(true);
     // arms go limp: they hang toward the ground
     for (const A of [this.R, this.L]) { const s = A.up.getWorldPosition(V()); reachArm(A, s.clone().add(_u.set((Math.random() - 0.5) * 0.02, -0.5, 0)).addScaledVector(this.fallDir, 0.2), this.fallDir.clone().negate(), null, null); }

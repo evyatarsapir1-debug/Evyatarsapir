@@ -93,6 +93,8 @@ export class HUD {
     $('scope').classList.toggle('show', !!scoped); $('prompt').style.visibility = scoped ? 'hidden' : '';
     if (scoped) {
       const h = G.physics.ray(cam.position.x, cam.position.y, cam.position.z, ...new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion).toArray(), 1500);
+      let rt = h ? h.t : 1e9; { const o = cam.position, d = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion); for (const a of G.actors) { if (a.dead || a.pos.distanceTo(o) > Math.min(rt, 1500) + 2) continue; const r = a.hitTest(o, d, Math.min(rt, 1500)); if (r && r.t < rt) rt = r.t; } }
+      $('scRng').textContent = rt < 1e9 ? Math.round(rt) + 'm' : '';
       $('scInfo').textContent = `${Math.round(P.scopeMag || 6)}x   RNG ${h ? Math.round(h.t) + 'm' : '----'}   ZERO ${P.zero || 300}m   ${P.holdBreath ? 'BREATH ' + Math.round(P.breath * 100) + '%' : ''}`;
     }
     // team
