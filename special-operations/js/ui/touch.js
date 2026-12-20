@@ -140,7 +140,9 @@ export class Touch {
     const W = P.W, scoped = this.aim && W && (W.type === 'sniper' || W.type === 'dmr');
     this.el.classList.toggle('scoped', !!scoped);
     this.el.querySelector('[data-a=aim]').classList.toggle('on', this.aim);
-    this.el.querySelector('[data-a=use]').classList.toggle('hot', !!$('prompt').textContent.trim());
+    // the action pill says what it will do ("דבר עם אבי", "היכנס לג׳יפ"...), dim "פעולה" when there is nothing to do
+    const pt = $('prompt').textContent.replace(/^\s*(פעולה|F)\s*/, '').replace(/\s*\(.*?\)\s*/g, ' ').trim(), ub = this.el.querySelector('[data-a=use]');
+    if (pt !== this._pt) { this._pt = pt; ub.classList.toggle('hot', !!pt); ub.textContent = pt ? '👆 ' + (pt.length > 18 ? pt.slice(0, 17) + '…' : pt) : 'פעולה'; }
     this.el.querySelector('[data-a=orders]').style.display = (G.commander || G.missionDef?.free) && !scoped ? '' : 'none';
   }
 }

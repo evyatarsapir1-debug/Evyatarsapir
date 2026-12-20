@@ -732,7 +732,7 @@ export class OpenWorld extends Mission {
       const P = G.player, s = G.world.spots.spawnBase; G.vehicles.forceOut(true);
       const inv = P.inv.slice(); P.spawn(s.x, s.z, s.yaw, { primary: inv[0], third: inv.length > 2 ? inv[1] : null, secondary: inv[inv.length - 1] });
       for (const a of this.team) if (!a.dead) { const p = [s.x + (Math.random() - 0.5) * 6, s.z + 3 + Math.random() * 3]; a.h.setPos(p[0], p[1], 0); a.stop(); a.order = 'follow'; a.settled = null; }
-      G.vm.equip(P.cur); this.say(HQ, 'עקרב 6, חזרת לבסיס. תתארגן וצא שוב.');
+      G.vm.equip(P.cur); G.hud.resetAway(); G.hud.prompt(''); this.say(HQ, 'עקרב 6, חזרת לבסיס. תתארגן וצא שוב.');
     });
     return true;
   }

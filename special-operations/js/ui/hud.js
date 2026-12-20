@@ -17,11 +17,13 @@ export class HUD {
   }
   show(v) { this.el.classList.toggle('show', v); }
   objective(title, text, quiet) {
-    $('oTitle').textContent = this.G.input.touch ? '' : title; $('oText').textContent = text;
-    if (!quiet) { const e = $('objective'); e.classList.remove('new'); void e.offsetWidth; e.classList.add('new'); this.G.audio.ui?.('objective'); this.minD = 1e9; this.awayOn = false; }
+    $('oTitle').textContent = this.G.input.touch ? '' : title; $('oText').textContent = this.G.input.touch ? String(text).replace(/\(F\)/g, '(כפתור פעולה)').replace(/\bF\b/g, 'פעולה') : text;
+    if (!quiet) { const e = $('objective'); e.classList.remove('new'); void e.offsetWidth; e.classList.add('new'); this.G.audio.ui?.('objective'); this.resetAway(); if (text) this.toast('משימה', $('oText').textContent, 4); }
   }
   // prompts are collected during the frame and shown once (whoever asks last this frame wins; owner says who)
   prompt(html, owner = null) { if (html && owner !== 'veh' && this.G.player.vehicle) return; if (this.G.input.touch) html = html.replace('<b>F</b>', '<b>פעולה</b>'); this._want = html; this.owner = owner; if (html) this.setFrame = this.G.frameNo; }
+  // forget how close you got to the objective (new objective, back at the base, mission again): no stale "moving away"
+  resetAway() { this.minD = 1e9; this.awayOn = false; this.awayTurn = null; this.objKey = undefined; $('away').classList.remove('show'); $('oDist').classList.remove('away'); }
   toast(t, sub = '', dur = 3) { $('toast').innerHTML = t + (sub ? `<small>${sub}</small>` : ''); $('toast').style.opacity = 1; this.toastT = dur; }
   hitmark(kill) { const e = $('hitmark'); e.className = kill ? 'kill' : ''; e.style.opacity = 1; this.hitT = kill ? 0.45 : 0.2; this.G.audio.hit(); }
   hurt(from) { this.dmg = Math.min(1, this.dmg + 0.45); }
@@ -50,7 +52,7 @@ export class HUD {
     // when it is to the side or behind you
     const mk = $('marker'), cp = cam.position;
     if (tgt) {
-      const d = Math.hypot(tgt.x - cp.x, tgt.z - cp.z), dt0 = `${Math.round(d)} מ׳`; $('oDist').textContent = dt0;
+      const d = Math.hypot(tgt.x - cp.x, tgt.z - cp.z), dt0 = `${Math.round(d)} מ׳`; $('oDist').textContent = this.awayOn && G.input.touch && this.awayTurn ? `↩ מתרחק מהיעד · ${this.awayTurn} · ${dt0}` : dt0;
       const v = _p.set(tgt.x, (tgt.y ?? G.physics.groundAt(tgt.x, tgt.z, 1e9)) + 2.2, tgt.z).project(cam);
       const scoped = P.ads && P.W?.type === 'sniper';
       if (scoped) mk.style.display = 'none';
@@ -70,12 +72,13 @@ export class HUD {
       const key = M?.objTarget; if (key !== this.objKey) { this.objKey = key; this.minD = d; if (this.awayOn) $('away').classList.remove('show'); this.awayOn = false; }
       this.minD = Math.min(this.minD ?? d, d);
       const away = d > 45 && d > this.minD + 35;
-      if (away !== this.awayOn) { this.awayOn = away; $('away').classList.toggle('show', away); if (away) G.audio.ui?.('away'); if (!away) this.minD = d; }
+      if (away !== this.awayOn) { this.awayOn = away; if (!away) $('oDist').classList.remove('away'); $('away').classList.toggle('show', away); if (away) G.audio.ui?.('away'); if (!away) this.minD = d; }
       if (away && (this.awayT = (this.awayT || 0) - dt) < 0) {
         this.awayT = 0.3;
         const b = Math.atan2(tgt.x - cp.x, -(tgt.z - cp.z)) * 180 / Math.PI, rel = ((b - yawDeg + 540) % 360) - 180;
         const turn = Math.abs(rel) < 25 ? 'המשך ישר' : Math.abs(rel) > 140 ? 'הסתובב אחורה' : rel > 0 ? 'פנה ימינה' : 'פנה שמאלה';
         $('away').innerHTML = `<b>אתה מתרחק מהיעד</b><span>${turn} · ${dt0}</span>`;
+        this.awayTurn = turn; if (G.input.touch) $('oDist').classList.add('away');
       }
     } else { $('oDist').textContent = ''; mk.style.display = 'none'; if (this.awayOn) { this.awayOn = false; $('away').classList.remove('show'); } }
     // the prompt (collected during the frame)

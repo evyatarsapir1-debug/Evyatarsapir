@@ -28,12 +28,15 @@ async function open(ctxOpts) {
 // touch layout: on every phone size the objective, minimap, squad and radio boxes must not cover a button
 for (const [name, vp] of [['iPhone in a frame', { width: 750, height: 340 }], ['iPhone 13 landscape', { width: 844, height: 390 }], ['small phone', { width: 667, height: 320 }], ['tablet', { width: 1024, height: 768 }]]) {
   const { g, page, shot, ctx } = await open({ ...devices['iPhone 13 landscape'], viewport: vp });
+  await g(() => { const G = __game; G.hud.prompt('<b>F</b> היכנס לג׳יפ הצבאי'); __sim(0.1); const a = document.getElementById('away'); a.innerHTML = '<b>אתה מתרחק מהיעד</b><span>פנה ימינה · 120 מ׳</span>'; a.classList.add('show'); });
   const r = await g(() => {
     const R = (el) => { const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width }; };
     const hit = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
     const btns = [...document.querySelectorAll('#touch button')].filter((b) => b.offsetParent && getComputedStyle(b).display !== 'none').map((b) => ({ n: b.dataset.a, ...R(b) }));
-    const boxes = ['objective', 'minimap', 'squadHud', 'radio'].map((id) => document.getElementById(id)).filter((e) => e && e.offsetParent && R(e).w > 0).map((e) => ({ n: e.id, ...R(e) }));
+    const boxes = ['objective', 'minimap', 'squadHud', 'radio', 'away'].map((id) => document.getElementById(id)).filter((e) => e && e.offsetParent && R(e).w > 0).map((e) => ({ n: e.id, ...R(e) }));
     const bad = []; for (const x of boxes) for (const b of btns) if (hit(x, b)) bad.push(x.n + '×' + b.n);
+    for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) if (boxes[i].n !== 'squadHud' && boxes[j].n !== 'squadHud' && hit(boxes[i], boxes[j])) bad.push(boxes[i].n + '×' + boxes[j].n);
+    const ub = document.querySelector('#touch [data-a=use]'); if (!ub.classList.contains('hot') || !ub.textContent.includes('היכנס')) bad.push('action pill does not say what it does: ' + ub.textContent);
     for (let i = 0; i < btns.length; i++) for (let j = i + 1; j < btns.length; j++) if (hit(btns[i], btns[j])) bad.push(btns[i].n + '×' + btns[j].n);
     const off = btns.filter((b) => b.t < 0 || b.l < 0 || b.r > innerWidth || b.b > innerHeight).map((b) => b.n);
     if (document.getElementById('oTitle').textContent.trim()) bad.push('yellow title shown');

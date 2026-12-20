@@ -165,6 +165,7 @@ class Game {
   }
   clearMission() {
     if (this.squadsOpen) this.squadsMenu(false);
+    if (this.hud) { this.hud.resetAway(); this.hud.prompt(''); }
     if (this.tpBody) this.tpBody.setVisible(false);
     this.vehicles?.forceOut(true);
     for (const a of this.agents) if (a.glint) this.scene.remove(a.glint);
@@ -311,8 +312,9 @@ class Game {
     if (this.state !== 'playing' || !(raw > 0) || raw > 0.5) return;
     this.ft = this.ft ? this.ft * 0.95 + raw * 0.05 : raw;
     if ((this.adaptT = (this.adaptT || 0) + raw) < 1.5) return; this.adaptT = 0;
-    let pr = this.pr;
-    if (this.ft > 1 / 40) pr = Math.max(0.55, pr - 0.15); else if (this.ft < 1 / 56) pr = Math.min(this.prMax, pr + 0.1);
+    let pr = this.pr; const B = this.post.bloom, floor = Math.min(this.prMax, 0.85);
+    if (this.ft > 1 / 40) { if (B.enabled && this.quality !== 'low') { B.enabled = false; this._bloomOff = true; return; } pr = Math.max(floor, pr - 0.1); }   // slow: bloom goes first, then a little resolution - never a blurry picture
+    else if (this.ft < 1 / 56) { if (pr < this.prMax) pr = Math.min(this.prMax, pr + 0.1); else if (this._bloomOff) { B.enabled = true; this._bloomOff = false; return; } }
     if (Math.abs(pr - this.pr) < 0.01) return;
     this.pr = pr; this.renderer.setPixelRatio(pr); this.post.composer.setPixelRatio?.(pr); this.resize();
   }
