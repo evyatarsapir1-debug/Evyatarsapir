@@ -130,8 +130,11 @@ class Game {
     this.vm.model?.traverse((o) => { if (o.isSkinnedMesh) o.material.color.setHex(tint); });
   }
   // zoom the view (two-finger pinch on a phone, + / - on a keyboard): 1x to 4x, on top of the scope
-  zoomNow() { return this.player.vehicle ? this.vehicles.camZoom : this.player.zoomMul || 1; }
+  get scoped() { const P = this.player; return P.ads && P.W?.type === 'sniper' && !P.vehicle; }
+  zoomNow() { return this.player.vehicle ? this.vehicles.camZoom : this.scoped ? (this.player.scopeMag || 6) / 6 : this.player.zoomMul || 1; }
   setZoom(z) {
+    // in the sniper scope: the scope's own magnification ×3 – ×24
+    if (this.scoped) { const P = this.player, old = P.scopeMag; P.scopeMag = THREE.MathUtils.clamp(z * 6, 3, 24); if (Math.abs(P.scopeMag - old) > 0.05) { this.hud.zoom?.(1, '×' + Math.round(P.scopeMag)); this.audio.click?.(2400, 0.15); } return; }
     if (this.player.vehicle) { this.vehicles.setCamZoom(z); return; }
     const P = this.player, old = P.zoomMul || 1; P.zoomMul = THREE.MathUtils.clamp(z, 0.4, 2);   // 0.4–0.95: third person · 1–2: closer
     if (Math.abs(P.zoomMul - old) > 0.01) this.hud.zoom?.(P.zoomMul);
@@ -144,7 +147,8 @@ class Game {
   // -------------------------------------------------------------------------------------------- missions
   // your own soldier, seen when you pinch out to the camera behind you: walks, crouches and aims where you aim
   updateTpBody(dt) {
-    const P = this.player, on = P.tpD > 0.3 && !P.vehicle && !P.dead && this.state === 'playing';
+    // shown only once the camera is well clear of his head (close up, his helmet filled the middle of the screen)
+    const P = this.player, camD = P.eyeW ? this.camera.position.distanceTo(P.eyeW) : 0, on = this.tpOn = P.tpD > 0.3 && camD > 1.1 && !P.vehicle && !P.dead && this.state === 'playing';
     if (on && !this.tpBody && !this.tpLoading) {
       this.tpLoading = true; const h = new Human(this, { body: 'Military_Male_01', weapon: P.cur, team: 'blue', hp: 100 }); h.noCollide = true; h.silent = true; h.wid = P.cur;
       h.load().then(() => { this.tpBody = h; }).catch(() => h.dispose()).finally(() => { this.tpLoading = false; });
@@ -335,6 +339,8 @@ class Game {
     for (const a of this.agents) a.update(dt);
     const cp = this.camera.position;
     for (const h of this.actors) h.update(dt, h.pos.distanceTo(cp) > 70);
+    // nobody's body right on the camera (a teammate behind you when the camera is over your shoulder): hide him, not a dark blob
+    for (const h of this.actors) if (h.model && h.ready) { const inside = !h.dead && Math.hypot(h.pos.x - cp.x, h.pos.z - cp.z) < 0.6 && cp.y > h.pos.y - 0.2 && cp.y < h.pos.y + 2.0; if (h.model.visible === inside) { h.model.visible = !inside; if (h.gun && h.visible) h.gun.group.visible = !inside && !h.seat; } }
     this.ballistics.update(dt); this.grenades.update(dt);
     this.mission?.update(dt);
     this.vehicles.afterMission();
@@ -343,7 +349,7 @@ class Game {
     this.minimap.update(dt);
     if (this.vm.ready) { this.vm.update(dt, P.vmState()); this.vm.light(this.sky, this.camera.quaternion, P.shade); }
     this.updateTpBody(dt);
-    if (P.dead || P.vehicle || P.tpD > 0.3) this.vm.root.visible = false;   // no gun in your hands at the wheel (or when down, or seen from behind)
+    if (P.dead || P.vehicle || this.tpOn) this.vm.root.visible = false;   // no gun in your hands at the wheel (or when down, or seen from behind)
     // suppression: blur/desaturate a little while bullets snap past
     P.suppress = Math.max(0, (P.suppress || 0) - dt * 0.5);
     this.post.U.uHurt.value = Math.max(this.hud.dmg * 0.8, (1 - P.health / 100) * 0.35, P.suppress * 0.3);

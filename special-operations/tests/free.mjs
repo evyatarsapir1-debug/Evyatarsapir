@@ -65,6 +65,28 @@ async function open(ctxOpts) {
   check('order 9 from far away: the next squad comes out and arrives behind you', R.t2 === 10 && R.near.every((d) => d < 45) && R.follow.every((o) => o === 'follow'), R);
   await ctx.close();
 }
+// ---- scope + / −, speech in the message box (not the middle of the screen), no dark blob from a body on the camera
+{
+  const { g, page, shot, ctx } = await open({ ...devices['iPhone 13 landscape'] });
+  const Z = await g(() => { const G = __game, P = G.player, el = document.getElementById('touch');
+    const tap = (a) => { const b = document.querySelector(`#touch [data-a=${a}]`), r = b.getBoundingClientRect(); b.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 80, bubbles: true, clientX: r.x + 20, clientY: r.y + 20, pointerType: 'touch' })); __sim(0.05); el.dispatchEvent(new PointerEvent('pointerup', { pointerId: 80, bubbles: true, clientX: r.x + 20, clientY: r.y + 20, pointerType: 'touch' })); __sim(0.6); };
+    while (P.cur !== 'sniper') { G.input.tap('KeyX'); __sim(0.6); }
+    G.touch.aim = true; __sim(1.2); const shown = [...document.querySelectorAll('#touch button')].filter((b) => b.offsetParent).map((b) => b.textContent.trim());
+    const f0 = G.camera.fov, m0 = P.scopeMag; tap('sin'); tap('sin'); const f1 = G.camera.fov, m1 = P.scopeMag; tap('sout'); tap('sout'); tap('sout'); const f2 = G.camera.fov, m2 = P.scopeMag;
+    const info = document.getElementById('scInfo').textContent; G.touch.aim = false; __sim(0.6);
+    return { shown, f0: +f0.toFixed(1), f1: +f1.toFixed(1), f2: +f2.toFixed(1), m0, m1: +m1.toFixed(1), m2: +m2.toFixed(1), info: info.slice(0, 6) }; });
+  check('sniper scope: + brings closer, − further; no "זום" button', Z.f1 < Z.f0 * 0.6 && Z.f2 > Z.f1 * 2 && Z.m1 > 11 && Z.m2 < Z.m1 && !Z.shown.includes('זום') && Z.shown.includes('+') && Z.shown.includes('−'), Z);
+  const S = await g(() => { const G = __game, a = G.mission.team[0]; G.radio.clear(); G.radio.say(a.who, 'בדיקה של דיבור קרוב', { local: true }); __sim(0.3);
+    const sub = document.getElementById('subtitle'); return { subVisible: getComputedStyle(sub).display !== 'none' && sub.textContent.trim() !== '', box: document.getElementById('radio').textContent.includes('בדיקה') }; });
+  check('people near you talk in the message box at the top, nothing in the middle', !S.subVisible && S.box, S);
+  const B = await g(() => { const G = __game, P = G.player, a = G.mission.team[1]; a.order = 'hold'; a.holdAt = { x: P.pos.x, z: P.pos.z }; a.h.setPos(G.camera.position.x + 0.1, G.camera.position.z + 0.1); a.stop(); __sim(0.1);
+    const hid = !a.h.model.visible; a.h.setPos(P.pos.x + 5, P.pos.z + 5); a.order = 'follow'; __sim(0.2); const back = a.h.model.visible;
+    G.setZoom(0.4); let n = 0, closeShown = false; __sim(2, () => { if (G.tpBody && G.tpBody.root.visible && G.camera.position.distanceTo(P.eyeW) < 1.0) closeShown = true; });
+    G.input.buttons |= 4; __sim(1, () => { if (G.tpBody && G.tpBody.root.visible && G.camera.position.distanceTo(P.eyeW) < 1.0) closeShown = true; }); G.input.buttons = 0; G.setZoom(1); __sim(0.5);
+    return { hid, back, closeShown }; });
+  check('no dark blob: a body right on the camera is hidden, your own body only shows with the camera clear of it', B.hid && B.back && !B.closeShown, B);
+  await ctx.close();
+}
 // ---- free play: no objective, patrols wander in, cleared positions fill up again
 {
   const { g, shot, ctx } = await open({ viewport: { width: 1280, height: 720 }, mission: 'sandbox' });

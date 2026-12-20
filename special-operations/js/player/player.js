@@ -15,7 +15,7 @@ export class Player {
     this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3();
     this.yaw = 0; this.pitch = 0; this.stance = 0; this.eye = EYE[0]; this.lean = 0; this.leanK = 0;
     this.health = 100; this.stamina = 1; this.breath = 1; this.grounded = true; this.stepPhase = 0; this.hSpeed = 0;
-    this.recoilP = 0; this.recoilY = 0; this.kickP = 0; this.kickY = 0; this.land = 0; this.dead = false; this.fov = 72; this.zoomIdx = 0;
+    this.recoilP = 0; this.recoilY = 0; this.kickP = 0; this.kickY = 0; this.land = 0; this.dead = false; this.fov = 72; this.zoomIdx = 0; this.scopeMag = 6;
     this.ammo = {}; this.inv = []; this.cur = null; this.fireT = 0; this.boltT = 0; this.reloadT = 0; this.mode = 0;
     this.lookDelta = { x: 0, y: 0 }; this.shade = 0; this.lastHurt = 0; this.kills = 0; this.shots = 0; this.hits = 0;
   }
@@ -110,7 +110,7 @@ export class Player {
     const nx = (this.inv.indexOf(this.cur) + 1) % this.inv.length;
     const want = G.ordersOpen ? -1 : I.hit('Digit1') ? 0 : I.hit('Digit2') ? 1 : I.hit('Digit3') && this.inv.length > 2 ? 2 : I.hit('KeyX') || (I.wheel && !I.mouse(2)) ? nx : -1;
     if (want >= 0 && this.inv[want] && this.inv[want] !== this.cur && !G.ordersOpen) { this.cur = this.inv[want]; this.reloadT = 0; this.mode = 0; vm.equip(this.cur); this.fireT = 0.45; this.zoomIdx = 0; G.hud?.toast(WEAPONS[this.cur].name, this.inv.map((id, i) => (id === this.cur ? '▶ ' : '') + WEAPONS[id].short).join(' · '), 1.1); return; }
-    if (I.hit('Equal') || I.hit('NumpadAdd')) G.setZoom((this.zoomMul || 1) * 1.4); if (I.hit('Minus') || I.hit('NumpadSubtract')) G.setZoom((this.zoomMul || 1) / 1.4);
+    if (I.hit('Equal') || I.hit('NumpadAdd')) G.setZoom(G.zoomNow() * 1.4); if (I.hit('Minus') || I.hit('NumpadSubtract')) G.setZoom(G.zoomNow() / 1.4);
     if (I.hit('KeyB')) { this.mode = (this.mode + 1) % W.modes.length; G.audio.click(1800, 0.2); }
     // reload
     if ((I.hit('KeyR') || (A.mag === 0 && I.click(0))) && A.mag < W.mag && A.res > 0 && this.reloadT <= 0) { this.reloadT = W.reload; vm.reload(W.reload); G.audio.mech('magOut'); this._magIn = false; G.squad?.onPlayerReload?.(); }
@@ -121,7 +121,7 @@ export class Player {
     }
     // aim
     this.ads = I.mouse(2) && !this.sprinting && this.reloadT <= 0 && !G.ordersOpen;
-    if (W.type === 'sniper' && this.ads && I.wheel) this.zoomIdx = (this.zoomIdx + 1) % W.zoom.length;
+    if (W.type === 'sniper' && this.ads && I.wheel) G.setZoom(G.zoomNow() * (I.wheel < 0 ? 1.4 : 1 / 1.4));
     // hold breath while scoped (Shift)
     this.holdBreath = this.ads && (W.type === 'sniper' || W.type === 'dmr') && I.down('ShiftLeft') && this.breath > 0.02;
     this.breath = THREE.MathUtils.clamp(this.breath + (this.holdBreath ? -dt / 6 : dt / 4), 0, 1);
@@ -193,7 +193,7 @@ export class Player {
     // field of view: aim zoom, sniper scope magnification, wider when sprinting
     let fov = G.settings.fov || 72;
     const zm = Math.max(1, this.zoomMul || 1);   // pinch / +- zoom (under 1 is the camera behind you, not a wider lens)
-    if (this.ads && W) fov = W.type === 'sniper' ? fov / Math.min(24, W.zoom[this.zoomIdx] * zm) : (W.optic === 'acog' || G.loadout?.optic === 'acog' && this.cur === G.loadout.primary ? fov / 2.2 : fov / 1.25) / zm;
+    if (this.ads && W) fov = W.type === 'sniper' ? fov / (this.scopeMag || 6) : (W.optic === 'acog' || G.loadout?.optic === 'acog' && this.cur === G.loadout.primary ? fov / 2.2 : fov / 1.25) / zm;
     else fov /= zm;
     if (this.sprinting) fov *= 1.06;
     this.fov = G.settings.fov || 72;

@@ -93,7 +93,7 @@ export class HUD {
     $('scope').classList.toggle('show', !!scoped); $('prompt').style.visibility = scoped ? 'hidden' : '';
     if (scoped) {
       const h = G.physics.ray(cam.position.x, cam.position.y, cam.position.z, ...new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion).toArray(), 1500);
-      $('scInfo').textContent = `${W.zoom[P.zoomIdx]}x   RNG ${h ? Math.round(h.t) + 'm' : '----'}   ZERO ${P.zero || 300}m   ${P.holdBreath ? 'BREATH ' + Math.round(P.breath * 100) + '%' : ''}`;
+      $('scInfo').textContent = `${Math.round(P.scopeMag || 6)}x   RNG ${h ? Math.round(h.t) + 'm' : '----'}   ZERO ${P.zero || 300}m   ${P.holdBreath ? 'BREATH ' + Math.round(P.breath * 100) + '%' : ''}`;
     }
     // team
     const team0 = (M?.team || []).filter((a) => !a.offTeam || a.M?.id === 'omer'), more = team0.length > 6 ? team0.slice(6).filter((a) => !a.dead).length : 0, team = team0.slice(0, 6);

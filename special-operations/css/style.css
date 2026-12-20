@@ -261,3 +261,6 @@ body.touch #objective .o-dist { font-size: 11px; margin-top: 0; }
   body.touch #squadHud { top: 62px; left: 108px; }
 }
 #hud.ordOpen #away, #hud.ordOpen #radio { visibility: hidden; }
+#touch .t-pm { font-size: 30px; font-weight: 600; line-height: 1; }
+#subtitle { display: none; }   /* people near you speak in the message box at the top, not in the middle of the screen */
+#radio .rmsg.local { border-color: rgba(214,177,94,.7); }

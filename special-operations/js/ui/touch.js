@@ -26,8 +26,8 @@ export class Touch {
       <button data-a="prone" class="t-m t-noscope t-foot" style="right:122px;bottom:196px">שכיבה</button>
       <button data-a="switch" class="t-m t-noscope t-foot" style="right:204px;bottom:30px">החלף<br>נשק</button>
       <button data-a="use" class="t-use t-foot" style="right:200px;bottom:110px">פעולה</button>
-      <button data-a="breath" class="t-m t-scope t-foot" style="right:204px;bottom:30px">נשימה</button>
-      <button data-a="zoom" class="t-m t-scope t-foot" style="right:204px;bottom:110px">זום</button>
+      <button data-a="sout" class="t-m t-scope t-foot t-pm" style="right:204px;bottom:30px">−</button>
+      <button data-a="sin" class="t-m t-scope t-foot t-pm" style="right:204px;bottom:110px">+</button>
       <button data-a="vmain" class="t-big t-veh" style="right:16px;bottom:16px">בלם</button>
       <button data-a="valt" class="t-m t-veh" style="right:122px;bottom:30px">צופר</button>
       <button data-a="vcam" class="t-m t-veh" style="right:33px;bottom:124px">מצלמה</button>
@@ -91,7 +91,7 @@ export class Touch {
     }
     if (!down) return;
     G.audio.init?.();
-    if (['aim', 'orders', 'pause', 'use', 'zoom', 'zup', 'zdn', 'vcam', 'vexit', 'vextra', 'switch'].includes(a)) G.audio.ui?.(a === 'aim' || a === 'vcam' ? 'toggle' : 'btn');
+    if (['aim', 'orders', 'pause', 'use', 'sin', 'sout', 'zup', 'zdn', 'vcam', 'vexit', 'vextra', 'switch'].includes(a)) G.audio.ui?.(a === 'aim' || a === 'vcam' ? 'toggle' : 'btn');
     switch (a) {
       case 'vcam': I.tap('KeyV'); break;
       case 'vexit': I.tap('KeyF'); break;
@@ -103,7 +103,8 @@ export class Touch {
       case 'use': I.tap('KeyF'); break;
       case 'nade': I.tap('KeyG'); break;
       case 'orders': I.tap('KeyT'); break;
-      case 'zoom': I.wheel += 1; break;
+      case 'sin': I.tap('Equal'); break;     // scope closer
+      case 'sout': I.tap('Minus'); break;    // scope further
       case 'zup': I.tap('PageUp'); break;
       case 'zdn': I.tap('PageDown'); break;
       case 'switch': I.tap('KeyX'); this.aim = false; break;

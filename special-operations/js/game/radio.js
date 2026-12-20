@@ -23,12 +23,12 @@ export class Radio {
     const m = this.q.shift(); if (!m) return;
     this.cur = m; const dur = m.o.dur || Math.max(2.2, m.text.length * 0.068); this.t = dur;
     const name = m.who.call ? `${m.who.name} (${m.who.call})` : m.who.name;
-    if (!m.o.local) {
-      G.audio.squelch(false); G.audio.radioBed?.(dur);
-      const d = document.createElement('div'); d.className = 'rmsg' + (m.who.hq ? ' hq' : ''); d.innerHTML = `<b>${name}:</b>${m.text}`;
+    {
+      if (!m.o.local) { G.audio.squelch(false); G.audio.radioBed?.(dur); }
+      const d = document.createElement('div'); d.className = 'rmsg' + (m.who.hq ? ' hq' : '') + (m.o.local ? ' local' : ''); d.innerHTML = `<b>${name}:</b>${m.text}`;
       this.el.appendChild(d); while (this.el.children.length > 4) this.el.firstChild.remove();
       setTimeout(() => d.classList.add('out'), (dur + 5) * 1000); setTimeout(() => d.remove(), (dur + 6) * 1000);
-    } else this.sub.innerHTML = `<b>${m.who.name}:</b> ${m.text}`;
+    }
     this.log.push(`${name}: ${m.text}`);
     m.who.human?.say(dur * 0.9);
     G.audio.say(m.text, m.who.voice ?? 0, m.who.rate ?? 1.08, m.who.pitch ?? 1);
