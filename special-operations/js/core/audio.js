@@ -100,6 +100,12 @@ export class Audio {
     const f0 = { sand: 900, concrete: 2400, plaster: 1500, wood: 1100, flesh: 500, metal: 3000, cloth: 700 }[mat] || 1500;
     const n = this._src(0.08, f0 * 2, f0, 'bandpass', 1.5); this._env(n, t, 0.001, mat === 'flesh' ? 0.6 : 0.4, 0.1, out);
   }
+  // a window shattering: a sharp crack, then tinkling pieces
+  glass(x, y, z) {
+    if (!this.ctx || this.dist(x, y, z) > 150) return; const out = this._pan(x, y, z), t = this.ctx.currentTime;
+    const n = this._src(0.25, 7000, 3500, 'highpass', 0.7); this._env(n, t, 0.001, 0.7, 0.25, out);
+    for (let i = 0; i < 9; i++) { const o = this.ctx.createOscillator(); o.type = 'sine'; o.frequency.value = 3500 + Math.random() * 5000; const dt = 0.05 + Math.random() * 0.5; this._env(o, t + dt, 0.001, 0.06 + Math.random() * 0.06, 0.06, out); o.start(t + dt); o.stop(t + dt + 0.1); }
+  }
   step(surface, x, y, z, vol = 1, self = false) {
     if (!this.ctx) return; const t = this.ctx.currentTime, out = self ? this.master : this._pan(x, y, z);
     const S = { sand: [700, 300, 0.12, 0.5], concrete: [2400, 900, 0.07, 0.4], wood: [900, 300, 0.08, 0.5], metal: [3000, 1200, 0.1, 0.35], plaster: [1800, 700, 0.07, 0.4] }[surface] || [900, 400, 0.1, 0.45];

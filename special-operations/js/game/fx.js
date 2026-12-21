@@ -57,6 +57,9 @@ export class FX {
     // sparks: additive points
     this.sparks = []; const sg = new THREE.BufferGeometry(); this.sPos = new Float32Array(300 * 3); sg.setAttribute('position', new THREE.BufferAttribute(this.sPos, 3));
     this.sMesh = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffc070, size: 0.05, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false })); this.sMesh.frustumCulled = false; scene.add(this.sMesh);
+    // glass shards: small bright flecks that fly on with the bullet, fall and lie on the floor a while
+    this.shards = []; const shg = new THREE.BufferGeometry(); this.shPos = new Float32Array(500 * 3); shg.setAttribute('position', new THREE.BufferAttribute(this.shPos, 3));
+    this.shMesh = new THREE.Points(shg, new THREE.PointsMaterial({ color: 0xe4eef2, size: 0.035, transparent: true, opacity: 0.85, depthWrite: false })); this.shMesh.frustumCulled = false; scene.add(this.shMesh);
     // decals: instanced quads
     const DN = this.DN = 400; this.decals = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({ map: holeTex(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, roughness: 1 }), DN);
     this.decals.count = 0; this.dNext = 0; this.decals.frustumCulled = false; scene.add(this.decals);
@@ -146,6 +149,15 @@ export class FX {
       this._m.compose(p.clone().addScaledVector(n, 0.005), this._q, this._s); this.decals.setMatrixAt(k, this._m); this.decals.instanceMatrix.needsUpdate = true;
     }
   }
+  // a window shattered at p (bullet direction d), the pieces fall to floorY
+  shatter(p, d, pane, floorY) {
+    this.puff(p.x, p.y, p.z, 'glass', 6, 0.22, 1.3, 0.5, 0.5);
+    for (let i = 0; i < 40; i++) {
+      const u = (Math.random() - 0.5) * 2 * pane.hw, v = (Math.random() - 0.5) * 2 * pane.hh, k = Math.random() < 0.75 ? 1 : -0.4;
+      this.shards.push({ p: new THREE.Vector3(pane.x + pane.ux * u, pane.y + v, pane.z + pane.uz * u), v: new THREE.Vector3(d.x * k * (1 + Math.random() * 3) + (Math.random() - 0.5), Math.random() * 1.5 - 0.3, d.z * k * (1 + Math.random() * 3) + (Math.random() - 0.5)), f: floorY + 0.01, t: 6 + Math.random() * 4 });
+    }
+    if (this.shards.length > 500) this.shards.splice(0, this.shards.length - 500);
+  }
   tracer(from, to, speed = 700) {
     const m = new THREE.Mesh(this.trGeo, this.trMat); const d = to.clone().sub(from), L = d.length(); if (L < 2) return;
     m.position.copy(from); m.lookAt(to); m.scale.set(1, 1, Math.min(14, L * 0.2)); this.scene.add(m);
@@ -186,6 +198,10 @@ export class FX {
     let si = 0; this.sparks = this.sparks.filter((s) => (s.t -= dt) > 0);
     for (const s of this.sparks) { s.v.y -= 9.8 * dt; s.p.addScaledVector(s.v, dt); if (si < 300) { this.sPos[si * 3] = s.p.x; this.sPos[si * 3 + 1] = s.p.y; this.sPos[si * 3 + 2] = s.p.z; si++; } }
     this.sMesh.geometry.setDrawRange(0, si); this.sMesh.geometry.attributes.position.needsUpdate = true;
+    // glass shards
+    if (this.shards.length) { let n = 0; this.shards = this.shards.filter((s) => (s.t -= dt) > 0);
+      for (const s of this.shards) { if (s.p.y > s.f) { s.v.y -= 9.8 * dt; s.p.addScaledVector(s.v, dt); if (s.p.y <= s.f) { s.p.y = s.f; s.v.set(0, 0, 0); } } this.shPos[n * 3] = s.p.x; this.shPos[n * 3 + 1] = s.p.y; this.shPos[n * 3 + 2] = s.p.z; n++; }
+      this.shMesh.geometry.setDrawRange(0, n); this.shMesh.geometry.attributes.position.needsUpdate = true; } else this.shMesh.geometry.setDrawRange(0, 0);
     // tracers fly
     this.tracers = this.tracers.filter((T) => { T.t += dt * T.speed; if (T.t > T.L) { this.scene.remove(T.m); return false; } T.m.position.copy(T.from).addScaledVector(T.dir, T.t); return true; });
     // shells

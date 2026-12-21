@@ -16,6 +16,7 @@ import { Ballistics } from './game/ballistics.js';
 import { FX } from './game/fx.js';
 import { Radio } from './game/radio.js';
 import { MISSION_CLASSES } from './game/missions.js';
+import { Film } from './game/ops.js';
 import { Nav } from './ai/nav.js';
 import { HUD } from './ui/hud.js';
 import { Menu, UNIFORMS } from './ui/menu.js';
@@ -88,7 +89,7 @@ class Game {
     this.player = new Player(this);
     this.playerProxy = { isPlayer: true, team: 'blue', pos: this.player.pos, get dead() { return G.player.dead; }, chest: (o = new THREE.Vector3()) => o.set(this.player.pos.x, this.player.pos.y + this.player.eye - 0.35, this.player.pos.z), get speed() { return G.player.hSpeed; } };
     const G = this;
-    this.ballistics = new Ballistics(this); this.fx = new FX(this.scene); this.fx.groundAt = (x, z, y) => this.physics.groundAt(x, z, y); this.radio = new Radio(this); this.hud = new HUD(this);
+    this.ballistics = new Ballistics(this); this.fx = new FX(this.scene); this.fx.groundAt = (x, z, y) => this.physics.groundAt(x, z, y); this.radio = new Radio(this); this.hud = new HUD(this); this.film = new Film(this);
     this.menu = new Menu(this); this.touch = new Touch(this); this.grenades = new Grenades(this);
     this.vehicles = new Vehicles(this); this.vehicles.initWorld();
     this.minimap = new Minimap(this); this.minimap.build();
@@ -166,6 +167,7 @@ class Game {
     h.update(dt, false);
   }
   clearMission() {
+    if (this.film?.on) { this.film.onEnd = null; this.film.finish(null, true); }
     if (this.squadsOpen) this.squadsMenu(false);
     if (this.hud) { this.hud.resetAway(); this.hud.prompt(''); }
     if (this.tpBody) this.tpBody.setVisible(false);
@@ -194,7 +196,7 @@ class Game {
   }
   // the "how to play" card: what this mission is about, step by step, for touch or keyboard
   showHowTo(on) {
-    if (!on) { $('howto').classList.remove('show'); if (this.state === 'howto') { this.state = 'playing'; this.input.lock(); } return; }
+    if (!on) { $('howto').classList.remove('show'); if (this.state === 'howto') { this.state = 'playing'; this.input.lock(); } const O = this.mission?.ops; if (O?.pendingIntro) { O.pendingIntro = false; O.intro(); } return; }
     const d = this.missionDef, H = d?.howto; if (!H) { this.input.lock(); return; }
     const t = this.input.touch ? 0 : 1, pick = (x) => Array.isArray(x) ? x[t] : x;
     $('howTitle').textContent = d.title + ' — מה עושים כאן';
@@ -283,7 +285,7 @@ class Game {
       say('regroup');
     }
     if (pick === 4) { team.forEach((a) => { if (a.board) { a.board.seat.res = null; a.board = null; } a.order = 'follow'; a.script = null; a.breach = null; a.moveTo = null; a.returning = true; a.goal = null; }); say('back'); }
-    if (pick === 5) { out(); team.forEach((a) => { a.order = 'attack'; }); say('attack'); }
+    if (pick === 5) { out(); const op = M.ops?.active?.hunt; team.forEach((a) => { if (op) { a.order = 'hunt'; a.huntOp = op; a.prey = null; } else a.order = 'attack'; }); say('attack'); }
     if (pick === 6) {
       out();
       const houses = this.world.vill.compounds.flatMap((c) => c.houses), P = this.player.pos;
@@ -328,6 +330,7 @@ class Game {
     this.time += dt; this.dt = dt; this.frameNo = (this.frameNo || 0) + 1;
     if (this.state === 'menu' || this.state === 'loading') this.menuFrame(dt);
     else if (this.state === 'playing' || this.state === 'result') this.playFrame(this.state === 'playing' ? dt : dt * 0.25);
+    else if (this.state === 'film') this.film.frame(dt);
     else if (this.state === 'paused' || this.state === 'starting' || this.state === 'howto') { this.render(0); }
     this.touch?.update();
     this.input.endFrame();

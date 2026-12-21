@@ -146,7 +146,7 @@ export class Touch {
       this._pt = pt; ub.classList.toggle('show', !!pt);
       const heli = /מסוק|הטס/.test(pt), car = /היכנס|נהג ב|עלה ל|הטס/.test(pt);
       const m = pt.match(/דבר עם (\S+)/), sq = pt.match(/צרף את חוליית (\S+)/);
-      ub.textContent = !pt ? '' : car ? (heli ? '🚁 עלייה למסוק' : /מטוס/.test(pt) ? '✈️ עלייה למטוס' : '🚙 כניסה לרכב') : m ? `💬 דבר עם ${m[1]}` : sq ? `➕ צרף את חוליית ${sq[1]}` : /שחרר/.test(pt) ? '🔓 ' + pt : pt.length > 22 ? pt.slice(0, 21) + '…' : pt;
+      ub.textContent = !pt ? '' : car ? (heli ? '🚁 עלייה למסוק' : /מטוס/.test(pt) ? '✈️ עלייה למטוס' : '🚙 כניסה לרכב') : m ? `💬 דבר עם ${m[1]}` : sq ? `➕ צרף את חוליית ${sq[1]}` : /שחרר/.test(pt) ? '🔓 שחרר חטופים' : pt.length > 22 ? pt.slice(0, 21) + '…' : pt;
     }
     this.el.querySelector('[data-a=orders]').style.display = (G.commander || G.missionDef?.free) && !scoped ? '' : 'none';
   }

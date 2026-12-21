@@ -18,6 +18,7 @@ export const PLACES = {
   airstrip: { x: 120, z: 235, len: 760, w: 26 },   // runway south of the base (runs east-west)
   camp: { x: -430, z: -200, h: 4 },            // enemy camp in the western desert (open world)
   radar: { x: 470, z: -80, h: 11 },             // enemy antenna post on the eastern hills (open world)
+  city: { x: 180, z: -595, h: 3, hx: 50, hz: 32 },   // the town quarter east of the village: an apartment block and houses
 };
 const smooth = (e0, e1, x) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
 function segDist(px, pz, P) {
@@ -57,6 +58,7 @@ export function buildHeights(res) {
     h = h + (0 - h) * (1 - smooth(0, 40, dd));
     // open-world outposts: flat pads
     for (const O of [PLACES.camp, PLACES.radar]) { const od = Math.max(Math.abs(x - O.x) - 32, Math.abs(z - O.z) - 28, 0); h = h + (O.h - h) * (1 - smooth(0, 55, od)); }
+    { const O = PLACES.city, od = Math.max(Math.abs(x - O.x) - O.hx, Math.abs(z - O.z) - O.hz, 0); h = h + (O.h - h) * (1 - smooth(0, 50, od)); }
     // airstrip: a long flat strip
     { const A = PLACES.airstrip, ad = Math.max(Math.abs(x - A.x) - A.len / 2 - 25, Math.abs(z - A.z) - A.w / 2 - 14, 0); h = h + (0 - h) * (1 - smooth(0, 45, ad)); }
     // village plateau

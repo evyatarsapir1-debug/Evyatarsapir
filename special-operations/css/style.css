@@ -294,3 +294,38 @@ body.touch #objective .o-dist.away { color: #ff9a80; font-weight: 600; }
 #touch.veh .t-ctx { display: none !important; }
 body.touch #prompt { display: none; }
 #squadMenu .sm-leave { background: rgba(150,50,40,.45) !important; border-color: rgba(255,150,130,.6) !important; min-width: 192px !important; }
+/* ---- cinematic briefings / debriefs (Film) */
+#film { position: fixed; inset: 0; z-index: 16; display: none; direction: rtl; font-family: 'Segoe UI', Arial, sans-serif; color: #fff; touch-action: manipulation; }
+#film.show { display: block; }
+#film .fb { position: absolute; left: 0; right: 0; height: 0; background: #000; transition: height .6s ease; }
+#film .fb.t { top: 0; } #film .fb.b { bottom: 0; }
+#film.in .fb { height: 12vh; }
+#filmTag { position: absolute; top: calc(12vh + 14px); left: 4vw; direction: ltr; font-size: 12px; letter-spacing: 4px; color: var(--acc); text-shadow: 0 1px 4px #000; opacity: 0; transition: opacity 1s .4s; }
+#film.in #filmTag { opacity: .95; }
+#filmSub { position: absolute; left: 50%; bottom: calc(12vh + 18px); transform: translateX(-50%); width: min(860px, 88vw); text-align: center; text-shadow: 0 2px 6px #000, 0 0 2px #000; }
+#filmSub.pop { animation: subIn .35s ease-out; }
+@keyframes subIn { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translate(-50%, 0); } }
+#filmWho { display: block; font-size: 13px; color: var(--acc); letter-spacing: 1px; margin-bottom: 4px; font-weight: 600; }
+#filmHe { display: block; font-size: clamp(17px, 2.4vw, 24px); line-height: 1.35; font-weight: 500; }
+#filmEn { display: block; direction: ltr; font-size: 12px; color: #c9c9c0; margin-top: 4px; font-style: italic; opacity: .8; }
+#filmSkip { position: absolute; top: calc(12vh + 10px); right: 3vw; padding: 9px 18px; border-radius: 22px; background: rgba(0,0,0,.55); border: 1px solid rgba(255,255,255,.45); color: #fff; font-size: 15px; cursor: pointer; }
+#filmSkip:hover { background: rgba(214,177,94,.5); }
+#filmEnd { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: none; text-align: center; width: min(620px, 92vw); }
+#filmEnd.show { display: block; animation: subIn .4s ease-out; }
+#filmEnd h3 { margin: 0 0 14px; font-size: clamp(18px, 2.6vw, 26px); font-weight: 400; text-shadow: 0 2px 8px #000; }
+#filmEnd .fe-b { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+#filmEnd button { position: relative; flex: 1 1 240px; max-width: 290px; padding: 16px 14px 14px; border-radius: 10px; background: rgba(12,14,12,.82); border: 1px solid rgba(255,255,255,.3); color: #fff; cursor: pointer; text-align: center; }
+#filmEnd button.primary { border-color: var(--acc); background: rgba(70,58,28,.85); }
+#filmEnd button:hover { border-color: var(--acc); background: rgba(214,177,94,.35); }
+#filmEnd button span { display: block; font-size: 19px; font-weight: 600; }
+#filmEnd button small { display: block; font-size: 12.5px; color: #cfcab8; margin-top: 5px; }
+#filmEnd button i { position: absolute; top: 6px; left: 9px; font-style: normal; font-size: 11px; color: var(--acc); opacity: .8; }
+#filmFade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .6s; }
+#filmFade.on { opacity: 1; }
+body.fading #film { display: block; }
+body.film #hud, body.film #touch, body.film #squadMenu { display: none !important; }
+body.touch #filmSkip { font-size: 16px; padding: 11px 20px; }
+/* main menu: one open world */
+#p-home .home-text { max-width: 560px; line-height: 1.7; color: #d8d4c8; font-size: 15px; white-space: pre-line; }
+#p-home .home-list { margin: 14px 0 18px; padding: 0 18px; color: #cfc9b4; line-height: 1.9; font-size: 14px; }
+#hStart { font-size: 20px; padding: 14px 34px; }

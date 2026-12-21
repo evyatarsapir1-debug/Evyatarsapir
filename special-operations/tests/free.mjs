@@ -116,7 +116,7 @@ async function open(ctxOpts) {
     const step = () => { __sim(0.1); if (M.roamers.length || ++n > 200) {
       const z = M.zones[0]; z.state = 'clear'; z.clearT = G.time - 999; G.player.pos.set(400, 0, 400); __sim(0.3); const refill = z.state;
       res({ obj, sandbox: M.sandbox, roam: M.roamers.length, roamD: M.roamers.length ? Math.round(M.roamers[0].pos.distanceTo(G.player.pos)) : 0, refill, done: M.done, reserves: M.reserves.length, team: M.team.length }); } else setTimeout(step, 50); }; step(); }));
-  check('free play: no mission, only "play"', F.sandbox && /משחק חופשי/.test(F.obj) && !F.done && F.reserves === 3 && F.team === 4, F);
+  check('open world: no mission, no objective text at all', F.sandbox && !F.obj.trim() && !F.done && F.reserves === 3 && F.team === 4, F);
   check('free play: armed patrols wander in, cleared positions fill up again', F.roam === 3 && F.refill === 'idle', F);
   await shot('free1');
   await ctx.close();

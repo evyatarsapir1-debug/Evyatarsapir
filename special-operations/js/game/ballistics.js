@@ -26,7 +26,7 @@ export class Ballistics {
         let best = wh ? wh.t : L, who = null, zone = null;
         // people
         for (const A of G.actors) {
-          if (A.dead || A === B.shooter || A.noHit) continue;
+          if (A.dead || A === B.shooter || A.noHit || (B.shooter?.team && B.shooter.team === A.team)) continue;   // the AI never shoots its own side
           if (A.pos.distanceToSquared(_a) > (L + 3) * (L + 3) && A.pos.distanceToSquared(_b.copy(_a).addScaledVector(_d, L)) > 9) continue;
           const r = A.hitTest(_a, _d, best); if (r && r.t < best) { best = r.t; who = A; zone = r.zone; }
         }
@@ -36,6 +36,22 @@ export class Ballistics {
           const r = segRay(ph0, top, _a, _d, P.stance === 2 ? 0.3 : 0.28, best); if (r !== null && r < best) { best = r; who = 'player'; zone = 'torso'; }
           // near miss: closest approach to the camera
           if (!B.snapped) { const w = _b.copy(cam).sub(_a), k = THREE.MathUtils.clamp(w.dot(_d), 0, L), cl = _c.copy(_a).addScaledVector(_d, k).distanceTo(cam); if (cl < 3 && who !== 'player') { B.snapped = true; G.audio.snap(_c.x, _c.y, _c.z); G.player.suppress = Math.min(1, (G.player.suppress || 0) + 0.35); } }
+        }
+        // window glass: the bullet breaks it and flies on (a little slower)
+        const panes = G.world?.panes;
+        if (panes?.length) {
+          const mx = _a.x + _d.x * L * 0.5, mz = _a.z + _d.z * L * 0.5, R = L * 0.5 + 2;
+          for (const q of panes) {
+            if (q.broken || Math.abs(q.x - mx) > R || Math.abs(q.z - mz) > R) continue;
+            const den = _d.x * q.nx + _d.z * q.nz; if (Math.abs(den) < 1e-4) continue;
+            const tq = ((q.x - _a.x) * q.nx + (q.z - _a.z) * q.nz) / den; if (tq < 0 || tq > best) continue;
+            const hx = _a.x + _d.x * tq - q.x, hz = _a.z + _d.z * tq - q.z, hy = _a.y + _d.y * tq - q.y;
+            if (Math.abs(hx * q.ux + hz * q.uz) > q.hw || Math.abs(hy) > q.hh) continue;
+            const hp = _c.copy(_a).addScaledVector(_d, tq);
+            G.world.B.breakPane(q); G.fx.shatter(hp, _d, q, ph.groundAt(hp.x, hp.z, hp.y - 0.5)); G.audio.glass?.(hp.x, hp.y, hp.z);
+            B.v.multiplyScalar(0.92); B.dmgK *= 0.9; if (B.owner === 'player') G.onImpact?.(hp);
+            G.alertNoise?.(hp.clone(), 25);
+          }
         }
         if (wh || who) {
           const p = _a.clone().addScaledVector(_d, best);

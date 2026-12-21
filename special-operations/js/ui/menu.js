@@ -14,6 +14,7 @@ export class Menu {
     document.querySelectorAll('.menu-list button').forEach((b) => b.addEventListener('click', () => this.go(b.dataset.go, b)));
     $('bBack').onclick = () => { this.show(); };
     $('bStart').onclick = () => this.start();
+    $('hStart').onclick = () => this.openWorld();
     for (const [id, k, f] of [['setQuality', 'quality'], ['setSens', 'sens', parseFloat], ['setVol', 'vol', parseFloat], ['setFov', 'fov', parseFloat]]) {
       const e = $(id); e.value = game.settings[k]; e.onchange = () => { game.settings[k] = f ? f(e.value) : e.value; game.saveSettings(); if (k === 'quality') game.toast?.('איכות הגרפיקה תתעדכן בטעינה הבאה'); };
     }
@@ -23,15 +24,17 @@ export class Menu {
     const G = this.G;
     ['menu'].forEach((s) => $(s).classList.add('show')); $('briefing').classList.remove('show');
     $('rankLine').innerHTML = `דרגה: <b>${rankOf(G.progress.xp)}</b> · ${G.progress.xp} XP · משימות: ${Object.keys(G.progress.done).length}`;
-    this.go('campaign');
+    this.go('home');
   }
+  // the game: one open world (free play with operations)
+  openWorld() { this.hide(); this.G.startMission(MISSIONS.find((m) => m.id === 'sandbox'), 'operator'); }
   hide() { $('menu').classList.remove('show'); $('briefing').classList.remove('show'); }
   go(what, btn) {
     const G = this.G; G.audio.init();
     document.querySelectorAll('.menu-list button').forEach((b) => b.classList.toggle('on', b.dataset.go === what));
     document.querySelectorAll('.panel').forEach((p) => p.classList.remove('show'));
     if (what === 'freeroam') { this.brief(MISSIONS.find((m) => m.id === 'base')); return; }
-    if (what === 'open' || what === 'sandbox') { this.brief(MISSIONS.find((m) => m.id === what)); return; }
+    if (what === 'open' || what === 'sandbox') { this.openWorld(); return; }
     $('p-' + what)?.classList.add('show');
     if (what === 'campaign') {
       $('missionList').innerHTML = MISSIONS.filter((m) => !m.free && !m.open).map((m) => {

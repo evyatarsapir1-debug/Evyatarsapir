@@ -8,7 +8,7 @@ const pbrMap = (k) => TEX[k]().map;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1);
 export class Builder {
   constructor(scene, physics) {
-    this.scene = scene; this.physics = physics; this.parts = new Map(); this.mats = {};
+    this.scene = scene; this.physics = physics; this.parts = new Map(); this.mats = {}; this.panes = [];
   }
   mat(key) {
     if (this.mats[key]) return this.mats[key];
@@ -47,6 +47,8 @@ export class Builder {
       if (H.frame && o.frame !== false) {   // dark recess inside a window (glassless) / door frame
         const m = (a + b) / 2; this.box(H.frame, x0 + dx * m, y0 + sill + H.h + 0.04, z0 + dz * m, b - a + 0.12, 0.08, th + 0.06, yaw, { collide: false });
       }
+      // a glass pane in the window: drawn as one instance of the town's glass, shot through and shattered (Ballistics)
+      if (H.glass) { const m = (a + b) / 2; this.box(H.frame || 'metalDark', x0 + dx * m, y0 + sill - 0.03, z0 + dz * m, b - a + 0.06, 0.06, th + 0.08, yaw, { collide: false }); this.panes.push({ x: x0 + dx * m, y: y0 + sill + H.h / 2, z: z0 + dz * m, ux: dx, uz: dz, nx: -dz, nz: dx, hw: (b - a) / 2, hh: H.h / 2, yaw, broken: false }); }
       cur = b;
     }
     seg(cur, L, y0, h);
@@ -59,7 +61,15 @@ export class Builder {
       this.scene.add(mesh);
     }
     this.parts.clear();
+    // all the window glass: one instanced mesh; a shattered pane is scaled to nothing
+    if (this.panes.length && !this.glassMesh) {
+      const P = this.panes, m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({ color: 0x9fb3bc, metalness: 0.15, roughness: 0.04, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 1.6 }), P.length);
+      P.forEach((p, i) => { p.i = i; _e.set(0, p.yaw, 0, 'YXZ'); _q.setFromEuler(_e); _p.set(p.x, p.y, p.z); _s.set(p.hw * 2, p.hh * 2, 1); _m.compose(_p, _q, _s); m.setMatrixAt(i, _m); });
+      m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere(); m.renderOrder = 2; m.name = 'glass'; this.scene.add(m); this.glassMesh = m;
+    }
   }
+  // shatter a pane (bullet, blast): it disappears from the instanced glass
+  breakPane(p) { if (p.broken) return; p.broken = true; _m.makeScale(0, 0, 0); this.glassMesh.setMatrixAt(p.i, _m); this.glassMesh.instanceMatrix.needsUpdate = true; }
 }
 const UVS = { plaster: 3.5, plasterR: 3.5, plasterW: 3, tan: 3, concreteDark: 3, concrete: 2.5 };
 const NOSHADOW = new Set(['decal', 'glow', 'screen', 'lamp', 'glass']);

@@ -37,6 +37,8 @@ export class Grenades {
   explode(p, owner, big = 1, radius = 7.5) {
     const G = this.G;
     G.fx.explosion(p, big); G.audio.boom(p.x, p.y, p.z, big); G.vehicles?.blast(p, radius, big);
+    // windows nearby blow out
+    for (const q of G.world?.panes || []) if (!q.broken && Math.abs(q.x - p.x) < radius * 1.4 && Math.abs(q.z - p.z) < radius * 1.4 && Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z) < radius * 1.4) { G.world.B.breakPane(q); const d = new p.constructor(q.x - p.x, 0, q.z - p.z).normalize(); G.fx.shatter(new p.constructor(q.x, q.y, q.z), d, q, G.physics.groundAt(q.x + d.x, q.z + d.z, q.y - 0.5)); }
     G.alertNoise?.(p, 160);
     const eye = _v.set(p.x, p.y + 0.4, p.z);
     for (const h of G.actors) {

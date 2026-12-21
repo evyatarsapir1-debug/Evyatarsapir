@@ -9,6 +9,7 @@ import { TEAM, HQ, PILOT, bearing } from './unit.js';
 import { PLACES } from '../world/terrain.js';
 import { helicopter, spinHeli } from '../world/props.js';
 import { WEAPONS, buildWeapon } from './weapons.js';
+import { Ops, populateRooms } from './ops.js';
 
 export const MISSIONS = [
   { id: 'hawk', n: '01', code: 'OP. SWORD OF DAWN — 01 / HAWK EYE', title: 'עין הנץ', place: 'רכס אל־נסר, 380 מ׳ מכפר סאחל', time: 'dawn', timeName: 'עלות השחר, 05:12',
@@ -64,13 +65,14 @@ export const MISSIONS = [
         ['ליד רכב — <b>פעולה</b> כדי לנהוג בעצמך. ברכב שהצוות נוהג — <b>פעולה</b> עולה כנוסע, <b>יציאה</b> עוצר ומוריד.', 'ליד רכב — <b>F</b> כדי לנהוג בעצמך. ברכב שהצוות נוהג — <b>F</b> עולה כנוסע, ושוב <b>F</b> עוצר ומוריד.'],
         ['בבסיס מחכות <b>שלוש חוליות</b> — גש לחייל ולחץ <b>פעולה</b> כדי לצרף את החוליה שלו. מכל מקום: כפתור <b>צוותים</b> למעלה — בוחרים חוליה, ושולחים אותה אליך ברכב או ברגל.', 'בבסיס מחכות <b>שלוש חוליות</b> — גש לחייל ולחץ <b>F</b> כדי לצרף את החוליה שלו. מכל מקום: <b>Y</b> — תפריט צוותים: בוחרים חוליה, ברכב או ברגל.'],
         'כל עמדה שמנוקה ממלאת לך תחמושת ורימונים. נפגעת? חוזרים לבסיס אחרי כמה שניות, והעמדות שניקית נשארות נקיות.'] } },
-  { id: 'sandbox', n: '∞', code: 'FREE PLAY', title: 'משחק חופשי', place: 'כל המפה', time: 'morning', timeName: 'בוקר, 08:30', roles: ['operator'], tag: 'חופשי', open: true, sandbox: true,
+  { id: 'sandbox', n: '∞', code: 'OPEN WORLD', title: 'עולם פתוח', place: 'כל המפה', time: 'morning', timeName: 'בוקר, 08:30', roles: ['operator'], tag: 'חופשי', open: true, sandbox: true,
     text: `בלי משימות ובלי מטרות — סתם לשחק. כל המפה פתוחה: חמושים מחזיקים עמדות ומסיירים במדבר, ועמדה שניקית מתמלאת שוב אחרי כמה דקות.
 
 לוקחים כל רכב שרואים — ג׳יפים, טנדרים, ניידת, נגמ״ש, מסוק ומטוס. בבסיס מחכות חוליות שאפשר לצרף לצוות מתי שבא לך.`,
     obj: ['אין משימה', 'כל רכב — נוהגים', 'חוליות בבסיס — מצרפים'],
-    howto: { goal: 'משחק חופשי: אין משימה. נוסעים, טסים, נלחמים במחבלים, מצרפים חוליות — מה שבא לך.',
-      steps: ['עיגולים אדומים במפה = עמדות אויב. יש גם סיורים של חמושים שמסתובבים בשטח.',
+    howto: { goal: 'עולם פתוח: אין משימות. אתה והצבא שלך יוצאים למבצעים — נוסעים, טסים, נלחמים ומשחררים חטופים.',
+      steps: ['מתקרבים לעמדת אויב? מתחיל תדריך קצר (אפשר <b>דלג</b>). אחריו בוחרים: <b>להיכנס עם הצוות</b> או <b>צלף — לחפות מבחוץ</b>.',
+        'בבניין המגורים וברחוב הראשי מוחזקים חטופים: נקה את החדר ושחרר אותם (או שהצוות ישחרר).', 'עיגולים אדומים במפה = עמדות אויב. יש גם סיורים של חמושים שמסתובבים בשטח.',
         ['כל רכב בעולם נוסע: גש אליו ולחץ <b>פעולה</b>. ברכב, <b>שתי אצבעות</b>: מקרבים = מבחוץ ולמעלה, מרחיקים = תא הנהג.', 'כל רכב בעולם נוסע: גש אליו ולחץ <b>F</b>. ברכב, <b>+ / −</b>: מבחוץ ולמעלה או תא הנהג.'],
         ['בבסיס מחכות חוליות — גש לחייל ולחץ <b>פעולה</b> כדי לצרף. מכל מקום: כפתור <b>צוותים</b> — ברכב או ברגל.', 'בבסיס מחכות חוליות — גש לחייל ולחץ <b>F</b> כדי לצרף. מכל מקום: <b>Y</b> — ברכב או ברגל.'],
         'נפגעת? חוזרים לבסיס אחרי כמה שניות.'] } },
@@ -562,14 +564,20 @@ export class OpenWorld extends Mission {
       { id: 'ridge', name: 'קן הצלפים ברכס', x: Rg.x, z: Rg.z, r: 35, act: 700, n: 3, hint: 'שני צלפים ותצפיתן על הרכס המערבי. הם רואים רחוק — התקדם ממחסה למחסה, או צלוף בהם מ־500 מ׳.' },
       { id: 'village', name: 'כפר סאחל', x: V.x, z: V.z, r: 130, act: 480, n: 15, hint: 'המעוז הגדול: כ־15 חמושים בין הבתים ושני תצפיתנים על הגגות. הורד את התצפיתנים מרחוק ואז היכנס עם הצוות.' },
     ];
+    this.sandbox = !!this.def.sandbox; this.roamers = []; this.roamT = 40;
+    // the open world: also the town quarter, with hostages in the apartment block and in the houses
+    if (this.sandbox && W.buildings?.length) {
+      const [T, H1, H2] = W.buildings;
+      this.zones.push({ id: 'tower', name: 'מגדל המגורים', x: T.cx, z: T.cz, y: T.Y0, r: 26, act: 330, n: 32, lazy: true, blds: [T] });
+      this.zones.push({ id: 'houses', name: 'הבתים ברחוב הראשי', x: (H1.cx + H2.cx) / 2, z: H1.cz, y: H1.Y0, r: 26, act: 330, n: 12, lazy: true, blds: [H1, H2] });
+    }
     for (const z of this.zones) { z.state = 'idle'; z.list = []; }
     this.stage = { x: V.x + 40, z: V.z + 170 };   // the village's lookouts face the south (where you come from)
     await this.spawnReserves();
-    this.sandbox = !!this.def.sandbox; this.roamers = []; this.roamT = 40;
     if (this.sandbox) {
-      this.cleared = 0; this.tObj = 0; this.setObj('משחק חופשי — אין משימה. שחק איך שבא לך', null);
-      this.later(1.2, () => this.say(HQ, 'עקרב, כאן נשר. אין משימה היום — השטח שלכם. יש חמושים בעמדות ובסיורים. תהנו.'));
-      this.later(6, () => this.say(this.team[0].who, 'יש חוליות בבסיס שמחכות. רוצה עוד אנשים — גש אליהם, או תקרא לתגבורת (פקודה 9).'));
+      this.cleared = 0; this.tObj = 0; this.setObj('', null, { quiet: true });
+      this.ops = new Ops(G, this); this.ops.pendingIntro = true;
+      this.later(14, () => this.say(this.team[0].who, 'יש חוליות בבסיס שמחכות. רוצה עוד אנשים — כפתור צוותים, או גש אליהם.'));
       return;
     }
     this.cleared = 0; this.tObj = 0; this.setObj('צא מהבסיס לעבר היעד הראשון', null);
@@ -685,10 +693,18 @@ export class OpenWorld extends Mission {
       E(N.x - 4, N.z - 3, { kind: 'guard', gesture: 'look', face: f, view: 220, weapon: 'dmr' });
     } else if (z.id === 'village') {
       j.push(this.spawnVillage().then((L) => L));
+    } else if (z.blds) {
+      j.push(populateRooms(this, z, z.blds));
     }
     const out = (await Promise.all(j)).flat();
     for (const a of out) a.zone = z;
     z.list = out; z.state = 'live';
+  }
+  // an operation called off (you went far away): the people of a hostage position go until next time
+  unpopulate(z) {
+    const G = this.G, gone = new Set([...(z.list || []), ...(z.rooms || []).flatMap((r) => r.hostages.map((h) => h.agent))]);
+    for (const a of gone) { if (!a) continue; a.h.dispose(); const i = G.actors.indexOf(a.h); if (i >= 0) G.actors.splice(i, 1); const k = G.agents.indexOf(a); if (k >= 0) G.agents.splice(k, 1); const e = this.enemies.indexOf(a); if (e >= 0) this.enemies.splice(e, 1); }
+    z.list = []; z.rooms = null; z.state = 'idle';
   }
   pickNext(first) {
     const P = this.G.player.pos, open = this.zones.filter((z) => z.state !== 'clear');
@@ -701,7 +717,7 @@ export class OpenWorld extends Mission {
     const G = this.G, P = G.player;
     if (this.done) return;
     // populate positions as you approach
-    for (const z of this.zones) if (z.state === 'idle' && Math.hypot(z.x - P.pos.x, z.z - P.pos.z) < z.act) this.populate(z);
+    for (const z of this.zones) if (z.state === 'idle' && !z.lazy && Math.hypot(z.x - P.pos.x, z.z - P.pos.z) < z.act) this.populate(z);
     // walking into another position makes it the objective
     for (const z of this.zones) if (z !== this.cur && z.state === 'live' && Math.hypot(z.x - P.pos.x, z.z - P.pos.z) < z.r + 70 && !(this.cur?.state === 'live' && Math.hypot(this.cur.x - P.pos.x, this.cur.z - P.pos.z) < this.cur.r + 70)) { this.cur = z; this._lastTxt = null; }
     // a squad at the base: walk up to one of them
@@ -711,7 +727,8 @@ export class OpenWorld extends Mission {
     for (const z of this.zones) if (z.state === 'live' && z.list.length && z.list.every((a) => a.dead)) this.onCleared(z);
     if (this.sandbox) {
       // positions fill up again a few minutes after you leave them; patrols wander in
-      for (const z of this.zones) if (z.state === 'clear' && G.time - z.clearT > 180 && Math.hypot(z.x - P.pos.x, z.z - P.pos.z) > z.act + 50) { z.state = 'idle'; z.list = []; }
+      this.ops?.update(dt);
+      for (const z of this.zones) if (z.state === 'clear' && G.time - z.clearT > 180 && Math.hypot(z.x - P.pos.x, z.z - P.pos.z) > z.act + 50) { z.state = 'idle'; z.list = []; z.briefed = false; z.rooms = null; }
       this.roamers = this.roamers.filter((a) => !a.dead);
       if ((this.roamT -= dt) < 0) { this.roamT = 75; if (this.roamers.length < 6 && !this.roamBusy) { this.roamBusy = true; this.spawnRoamers().finally(() => { this.roamBusy = false; }); } }
       if (Math.abs(P.pos.x) < 85 && Math.abs(P.pos.z) < 75 && G.time - (this.supT || -99) > 30 && !P.vehicle) { const low = P.inv.some((id) => P.ammo[id] && P.ammo[id].res < WEAPONS[id].reserve * 0.6) || P.grenades < 3; if (low) { this.supT = G.time; this.resupply(); G.hud.toast('תחמושת', 'התחמשת מחדש בבסיס', 1.8); } }

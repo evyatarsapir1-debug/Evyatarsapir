@@ -6,6 +6,7 @@ import * as P from './props.js';
 import { buildTerrain, heightAt, PLACES } from './terrain.js';
 import { TEX } from './textures.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { buildTown } from './tower.js';
 
 function rng(seed) { let s = seed >>> 0 || 1; return () => ((s = Math.imul(s ^ (s >>> 15), 2246822507) ^ Math.imul(s ^ (s >>> 13), 3266489909), (s = (s ^ (s >>> 16)) >>> 0)) / 4294967296); }
 
@@ -22,11 +23,12 @@ export class World {
     const B = this.B = new Builder(S, this.physics);
     this.buildBase(B);
     this.buildVillage(B);
+    this.buildings = buildTown(this, B); this.tower = this.buildings[0];
     this.buildDesert(B, quality);
     this.buildDepot(B);
     this.buildAirstrip(B);
     this.buildOutposts(B);
-    B.finish();
+    B.finish(); this.panes = B.panes;
     this.scatter(quality);
   }
   // --------------------------------------------------------------------------------------- open-world outposts
@@ -250,7 +252,7 @@ export class World {
       this.scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), wm));
     }
     // date palm grove east of the village
-    for (let k = 0; k < 26; k++) { const a = r() * 6.28, d = 120 + r() * 60; const px = V.x + 60 + Math.cos(a) * d * 0.4, pz = V.z + Math.sin(a) * d * 0.8; P.palm(B, px, pz, 6 + r() * 4, heightAt(px, pz)); }
+    for (let k = 0; k < 26; k++) { const a = r() * 6.28, d = 120 + r() * 60; const px = V.x + 60 + Math.cos(a) * d * 0.4, pz = V.z + Math.sin(a) * d * 0.8; if (Math.abs(px - PLACES.city.x) < PLACES.city.hx + 6 && Math.abs(pz - PLACES.city.z) < PLACES.city.hz + 6) continue; P.palm(B, px, pz, 6 + r() * 4, heightAt(px, pz)); }
     // water tower
     const wtx = V.x + 70, wtz = V.z + 40;
     for (const [lx, lz] of [[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]]) B.box('metalDark', wtx + lx, h + 5, wtz + lz, 0.18, 10, 0.18, 0);
@@ -294,7 +296,7 @@ export class World {
   house(B, x, z, w, d, h, floors, gateSide, r, hvt, mat) {
     const th = 0.35, FH = 3.0, x0 = x - w / 2, x1 = x + w / 2, z0 = z - d / 2, z1 = z + d / 2;
     const frontSide = gateSide;  // the door faces the gate (the courtyard)
-    const win = (at) => ({ at, w: 0.8, h: 0.9, sill: 1.1, frame: 'wood' });
+    const win = (at) => ({ at, w: 0.8, h: 0.9, sill: 1.1, frame: 'wood', glass: true });
     const sideLen = { n: w, s: w, w: d, e: d };
     const H = { x, z, w, d, floors, top: h + FH * floors + 0.25, door: null, rooms: [] };
     for (let f = 0; f < floors; f++) {
@@ -463,7 +465,7 @@ export class World {
     const nRock = { low: 500, medium: 900, high: 1400, ultra: 2000 }[quality] || 900;
     const nBush = { low: 700, medium: 1400, high: 2400, ultra: 3600 }[quality] || 1400;
     const nGrass = { low: 1500, medium: 4000, high: 8000, ultra: 14000 }[quality] || 4000;
-    const avoid = (x, z) => (Math.abs(x) < 92 && Math.abs(z) < 82) || Math.hypot(x - PLACES.village.x, z - PLACES.village.z) < 112 || Math.hypot(x - PLACES.ridge.x, z - PLACES.ridge.z) < 9 || (Math.abs(x - PLACES.depot.x) < 60 && Math.abs(z - PLACES.depot.z) < 50) || (Math.abs(x - PLACES.airstrip.x) < PLACES.airstrip.len / 2 + 30 && Math.abs(z - PLACES.airstrip.z) < 30) || (Math.abs(x - PLACES.airstrip.x + PLACES.airstrip.len / 2 - 40) < 40 && z > PLACES.airstrip.z && z < PLACES.airstrip.z + 100) || (x > -26 && x < -12 && z > 70 && z < PLACES.airstrip.z) || (Math.abs(x - PLACES.camp.x) < 45 && Math.abs(z - PLACES.camp.z) < 40) || (Math.abs(x - PLACES.radar.x) < 45 && Math.abs(z - PLACES.radar.z) < 40);
+    const avoid = (x, z) => (Math.abs(x) < 92 && Math.abs(z) < 82) || (Math.abs(x - PLACES.city.x) < PLACES.city.hx + 8 && Math.abs(z - PLACES.city.z) < PLACES.city.hz + 8) || Math.hypot(x - PLACES.village.x, z - PLACES.village.z) < 112 || Math.hypot(x - PLACES.ridge.x, z - PLACES.ridge.z) < 9 || (Math.abs(x - PLACES.depot.x) < 60 && Math.abs(z - PLACES.depot.z) < 50) || (Math.abs(x - PLACES.airstrip.x) < PLACES.airstrip.len / 2 + 30 && Math.abs(z - PLACES.airstrip.z) < 30) || (Math.abs(x - PLACES.airstrip.x + PLACES.airstrip.len / 2 - 40) < 40 && z > PLACES.airstrip.z && z < PLACES.airstrip.z + 100) || (x > -26 && x < -12 && z > 70 && z < PLACES.airstrip.z) || (Math.abs(x - PLACES.camp.x) < 45 && Math.abs(z - PLACES.camp.z) < 40) || (Math.abs(x - PLACES.radar.x) < 45 && Math.abs(z - PLACES.radar.z) < 40);
     // rocks: deformed icosahedra
     const rg = new THREE.IcosahedronGeometry(1, 2), p = rg.attributes.position;
     for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(p, i); const n = 0.75 + Math.sin(v.x * 3.1) * 0.12 + Math.sin(v.y * 4.7 + 1) * 0.1 + Math.sin(v.z * 5.3) * 0.08; v.multiplyScalar(n); v.y *= 0.65; p.setXYZ(i, v.x, v.y, v.z); }
@@ -498,7 +500,7 @@ export class World {
     const centres = [[0, -150, 200], [PLACES.ridge.x, PLACES.ridge.z, 120], [PLACES.village.x, PLACES.village.z, 200], [90, -380, 150]];
     for (let i = 0; i < nGrass * 2 && n < nGrass; i++) {
       const C = centres[i % centres.length], a = r() * 6.28, d = Math.sqrt(r()) * C[2], x = C[0] + Math.cos(a) * d, z = C[1] + Math.sin(a) * d;
-      if ((Math.abs(x) < 86 && Math.abs(z) < 76) || Math.hypot(x - PLACES.village.x, z - PLACES.village.z) < 100) continue;
+      if ((Math.abs(x) < 86 && Math.abs(z) < 76) || Math.hypot(x - PLACES.village.x, z - PLACES.village.z) < 100 || (Math.abs(x - PLACES.city.x) < PLACES.city.hx + 4 && Math.abs(z - PLACES.city.z) < PLACES.city.hz + 4)) continue;
       const s = 0.6 + r() * 0.9; e.set(0, r() * 6.28, 0); q.setFromEuler(e); sc.set(s, s, s); ps.set(x, heightAt(x, z) - 0.03, z); m.compose(ps, q, sc); grass.setMatrixAt(n++, m);
     }
     grass.count = n; S.add(grass);

@@ -84,7 +84,7 @@ export class Human {
     let nx = this.pos.x + this.vel.x * dt, nz = this.pos.z + this.vel.z * dt;
     if (!this.noCollide) { const r = ph.resolve(nx, nz, this.pos.y, 1.7, 0.3); nx = r.x; nz = r.z; this.blocked = r.hit; }
     const g = ph.groundAt(nx, nz, this.pos.y + 0.2);
-    if (g - this.pos.y < 0.6) { this.pos.x = nx; this.pos.z = nz; this.pos.y = damp(this.pos.y, g, 14, dt); }
+    if (g - this.pos.y < 0.6) { this.pos.x = nx; this.pos.z = nz; this.pos.y = damp(this.pos.y, g, 14, dt); if (g > this.pos.y) this.pos.y = Math.max(this.pos.y, g - 0.1); }   // up a stair: never lag behind the step
     this.speed = Math.hypot(this.vel.x, this.vel.z);
     // facing: toward the aim target, or the travel direction
     let fy = this.faceYaw;
@@ -188,6 +188,7 @@ export class Human {
   }
   damage(dmg, dir, zone, from, p, power = 0.5) {
     if (this.dead) return;
+    if (this.team === 'blue' && this.game.mission?.ops) dmg *= 0.3;   // your army in the open world: tougher than the gunmen
     this.hp -= dmg; this.flinch = 1; this.lastHit = { dir: dir.clone(), zone, from, t: this.game.time, power };
     // the wound stays on him, the body jolts with the hit (harder for a heavy round)
     if (p && this.B) { const W = this.wounds || (this.wounds = []); if (W.length < 6) { const bone = this.nearestBone(p); const m = this.game.fx?.wound(bone, p, dir); if (m) W.push(m); } }

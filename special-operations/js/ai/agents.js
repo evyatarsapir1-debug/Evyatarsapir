@@ -30,26 +30,35 @@ export class Agent {
   get pos() { return this.h.pos; }
   get dead() { return this.h.dead; }
   // ---------------------------------------------------------------- movement
-  goTo(x, z, speed = 1.4, stance) {
-    if (this.goal && Math.hypot(this.goal.x - x, this.goal.z - z) < 0.6 && this.path) { this.runSpeed = speed; return; }
-    this.goal = { x, z }; this.runSpeed = speed; if (stance) this.stance = stance;
-    this.path = this.G.nav.path(this.pos.x, this.pos.z, x, z); this.pi = 0; this.stuckT = 0;
+  goTo(x, z, speed = 1.4, stance, y) {
+    // in or into a building with floors: its own walking graph (stairs, landings, doors); y says which floor
+    const Bs = this.G.world.buildings, Bd = Bs && Bs.find((b) => b.inside(x, z) || b.inside(this.pos.x, this.pos.z));
+    if (Bd && y == null) y = Bd.inside(x, z) ? (this.team === 'red' ? this.pos.y : this.G.leaderPos().y) : undefined;
+    if (this.goal && Math.hypot(this.goal.x - x, this.goal.z - z) < 0.6 && Math.abs((this.goal.y ?? 0) - (y ?? 0)) < 1.2 && this.path) { this.runSpeed = speed; return; }
+    this.goal = { x, z, y }; this.runSpeed = speed; if (stance) this.stance = stance;
+    this.path = Bd ? Bd.route(this.pos, { x, z, y: y ?? this.pos.y }, this.G.nav, this.G.physics) : this.G.nav.path(this.pos.x, this.pos.z, x, z); this.pi = 0; this.stuckT = 0;
   }
   stop() { this.path = null; this.goal = null; this.h.wish.set(0, 0, 0); }
-  arrived(r = 0.8) { return !this.goal || Math.hypot(this.goal.x - this.pos.x, this.goal.z - this.pos.z) < r; }
+  arrived(r = 0.8) { return !this.goal || (Math.hypot(this.goal.x - this.pos.x, this.goal.z - this.pos.z) < r && (this.goal.y == null || Math.abs(this.goal.y - this.pos.y) < 1.4)); }
   steer(dt) {
     const h = this.h;
     if (!this.path || this.pi >= this.path.length) { h.wish.set(0, 0, 0); if (this.path) this.path = null; return; }
     const p = this.path[this.pi], dx = p.x - h.pos.x, dz = p.z - h.pos.z, d = Math.hypot(dx, dz);
     const last = this.pi === this.path.length - 1;
-    if (d < (last ? 0.5 : 1.0)) { this.pi++; if (this.pi >= this.path.length) { h.wish.set(0, 0, 0); this.path = null; } return; }
+    if (d < (last ? 0.5 : p.y != null ? 0.6 : 1.0) && (p.y == null || Math.abs(p.y - h.pos.y) < 1.0)) { this.pi++; if (this.pi >= this.path.length) { h.wish.set(0, 0, 0); this.path = null; } return; }
     let sp = this.runSpeed * (this.stance === 'crouch' ? 0.62 : 1); if (last && d < 2) sp *= Math.max(0.35, d / 2);
     h.wish.set(dx / d * sp, 0, dz / d * sp);
     // keep apart from other people
-    for (const o of this.G.actors) { if (o === h || o.dead) continue; const ox = h.pos.x - o.pos.x, oz = h.pos.z - o.pos.z, od = ox * ox + oz * oz; if (od < 1.1 && od > 1e-4) { const k = (1.1 - od) * 1.6; h.wish.x += ox * k; h.wish.z += oz * k; } }
+    for (const o of this.G.actors) { if (o === h || o.dead || Math.abs(o.pos.y - h.pos.y) > 1.5) continue; const ox = h.pos.x - o.pos.x, oz = h.pos.z - o.pos.z, od = ox * ox + oz * oz; if (od < 1.1 && od > 1e-4) { const k = (1.1 - od) * 1.6; h.wish.x += ox * k; h.wish.z += oz * k; } }
     // stuck detection: re-path
     this.stuckT = h.speed < 0.2 ? (this.stuckT || 0) + dt : 0;
-    if (this.stuckT > 1.5 && this.goal) { const g = this.goal; this.goal = null; this.goTo(g.x + rnd(-1, 1), g.z + rnd(-1, 1), this.runSpeed); }
+    // inside a building: wedged on a stair (not moving for real) - stand up on it; still nothing - step to the next point
+    if (p.y != null && dt > 0) {
+      const lp = this._lp || (this._lp = { x: h.pos.x, z: h.pos.z, t: 0 });
+      if (Math.hypot(h.pos.x - lp.x, h.pos.z - lp.z) > 0.25) { lp.x = h.pos.x; lp.z = h.pos.z; lp.t = 0; }
+      else if ((lp.t += dt) > 2.5) { const g = this.G.physics.groundAt(h.pos.x, h.pos.z, h.pos.y + 0.75); if (g > h.pos.y + 0.05) h.pos.y = g; if (lp.t > 5 && d < 3) { h.pos.set(p.x, p.y, p.z); lp.t = 0; } }
+    }
+    if (this.stuckT > 1.5 && this.goal) { const g = this.goal, k = g.y != null ? 0.3 : 1; this.goal = null; this.goTo(g.x + rnd(-k, k), g.z + rnd(-k, k), this.runSpeed, undefined, g.y); }
   }
   // ---------------------------------------------------------------- senses
   hostiles() {
@@ -77,7 +86,7 @@ export class Agent {
     let best = null, bd = 1e9;
     for (const t of this.hostiles()) { const d = t.pos.distanceTo(this.pos); if (d < bd && this.canSee(t)) { bd = d; best = t; } }
     if (best) {
-      if (this.target !== best) { this.aimSettle = 0; this.onSpot?.(best, bd); }
+      if (this.target !== best) { this.aimSettle = 0; this.onSpot?.(best, bd); if (this.team === 'red' && !this.target) this.fireT = Math.max(this.fireT, this.react * rnd(0.7, 1.2)); }   // surprised: a moment before the first shot
       this.target = best; this.lastSeen = best.pos.clone(); this.lastSeenT = this.G.time; this.alert = 1;
     } else if (this.target && (this.G.time - this.lastSeenT > 0.6 || this.target.dead)) this.target = null;
   }
@@ -91,6 +100,7 @@ export class Agent {
     h.aimAt = tp;
     if (h.aimK < 0.85 || h.speed > 2.2) return;
     this.aimSettle = Math.min(1, this.aimSettle + dt / (0.8 + this.react));
+    if (this.team === 'blue' && this.order === 'hunt' && tp.distanceTo(h.pos) < 10) this.aimSettle = Math.max(this.aimSettle, 0.85);   // room clearing: quick, close shots
     if (this.W.type === 'sniper' && this.team === 'red') {   // a sniper lines up the shot: the glint gives him away first
       this.snipeT = (this.snipeT || 0) + dt; this.glintOn = true;
       if (!this.warned) { this.warned = true; this.G.mission?.onSniper?.(this); }
@@ -141,6 +151,7 @@ export class Agent {
     if (this.glint || (this.W.type === 'sniper' && this.team === 'red')) this.updateGlint(dt);
     if (this.dead) return;
     if (this.seatedIn) { this.target = null; this.h.aimAt = null; this.h.wish.set(0, 0, 0); return; }   // riding in a vehicle
+    if (this.stunT > 0) { this.stunT -= dt; this.target = null; this.h.aimAt = null; this.h.wish.set(0, 0, 0); this.h.wantCrouch = true; this.h.gesture = 'nervous'; this.steer(0); return; }   // a flashbang: blind and deaf for a few seconds
     this.suppress = Math.max(0, (this.suppress || 0) - dt * 0.3);
     this.perceive(dt); this.think(dt); this.steer(dt);
     this.h.wantCrouch = this.stance === 'crouch';
@@ -189,6 +200,7 @@ export class Teammate extends Agent {
     }
     if (this.order === 'move' && this.moveTo) { if (!this.goal || Math.hypot(this.goal.x - this.moveTo.x, this.goal.z - this.moveTo.z) > 1) this.goTo(this.moveTo.x + this.slotOff().x * 0.5, this.moveTo.z + this.slotOff().z * 0.5, 3.4); if (this.arrived(1.5)) { this.order = 'hold'; this.holdAt = { x: this.pos.x, z: this.pos.z }; } return; }
     if (this.order === 'breach' && this.breach) { this.doBreach(dt); return; }
+    if (this.order === 'hunt') { this.hunt(dt); return; }
     // ordered back to you: run, don't stop to fight
     if (this.returning) {
       const L = G.leaderPos(), d0 = Math.hypot(L.x - this.pos.x, L.z - this.pos.z);
@@ -213,6 +225,14 @@ export class Teammate extends Agent {
   // They keep out of your line of fire and step aside if you walk into them.
   follow(dt, L, lyaw) {
     const G = this.G, P = G.player, lsp = G.leaderSpeed(), hv = G.leader ? (G.leadVel || { x: 0, z: 0 }) : P.vehicle ? { x: 0, z: 0 } : P.vel;
+    // inside a building with floors: no formation, just stay close behind you, up and down the stairs
+    const Bd = !P.vehicle && G.world.buildings?.find((b) => b.inside(L.x, L.z) || b.inside(this.pos.x, this.pos.z));
+    if (Bd) {
+      const d = Math.hypot(L.x - this.pos.x, L.z - this.pos.z), dy = Math.abs(L.y - this.pos.y); this.settled = null;
+      if (d > 3.2 || dy > 1.5) { if (!this.path || !this.goal || Math.hypot(this.goal.x - L.x, this.goal.z - L.z) > 1.5 || Math.abs((this.goal.y ?? 0) - L.y) > 1.2) this.goTo(L.x, L.z, d > 8 || dy > 1.5 ? 4.4 : 2.6, undefined, L.y); }
+      else if (this.path && d < 2.4) this.stop();
+      this.stance = G.leaderStance() >= 1 ? 'crouch' : 'stand'; return;
+    }
     const rx = this.pos.x - L.x, rz = this.pos.z - L.z, dl = Math.hypot(rx, rz);
     const towards = lsp > 0.8 && (hv.x * rx + hv.z * rz) / (lsp * Math.max(dl, 0.1)) > 0.35;   // you are walking at him
     const moving = lsp > 1.0 && !(towards && dl < 14);
@@ -255,6 +275,39 @@ export class Teammate extends Agent {
       if (along > 0.5 && along < 40 && Math.abs(side) < 1.2) { const k = side >= 0 ? 1 : -1, nx = this.pos.x + fz * k * 2.5, nz = this.pos.z - fx * k * 2.5; this.goTo(nx, nz, 3.6); if (this.settled) { this.settled.x = nx; this.settled.z = nz; } if (G.time - (this.losBark || -99) > 12) { this.losBark = G.time; this.bark('clearLine', {}, { cool: 10 }); } }
     }
     if (!this.path) this.h.lookAt = this.alert > 0.3 && this.lastSeen ? this.lastSeen.clone().setY(this.lastSeen.y + 1.5) : null;
+  }
+  // clear a position: go after the nearest gunman still standing (floor by floor in a building), stop and shoot
+  // when one is in sight, free the hostages in a room once it is clear (the operation does that)
+  hunt(dt) {
+    const H = this.huntOp; if (!H) { this.order = 'follow'; return; }
+    const left = H.list.filter((e) => !e.dead);
+    if (!left.length) { this.order = 'follow'; this.huntOp = null; return; }
+    if ((this.huntT = (this.huntT || 0) - dt) <= 0 || !this.prey || this.prey.dead) {
+      this.huntT = 1.5;
+      this.prey = left.reduce((b, e) => { const d = Math.hypot(e.pos.x - this.pos.x, e.pos.z - this.pos.z) + Math.abs(e.pos.y - this.pos.y) * 6; return !b || d < b[0] ? [d, e] : b; }, null)[1];
+    }
+    const e = this.prey, d = this.pos.distanceTo(e.pos);
+    // the next one is in a building and I am still outside: run for the door, no standing about in the open
+    const Bs = this.G.world.buildings, inB = Bs?.find((b) => b.inside(e.pos.x, e.pos.z)), outside = inB && !inB.inside(this.pos.x, this.pos.z, 0.5);
+    // someone in sight: stop and fight (in a doorway, crouched)
+    if (!outside && this.target && !this.target.dead && this.h.aimK > 0.4 && this.pos.distanceTo(this.target.pos) < 45) { this.h.wish.set(0, 0, 0); this.path = null; this.stance = 'crouch'; return; }
+    // about to go into a room with gunmen: a flashbang first (the whole team, once every few seconds)
+    if (d < 12 && Math.abs(e.pos.y - this.pos.y) < 2.2 && this.G.time > (H.flashT || 0)) { H.flashT = this.G.time + 6; this.flashbang(e.pos); }
+    const sp = d > 25 || outside ? 4.8 : 3.2, off = this.slot % 4;
+    const gx = e.pos.x + (off % 2 ? 0.6 : -0.6) * (off > 1 ? 1 : 0.4), gz = e.pos.z + (off > 1 ? 0.6 : -0.6) * (off % 2 ? 0.4 : 1);
+    if (!this.path || !this.goal || Math.hypot(this.goal.x - e.pos.x, this.goal.z - e.pos.z) > 2.5 || Math.abs((this.goal.y ?? 0) - e.pos.y) > 1.2) this.goTo(d < 6 ? e.pos.x : gx, d < 6 ? e.pos.z : gz, sp, 'stand', e.pos.y);
+    this.stance = 'stand';
+  }
+  flashbang(p) {
+    const G = this.G, q = p.clone().setY(p.y + 1.0);
+    G.radio.say(this.who, ['פלאש! נכנסים!', 'זורק הלם!', 'רימון הלם — עכשיו!'][Math.floor(Math.random() * 3)], { local: this.pos.distanceTo(G.player.pos) < 14, pri: true, dur: 1.4 });
+    const bang = () => {
+      G.fx.puff(q.x, q.y, q.z, 'smoke', 8, 0.6, 1.2, 1.4, 2.2); G.fx.flashLight.position.copy(q); G.fx.flashLight.intensity = 90;
+      G.audio.boom(q.x, q.y, q.z, 0.35);
+      for (const a of G.agents) if (a.team === 'red' && !a.dead && Math.hypot(a.pos.x - q.x, a.pos.z - q.z) < 7.5 && Math.abs(a.pos.y - p.y) < 2.2) a.stunT = 4 + Math.random();
+      const P = G.player, dp = Math.hypot(P.pos.x - q.x, P.pos.z - q.z); if (dp < 6 && Math.abs(P.pos.y - p.y) < 2.2) G.post.U.uFlash.value = Math.max(G.post.U.uFlash.value, 0.6 * (1 - dp / 6));
+    };
+    if (G.mission?.later) G.mission.later(0.9, bang); else bang();
   }
   // a spot near (x, z) with something between it and a point out there
   findCoverNear(x, z, tx, tz) {
@@ -346,9 +399,11 @@ export class Hostage extends Agent {
     if (this.state === 'captive') { this.stance = 'crouch'; h.gesture = 'nervous'; return; }
     if (this.state === 'follow' && this.leader) {
       const L = this.leader.pos ?? this.leader, d = Math.hypot(L.x - this.pos.x, L.z - this.pos.z);
-      if (d > 2.5 && (!this.path || Math.hypot(this.goal.x - L.x, this.goal.z - L.z) > 2)) this.goTo(L.x, L.z, d > 6 ? 4.2 : 2.6);
+      if ((d > 2.5 || Math.abs(L.y - this.pos.y) > 1.5) && (!this.path || Math.hypot(this.goal.x - L.x, this.goal.z - L.z) > 2 || Math.abs((this.goal.y ?? L.y) - L.y) > 1.2)) this.goTo(L.x, L.z, d > 6 ? 4.2 : 2.6, undefined, L.y);
+      else if (d <= 2.5 && this.path && Math.abs(L.y - this.pos.y) < 1.5) this.stop();
       this.stance = this.G.combatNear ? 'crouch' : 'stand'; h.gesture = null;
     }
     if (this.state === 'board') { this.stance = 'stand'; }
+    if (this.state === 'safe') { this.stance = 'stand'; h.gesture = h.gesture || 'look'; }
   }
 }

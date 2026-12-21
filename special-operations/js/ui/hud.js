@@ -17,7 +17,8 @@ export class HUD {
   }
   show(v) { this.el.classList.toggle('show', v); }
   objective(title, text, quiet) {
-    $('oTitle').textContent = this.G.input.touch ? '' : title; $('oText').textContent = this.G.input.touch ? String(text).replace(/\(F\)/g, '(כפתור פעולה)').replace(/\bF\b/g, 'פעולה') : text;
+    $('objective').style.display = text ? '' : 'none';
+    $('oTitle').textContent = this.G.input.touch || !text ? '' : title; $('oText').textContent = this.G.input.touch ? String(text).replace(/\(F\)/g, '(כפתור פעולה)').replace(/\bF\b/g, 'פעולה') : text;
     if (!quiet) { const e = $('objective'); e.classList.remove('new'); void e.offsetWidth; e.classList.add('new'); this.G.audio.ui?.('objective'); this.resetAway(); if (text) this.toast('משימה', $('oText').textContent, 4); }
   }
   // prompts are collected during the frame and shown once (whoever asks last this frame wins; owner says who)
