@@ -9,7 +9,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uVig: { value: 0.26 }, uGrain: { value: 0.01 }, uCA: { value: 0.0 }, uSharp: { value: 0.32 }, uPx: { value: new THREE.Vector2(1 / 1280, 1 / 720) }, uSat: { value: 1.0 }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uHurt: { value: 0 }, uFlash: { value: 0 }, uNV: { value: 0 } },
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uVig: { value: 0.26 }, uGrain: { value: 0.01 }, uCA: { value: 0.0 }, uSharp: { value: 0.5 }, uPx: { value: new THREE.Vector2(1 / 1280, 1 / 720) }, uSat: { value: 1.0 }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uHurt: { value: 0 }, uFlash: { value: 0 }, uNV: { value: 0 } },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
   fragmentShader: `
   uniform sampler2D tDiffuse; uniform float uTime, uVig, uGrain, uCA, uSat, uHurt, uFlash, uNV, uSharp; uniform vec3 uTint; uniform vec2 uPx; varying vec2 vUv;
@@ -25,7 +25,10 @@ const GradeShader = {
     float l = dot(c, vec3(0.2126,0.7152,0.0722));
     vec3 shadowT = vec3(0.96, 1.0, 1.04), highT = vec3(1.04, 1.0, 0.95);
     c *= mix(shadowT, highT, smoothstep(0.05, 0.8, l));
-    c = mix(vec3(l), c, uSat * (1.0 - uHurt*0.75));
+    // a gentle S-curve: deeper shadows, clean highlights - less washed-out, more like a photo
+    c = mix(c, c * c * (3.0 - 2.0 * clamp(c, 0., 1.)), 0.22);
+    l = dot(c, vec3(0.2126,0.7152,0.0722));
+    c = mix(vec3(l), c, uSat * 1.06 * (1.0 - uHurt*0.75));
     c *= uTint;
     // damage: red edge pulse
     c = mix(c, c * vec3(1.4, 0.35, 0.3), uHurt * smoothstep(0.08, 0.35, r2));

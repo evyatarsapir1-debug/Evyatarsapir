@@ -160,13 +160,17 @@ export const TEX = {
   camoNet() {
     // alpha mask camouflage netting
     if (cache.camoNet) return cache.camoNet;
-    const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), img = x.createImageData(N, N);
+    // leafy garnish in patches, with the knotted net showing through the gaps (soft edges, no blocky holes)
+    const N = 512, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), img = x.createImageData(N, N);
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-      const u = i / N, v = j / N, n = fbm(u * 6, v * 6, 6, 4, 141), k = (j * N + i) * 4, hole = fbm(u * 14, v * 14, 14, 2, 143) > 0.58;
-      const col = n > 0.55 ? [150, 128, 88] : n > 0.45 ? [118, 104, 72] : [92, 84, 58];
-      img.data[k] = col[0]; img.data[k + 1] = col[1]; img.data[k + 2] = col[2]; img.data[k + 3] = hole ? 0 : 255;
+      const u = i / N, v = j / N, n = fbm(u * 6, v * 6, 6, 4, 141), k = (j * N + i) * 4, h = fbm(u * 14, v * 14, 14, 3, 143), leaf = fbm(u * 40, v * 40, 40, 2, 147);
+      const gx = Math.abs(((i + j) % 22) - 11), gy = Math.abs(((i - j + 1100) % 22) - 11), strand = Math.min(gx, gy) < 1.3;
+      const cover = Math.min(1, Math.max(0, (0.62 - h) * 9 + (leaf - 0.5) * 2.2));
+      const a = Math.max(cover, strand ? 0.9 : 0), sh = 0.85 + leaf * 0.3;
+      const col = cover < 0.3 && strand ? [64, 60, 44] : n > 0.55 ? [150, 128, 88] : n > 0.45 ? [118, 104, 72] : [88, 84, 56];
+      img.data[k] = Math.min(255, col[0] * sh); img.data[k + 1] = Math.min(255, col[1] * sh); img.data[k + 2] = Math.min(255, col[2] * sh); img.data[k + 3] = Math.round(a * 255);
     }
-    x.putImageData(img, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    x.putImageData(img, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = MAX_ANISO;
     return (cache.camoNet = { map: t });
   },
   bush() {
@@ -196,14 +200,14 @@ export const TEX = {
     return (cache.grass = { map: t });
   },
   gunMetal() {
-    return cache.gunMetal ||= make(256, (u, v) => {
+    return cache.gunMetal ||= make(Math.max(256, QS), (u, v) => {
       const g = hash(Math.floor(u * 256), Math.floor(v * 256), 17), n = fbm(u * 8, v * 8, 8, 4, 151), wear = Math.max(0, fbm(u * 5, v * 5, 5, 5, 157) - 0.66) * 3;
       const t = 30 + n * 12 + g * 6 + wear * 70;
       return [cl(t), cl(t + 1), cl(t + 3), g * 0.25 + n * 0.2, 0.42 - wear * 0.2 + g * 0.08];
     }, { normalStrength: 1.2 });
   },
   polymer() {
-    return cache.polymer ||= make(256, (u, v) => {
+    return cache.polymer ||= make(Math.max(256, QS), (u, v) => {
       const g = hash(Math.floor(u * 256), Math.floor(v * 256), 19), n = fbm(u * 10, v * 10, 10, 3, 161), stip = hash(Math.floor(u * 96), Math.floor(v * 96), 23);
       const t = 26 + n * 8 + g * 6;
       return [cl(t), cl(t), cl(t + 2), stip * 0.5 + g * 0.2, 0.7 + g * 0.1];
@@ -211,7 +215,7 @@ export const TEX = {
   },
   fde() {
     // flat dark earth polymer (stock, grip, handguard)
-    return cache.fde ||= make(256, (u, v) => {
+    return cache.fde ||= make(Math.max(256, QS), (u, v) => {
       const g = hash(Math.floor(u * 256), Math.floor(v * 256), 29), n = fbm(u * 10, v * 10, 10, 3, 171), dirt = fbm(u * 4, v * 4, 4, 4, 173);
       return [cl(128 + n * 14 + g * 8 - dirt * 22), cl(108 + n * 12 + g * 8 - dirt * 20), cl(80 + n * 10 + g * 6 - dirt * 16), g * 0.3 + n * 0.2, 0.75];
     }, { normalStrength: 1.4 });

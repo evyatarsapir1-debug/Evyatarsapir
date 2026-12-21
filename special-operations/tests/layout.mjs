@@ -36,7 +36,7 @@ for (const [name, vp] of [['iPhone in a frame', { width: 750, height: 340 }], ['
     const boxes = ['objective', 'minimap', 'squadHud', 'radio', 'away'].map((id) => document.getElementById(id)).filter((e) => e && e.offsetParent && R(e).w > 0).map((e) => ({ n: e.id, ...R(e) }));
     const bad = []; for (const x of boxes) for (const b of btns) if (hit(x, b)) bad.push(x.n + '×' + b.n);
     for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) if (boxes[i].n !== 'squadHud' && boxes[j].n !== 'squadHud' && hit(boxes[i], boxes[j])) bad.push(boxes[i].n + '×' + boxes[j].n);
-    const ub = document.querySelector('#touch [data-a=use]'); if (!ub.classList.contains('hot') || !ub.textContent.includes('היכנס')) bad.push('action pill does not say what it does: ' + ub.textContent);
+    const ub = document.querySelector('#touch [data-a=use]'); if (!ub.classList.contains('show') || !ub.textContent.includes('כניסה לרכב')) bad.push('the action button does not say what it does: ' + ub.textContent);
     for (let i = 0; i < btns.length; i++) for (let j = i + 1; j < btns.length; j++) if (hit(btns[i], btns[j])) bad.push(btns[i].n + '×' + btns[j].n);
     const off = btns.filter((b) => b.t < 0 || b.l < 0 || b.r > innerWidth || b.b > innerHeight).map((b) => b.n);
     if (document.getElementById('oTitle').textContent.trim()) bad.push('yellow title shown');

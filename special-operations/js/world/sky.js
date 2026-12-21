@@ -75,7 +75,7 @@ export class Sky {
     this.uni.uSunCol.value.setHex(T.sun); this.uni.uSunDir.value.copy(this.sunDir); this.uni.uHaze.value = T.haze; this.uni.uStars.value = T.stars; this.uni.uSunVis.value = T.el < -2 ? 0 : 1;
     this.sun.color.setHex(T.sun); this.sun.intensity = T.sunI;
     this.hemi.color.setHex(T.sky).lerp(new THREE.Color(T.hor), 0.5); this.hemi.groundColor.setHex(T.ground); this.hemi.intensity = T.hemiI;
-    this.fog.color.setHex(T.fog); this.fog.density = T.fogD;
+    this.fog.color.setHex(T.fog); this.fog.density = T.fogD * 0.75;   // clearer distance: haze only far away
     this.renderer.toneMappingExposure = T.exp;
     this.bakeEnv();
   }

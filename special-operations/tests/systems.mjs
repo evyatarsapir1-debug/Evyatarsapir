@@ -185,17 +185,22 @@ async function open(ctxOpts) {
   const s6a = await st(); await tapB('switch'); await g(() => __sim(1)); const s6 = await st(); check('touch: switch weapon', s6.cur !== s6a.cur, { a: s6a.cur, b: s6.cur });
   // the use button gets you into the jeep; vehicle buttons replace the weapon ones
   await g(() => { const G = __game, v = G.vehicles.list.find((x) => x.type === 'jeep'), P = G.player, e = v.entryWorld(0, new P.pos.constructor()); P.pos.set(e.x, 0, e.z); __sim(0.3); });
-  const pr = await g(() => document.getElementById('prompt').textContent);
+  const pr = await g(() => document.getElementById('prompt').textContent), ctxB = await g(() => { const b = document.querySelector('#touch [data-a=use]'); return { t: b.textContent, vis: getComputedStyle(b).display !== 'none' }; });
+  check('touch: by the jeep a button appears that says "כניסה לרכב" (no generic action button)', ctxB.vis && ctxB.t.includes('כניסה לרכב'), ctxB);
   await tapB('use'); await g(() => __sim(1.3));
   const vis = await g(() => { const vis = (a) => { const b = document.querySelector(`#touch [data-a=${a}]`); return b && getComputedStyle(b).display !== 'none'; }; return { fire: vis('fire'), vmain: vis('vmain'), vexit: vis('vexit'), vcam: vis('vcam'), valt: vis('valt'), lbl: document.querySelector('#touch [data-a=vmain]').textContent, st: __game.vehicles.state }; });
   check('touch: "פעולה" enters the jeep, vehicle buttons appear', /פעולה/.test(pr) && vis.st === 'in' && vis.vmain && vis.vexit && vis.vcam && !vis.fire, { pr, ...vis });
   await shot('sys7-touch-jeep');
   const dr = await g(() => { const G = __game, v = G.vehicles.cur, p0 = v.pos.clone(); G.input.joyY = -1; __sim(3); G.input.joyY = 0; window.__dr = { d: +v.pos.distanceTo(p0).toFixed(1), sp: v.speed }; return window.__dr; });
-  await btn('vmain', true); const br = await g(() => { const v = __game.vehicles.cur; __sim(4, () => Math.abs(v.speed) > 0.3); return +v.speed.toFixed(2); }); await btn('vmain', false);
-  check('touch: stick drives, big button brakes', dr.d > 5 && Math.abs(br) < 0.5, { ...dr, br });
+  const lb = await g(() => ({ gas: document.querySelector('#touch [data-a=vmain]').textContent, brake: document.querySelector('#touch [data-a=valt]').textContent }));
+  await btn('valt', true); const br = await g(() => { const v = __game.vehicles.cur; __sim(5, () => Math.abs(v.speed) > 0.3); return +v.speed.toFixed(2); }); await btn('valt', false);
+  await g(() => { const v = __game.vehicles.cur; v.yaw += Math.PI; __sim(0.3); });   // turn round: open road the way we came
+  await btn('vmain', true); const gs = await g(() => { const v = __game.vehicles.cur, p0 = v.pos.clone(); let mx = 0; __sim(2.5, () => { mx = Math.max(mx, v.speed); }); return { d: +v.pos.distanceTo(p0).toFixed(1), sp: +mx.toFixed(1) }; }); await btn('vmain', false);
+  await btn('valt', true); await g(() => { const v = __game.vehicles.cur; __sim(5, () => Math.abs(v.speed) > 0.3); }); await btn('valt', false);
+  check('touch: stick drives; bottom right: "גז" drives, "בלם" beside it stops', dr.d > 5 && lb.gas.includes('גז') && lb.brake.includes('בלם') && gs.d > 5 && gs.sp > 2 && Math.abs(br) < 0.5, { ...dr, lb, gs, br });
   const c0 = await g(() => __game.vehicles.camMode); await tapB('vcam'); const c1 = await g(() => __game.vehicles.camMode);
   check('touch: camera button', c0 !== c1, { c0, c1 });
-  const h0 = await g(() => __snd.horn || 0); await tapB('valt'); const h1 = await g(() => __snd.horn || 0); check('touch: horn button', h1 > h0, { h0, h1 });
+  const h0 = await g(() => __snd.horn || 0); await tapB('vextra'); const h1 = await g(() => __snd.horn || 0); check('touch: horn button', h1 > h0, { h0, h1 });
   await tapB('vexit'); await g(() => __sim(1.2));
   const ex = await g(() => { const vis = (a) => getComputedStyle(document.querySelector(`#touch [data-a=${a}]`)).display !== 'none'; return { out: !__game.vehicles.cur, fire: vis('fire'), vmain: vis('vmain') }; });
   check('touch: exit button, weapon buttons back', ex.out && ex.fire && !ex.vmain, ex);

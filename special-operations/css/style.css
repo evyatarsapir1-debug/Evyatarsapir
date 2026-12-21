@@ -286,3 +286,11 @@ body.touch #squadMenu button i { display: none; }
 body.touch #away { display: none !important; }
 body.touch #objective .o-text { white-space: nowrap; max-width: 205px; }
 body.touch #objective .o-dist.away { color: #ff9a80; font-weight: 600; }
+
+/* touch: the action button - in the middle, only when there is something to do, saying what */
+#touch .t-ctx { display: none; position: absolute; width: auto; height: auto; left: 50%; top: 58%; text-shadow: none; transform: translateX(-50%); padding: 10px 20px; border-radius: 26px; font-size: 16px; font-weight: 700; white-space: nowrap;
+  background: rgba(214,177,94,.82); border: 2px solid #ffe7a8; color: #1a1408; box-shadow: 0 3px 12px rgba(0,0,0,.45); animation: actPulse 1.2s ease-in-out infinite; }
+#touch .t-ctx.show { display: block; }
+#touch.veh .t-ctx { display: none !important; }
+body.touch #prompt { display: none; }
+#squadMenu .sm-leave { background: rgba(150,50,40,.45) !important; border-color: rgba(255,150,130,.6) !important; min-width: 192px !important; }

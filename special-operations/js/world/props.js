@@ -215,41 +215,100 @@ export function pickup(B, x, z, yaw, col = 'white', y = 0, wreck = false) {
 }
 
 // ---------------------------------------------------------------- the helicopter (a Group: rotors spin)
+// painted skin for the helicopter: matte olive with panel seams, rivet rows, exhaust soot and worn edges
+let heliSkinTex = null;
+function heliSkin() {
+  if (heliSkinTex) return heliSkinTex;
+  const W = 1024, H = 512, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+  x.fillStyle = '#4f5340'; x.fillRect(0, 0, W, H);
+  for (let i = 0; i < 2600; i++) { const a = Math.random(); x.fillStyle = `rgba(${a < 0.5 ? '30,32,22' : '120,124,96'},${0.03 + Math.random() * 0.05})`; const r = 4 + Math.random() * 30; x.beginPath(); x.arc(Math.random() * W, Math.random() * H, r, 0, 7); x.fill(); }
+  x.strokeStyle = 'rgba(20,22,15,.55)'; x.lineWidth = 1.6;
+  for (const u of [0.08, 0.2, 0.33, 0.47, 0.6, 0.73, 0.86]) { x.beginPath(); x.moveTo(u * W, 0); x.lineTo(u * W, H); x.stroke(); }
+  for (const v of [0.18, 0.42, 0.62, 0.84]) { x.beginPath(); x.moveTo(0, v * H); x.lineTo(W, v * H); x.stroke(); }
+  x.fillStyle = 'rgba(18,20,14,.6)'; for (const u of [0.08, 0.2, 0.33, 0.47, 0.6, 0.73, 0.86]) for (let y = 4; y < H; y += 9) { x.beginPath(); x.arc(u * W + 5, y, 1.1, 0, 7); x.fill(); }
+  // access hatches
+  x.strokeStyle = 'rgba(15,16,11,.7)'; x.lineWidth = 2; for (let k = 0; k < 9; k++) { const w = 40 + Math.random() * 60, h = 24 + Math.random() * 40; x.strokeRect(Math.random() * (W - w), Math.random() * (H - h), w, h); }
+  // worn paint along the edges, soot near the top
+  const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.45, 'rgba(0,0,0,0)'); g.addColorStop(0.5, 'rgba(10,10,8,.22)'); g.addColorStop(0.56, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  heliSkinTex = new THREE.CanvasTexture(c); heliSkinTex.colorSpace = THREE.SRGBColorSpace; heliSkinTex.anisotropy = 8; heliSkinTex.wrapS = heliSkinTex.wrapT = THREE.RepeatWrapping;
+  return heliSkinTex;
+}
 export function helicopter() {
   const g = new THREE.Group(), M = (c, m = 0.3, r = 0.55) => new THREE.MeshStandardMaterial({ color: c, metalness: m, roughness: r });
-  const body = M(0x4d4f3a, 0.3, 0.6), dark = M(0x1d1e1c, 0.5, 0.5), glass = new THREE.MeshStandardMaterial({ color: 0x1a2630, metalness: 0.9, roughness: 0.05, transparent: true, opacity: 0.7 });
-  // fuselage: a lathe profile, squashed into a body
-  const prof = [[0, -6.4], [0.35, -6.2], [0.9, -5.6], [1.25, -4.5], [1.38, -2.8], [1.4, 0], [1.38, 1.6], [1.2, 2.6], [0.95, 3.2], [0.4, 3.55], [0, 3.6]].map(([r, y]) => new THREE.Vector2(r, y));
-  const fg = new THREE.LatheGeometry(prof, 28); fg.rotateX(Math.PI / 2); fg.scale(1.0, 1.08, 1);
-  const fus = new THREE.Mesh(fg, body); fus.position.y = 1.9; g.add(fus);
-  // tail boom
-  const tb = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.48, 7.5, 14), body); tb.rotation.x = Math.PI / 2; tb.position.set(0, 2.55, -9.4); g.add(tb);
-  const fin = new THREE.Mesh(rb(0.12, 2.2, 1.3, 0.05), body); fin.position.set(0, 3.6, -13.0); fin.rotation.x = -0.35; g.add(fin);
-  const stab = new THREE.Mesh(rb(3.2, 0.08, 0.7, 0.03), body); stab.position.set(0, 2.5, -12.2); g.add(stab);
-  // cockpit glass
-  const cg = new THREE.Mesh(new THREE.SphereGeometry(1.25, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), glass); cg.scale.set(1.05, 0.85, 1.4); cg.rotation.x = Math.PI / 2 - 0.3; cg.position.set(0, 2.25, 2.4); g.add(cg);
-  // engine housing on top
-  const eng = new THREE.Mesh(rb(1.5, 0.75, 4.2, 0.3), body); eng.position.set(0, 3.55, -0.9); g.add(eng);
-  for (const k of [-1, 1]) { const ex = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.25, 0.6, 12), dark); ex.rotation.z = Math.PI / 2; ex.position.set(k * 0.85, 3.6, -2.4); g.add(ex); }
-  // side doors (open) + door gunners' guns
-  const doors = []; for (const k of [-1, 1]) { const d = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.6, 1.9), dark); d.position.set(k * 1.42, 1.9, 0.2); g.add(d); doors.push(d); }
-  // skids
+  const body = new THREE.MeshStandardMaterial({ color: 0xffffff, map: heliSkin(), metalness: 0.25, roughness: 0.62 });
+  const dark = M(0x1d1e1c, 0.5, 0.5), metal = M(0x5a5d58, 0.8, 0.35), rubber = M(0x151515, 0, 0.9);
+  const glass = new THREE.MeshStandardMaterial({ color: 0x1b2a33, metalness: 0.95, roughness: 0.04, transparent: true, opacity: 0.62, envMapIntensity: 1.6 });
+  const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); g.add(m); return m; };
+  // fuselage: a smooth lathe profile, squashed into a body (flatter belly, taller cabin)
+  const prof = [[0, -6.4], [0.3, -6.25], [0.8, -5.75], [1.15, -4.8], [1.33, -3.4], [1.42, -1.6], [1.44, 0], [1.42, 1.3], [1.3, 2.3], [1.08, 3.0], [0.75, 3.42], [0.35, 3.62], [0, 3.66]].map(([r, y]) => new THREE.Vector2(r, y));
+  const fg = new THREE.LatheGeometry(prof, 48); fg.rotateX(Math.PI / 2); fg.scale(1.0, 1.1, 1);
+  { const p = fg.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y < -0.2) p.setY(i, y * 0.82); } fg.computeVertexNormals(); }   // flat floor
+  const fus = add(fg, body, 0, 1.9, 0);
+  // tail boom (tapered) with a dorsal spine, fin, stabiliser, tail rotor gearbox
+  add(new THREE.CylinderGeometry(0.24, 0.5, 7.5, 20), body, 0, 2.55, -9.4, Math.PI / 2);
+  add(rb(0.22, 0.3, 6.5, 0.1), body, 0, 2.95, -8.8, -0.04);
+  const fin = add(rb(0.14, 2.3, 1.35, 0.06), body, 0, 3.6, -13.0, -0.35);
+  add(rb(3.4, 0.09, 0.75, 0.04), body, 0, 2.5, -12.2);
+  for (const k of [-1, 1]) add(rb(0.06, 0.45, 0.6, 0.02), body, k * 1.7, 2.6, -12.2);
+  add(new THREE.CylinderGeometry(0.16, 0.2, 0.45, 12), metal, 0.12, 3.9, -13.4, 0, 0, Math.PI / 2);
+  // cockpit glass: windscreen + chin windows + side windows, with frames
+  const cg = add(new THREE.SphereGeometry(1.25, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), glass, 0, 2.25, 2.4, Math.PI / 2 - 0.3); cg.scale.set(1.05, 0.85, 1.4);
+  for (const k of [-1, 1]) { add(new THREE.CircleGeometry(0.32, 16), glass, k * 0.45, 1.05, 3.05, -0.9, k * 0.25); add(rb(0.04, 0.75, 1.0, 0.02), glass, k * 1.39, 2.35, 1.55, 0, 0, k * 0.08); add(rb(0.04, 0.45, 0.55, 0.02), glass, k * 1.43, 2.35, -1.55); }
+  add(rb(0.07, 0.07, 1.6, 0.02), dark, 0, 2.95, 2.55, -0.65);
+  // engine cowling with intakes and exhausts, main rotor mast fairing
+  add(rb(1.55, 0.8, 4.3, 0.32), body, 0, 3.55, -0.9);
   for (const k of [-1, 1]) {
-    const sk = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 6.2, 8), dark); sk.rotation.x = Math.PI / 2; sk.position.set(k * 1.35, 0.06, 0.4); g.add(sk);
-    for (const zz of [-1.2, 1.8]) { const st = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.3, 6), dark); st.position.set(k * 1.2, 0.6, zz); st.rotation.z = k * 0.3; g.add(st); }
+    add(new THREE.CylinderGeometry(0.26, 0.26, 0.12, 16), dark, k * 0.55, 3.6, 1.28, Math.PI / 2);
+    const ex = add(new THREE.CylinderGeometry(0.22, 0.27, 0.7, 14, 1, true), dark, k * 0.88, 3.62, -2.5, 0, 0, Math.PI / 2 - k * 0.4); ex.material = M(0x111111, 0.6, 0.6);
   }
-  // main rotor (4 blades) + tail rotor
-  const rotor = new THREE.Group(); rotor.position.set(0, 4.25, -0.5); g.add(rotor);
-  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.35, 0.4, 12), dark); rotor.add(hub);
-  for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(rb(0.55, 0.06, 7.8, 0.02), dark); b.position.z = 3.9; const arm = new THREE.Group(); arm.rotation.y = i * Math.PI / 2; arm.add(b); b.rotation.z = 0.06; rotor.add(arm); }
-  const blur = new THREE.Mesh(new THREE.CircleGeometry(8, 40), new THREE.MeshBasicMaterial({ color: 0x222222, transparent: true, opacity: 0, depthWrite: false })); blur.rotation.x = -Math.PI / 2; rotor.add(blur);
-  const trotor = new THREE.Group(); trotor.position.set(0.25, 3.9, -13.4); g.add(trotor);
-  for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(rb(0.06, 1.5, 0.18, 0.02), dark); b.position.y = 0.75; const arm = new THREE.Group(); arm.rotation.x = i * Math.PI / 2; arm.add(b); trotor.add(arm); }
-  // nav lights
-  const red = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 4), new THREE.MeshBasicMaterial({ color: 0xff2020 })); red.position.set(-1.45, 1.9, 1.0); g.add(red);
-  const grn = red.clone(); grn.material = new THREE.MeshBasicMaterial({ color: 0x20ff40 }); grn.position.x = 1.45; g.add(grn);
+  add(new THREE.CylinderGeometry(0.36, 0.5, 0.45, 16), body, 0, 4.05, -0.5);
+  // cabin doors (slide open) with windows, door frames, grab rails, external steps
+  const doors = []; for (const k of [-1, 1]) {
+    const d = new THREE.Group(); d.position.set(k * 1.45, 1.9, 0.2); g.add(d); doors.push(d);
+    const pnl = new THREE.Mesh(rb(0.06, 1.65, 1.95, 0.03), body); d.add(pnl); const w = new THREE.Mesh(rb(0.03, 0.5, 0.75, 0.02), glass); w.position.set(k * 0.035, 0.35, 0); d.add(w);
+    add(rb(0.05, 0.05, 2.1, 0.02), metal, k * 1.47, 2.85, 0.2); add(rb(0.04, 0.04, 1.2, 0.015), metal, k * 1.5, 2.3, -1.35);
+  }
+  // stub wings with external tanks (sideways, above the doors)
+  for (const k of [-1, 1]) {
+    add(rb(1.4, 0.1, 0.7, 0.04), body, k * 2.05, 2.9, -1.4, 0, 0, k * -0.12);
+    const tank = add(new THREE.CapsuleGeometry(0.26, 1.6, 6, 14), body, k * 2.45, 2.45, -1.4, Math.PI / 2); tank.scale.set(1, 1, 1);
+    add(rb(0.06, 0.35, 0.18, 0.02), dark, k * 2.45, 2.75, -1.4);
+  }
+  // nose sensor turret, landing light, pitot tubes, wire cutters, antennas
+  add(new THREE.SphereGeometry(0.24, 18, 12), dark, 0, 0.95, 3.25);
+  add(new THREE.CylinderGeometry(0.11, 0.11, 0.08, 14), glass, 0, 0.95, 3.48, Math.PI / 2);
+  const ll = add(new THREE.CircleGeometry(0.1, 14), new THREE.MeshBasicMaterial({ color: 0xfff2d0 }), 0.35, 0.86, 2.6, Math.PI / 2 + 0.3);
+  for (const k of [-1, 1]) add(new THREE.CylinderGeometry(0.012, 0.012, 0.6, 6), metal, k * 0.6, 2.2, 3.5, Math.PI / 2 - 0.2);
+  add(rb(0.04, 0.6, 0.12, 0.01), metal, 0, 3.15, 2.45, 0.5); add(rb(0.04, 0.5, 0.1, 0.01), metal, 0, 0.6, 2.5, -0.4);
+  for (const [z, h] of [[-3.2, 0.5], [-5.2, 0.35]]) add(new THREE.CylinderGeometry(0.015, 0.02, h, 6), metal, 0, 3.4 + h / 2 + 0.2, z);
+  add(rb(0.05, 0.25, 0.4, 0.02), metal, 0, 0.45, -1.8);
+  // skids on struts, with steps
+  for (const k of [-1, 1]) {
+    const sk = add(new THREE.CapsuleGeometry(0.065, 6.0, 4, 10), metal, k * 1.35, 0.07, 0.4, Math.PI / 2);
+    add(new THREE.TorusGeometry(0.3, 0.065, 8, 12, Math.PI / 2), metal, k * 1.35, 0.37, 3.4, 0, Math.PI / 2, Math.PI);
+    for (const zz of [-1.2, 1.8]) add(new THREE.CylinderGeometry(0.055, 0.055, 1.3, 8), metal, k * 1.2, 0.6, zz, 0, 0, k * 0.3);
+    add(rb(0.35, 0.04, 0.5, 0.01), dark, k * 1.35, 0.45, 0.6);
+  }
+  // main rotor (4 tapered blades with tips) + tail rotor
+  const rotor = new THREE.Group(); rotor.position.set(0, 4.35, -0.5); g.add(rotor);
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.38, 16), dark); rotor.add(hub);
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), metal); cap.position.y = 0.18; rotor.add(cap);
+  const bladeG = new THREE.BoxGeometry(0.52, 0.05, 7.8); { const p = bladeG.attributes.position; for (let i = 0; i < p.count; i++) { const z = p.getZ(i); if (z > 3.4) p.setX(i, p.getX(i) * 0.55); } bladeG.computeVertexNormals(); }
+  for (let i = 0; i < 4; i++) {
+    const arm = new THREE.Group(); arm.rotation.y = i * Math.PI / 2; rotor.add(arm);
+    const b = new THREE.Mesh(bladeG, dark); b.position.z = 4.0; b.rotation.z = 0.06; arm.add(b);
+    const tip = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.052, 0.35), M(0xc9c24a, 0.2, 0.6)); tip.position.z = 7.75; arm.add(tip);
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.6, 8), metal); grip.rotation.x = Math.PI / 2; grip.position.z = 0.4; arm.add(grip);
+  }
+  const blur = new THREE.Mesh(new THREE.CircleGeometry(8, 48), new THREE.MeshBasicMaterial({ color: 0x222222, transparent: true, opacity: 0, depthWrite: false })); blur.rotation.x = -Math.PI / 2; rotor.add(blur);
+  const trotor = new THREE.Group(); trotor.position.set(0.32, 3.9, -13.4); g.add(trotor);
+  for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(rb(0.06, 1.5, 0.2, 0.02), dark); b.position.y = 0.75; const arm = new THREE.Group(); arm.rotation.x = i * Math.PI / 2; arm.add(b); trotor.add(arm); }
+  // nav lights + anti-collision
+  const red = add(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2020 }), -2.75, 2.85, -1.4);
+  add(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: 0x20ff40 }), 2.75, 2.85, -1.4);
+  add(new THREE.SphereGeometry(0.06, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), 0, 3.3, -13.75);
   g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-  blur.castShadow = false;
+  blur.castShadow = false; ll.castShadow = false; red.castShadow = false;
   g.userData = { rotor, trotor, blur, spin: 0, fus, glass: cg, doors, body, dark };
   return g;
 }

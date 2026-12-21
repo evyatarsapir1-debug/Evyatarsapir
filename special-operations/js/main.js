@@ -56,7 +56,9 @@ class Game {
     const q = this.quality = window.__test ? 'low' : this.settings.quality;
     const canvas = $('view');
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
-    this.prMax = Math.min(devicePixelRatio, q === 'ultra' ? 2 : q === 'low' ? 1 : 1.5); this.pr = this.prMax;
+    this.touchDev = matchMedia('(pointer: coarse)').matches;
+    // sharp on phones too: a phone screen is small and dense, under ~2x its pixels the picture looks soft
+    this.prMax = Math.min(devicePixelRatio, q === 'ultra' ? 2.5 : q === 'high' ? 2 : q === 'low' ? 1.25 : this.touchDev ? 2 : 1.5); this.pr = this.prMax;
     this.renderer.setPixelRatio(this.pr);
     this.renderer.setSize(innerWidth, innerHeight);
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -239,6 +241,7 @@ class Game {
   }
   pickSquad(k) {
     const M = this.mission; if (!k) { this.squadsMenu(false); return; }
+    if (k >= 100) { const g = M?.reserves?.[k - 100]; this.audio.ui('order'); if (g) M.dismissSquad(g); this.squadsMenu(false); return; }   // this squad leaves you
     const g = M?.reserves?.[Math.floor((k - 1) / 2)]; this.audio.ui('order');
     if (g && !M.sendSquad(g, (k - 1) % 2 === 0)) this.hud.toast(g.joined ? `חוליית ${g.name} כבר איתך` : g.coming ? `חוליית ${g.name} כבר בדרך` : 'אין לוחמים בחוליה', '', 1.8);
     this.squadsMenu(false);
@@ -303,7 +306,7 @@ class Game {
   loop() {
     requestAnimationFrame(() => this.loop());
     const now = performance.now(), raw = (now - this.last) / 1000, dt = Math.min(0.05, raw); this.last = now;
-    this.frame(dt);
+    this.frame(dt); this.cpuT = performance.now() - now;
     this.adapt(raw);
   }
   // dynamic resolution: when frames get slow (phones, big fights, explosions) render fewer pixels, and go back
@@ -312,8 +315,11 @@ class Game {
     if (this.state !== 'playing' || !(raw > 0) || raw > 0.5) return;
     this.ft = this.ft ? this.ft * 0.95 + raw * 0.05 : raw;
     if ((this.adaptT = (this.adaptT || 0) + raw) < 1.5) return; this.adaptT = 0;
-    let pr = this.pr; const B = this.post.bloom, floor = Math.min(this.prMax, 0.85);
-    if (this.ft > 1 / 40) { if (B.enabled && this.quality !== 'low') { B.enabled = false; this._bloomOff = true; return; } pr = Math.max(floor, pr - 0.1); }   // slow: bloom goes first, then a little resolution - never a blurry picture
+    let pr = this.pr; const B = this.post.bloom, floor = Math.min(this.prMax, this.touchDev ? 1.4 : 1);
+    // slow because of the scripts (many people / objects), not the pixels: fewer pixels would only blur the picture
+    this.cpuF = this.cpuF ? this.cpuF * 0.9 + (this.cpuT || 0) * 0.1 : this.cpuT || 0;
+    const gpuBound = this.ft * 1000 > this.cpuF * 1.35 + 4;
+    if (this.ft > 1 / 40) { if (B.enabled && this.quality !== 'low') { B.enabled = false; this._bloomOff = true; return; } if (!gpuBound) return; pr = Math.max(floor, pr - 0.1); }   // slow: bloom goes first, then a little resolution - never a blurry picture
     else if (this.ft < 1 / 56) { if (pr < this.prMax) pr = Math.min(this.prMax, pr + 0.1); else if (this._bloomOff) { B.enabled = true; this._bloomOff = false; return; } }
     if (Math.abs(pr - this.pr) < 0.01) return;
     this.pr = pr; this.renderer.setPixelRatio(pr); this.post.composer.setPixelRatio?.(pr); this.resize();

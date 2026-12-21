@@ -587,7 +587,7 @@ export class OpenWorld extends Mission {
       const pos = ms.map((_, i) => [cx + Math.cos(i * 2.1) * 1.4, cz + Math.sin(i * 2.1) * 1.4]);
       const list = await this.spawnTeam(ms, pos, { reserve: true, weapons: ['carbine', 'carbine', 'dmr'] });
       const g = { name: call, x: cx, z: cz, list, joined: false };
-      for (const a of list) { a.reserve = g; a.order = 'hold'; a.holdAt = { x: a.pos.x, z: a.pos.z }; a.holdFace = null; a.h.faceYaw = Math.atan2(cx - a.pos.x, cz - a.pos.z); a.h.gesture = Math.random() < 0.6 ? 'talk' : 'look'; }
+      for (const a of list) { a.reserve = g; a.order = 'hold'; a.holdAt = { x: a.pos.x, z: a.pos.z }; a.home = { x: a.pos.x, z: a.pos.z }; a.holdFace = null; a.h.faceYaw = Math.atan2(cx - a.pos.x, cz - a.pos.z); a.h.gesture = Math.random() < 0.6 ? 'talk' : 'look'; }
       this.reserves.push(g);
     }
   }
@@ -620,6 +620,25 @@ export class OpenWorld extends Mission {
     } };
     this.say(live[0].who, `כאן ${g.name}. עולים על ${v.name} ויוצאים אליך.`);
     G.hud.toast(`חוליית ${g.name} בדרך`, `ב${v.name} · ${Math.round(live[0].pos.distanceTo(P.pos))} מ׳ ממך`, 2.5);
+    return true;
+  }
+  // the squads menu: this squad leaves you and goes back to its place at the base
+  dismissSquad(g) {
+    const G = this.G, V = G.vehicles; if (!g || !(g.joined || g.coming)) return false;
+    const live = g.list.filter((a) => !a.dead);
+    for (const a of live) {
+      if (a.seatedIn) { const v = a.seatedIn; if (v.ai?.driver === a) { v.ai = null; v.stop(); } V.unseat(a, true); }
+      if (a.board) { a.board.seat.res = null; a.board = null; }
+      const i = this.team.indexOf(a); if (i >= 0) this.team.splice(i, 1);
+      a.reserve = g; a.order = 'hold'; a.returning = false; a.settled = null; a.goal = null; a.path = null; a.target = null;
+      a.holdAt = { x: a.home?.x ?? g.x, z: a.home?.z ?? g.z }; a.holdRun = false; a.holdFace = null;
+    }
+    // a car still on its way to you turns back with them
+    for (const v of V.list) if (v.ai?.mode === 'deliver' && g.list.includes(v.ai.driver)) v.ai = null;
+    g.joined = false; g.coming = false;
+    this.team.forEach((a, i) => { a.slot = i; a.settled = null; });
+    if (live[0]) this.say(live[0].who, ['קיבלתי, חוזרים לבסיס.', 'הבנתי, אנחנו מתנתקים. בהצלחה.', 'חוזרים הביתה. תקרא אם צריך.'][Math.floor(Math.random() * 3)], { local: live[0].pos.distanceTo(G.player.pos) < 20 });
+    G.hud.toast(`חוליית ${g.name} עזבה`, `${this.team.filter((a) => !a.dead).length} לוחמים בצוות`, 2.5);
     return true;
   }
   callReserve() { const g = this.reserves?.find((r) => !r.joined && r.list.some((a) => !a.dead)); if (!g) { this.G.hud.toast('אין עוד חוליות בבסיס', '', 2); return; } this.recruit(g, 'radio'); }

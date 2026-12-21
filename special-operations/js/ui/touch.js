@@ -17,7 +17,6 @@ export class Touch {
       <button data-a="pause" class="t-s" style="left:14px;top:12px">❚❚</button>
       <button data-a="orders" class="t-p t-noscope" style="left:70px;top:15px">פקודות</button>
       <button data-a="squads" class="t-p t-noscope" style="left:146px;top:15px">צוותים</button>
-      <button data-a="use" class="t-p t-act t-noscope t-foot" style="left:222px;top:15px">פעולה</button>
       <button data-a="zdn" class="t-s t-scope t-foot" style="left:70px;top:12px">−</button>
       <button data-a="zup" class="t-s t-scope t-foot" style="left:126px;top:12px">+</button>
       <button data-a="fire" class="t-big t-foot" style="right:16px;bottom:16px">ירי</button>
@@ -29,6 +28,7 @@ export class Touch {
       <button data-a="switch" class="t-m t-noscope t-foot" style="right:204px;bottom:30px">החלף<br>נשק</button>
       <button data-a="sout" class="t-m t-scope t-foot t-pm" style="right:204px;bottom:30px">−</button>
       <button data-a="sin" class="t-m t-scope t-foot t-pm" style="right:204px;bottom:110px">+</button>
+      <button data-a="use" class="t-ctx t-noscope t-foot"></button>
       <button data-a="vmain" class="t-big t-veh" style="right:16px;bottom:16px">בלם</button>
       <button data-a="valt" class="t-m t-veh" style="right:122px;bottom:30px">צופר</button>
       <button data-a="vcam" class="t-m t-veh" style="right:33px;bottom:124px">מצלמה</button>
@@ -85,8 +85,8 @@ export class Touch {
     if (a === 'fire') { if (down) { I.buttons |= 1; I.clicks.add(0); } else I.buttons &= ~1; return; }
     if (a === 'breath') { if (down) I.keys.add('ShiftLeft'); else I.keys.delete('ShiftLeft'); return; }
     // vehicle controls: the big button and the one beside it are held (brake / climb / throttle), or tapped (horn)
-    if (a === 'vmain' || a === 'valt') {
-      const V = G.vehicles, kind = V.cur?.kind, key = a === 'vmain' ? (kind === 'car' ? 'brake' : 'up') : (kind === 'car' ? null : 'down');
+    if (a === 'vmain' || a === 'valt') {   // car: gas (big) + brake beside it, held
+      const V = G.vehicles, kind = V.cur?.kind, key = a === 'vmain' ? (kind === 'car' ? 'gas' : 'up') : (kind === 'car' ? 'brake' : 'down');
       if (key) V.btn[key] = down; else if (down) I.tap('KeyH');
       if (down) G.audio.ui?.('btn'); return;
     }
@@ -96,7 +96,7 @@ export class Touch {
     switch (a) {
       case 'vcam': I.tap('KeyV'); break;
       case 'vexit': I.tap('KeyF'); break;
-      case 'vextra': I.tap('KeyL'); break;
+      case 'vextra': I.tap(G.vehicles.cur?.D.siren ? 'KeyL' : 'KeyH'); break;   // siren on the police car, the horn on the others
       case 'aim': this.aim = !this.aim; break;
       case 'reload': I.tap('KeyR'); break;
       case 'jump': I.tap('Space'); break;
@@ -124,7 +124,7 @@ export class Touch {
     this.el.classList.toggle('veh', !!veh);
     if (veh) {
       this.aim = false; I.buttons &= ~4; I.keys.delete('ShiftLeft');
-      const L = { car: ['בלם', 'צופר', veh.D.siren ? 'סירנה' : ''], heli: ['למעלה', 'למטה', ''], plane: ['מצערת<br>+', 'מצערת<br>−', ''] }[veh.kind], key = veh.type;
+      const L = { car: ['גז', 'בלם', veh.D.siren ? 'סירנה' : 'צופר'], heli: ['למעלה', 'למטה', ''], plane: ['מצערת<br>+', 'מצערת<br>−', ''] }[veh.kind], key = veh.type;
       if (this.vkind !== key) { this.vkind = key; const q = (n) => this.el.querySelector(`[data-a=${n}]`); q('vmain').innerHTML = L[0]; q('valt').innerHTML = L[1]; q('vextra').innerHTML = L[2]; q('vextra').style.display = L[2] ? '' : 'none'; }
       this.el.querySelector('[data-a=vextra]').classList.toggle('on', !!veh.siren);
       this.el.classList.toggle('pass', !!V.pSeat);
@@ -140,9 +140,14 @@ export class Touch {
     const W = P.W, scoped = this.aim && W && (W.type === 'sniper' || W.type === 'dmr');
     this.el.classList.toggle('scoped', !!scoped);
     this.el.querySelector('[data-a=aim]').classList.toggle('on', this.aim);
-    // the action pill says what it will do ("דבר עם אבי", "היכנס לג׳יפ"...), dim "פעולה" when there is nothing to do
+    // one clear button in the middle, only when there is something to do here - and it says exactly what
     const pt = $('prompt').textContent.replace(/^\s*(פעולה|F)\s*/, '').replace(/\s*\(.*?\)\s*/g, ' ').trim(), ub = this.el.querySelector('[data-a=use]');
-    if (pt !== this._pt) { this._pt = pt; ub.classList.toggle('hot', !!pt); ub.textContent = pt ? '👆 ' + (pt.length > 18 ? pt.slice(0, 17) + '…' : pt) : 'פעולה'; }
+    if (pt !== this._pt) {
+      this._pt = pt; ub.classList.toggle('show', !!pt);
+      const heli = /מסוק|הטס/.test(pt), car = /היכנס|נהג ב|עלה ל|הטס/.test(pt);
+      const m = pt.match(/דבר עם (\S+)/), sq = pt.match(/צרף את חוליית (\S+)/);
+      ub.textContent = !pt ? '' : car ? (heli ? '🚁 עלייה למסוק' : /מטוס/.test(pt) ? '✈️ עלייה למטוס' : '🚙 כניסה לרכב') : m ? `💬 דבר עם ${m[1]}` : sq ? `➕ צרף את חוליית ${sq[1]}` : /שחרר/.test(pt) ? '🔓 ' + pt : pt.length > 22 ? pt.slice(0, 21) + '…' : pt;
+    }
     this.el.querySelector('[data-a=orders]').style.display = (G.commander || G.missionDef?.free) && !scoped ? '' : 'none';
   }
 }

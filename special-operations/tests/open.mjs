@@ -90,8 +90,8 @@ async function open(ctxOpts) {
   check('get in as a passenger (prompt names the driver)', /נוהג/.test(D2.pr) && D2.pass, D2);
   check('the team boards and the driver drives you to the objective, stopping short of it', D2.seated >= 3 && D2.mode === 'arrived' && D2.d1 < D2.d0 - 80 && D2.d1 > 60, D2);
   await shot('ow2-passenger');
-  const D3 = await g(() => { const G = __game, P = G.player, V = G.vehicles; G.input.tap('KeyF'); __sim(2.5); return { out: !P.vehicle, seated: G.mission.team.filter((a) => a.seatedIn).length }; });
-  check('F gets everyone out', D3.out && D3.seated === 0, D3);
+  const D3 = await g(() => { const G = __game, P = G.player, V = G.vehicles; const v = P.vehicle; G.input.tap('KeyF'); __sim(2.5); const r = { out: !P.vehicle, seatedHere: G.mission.team.filter((a) => a.seatedIn === v).length, convoy: G.mission.team.filter((a) => a.seatedIn && a.seatedIn !== v).length }; __sim(45, () => G.mission.team.some((a) => a.seatedIn)); r.later = G.mission.team.filter((a) => a.seatedIn).length; return r; });
+  check('F gets everyone out (the ones who followed in another car pull up and get out too)', D3.out && D3.seatedHere === 0 && D3.later === 0, D3);
   // ---- positions populate when you come close, and clear
   const Z = await g(async () => { const G = __game, P = G.player, M = G.mission, z = M.zones.find((x) => x.id === 'camp'); P.pos.set(z.x + 300, 0, z.z); __sim(0.5);
     for (let i = 0; i < 60 && z.state !== 'live'; i++) { await new Promise((r) => setTimeout(r, 100)); __sim(0.05); }
