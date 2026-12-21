@@ -1515,12 +1515,12 @@ export const SCENES = {
         for (let k = 0; k < Math.min(7, all.length); k++) { bolt(all[k], sefa.pos.clone().setY(sefa.pos.y + 1.1)); await c.wait(0.12); } }
       await c.wait(0.45);
       // the fire takes her: the tornado breaks apart and she falls
-      // the fire takes her: the tornado breaks apart in a burst of flame and smoke, and when it clears she is gone (her end is not shown)
-      T.on = false; sefa.char.pose = null; c.flash(0.7); c.shake(0.6); g.audio.play('fireWave', sefa.pos); g.audio.play('fireBoom', sefa.pos, 0.7);
-      { const bp = sefa.pos.clone().add(V(0, 1.1, 0)); g.particles.emit({ pos: bp, count: 60, radius: 1.1, spread: 0.5, velSpread: 3, vel: V(0, 2.5, 0), life: [0.5, 1.1], size: [0.8, 2.6], color: 0xffc060, color1: 0xc0300a, intensity: 3, alpha: [0.95, 0], sprite: 'flame', add: true });
-        g.particles.emit({ pos: bp, count: 26, radius: 1.3, spread: 0.6, velSpread: 1.5, vel: V(0, 1.6, 0), life: [1.6, 2.8], size: [1.6, 4.5], color: 0x2a201a, alpha: [0.7, 0], sprite: 'smoke', drag: 0.6, gravity: -0.3 }); }
-      await c.wait(0.35); sefa.setOffstage(true);
+      T.on = false; T.burn = 2.6; T.fall = { v: 0, k: 0 }; sefa.char.pose = null; c.flash(0.5); c.shake(0.6); g.audio.play('fireWave', sefa.pos); g.audio.play('hurt', sefa.pos);
       await c.wait(1.6);
+      c.mood(null);
+      c.shot(sefa.pos.clone().add(V(3.2, 1.6, 2.6)), sefa.pos.clone().add(V(0, 0.3, 0)), { to: sefa.pos.clone().add(V(2.8, 1.3, 2.2)), dur: 5, fov: 40 });
+      await c.wait(2.6);
+      c.mood('battle');
     }
     // the whole army at once: a storm of fire rolls over the courtyard, and the Sky Orders are gone
     { const mid = s.court.clone().lerp(gp, 0.45); c.shot(s.court.clone().add(V(10, 9, 17)), s.court.clone().add(V(0, 1, 1.5)), { to: s.court.clone().add(V(7, 7.5, 14)), dur: 6, fov: 58 });

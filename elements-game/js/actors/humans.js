@@ -1132,7 +1132,7 @@ export class Character {
         const fk = this.pose.fist || 0, tr = 0;   // (held perfectly still: no trembling)
         this.fingerCurl = fk;
         // ...and as they close, the two fists come together before the chest and press knuckle to knuckle
-        const fe = fk * fk * (3 - 2 * fk), gap = 0.115;   // wrist to the middle: the fists themselves meet there
+        const fe = fk * fk * (3 - 2 * fk), gap = 0.05;   // wrist to the middle: close enough that the two fists really press together (knuckle to knuckle, no air between them)
         reach(this.arm.R, _PT.copy(hips).addScaledVector(u, -0.1 + 0.46 * fe + tr).addScaledVector(r, 0.34 - (0.34 - gap) * fe).addScaledVector(f, 0.36 - 0.04 * fe), poleR, w);
         reach(this.arm.L, _PT.copy(hips).addScaledVector(u, -0.1 + 0.46 * fe - tr).addScaledVector(r, -0.34 + (0.34 - gap) * fe).addScaledVector(f, 0.36 - 0.04 * fe), poleL, w);
         break;
