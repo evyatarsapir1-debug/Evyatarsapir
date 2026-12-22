@@ -177,7 +177,11 @@ export class Teammate extends Agent {
     this.M = member; this.order = 'follow'; this.slot = o.slot ?? 0; this.barkT = 0; this.script = null; this.lastKillBark = 0;
     this.who = { name: member.short, call: member.call, voice: member.voice, pitch: member.pitch, rate: member.rate, human };
   }
+  // the soldiers talk little: a call now and then in a fight, never a stream of chatter (one voice at a time,
+  // half a minute between calls across the whole team)
   bark(kind, vars, o = {}) {
+    if (kind === 'sector' || kind === 'reload') return;
+    const G = this.G; if (G.time - (G.lastBark ?? -99) < (kind === 'contact' ? 25 : 40)) return; G.lastBark = G.time;
     if (this.G.time < this.barkT && !o.force) return;
     this.barkT = this.G.time + (o.cool ?? 7);
     this.G.radio.say(this.who, line(this.M, kind, vars), { local: o.local ?? (this.pos.distanceTo(this.G.player.pos) < 12 && this.G.playerActive) });
@@ -205,7 +209,7 @@ export class Teammate extends Agent {
     if (this.returning) {
       const L = G.leaderPos(), d0 = Math.hypot(L.x - this.pos.x, L.z - this.pos.z);
       if (d0 < 4) this.returning = false;
-      else { if (!this.path || Math.hypot(this.goal.x - L.x, this.goal.z - L.z) > 3) this.goTo(L.x, L.z, 5.2); else this.runSpeed = 5.2; this.stance = 'stand'; return; }
+      else { if (!this.path || !this.goal || Math.hypot(this.goal.x - L.x, this.goal.z - L.z) > 3) this.goTo(L.x, L.z, 5.2); else this.runSpeed = 5.2; this.stance = 'stand'; return; }
     }
     // in a fight: take cover near the formation slot, shoot from there
     if (this.target && this.order !== 'attack') {
@@ -300,7 +304,7 @@ export class Teammate extends Agent {
   }
   flashbang(p) {
     const G = this.G, q = p.clone().setY(p.y + 1.0);
-    G.radio.say(this.who, ['פלאש! נכנסים!', 'זורק הלם!', 'רימון הלם — עכשיו!'][Math.floor(Math.random() * 3)], { local: this.pos.distanceTo(G.player.pos) < 14, pri: true, dur: 1.4 });
+    if (G.time - (G.lastFlashCall ?? -99) > 45) { G.lastFlashCall = G.time; G.radio.say(this.who, 'פלאש!', { local: this.pos.distanceTo(G.player.pos) < 14, pri: true, dur: 1.0 }); }
     const bang = () => {
       G.fx.puff(q.x, q.y, q.z, 'smoke', 8, 0.6, 1.2, 1.4, 2.2); G.fx.flashLight.position.copy(q); G.fx.flashLight.intensity = 90;
       G.audio.boom(q.x, q.y, q.z, 0.35);

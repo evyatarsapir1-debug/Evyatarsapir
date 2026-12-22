@@ -44,10 +44,12 @@ export class Player {
     if (this.dead) { this.eye = damp(this.eye, 0.25, 3, dt); this.updateCamera(dt); return; }
     // frag grenade (G)
     if (I.hit('KeyG') && this.grenades > 0 && !(G.ordersOpen || G.squadsOpen) && G.grenades && (this.nadeT ?? 0) <= G.time) {
-      this.grenades--; this.nadeT = G.time + 1.0;
-      const cp = Math.cos(this.pitch), d = new THREE.Vector3(-Math.sin(this.yaw) * cp, Math.sin(this.pitch), -Math.cos(this.yaw) * cp);
-      G.grenades.throw(new THREE.Vector3(this.pos.x, this.pos.y + this.eye - 0.1, this.pos.z).addScaledVector(d, 0.5), d);
-      G.hud.toast('רימון!', `נשארו ${this.grenades}`, 1.2); G.audio.click(2900, 0.3, 0.03); G.audio.mech('equip');
+      this.grenades--; this.nadeT = G.time + 1.5;
+      // the throw itself: the hands do it (weapon down, pin, swing) and the grenade leaves the hand at the release
+      const release = () => { const cp = Math.cos(this.pitch), d = new THREE.Vector3(-Math.sin(this.yaw) * cp, Math.sin(this.pitch), -Math.cos(this.yaw) * cp);
+        G.grenades.throw(new THREE.Vector3(this.pos.x, this.pos.y + this.eye - 0.1, this.pos.z).addScaledVector(d, 0.5), d); };
+      if (G.vm?.ready && !this.vehicle) { this.reloadT = 0; G.vm.s.reload = -1; this.fireT = Math.max(this.fireT || 0, 1.4); G.vm.throwNade(release); } else release();
+      G.hud.toast('רימון!', `נשארו ${this.grenades}`, 1.2); G.audio.mech('equip');
     }
     // ---- look
     const zoomK = G.camera.fov / this.fov;
@@ -120,7 +122,7 @@ export class Player {
       if (this.reloadT <= 0) { const n = Math.min(W.mag - A.mag, A.res); A.mag += n; A.res -= n; G.audio.mech(W.type === 'sniper' ? 'boltSniper' : 'bolt'); }
     }
     // aim
-    this.ads = I.mouse(2) && !this.sprinting && this.reloadT <= 0 && !(G.ordersOpen || G.squadsOpen);
+    this.ads = I.mouse(2) && !(G.vm?.s.nade >= 0) && !this.sprinting && this.reloadT <= 0 && !(G.ordersOpen || G.squadsOpen);
     if (W.type === 'sniper' && this.ads && I.wheel) G.setZoom(G.zoomNow() * (I.wheel < 0 ? 1.4 : 1 / 1.4));
     // hold breath while scoped (Shift)
     this.holdBreath = this.ads && (W.type === 'sniper' || W.type === 'dmr') && I.down('ShiftLeft') && this.breath > 0.02;

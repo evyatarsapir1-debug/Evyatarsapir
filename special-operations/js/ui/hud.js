@@ -5,7 +5,7 @@ import * as THREE from 'three';
 
 const $ = (id) => document.getElementById(id);
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
-export const ORDERS = [['1', 'עקבו אחריי', '➜'], ['2', 'המתינו כאן', '✋'], ['3', 'התקדמו לנקודה', '⌖'], ['4', 'התכנסו לידי', '◎'], ['5', 'חזרו אליי', '↩'], ['6', 'תקפו', '✦'], ['7', 'פריצה לבית', '⇥'], ['8', 'נהג — אסוף אותי', '🚙'], ['9', 'תגבורת מהבסיס', '✚']];
+export const ORDERS = [['1', 'עקבו אחריי', '➜'], ['2', 'המתינו כאן', '✋'], ['3', 'התקדמו לנקודה', '⌖'], ['4', 'התכנסו לידי', '◎'], ['5', 'כולם אליי', '↩'], ['6', 'תקפו', '✦'], ['7', 'פריצה לבית', '⇥'], ['8', 'נהג — אסוף אותי', '🚙'], ['9', 'תגבורת מהבסיס', '✚']];
 const _p = new THREE.Vector3();
 export class HUD {
   constructor(game) {
@@ -109,9 +109,9 @@ export class HUD {
       $('scRng').textContent = rt < 1e9 ? Math.round(rt) + 'm' : '';
       $('scInfo').textContent = `${Math.round(P.scopeMag || 6)}x   RNG ${h ? Math.round(h.t) + 'm' : '----'}   ZERO ${P.zero || 300}m   ${P.holdBreath ? 'BREATH ' + Math.round(P.breath * 100) + '%' : ''}`;
     }
-    // team
-    const team0 = (M?.team || []).filter((a) => !a.offTeam || a.M?.id === 'omer'), more = team0.length > 6 ? team0.slice(6).filter((a) => !a.dead).length : 0, team = team0.slice(0, 6);
-    const sq = (more ? [...team, { more }] : team).map((a) => a.more ? `<div class="sq"><span>+${a.more} לוחמים</span></div>` : `<div class="sq ${a.dead ? 'dead' : ''}"><span>${a.M.short}</span><div class="bar"><i style="width:${Math.max(0, a.h.hp / a.h.maxHp * 100)}%"></i></div><span class="st">${a.dead ? 'נפגע' : a.target ? 'בקרב' : a.reloadT > 0 ? 'טוען' : a.order === 'hold' ? 'עומד' : a.path ? 'בתנועה' : ''}</span></div>`).join('');
+    // team: one short line (how many with you, how many hit) - not a list of names down the side of the screen
+    const team0 = (M?.team || []).filter((a) => !a.offTeam || a.M?.id === 'omer'), alive = team0.filter((a) => !a.dead), hurt = alive.filter((a) => a.h.hp < a.h.maxHp * 0.5).length, down = team0.length - alive.length, fight = alive.some((a) => a.target);
+    const sq = team0.length ? `<div class="sq sq1"><span>🪖 ${alive.length}</span>${fight ? '<span class="st">בקרב</span>' : ''}${hurt ? `<span class="st">${hurt} פצועים</span>` : ''}${down ? `<span class="st">${down} נפגעו</span>` : ''}</div>` : '';
     if (sq !== this._sq) { $('squadHud').innerHTML = sq; this._sq = sq; }
     // timers
     if (this.hitT > 0) { this.hitT -= dt; if (this.hitT <= 0) $('hitmark').style.opacity = 0; }

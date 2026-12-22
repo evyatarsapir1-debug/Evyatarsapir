@@ -22,6 +22,8 @@ import { HUD } from './ui/hud.js';
 import { Menu, UNIFORMS } from './ui/menu.js';
 import { Touch } from './ui/touch.js';
 import { Grenades } from './game/grenades.js';
+import { Doors } from './game/doors.js';
+import { ContactShadows } from './render/contact.js';
 import { Vehicles } from './game/vehicles.js';
 import { Minimap } from './ui/minimap.js';
 import { loadAvatar, loadClips } from './people/loader.js';
@@ -41,6 +43,7 @@ const ORDER_LINES = {
   attack: ['תוקפים! קדימה!', 'יאללה, מסתערים!', 'הולכים עליהם!'],
 };
 
+const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4();
 class Game {
   constructor() {
     this.settings = { quality: (matchMedia('(pointer: coarse)').matches ? 'medium' : 'high'), sens: 1, vol: 0.8, voice: true, fov: 72, ...JSON.parse(store.get(SKEY) || '{}') };
@@ -90,7 +93,7 @@ class Game {
     this.playerProxy = { isPlayer: true, team: 'blue', pos: this.player.pos, get dead() { return G.player.dead; }, chest: (o = new THREE.Vector3()) => o.set(this.player.pos.x, this.player.pos.y + this.player.eye - 0.35, this.player.pos.z), get speed() { return G.player.hSpeed; } };
     const G = this;
     this.ballistics = new Ballistics(this); this.fx = new FX(this.scene); this.fx.groundAt = (x, z, y) => this.physics.groundAt(x, z, y); this.radio = new Radio(this); this.hud = new HUD(this); this.film = new Film(this);
-    this.menu = new Menu(this); this.touch = new Touch(this); this.grenades = new Grenades(this);
+    this.menu = new Menu(this); this.touch = new Touch(this); this.grenades = new Grenades(this); this.doors = new Doors(this); this.contact = new ContactShadows(this);
     this.vehicles = new Vehicles(this); this.vehicles.initWorld();
     this.minimap = new Minimap(this); this.minimap.build();
     this.uiSounds();
@@ -158,7 +161,7 @@ class Game {
     }
     const h = this.tpBody; if (!h) return;
     h.setVisible(on); if (!on) return;
-    if (h.wid !== P.cur) { h.wid = P.cur; if (h.gun) this.scene.remove(h.gun.group); h.gun = buildWeapon(P.cur, false, { fde: true }); this.scene.add(h.gun.group); }
+    if (h.wid !== P.cur) { h.wid = P.cur; if (h.gun) h.gun.group.removeFromParent(); h.gun = buildWeapon(P.cur, false, { fde: true }); this.scene.add(h.gun.group); }
     h.wish.set(P.vel.x, 0, P.vel.z); h.vel.copy(h.wish);
     h.pos.set(P.pos.x - h.vel.x * dt, P.pos.y, P.pos.z - h.vel.z * dt);
     const f = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
@@ -284,8 +287,25 @@ class Game {
       team.forEach((a, i) => { const ang = P.yaw + Math.PI + (i + 0.5) / n * Math.PI * 2, r = 2.4; a.order = 'hold'; a.holdAt = { x: P.pos.x - Math.sin(ang) * r, z: P.pos.z - Math.cos(ang) * r }; a.holdRun = true; a.holdFace = Math.atan2(-Math.sin(ang), -Math.cos(ang)); a.goal = null; });
       say('regroup');
     }
-    if (pick === 4) { team.forEach((a) => { if (a.board) { a.board.seat.res = null; a.board = null; } a.order = 'follow'; a.script = null; a.breach = null; a.moveTo = null; a.returning = true; a.goal = null; }); say('back'); }
+    if (pick === 4) {   // everyone to me: every soldier with you drops what he is doing and comes back (from far away: a short trip, he arrives behind you)
+      const all = M.team.filter((a) => !a.dead && !a.offTeam), cp = this.camera.position, fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
+      all.forEach((a, i) => {
+        a.roam = false; a.h.gesture = null; if (a.board) { a.board.seat.res = null; a.board = null; }
+        a.order = 'follow'; a.script = null; a.breach = null; a.moveTo = null; a.huntOp = null; a.prey = null; a.holdAt = null; a.returning = true; a.goal = null; a.path = null; a.settled = null;
+        const d = a.pos.distanceTo(P.pos), seen = fwd.dot(a.pos.clone().sub(cp).normalize()) > 0.5;
+        if (d > 140 && !seen) { if (a.seatedIn && a.seatedIn !== P.vehicle) V.unseat(a, true); if (!a.seatedIn) { const b = P.yaw + Math.PI + (i % 5 - 2) * 0.12, r = 26 + Math.floor(i / 5) * 3; a.h.setPos(P.pos.x - Math.sin(b) * r, P.pos.z - Math.cos(b) * r, b); } }
+        else if (a.seatedIn && a.seatedIn !== P.vehicle) V.unseat(a, true);
+      });
+      if (this.breachOp) this.breachOp = null;
+      say('back');
+    }
     if (pick === 5) { out(); const op = M.ops?.active?.hunt; team.forEach((a) => { if (op) { a.order = 'hunt'; a.huntOp = op; a.prey = null; } else a.order = 'attack'; }); say('attack'); }
+    if (pick === 6 && this.doors.nearestShut(P.pos, 25)) {   // a shut door in the town: they stack on it, kick it in and go through
+      out(); const d = this.doors.nearestShut(P.pos, 25), side = ((P.pos.x - d.x) * d.nx + (P.pos.z - d.z) * d.nz) >= 0 ? 1 : -1;
+      team.forEach((a, i) => { const k = (i % 2 ? 1 : -1) * (0.9 + Math.floor(i / 2) * 0.7); a.order = 'move'; a.moveTo = { x: d.x + d.nx * side * 1.2 + d.ux * k, z: d.z + d.nz * side * 1.2 + d.uz * k }; a.goal = null; });
+      this.doorOp = { d, team, side, t0: this.time }; this.radio.say(team[0].who, 'נערמים על הדלת.');
+      return;
+    }
     if (pick === 6) {
       out();
       const houses = this.world.vill.compounds.flatMap((c) => c.houses), P = this.player.pos;
@@ -299,6 +319,18 @@ class Game {
     if (pick === 7) V.callDriver();
   }
   updateBreach() {
+    // a town door: the first one to reach it kicks it in, then in they go (and clear it, in an operation)
+    const O = this.doorOp;
+    if (O) {
+      const alive = O.team.filter((a) => !a.dead), d = O.d;
+      const at = alive.find((a) => Math.hypot(a.pos.x - d.x, a.pos.z - d.z) < 2.8 && Math.abs(a.pos.y - d.y) < 1.5);
+      if (!d.open && (at || this.time - O.t0 > 25) && alive.length) this.doors.breach(d, (at || alive[0]).pos, 'kick', at || alive[0]);
+      if (d.open || !alive.length) {
+        const op = this.mission?.ops?.active?.hunt, ix = d.x - d.nx * O.side * 3, iz = d.z - d.nz * O.side * 3;
+        alive.forEach((a, i) => { if (op) { a.order = 'hunt'; a.huntOp = op; a.prey = null; } else { a.order = 'move'; a.moveTo = { x: ix + (i % 3 - 1) * 0.8, z: iz + Math.floor(i / 3) * 0.8 }; a.goal = null; } });
+        this.doorOp = null;
+      }
+    }
     const B = this.breachOp; if (!B) return;
     const alive = B.team.filter((a) => !a.dead);
     if (B.phase === 'stack' && alive.every((a) => B.ready.has(a))) { B.phase = 'enter'; B.t0 = this.time; this.radio.say(alive[0].who, 'בעמדה. נכנסים!'); this.fx.puff(B.door.x, B.door.y + 1, B.door.z, 'smoke', 10, 1, 2, 2); this.audio.shot('rifle', B.door.x, B.door.y + 1, B.door.z); this.alertNoise(new THREE.Vector3(B.door.x, B.door.y, B.door.z), 50); }
@@ -363,12 +395,13 @@ class Game {
     if (this.shake > 0.01) { const k = this.shake * 0.03; this.camera.rotateX((Math.random() - 0.5) * k); this.camera.rotateY((Math.random() - 0.5) * k); this.shake = Math.max(0, this.shake - dt * 1.6); }
     this.orders(); this.updateBreach();
     for (const a of this.agents) a.update(dt);
-    const cp = this.camera.position;
+    const cp = this.camera.position; this.cullPeople();
     for (const h of this.actors) h.update(dt, h.pos.distanceTo(cp) > 70);
     // nobody's body right on the camera (a teammate behind you when the camera is over your shoulder): hide him, not a dark blob
     for (const h of this.actors) if (h.model && h.ready) { const inside = !h.dead && Math.hypot(h.pos.x - cp.x, h.pos.z - cp.z) < 0.6 && cp.y > h.pos.y - 0.2 && cp.y < h.pos.y + 2.0; if (h.model.visible === inside) { h.model.visible = !inside; if (h.gun && h.visible) h.gun.group.visible = !inside && !h.seat; } }
     this.ballistics.update(dt); this.grenades.update(dt);
     this.mission?.update(dt);
+    this.doors.update(dt);
     this.vehicles.afterMission();
     this.radio.update(dt);
     this.hud.update(dt);
@@ -393,10 +426,16 @@ class Game {
     if (P.health < 35 && !P.dead && (this._hb = (this._hb || 0) - dt) < 0) { this._hb = 0.9; this.audio.heartbeat(1 - P.health / 35); }
     this.render(dt);
   }
+  // who is on screen (see Human.cull)
+  cullPeople() {
+    const c = this.camera; c.updateMatrixWorld(); _pm.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); _fr.setFromProjectionMatrix(_pm);
+    for (const h of this.actors) h.cull(_fr, c.position);
+  }
   render(dt) {
     this.sky.update(dt, this.camera.position);
     this.world.update(dt, this.time);
     this.fx.update(dt, heightAt, this.scene.fog);
+    if (this.state === 'playing' || this.state === 'film') this.contact?.update();
     this.post.render(dt);
   }
 }

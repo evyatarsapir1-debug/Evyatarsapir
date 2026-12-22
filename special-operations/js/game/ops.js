@@ -1,8 +1,9 @@
 // Operations in the open world. No missions: the sector is yours. When you and your army close in on an enemy
-// position, the picture goes widescreen for a short briefing (spoken in English, Hebrew subtitles, can be skipped),
-// and then you choose: go in with the team, or take a sniper's position above the target and cover them while they
-// assault. Hostages are held in rooms (the apartment block, the houses on the main street): clear the room, free
-// them. When the place is clear: a short debrief, the hostages are taken out, and you go on to whatever is next.
+// position, the picture goes widescreen for a short briefing (spoken in English, Hebrew subtitles, can be skipped).
+// Then the team takes a start line near the target and goes in - and there is nothing to choose: you go in with
+// them, or stay out and cover them with the sniper rifle, just by doing it. Hostages are held in rooms behind shut
+// doors (the apartment blocks, the houses on the main street): breach, clear the room, free them. When the place
+// is clear: a short debrief, the hostages are taken out, the team comes back to you.
 import * as THREE from 'three';
 import { heightAt } from '../world/terrain.js';
 import { Hostage } from '../ai/agents.js';
@@ -23,9 +24,11 @@ const BRIEF = {
   village: { en: 'KAFR SAHIL', lines: [['hq', 'Eagle to Scorpion. Kafr Sahil, their stronghold. Fifteen fighters between the houses, lookouts on the roofs.', 'נשר לעקרב. כפר סאחל, המעוז שלהם. חמישה־עשר לוחמים בין הבתים, תצפיתנים על הגגות.'], ['hq', 'Drop the lookouts from range, then go house to house.', 'הורידו את התצפיתנים מרחוק, ואז בית אחרי בית.']] },
   tower: { en: 'APARTMENT BLOCK — HOSTAGE RESCUE', lines: [['hq', 'Scorpion, Eagle. Apartment block in the town quarter. They are holding twelve hostages on three floors.', 'עקרב, כאן נשר. בניין מגורים ברובע העירוני. הם מחזיקים שנים־עשר חטופים בשלוש קומות.'], ['hq', 'Two apartments on every floor, five gunmen in each. The stairs are guarded.', 'שתי דירות בכל קומה, חמישה חמושים בכל אחת. המדרגות שמורות.'], ['hq', 'Bring them home. All of them.', 'תחזירו אותם הביתה. את כולם.']] },
   houses: { en: 'MAIN STREET — HOSTAGE RESCUE', lines: [['hq', 'Scorpion, two houses on the main street. Hostages in every room. Two in each, with two guards.', 'עקרב, שני בתים ברחוב הראשי. חטופים בכל חדר. שניים בכל חדר, עם שני שומרים.'], ['hq', 'Go in fast. Watch your fire near the hostages.', 'נכנסים מהר. זהירות באש ליד החטופים.']] },
+  tower2: { en: 'SOUTH BLOCK — HOSTAGE RESCUE', lines: [['hq', 'Scorpion, Eagle. The block across the street. Four floors, sixteen hostages, the doors are shut.', 'עקרב, כאן נשר. הבניין מעבר לרחוב. ארבע קומות, שישה־עשר חטופים, הדלתות סגורות.'], ['hq', 'Breach every door, clear every room. Up the stairs, floor by floor.', 'פורצים כל דלת, מטהרים כל חדר. במדרגות למעלה, קומה אחרי קומה.']] },
+  houses2: { en: 'ACROSS THE STREET — HOSTAGE RESCUE', lines: [['hq', 'Scorpion, two more houses across the street. Hostages in every room, the doors are locked.', 'עקרב, עוד שני בתים מעבר לרחוב. חטופים בכל חדר, הדלתות נעולות.'], ['hq', 'Kick them in and go. Fast and clean.', 'בועטים בדלת ונכנסים. מהר ונקי.']] },
 };
-const ASK = [['lead', 'Copy, Eagle. Boss, your call. You coming in with us, or covering us from up high?', 'קיבלתי, נשר. המפקד, ההחלטה שלך. נכנס איתנו, או מחפה עלינו מלמעלה?'],
-  ['lead', 'Roger that. So how do we do this? With us, or on the rifle?', 'רוג׳ר. אז איך עושים את זה? איתנו, או על הרובה?']];
+const ASK = [['lead', 'Copy, Eagle. We move to the start line and go in. Boss, join us inside, or cover us from out here. Your call.', 'קיבלתי, נשר. אנחנו בקו הזינוק ונכנסים. המפקד — תצטרף אלינו פנימה, או תחפה עלינו מבחוץ. איך שתרצה.'],
+  ['lead', 'Roger. We are going in. Come with us, or get on the rifle and watch the windows.', 'רוג׳ר. אנחנו נכנסים. בוא איתנו, או קח את הרובה ותשמור על החלונות.']];
 
 export class Ops {
   constructor(game, mission) {
@@ -42,7 +45,6 @@ export class Ops {
       lines: [['hq', 'Scorpion, this is Eagle. No set missions today. The whole sector is yours.', 'עקרב, כאן נשר. אין משימות היום. כל הגזרה שלכם.', 0],
         ['hq', 'Hostile positions are on your map. Pick a target and move out. We will brief you on the way.', 'עמדות האויב מסומנות לכם במפה. בחרו יעד וצאו. נתדרך אתכם בדרך.', 0],
         ['lead', 'You heard the man. Vehicles are out back. Let\'s go to work.', 'שמעתם אותו. הרכבים מאחורה. יאללה לעבודה.', 1]],
-      end: { title: '', buttons: [['go', '▶ יוצאים לשטח', 'הצבא שלך מחכה — רכבים, מסוקים, חוליות']] },
       who: { lead: L },
     }, () => {});
   }
@@ -50,6 +52,8 @@ export class Ops {
   update(dt) {
     const G = this.G, P = G.player, M = this.M;
     if (G.state !== 'playing' || P.dead) return;
+    // F frees the hostages of the room you stand in (every frame, not only on the slower checks below)
+    if (this._prR && !P.vehicle && G.input.hit('KeyF')) { G.input.pressed.delete('KeyF'); const R = this._prR; this._prR = null; this._pr = false; G.hud.prompt(''); if (!R.freed) this.free(R, 'player'); }
     if ((this.tk = (this.tk || 0) - dt) > 0) return; this.tk = 0.25;
     const A = this.active;
     if (A) this.track(A, dt);
@@ -80,18 +84,38 @@ export class Ops {
     G.audio.ui?.('objective');
     await new Promise((res) => this.film.play({
       tag: `OPERATION · ${B.en}`, shots, lines,
-      end: { title: `${z.name} — איך נכנסים?`, buttons: [['team', '🪖 להיכנס עם הצוות', 'אתה מוביל, הצוות איתך'], ['sniper', '🎯 צלף — לחפות מבחוץ', 'עמדת צליפה מעל היעד, הצוות פורץ']] },
       who: { lead: this.lead() },
-    }, (choice) => res(choice))).then(async (choice) => {
+    }, (choice) => res(choice))).then(async () => {
       await ready; this.busy = false;
       A.rooms = z.rooms || []; A.hunt = { list: z.list };
-      if (choice === 'sniper') await this.goSniper(A); else this.goTeam(A);
+      await this.goIn(A);
     });
+  }
+  // no choice to make: the team takes the start line and goes in; you join them inside, or cover them from where
+  // you are (the sniper rifle is in your kit) - just by what you do
+  async goIn(A) {
+    const G = this.G, P = G.player, V = G.vehicles, z = A.z; A.mode = 'free';
+    const spot = this.overwatch(z), st = this.stagePoint(z, spot), team = this.team;
+    const far = team.some((a) => a.pos.distanceTo(new THREE.Vector3(st.x, a.pos.y, st.z)) > 60);
+    if (far) await this.film.fade(true);
+    team.forEach((a, i) => {
+      if (a.seatedIn) V.unseat(a, true); if (a.board) { a.board.seat.res = null; a.board = null; }
+      a.script = null; a.breach = null; a.returning = false; a.roam = false; a.huntOp = A.hunt;
+      if (far) a.h.setPos(st.x + (i % 3 - 1) * 1.6, st.z + Math.floor(i / 3) * 1.6, Math.atan2(z.x - st.x, z.z - st.z));
+      a.order = 'hold'; a.holdAt = { x: a.pos.x, z: a.pos.z }; a.holdFace = Math.atan2(z.x - st.x, z.z - st.z); a.stop?.();
+    });
+    if (!P.inv.includes('sniper')) P.inv.push('sniper');
+    if (!P.ammo.sniper) P.ammo.sniper = { mag: 5, res: 40 };
+    A.goT = G.time + (window.__test ? 3 : 9); A.stage = st; A.spot = spot;
+    G.teamMarker = { x: st.x, z: st.z, t: G.time + 25 };
+    if (far) await this.film.fade(false);
+    const d = Math.round(Math.hypot(st.x - P.pos.x, st.z - P.pos.z));
+    G.hud.toast('🪖 הצוות בקו הזינוק', `${d} מ׳ ממך · נכנסים בעוד רגע — הצטרף אליהם, או חפה מרחוק עם רובה הצלפים`, 4);
   }
   goTeam(A) {
     const G = this.G, L = this.lead(); A.mode = 'team';
     for (const a of this.team) { a.huntOp = A.hunt; }
-    if (L) G.radio.say(L.who, A.rooms.length ? 'איתך. נכנסים חדר אחרי חדר. תן פקודת התקפה (6) ואנחנו מטהרים — או תוביל ואנחנו אחריך.' : 'אנחנו איתך. תוביל — או תן פקודת התקפה (6) ונטהר את המקום.', { local: L.pos.distanceTo(G.player.pos) < 12 });
+
   }
   // you take the high ground with the rifle; the team goes in
   async goSniper(A) {
@@ -153,10 +177,10 @@ export class Ops {
   track(A, dt) {
     const G = this.G, P = G.player, z = A.z;
     // sniper mode: the team goes in
-    if (A.mode === 'sniper' && A.goT && G.time > A.goT) {
+    if (A.goT && G.time > A.goT) {
       A.goT = 0; const L = this.lead();
       for (const a of this.team) { a.order = 'hunt'; a.huntOp = A.hunt; a.prey = null; }
-      if (L) G.radio.say(L.who, A.rooms.length ? 'עקרב בתנועה. נכנסים לבניין — תחפה על החלונות.' : 'עקרב בתנועה. מתקדמים — תחפה עלינו.');
+      if (L) G.radio.say(L.who, A.rooms.length ? 'נכנסים.' : 'מתקדמים.');
     }
     // hostages: a room whose guards are all down can be freed (by you, F, or by a teammate who gets there)
     let prompt = null;
@@ -164,9 +188,10 @@ export class Ops {
       if (R.freed || !R.hostages.length) continue;
       if (R.guards.some((e) => !e.dead)) continue;
       const near = (p) => R.hostages.some((h) => !h.dead && Math.hypot(h.pos.x - p.x, h.pos.z - p.z) < 2.8 && Math.abs(h.pos.y - p.y) < 1.6);
-      if (!P.vehicle && near(P.pos)) { prompt = R; if (G.input.hit('KeyF')) { G.input.pressed.delete('KeyF'); this.free(R, 'player'); prompt = null; } continue; }
+      if (!P.vehicle && near(P.pos)) { prompt = R; continue; }
       const mate = this.team.find((a) => near(a.pos)); if (mate) this.free(R, mate);
     }
+    this._prR = prompt;
     if (prompt) { G.hud.prompt(`<b>F</b> 🔓 שחרר את החטופים (${prompt.hostages.filter((h) => !h.dead).length})`); this._pr = true; }
     else if (this._pr) { this._pr = false; if (!G.hud.owner) G.hud.prompt(''); }
     // the status line (top right): what is left
@@ -187,10 +212,10 @@ export class Ops {
     if (quiet) return;
     G.audio.ui?.('objective');
     G.hud.toast('🔓 חטופים שוחררו', R.name, 2.5);
-    const who = by === 'player' ? this.lead() : by;
-    if (who?.who) G.radio.say(who.who, pick(['חטופים משוחררים! הם איתנו.', 'החדר נקי, החטופים בסדר.', 'יש לנו אותם! שניים, בריאים.']), { local: who.pos.distanceTo(G.player.pos) < 14 });
+
   }
   abandon(A) {
+    this._prR = null;
     const z = A.z; z.briefed = false; this.active = null; this._txt = null; this.G.hud.objective('', '', true); this.M.objTarget = null;
     if (z.lazy) this.M.unpopulate(z);
   }
@@ -204,18 +229,15 @@ export class Ops {
     lines.push(['lead', pick([["That's how it's done. Where to next, boss?", 'ככה עושים את זה. לאן עכשיו, המפקד?'], ['Clean job. Let\'s keep moving.', 'עבודה נקייה. ממשיכים לזוז.'], ['Everybody okay? Good. Next one.', 'כולם בסדר? יופי. ליעד הבא.']]).concat([1]).flat()].flat());
     const Y = z.y ?? heightAt(z.x, z.z), hs = H.find((h) => !h.dead);
     const shots = [hs ? closeShot(hs) : aerial(z.x, z.z, 2.4, 90, 40, 60, 26, Y), this.teamShot()];
-    const sniper = A.mode === 'sniper';
     this.film.play({ tag: `${BRIEF[z.id]?.en || z.name} · CLEAR`, shots, lines,
-      end: { title: '✓ ' + z.name + ' נוקה', buttons: sniper ? [['back', '🪖 חזרה לצוות', 'מצטרף אליהם בשטח'], ['stay', '🎯 להישאר בעמדה', 'ממשיך מכאן']] : [['go', '▶ ממשיכים', 'ליעד הבא, או סתם לשטח']] },
       who: { lead: this.lead() },
     }, (choice) => {
       // the hostages are taken out; the team comes back to you
       for (const h of H) { G.actors.splice(G.actors.indexOf(h), 1); const i = G.agents.indexOf(h.agent); if (i >= 0) G.agents.splice(i, 1); h.dispose(); }
       for (const R of A.rooms) R.hostages = [];
-      this.active = null; this._txt = null; G.hud.objective('', '', true); this.M.objTarget = null;
+      this.active = null; this._prR = null; this._txt = null; G.hud.objective('', '', true); this.M.objTarget = null;
       const P = G.player, team = this.team;
-      if (choice === 'back') { const L = this.lead(); if (L) { P.pos.set(L.pos.x + 2, G.physics.groundAt(L.pos.x + 2, L.pos.z, L.pos.y + 1), L.pos.z); P.vel.set(0, 0, 0); } }
-      for (const a of team) { a.order = 'follow'; a.huntOp = null; a.settled = null; a.goal = null; }
+      for (const a of team) { a.order = 'follow'; a.huntOp = null; a.settled = null; a.goal = null; a.returning = true; }   // they come back to you
     });
   }
   // ------------------------------------------------------------------------------------------- shots
@@ -328,7 +350,7 @@ export class Film {
       if (sh.speaker) { sh.speaker.h.aimAt = null; sh.speaker.h.lookAt = c.position.clone(); }
     }
     G.vm.root.visible = false;
-    const cp = G.camera.position;
+    const cp = G.camera.position; G.cullPeople();
     for (const h of G.actors) h.update(dt, h.pos.distanceTo(cp) > 70);
     G.render(dt);
   }
@@ -337,6 +359,7 @@ export class Film {
 // the people of a hostage position: guards in the rooms (they hold their ground), hostages on the floor
 export async function populateRooms(M, z, buildings) {
   const G = M.G, jobs = [], rooms = [];
+  for (const B of buildings) G.doors?.closeIn(B);
   for (const B of buildings) for (const R of B.rooms) {
     const room = { name: R.name, guards: [], hostages: [], freed: false }; rooms.push(room);
     for (const [x, zz, face] of R.guards) jobs.push(M.spawnEnemy(x, zz, { y: R.y, roof: true, kind: 'guard', face, yaw: face, view: 26, acc: 0.62, react: 1.1, gesture: Math.random() < 0.5 ? 'look' : 'nervous' }).then((a) => { room.guards.push(a); return a; }));

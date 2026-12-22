@@ -12,6 +12,9 @@ import { buildWeapon, muzzleFlash, WEAPONS } from '../game/weapons.js';
 const ARM_BONES = /UpperArm|Forearm|_Hand|Finger/;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const damp = THREE.MathUtils.damp, lerp = THREE.MathUtils.lerp;
+// the hands during a grenade throw (camera space: x right, y up, -z forward), at moments of the throw (0..1)
+const NADE_R = [[0.17, [0.24, -0.46, -0.22]], [0.3, [0.11, -0.17, -0.36]], [0.5, [0.1, -0.15, -0.36]], [0.63, [0.27, 0.0, -0.06]], [0.72, [0.08, -0.04, -0.6]], [0.86, [0.22, -0.46, -0.3]]];
+const NADE_L = [[0.17, [-0.26, -0.48, -0.22]], [0.32, [-0.04, -0.18, -0.34]], [0.42, [0.06, -0.12, -0.36]], [0.53, [-0.17, -0.09, -0.3]], [0.64, [-0.16, -0.08, -0.48]], [0.76, [-0.2, -0.3, -0.32]], [0.86, [-0.26, -0.48, -0.22]]];
 const ease = (t) => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 
 export class ViewModel {
@@ -23,7 +26,7 @@ export class ViewModel {
     this.sun = new THREE.DirectionalLight(0xffffff, 2.5); this.scene.add(this.sun, this.sun.target);
     this.hemi = new THREE.HemisphereLight(0xbcc8d6, 0x6b5a46, 0.6); this.scene.add(this.hemi);
     this.flashLight = new THREE.PointLight(0xffb060, 0, 4, 2); this.scene.add(this.flashLight);
-    this.s = { ads: 0, sprint: 0, swayX: 0, swayY: 0, swayR: 0, bob: 0, bobAmp: 0, kick: 0, kickR: 0, kickX: 0, breathe: 0, reload: -1, equip: 0, bolt: -1, lean: 0, crouch: 0, land: 0, inspect: 0, lower: 0, prone: 0 };
+    this.s = { ads: 0, sprint: 0, swayX: 0, swayY: 0, swayR: 0, bob: 0, bobAmp: 0, kick: 0, kickR: 0, kickX: 0, breathe: 0, reload: -1, nade: -1, equip: 0, bolt: -1, lean: 0, crouch: 0, land: 0, inspect: 0, lower: 0, prone: 0 };
     this.vel = new THREE.Vector2();
   }
   async init(loadout) {
@@ -72,7 +75,20 @@ export class ViewModel {
   }
   reload(dur) { this.s.reload = 0; this.reloadDur = dur; }
   bolt(dur) { this.s.bolt = 0; this.boltDur = dur; }
-  get busy() { return this.s.reload >= 0 || this.s.equip > 0.3; }
+  get busy() { return this.s.reload >= 0 || this.s.equip > 0.3 || this.s.nade >= 0; }
+  // a frag grenade: the weapon goes down, the right hand brings up the grenade, the left pulls the pin, the arm
+  // swings back and throws (onRelease is the moment it leaves the hand), and the weapon comes back up
+  throwNade(onRelease) {
+    if (!this.nadeM) {
+      const g = new THREE.Group(), od = new THREE.MeshStandardMaterial({ color: 0x47503a, roughness: 0.65, metalness: 0.25 }), mt = new THREE.MeshStandardMaterial({ color: 0x9a9a92, roughness: 0.35, metalness: 0.85 });
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.03, 16, 12).scale(1, 1.25, 1), od); g.add(body);
+      const top = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.013, 0.022, 12), mt); top.position.y = 0.042; g.add(top);
+      const spoon = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.07, 0.006), mt); spoon.position.set(0, 0.015, 0.03); spoon.rotation.x = -0.12; g.add(spoon);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.0018, 6, 16), mt); ring.position.set(0.018, 0.045, 0); ring.rotation.y = Math.PI / 2;
+      this.nadeM = g; this.ringM = ring; g.visible = ring.visible = false; this.root.add(g, ring);
+    }
+    this.s.nade = 0; this.nadeCb = onRelease; this.nadeRel = false; this.nadePin = false;
+  }
   // ------------------------------------------------------------------------------------------------ per frame
   update(dt, P) {
     if (!this.ready || !this.cur) return;
@@ -118,6 +134,17 @@ export class ViewModel {
     pos.z += s.kick; pos.y += s.kick * 0.15; rot.x += s.kickR; rot.z += s.kickX; rot.y += s.kickX * 0.4;
     // equip: comes up from below
     const eq = ease(s.equip); pos.y -= eq * 0.3; rot.x -= eq * 0.9;
+    // grenade: the weapon drops out of the picture while the hands are busy with the grenade
+    let nk = 0, nt = -1;
+    if (s.nade >= 0) {
+      s.nade += dt / 1.35; nt = s.nade;
+      nk = nt < 0.18 ? ease(nt / 0.18) : nt < 0.82 ? 1 : 1 - ease(Math.min(1, (nt - 0.82) / 0.18));
+      if (nt >= 0.45 && !this.nadePin) { this.nadePin = true; this.game.audio.click(3600, 0.3, 0.02); }
+      if (nt >= 0.7 && !this.nadeRel) { this.nadeRel = true; const f = this.nadeCb; this.nadeCb = null; f?.(); }
+      if (nt >= 1) { s.nade = -1; nk = 0; nt = -1; }
+      w.group.visible = !(nt > 0.17 && nt < 0.84);
+    }
+    pos.y -= nk * 0.42; rot.x -= nk * 1.0; pos.x += nk * 0.04;
     // crouch / prone: a little lower and canted
     pos.y -= s.crouch * 0.01; rot.z += s.prone * 0.05;
     // reload: tilt the weapon, the left hand swaps the magazine
@@ -159,8 +186,20 @@ export class ViewModel {
     let rTarget = grip.clone().addScaledVector(rFinger, -0.07).addScaledVector(wx, 0.028).addScaledVector(wy, 0.035);
     if (W.type === 'pistol') { rFinger = fwd.clone().addScaledVector(wy, 0.1).normalize(); rTarget = grip.clone().addScaledVector(rFinger, -0.075).addScaledVector(wx, 0.026).addScaledVector(wy, -0.012 - pa * 0.02); }   // a low wrist under a high grip: the slide and sights stay clear
     if (W.type === 'sniper' && rhBolt > 0) { const bp = w.bolt.getWorldPosition(V(0, 0, 0)).addScaledVector(wx, 0.05); rTarget.lerp(bp.addScaledVector(wy, -0.02), rhBolt); rFinger.lerp(wx.clone().negate().addScaledVector(fwd, 0.3), rhBolt).normalize(); rPalm.lerp(wy.clone().negate(), rhBolt).normalize(); }
+    const hold = nt > 0.17 && nt < 0.86;
+    if (hold) {
+      const kf = (K) => { let i = 0; while (i < K.length - 2 && nt > K[i + 1][0]) i++; const [t0, a] = K[i], [t1, b] = K[i + 1], k = THREE.MathUtils.clamp((nt - t0) / (t1 - t0), 0, 1), e = k * k * (3 - 2 * k); return V(a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e, a[2] + (b[2] - a[2]) * e); };
+      rTarget = kf(NADE_R); rFinger = V(-0.1, 0.35, -1).normalize(); rPalm = V(-1, 0.1, 0);
+      if (nt > 0.56 && nt < 0.7) { rFinger = V(0, 0.9, -0.4).normalize(); rPalm = V(-0.6, 0, -0.8).normalize(); }   // cocked back: the hand behind the grenade
+    }
     reachArm(this.R, rTarget, V(0.9, -1, 0.3).normalize(), rFinger, rPalm);
-    curlFingers(this.R, 0.82 - rhBolt * 0.3, 0.9);
+    curlFingers(this.R, hold ? (nt < 0.7 ? 0.95 : 0.25) : 0.82 - rhBolt * 0.3, 0.9);
+    if (this.nadeM) {
+      const showN = hold && nt < 0.7, showR = hold && nt > 0.2;
+      this.nadeM.visible = showN; this.ringM.visible = showR;
+      if (showN) { const hp = this.R.ha.getWorldPosition(V(0, 0, 0)); this.nadeM.position.copy(hp).add(V(-0.035, 0.01, -0.06)); this.nadeM.rotation.set(0.25, 0, -0.2); }
+      if (showR) { if (nt < 0.45 && showN) { this.ringM.position.copy(this.nadeM.position).add(V(0.016, 0.047, 0)); } else { const lp = this.L.ha.getWorldPosition(V(0, 0, 0)); this.ringM.position.copy(lp).add(V(0.05, 0.0, -0.05)); } }
+    }
     // trigger finger straighter (index = finger 1)
     if (this.R.fingers[0][0]) { this.R.fingers[0][0].rotateZ(-0.45); this.R.fingers[0][1]?.rotateZ(-0.35); }
     // left hand: under the handguard (palm up, fingers wrap the right side), or on the magazine during reload
@@ -176,8 +215,11 @@ export class ViewModel {
       lTarget.lerp(tgt, ease(Math.min(1, k)));
       lFinger.lerp(fwd.clone().addScaledVector(wy, -0.6).addScaledVector(wx, 0.3), k).normalize(); lPalm.lerp(wx.clone(), k).normalize();
     }
+    if (hold) { const K = NADE_L; let i = 0; while (i < K.length - 2 && nt > K[i + 1][0]) i++; const [t0, a] = K[i], [t1, b] = K[i + 1], k = THREE.MathUtils.clamp((nt - t0) / (t1 - t0), 0, 1), e = k * k * (3 - 2 * k);
+      lTarget = V(a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e, a[2] + (b[2] - a[2]) * e); lFinger = V(0.9, 0.25, -0.5).normalize(); lPalm = V(0, -1, 0.2).normalize();
+      if (nt > 0.56) { lFinger = V(0.2, 0.1, -1).normalize(); lPalm = V(0.3, -1, 0).normalize(); } }   // the free arm points the way
     reachArm(this.L, lTarget, V(-0.8, -1, 0.1).normalize(), lFinger, lPalm);
-    curlFingers(this.L, magHand ? 0.6 : 0.72, 0.5);
+    curlFingers(this.L, hold ? (nt > 0.4 && nt < 0.56 ? 0.9 : 0.55) : magHand ? 0.6 : 0.72, 0.5);
     // muzzle flash + light
     if (this.flashT > 0) {
       this.flashT -= dt; const m = w.muzzle.getWorldPosition(V(0, 0, 0)); this.flash.position.copy(m); this.flash.quaternion.copy(wq); this.flash.visible = true;

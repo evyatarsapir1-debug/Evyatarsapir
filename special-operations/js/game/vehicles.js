@@ -757,6 +757,8 @@ export class Vehicles {
     const G = this.G, I = G.input, P = G.player;
     const ctl = this.cur && this.state === 'in' && !this.pSeat ? this.controls() : null;
     for (const v of this.list) v.update(dt, v === this.cur && !this.pSeat ? ctl : v.ai ? this.aiCtl(v, dt) : null);
+    // far away cars are not drawn (each is dozens of parts); aircraft stay visible from much further
+    { const cp = G.camera.position; for (const v of this.list) { const vis = v === this.cur || v.pos.distanceTo(cp) < (v.kind === 'car' ? 420 : 1400); if (v.group.visible !== vis) v.group.visible = vis; } }
     if (this.body) this.body.update(dt);
     if (this.cur && this.G.player.dead) this.forceOut(true);   // killed at the wheel
     if (this.cur) this.inside(dt);

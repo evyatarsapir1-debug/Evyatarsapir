@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { TEX } from '../world/textures.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const WEAPONS = {
   carbine: { name: 'M4 קרבין', short: 'CARBINE', type: 'rifle', mag: 30, reserve: 210, rpm: 800, dmg: 34, spread: 0.008, aimSpread: 0.0008, recoil: 0.018, vel: 880, modes: ['AUTO', 'SEMI'], reload: 2.3, optic: 'reddot', range: 400, sound: 'rifle' },
@@ -39,7 +40,28 @@ function extrude(pts, depth, bevel = 0.002) {
 }
 
 // returns { group, muzzle (Object3D), grip (right hand), fore (left hand), sight (eye point when aiming), mag, bolt, ejector, optic }
+// in the soldiers' hands: one mesh per material (a couple of draw calls instead of 25), built once per model and shared
+const _lo = new Map();
 export function buildWeapon(id, hi = true, opt = {}) {
+  if (hi) return buildWeapon0(id, true, opt);
+  const key = id + '|' + !!opt.fde + '|' + (opt.optic || '');
+  let T = _lo.get(key);
+  if (!T) {
+    const src = buildWeapon0(id, false, opt), g = src.group; g.updateMatrixWorld(true);
+    const by = new Map(), out = new THREE.Group();
+    g.traverse((o) => { if (!o.isMesh) return; let geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); geo.applyMatrix4(o.matrixWorld);
+      for (const k of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(k)) geo.deleteAttribute(k);
+      if (!geo.attributes.normal) geo.computeVertexNormals(); if (!geo.attributes.uv) geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2));
+      geo.morphAttributes = {}; const m = Array.isArray(o.material) ? o.material[0] : o.material; (by.get(m) || by.set(m, []).get(m)).push(geo); });
+    for (const [m, list] of by) { const geo = mergeGeometries(list, false); if (!geo) continue; const me = new THREE.Mesh(geo, m); me.castShadow = true; me.receiveShadow = false; out.add(me); }
+    for (const [k, v] of Object.entries(src)) if (v?.isObject3D && k !== 'group' && !v.isMesh) { const o = new THREE.Object3D(); o.name = k; o.position.copy(v.position); o.quaternion.copy(v.quaternion); out.add(o); }
+    T = { group: out, W: src.W }; _lo.set(key, T);
+  }
+  const g = T.group.clone(), R = {};
+  for (const c of g.children) if (!c.isMesh && c.name) R[c.name] = c;
+  return { group: g, W: T.W, ...R };
+}
+function buildWeapon0(id, hi = true, opt = {}) {
   const M = mats(), g = new THREE.Group(), W = WEAPONS[id], R = {};
   const seg = hi ? 20 : 8;
   const point = (name, x, y, z) => { const o = new THREE.Object3D(); o.name = name; o.position.set(x, y, z); g.add(o); return (R[name] = o); };

@@ -18,7 +18,7 @@ export const PLACES = {
   airstrip: { x: 120, z: 235, len: 760, w: 26 },   // runway south of the base (runs east-west)
   camp: { x: -430, z: -200, h: 4 },            // enemy camp in the western desert (open world)
   radar: { x: 470, z: -80, h: 11 },             // enemy antenna post on the eastern hills (open world)
-  city: { x: 180, z: -595, h: 3, hx: 50, hz: 32 },   // the town quarter east of the village: an apartment block and houses
+  city: { x: 205, z: -587, h: 3, hx: 75, hz: 40 },   // the town east of the village: a main street with apartment blocks and houses (hostages in six of them)
 };
 const smooth = (e0, e1, x) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
 function segDist(px, pz, P) {

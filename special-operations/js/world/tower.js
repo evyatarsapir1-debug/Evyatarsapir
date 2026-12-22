@@ -8,8 +8,8 @@ import * as P from './props.js';
 
 // ------------------------------------------------------------------------------------------- walking graph
 export class Building {
-  constructor(name, cx, cz, hx, hz) { this.name = name; this.cx = cx; this.cz = cz; this.hx = hx; this.hz = hz; this.nodes = []; this.byId = {}; this.rooms = []; this.entry = null; }
-  node(id, x, z, y) { const n = { id, x: this.cx + x, z: this.cz + z, y, nb: [] }; this.nodes.push(n); this.byId[id] = n; return n; }
+  constructor(name, cx, cz, hx, hz, f = 1) { this.name = name; this.cx = cx; this.cz = cz; this.f = f; this.hx = hx; this.hz = hz; this.nodes = []; this.byId = {}; this.rooms = []; this.entry = null; }
+  node(id, x, z, y) { const n = { id, x: this.cx + x, z: this.cz + z * this.f, y, nb: [] }; this.nodes.push(n); this.byId[id] = n; return n; }
   link(a, b) { const A = this.byId[a], B = this.byId[b]; if (!A || !B) throw new Error('graph ' + a + ' ' + b); A.nb.push(B); B.nb.push(A); }
   inside(x, z, m = 0.3) { return Math.abs(x - this.cx) < this.hx + m && Math.abs(z - this.cz) < this.hz + m; }
   // the node closest to a point (on its floor), preferring one in plain sight
@@ -44,45 +44,97 @@ export class Building {
 }
 
 const win = (at, w = 1.3, h = 1.3, sill = 0.9) => ({ at, w, h, sill, frame: 'metalDark', glass: true });
-const door = (at, w = 1.1, h = 2.15) => ({ at, w, h });
+const door = (at, w = 1.1, h = 2.15) => ({ at, w, h, leaf: true });   // a doorway with a door in it (closed)
 
 // ------------------------------------------------------------------------------------------- the town
 export function buildTown(world, B) {
-  const C = PLACES.city, out = [];
+  const C0 = PLACES.city, C = { ...C0, x: C0.x - 25, z: C0.z - 8 }, out = [];   // C: the old quarter's centre (the town runs on 100 m east of it); the street runs 16 m south of C.z
   const Y0 = C.h + 0.15;
   // streets: an asphalt road through the quarter, pavements, street lights, parked cars
-  B.geo('asphalt', new THREE.PlaneGeometry(112, 9).rotateX(-Math.PI / 2), C.x, C.h + 0.03, C.z + 16);
+  B.geo('asphalt', new THREE.PlaneGeometry(156, 9).rotateX(-Math.PI / 2), C.x + 22, C.h + 0.03, C.z + 16);
   B.geo('asphalt', new THREE.PlaneGeometry(7, 34).rotateX(-Math.PI / 2), C.x + 2, C.h + 0.031, C.z - 4);
-  for (const k of [-1, 1]) B.box('concrete', C.x, C.h + 0.08, C.z + 16 + k * 5.4, 112, 0.16, 1.8, 0, { collide: false, uv: 2 });
-  for (let x = C.x - 50; x <= C.x + 50; x += 12) B.geo('white', new THREE.PlaneGeometry(4, 0.22).rotateX(-Math.PI / 2), x, C.h + 0.045, C.z + 16);
-  for (const x of [C.x - 44, C.x - 20, C.x + 22, C.x + 46]) streetLight(B, x, C.z + 21.6, C.h);
-  world.cars.push({ t: 'civcar', x: C.x - 30, z: C.z + 19.2, yaw: Math.PI / 2, color: 0x8a1e1a }, { t: 'civcar', x: C.x + 36, z: C.z + 12.8, yaw: -Math.PI / 2, color: 0xd8d6cf }, { t: 'civcar', x: C.x + 14, z: C.z + 19.2, yaw: Math.PI / 2, color: 0x2c3e55 });
+  for (const k of [-1, 1]) B.box('concrete', C.x + 22, C.h + 0.08, C.z + 16 + k * 5.4, 156, 0.16, 1.8, 0, { collide: false, uv: 2 });
+  for (let x = C.x - 50; x <= C.x + 96; x += 12) B.geo('white', new THREE.PlaneGeometry(4, 0.22).rotateX(-Math.PI / 2), x, C.h + 0.045, C.z + 16);
+  for (const x of [C.x - 44, C.x - 20, C.x + 22, C.x + 46, C.x + 70, C.x + 94]) streetLight(B, x, C.z + 21.6, C.h);
+  for (const x of [C.x + 58, C.x + 82]) streetLight(B, x, C.z + 10.4, C.h, true);
+  world.cars.push({ t: 'civcar', x: C.x - 30, z: C.z + 19.2, yaw: Math.PI / 2, color: 0x8a1e1a }, { t: 'civcar', x: C.x + 36, z: C.z + 12.8, yaw: -Math.PI / 2, color: 0xd8d6cf }, { t: 'civcar', x: C.x + 14, z: C.z + 19.2, yaw: Math.PI / 2, color: 0x2c3e55 },
+    { t: 'civcar', x: C.x + 62, z: C.z + 12.8, yaw: -Math.PI / 2, color: 0x6b6f72 }, { t: 'civcar', x: C.x + 77, z: C.z + 19.2, yaw: Math.PI / 2, color: 0xb8a77a });
   // the apartment block (entrance to the south, on the street)
   out.push(tower(world, B, C.x + 22, C.z - 4, Y0));
   // two houses with three rooms each, west of the block
   out.push(house3(world, B, C.x - 34, C.z + 1, Y0, 'בית מערבי', 'plasterR'));
   out.push(house3(world, B, C.x - 12, C.z + 1, Y0, 'בית מזרחי', 'plaster'));
+  // across the street (the south row, fronts to the north): a second block (four floors) and two more houses
+  out.push(tower(world, B, C.x - 26, C.z + 31, Y0, { f: -1, gN: 3, floors: 4, name: 'הבניין הדרומי', short: 'בניין דרומי', ext: 'plasterR' }));
+  out.push(house3(world, B, C.x + 8, C.z + 30, Y0, 'בית הפינה', 'plaster', -1));
+  out.push(house3(world, B, C.x + 30, C.z + 30, Y0, 'בית הקצה', 'plasterR', -1));
+  for (const x of [C.x - 26, C.x + 8, C.x + 30]) B.box('concrete', x, C.h + 0.08, C.z + 22.6, x === C.x - 26 ? 22 : 16, 0.16, 1.8, 0, { collide: false, uv: 2 });
+  // the rest of the town: closed apartment blocks and shops (you can't go in) on both sides of the street and behind
+  for (const [x, z, w, d, fl, m, f] of [
+    [C.x - 36, C.z - 22, 16, 10, 2, 'plaster', 1], [C.x - 14, C.z - 23, 14, 9, 3, 'plasterW', 1], [C.x + 22, C.z - 22, 18, 9, 2, 'plasterR', 1], [C.x + 44, C.z - 22, 12, 9, 2, 'plaster', 1],
+    [C.x + 48, C.z - 1, 14, 12, 3, 'plasterW', 1], [C.x + 66, C.z - 1, 14, 12, 4, 'plasterR', 1], [C.x + 85, C.z, 15, 10, 2, 'plaster', 1],
+    [C.x + 50, C.z + 30, 14, 11, 3, 'plasterW', -1], [C.x + 68, C.z + 31, 16, 12, 5, 'plaster', -1], [C.x + 88, C.z + 30, 12, 10, 2, 'plasterR', -1], [C.x - 45, C.z + 30, 9, 10, 2, 'plaster', -1],
+    [C.x - 26, C.z + 42.5, 20, 7, 2, 'plasterW', -1], [C.x + 8, C.z + 42, 14, 8, 3, 'plasterR', -1], [C.x + 40, C.z + 42, 16, 8, 3, 'plaster', -1], [C.x + 78, C.z + 43, 18, 7, 2, 'plasterW', -1],
+  ]) block(B, x, z, w, d, fl, m, f, C.h);
   // dressing between the buildings
   P.barrel(B, C.x - 23, C.z + 8, 'containerB', C.h); P.barrel(B, C.x - 22.3, C.z + 8.6, 'red', C.h);
   P.crate(B, C.x + 6, C.z + 6, 0.9, 0.3, C.h); P.crate(B, C.x + 7.2, C.z + 6.5, 0.9, -0.2, C.h);
   return out;
 }
 
-function streetLight(B, x, z, y) {
+function streetLight(B, x, z, y, north) {
+  const k = north ? -1 : 1;
   B.box('metalDark', x, y + 3.2, z, 0.14, 6.4, 0.14, 0, { pmat: 'metal' });
-  B.box('metalDark', x, y + 6.3, z - 0.8, 0.1, 0.1, 1.7, 0, { collide: false });
-  B.box('lamp', x, y + 6.22, z - 1.5, 0.35, 0.08, 0.5, 0, { collide: false });
+  B.box('metalDark', x, y + 6.3, z - 0.8 * k, 0.1, 0.1, 1.7, 0, { collide: false });
+  B.box('lamp', x, y + 6.22, z - 1.5 * k, 0.35, 0.08, 0.5, 0, { collide: false });
 }
+
+// a closed building of the town (you can't go in): a solid block with dark glass windows in frames, balconies on the
+// street side, shop shutters and a door on the ground floor, a parapet and the usual clutter on the roof
+const UVB = 3.2;
+function block(B, cx, cz, w, d, floors, mat, f, gy) {
+  const FH = 3.2, H = floors * FH + 0.3, top = gy + H, nc = { collide: false };
+  B.box('concrete', cx, gy + 0.25, cz, w + 0.4, 0.5, d + 0.4, 0, { uv: 2.5 });
+  B.box(mat, cx, gy + H / 2 + 0.1, cz, w, H - 0.2, d, 0, { uv: UVB });
+  // parapet + slab bands
+  for (const [a, b, c, e] of [[0, d / 2, w + 0.2, 0.2], [0, -d / 2, w + 0.2, 0.2], [w / 2, 0, 0.2, d], [-w / 2, 0, 0.2, d]]) B.box(mat, cx + a, top + 0.35, cz + b, c, 0.7, e, 0, { uv: UVB });
+  for (let fl = 1; fl < floors; fl++) for (const [a, b, c, e] of [[0, d / 2 + 0.05, w + 0.12, 0.12], [0, -d / 2 - 0.05, w + 0.12, 0.12], [w / 2 + 0.05, 0, 0.12, d + 0.1], [-w / 2 - 0.05, 0, 0.12, d + 0.1]]) B.box('concrete', cx + a, gy + fl * FH + 0.1, cz + b, c, 0.22, e, 0, { collide: false, uv: 2 });
+  // windows on all four sides
+  const side = (L, ox, oz, ux, uz, nx, nz, front) => {
+    const n = Math.max(1, Math.floor((L - 1.6) / 2.6)), step = (L - 1.2) / n, yaw = Math.atan2(-uz, ux);
+    for (let fl = 0; fl < floors; fl++) for (let i = 0; i < n; i++) {
+      const a = -L / 2 + 0.6 + step * (i + 0.5), x = cx + ox + ux * a, z = cz + oz + uz * a, y = gy + fl * FH + 0.1;
+      if (fl === 0 && front) {   // the ground floor on the street: shops (a shutter) and the entrance
+        if (i === Math.floor(n / 2)) { B.box('dark', x + nx * 0.02, y + 1.15, z + nz * 0.02, 1.3, 2.3, 0.06, yaw, nc); B.box('concrete', x + nx * 0.3, y + 2.55, z + nz * 0.3, 1.9, 0.12, 0.7, yaw, nc); }
+        else { B.box(i % 2 ? 'containerG' : 'metal', x + nx * 0.03, y + 1.2, z + nz * 0.03, step * 0.78, 2.3, 0.06, yaw, { collide: false, uv: 1 }); B.box('sign', x + nx * 0.06, y + 2.75, z + nz * 0.06, step * 0.7, 0.45, 0.05, yaw, nc); }
+        continue;
+      }
+      B.box('winDark', x + nx * 0.02, y + 1.55, z + nz * 0.02, 1.15, 1.35, 0.05, yaw, nc);
+      B.box('white', x + nx * 0.06, y + 0.84, z + nz * 0.06, 1.35, 0.08, 0.14, yaw, nc);   // sill
+      B.box('metalDark', x + nx * 0.05, y + 1.55, z + nz * 0.05, 0.04, 1.35, 0.06, yaw, nc);   // mullion
+      if (front && fl > 0 && i % 2 === 0) { B.box('concrete', x + nx * 0.7, y - 0.02, z + nz * 0.7, 1.9, 0.16, 1.3, yaw, nc); B.box('metalDark', x + nx * 1.33, y + 0.5, z + nz * 1.33, 1.9, 0.9, 0.04, yaw, nc); }
+      else if (!front && (i + fl) % 3 === 0) B.box('white', x + nx * 0.3 + ux * 0.9, y + 2.2, z + nz * 0.3 + uz * 0.9, 0.8, 0.55, 0.45, yaw, { collide: false, uv: 1 });   // an AC unit
+    }
+  };
+  side(w, 0, f * d / 2, 1, 0, 0, f, true); side(w, 0, -f * d / 2, 1, 0, 0, -f, false); side(d, w / 2, 0, 0, 1, 1, 0, false); side(d, -w / 2, 0, 0, 1, -1, 0, false);
+  // the roof
+  B.box('concreteDark', cx, top + 0.02, cz, w - 0.2, 0.04, d - 0.2, 0, { collide: false, uv: 3 });
+  const r = (k) => Math.abs(Math.sin(cx * 12.9898 + cz * 78.233 + k * 37.7)) % 1;
+  for (let i = 0; i < 2 + floors % 2; i++) { const x = cx + (r(i) - 0.5) * (w - 3), z = cz + (r(i + 5) - 0.5) * (d - 3); B.geo('white', new THREE.CylinderGeometry(0.55, 0.55, 1.2, 14), x, top + 0.9, z); B.box('metalDark', x, top + 0.15, z, 1.2, 0.3, 1.2, 0, nc); }
+  B.box('concrete', cx + (r(9) - 0.5) * (w - 4), top + 1.2, cz + (r(10) - 0.5) * (d - 4), 2.2, 2.4, 2.2, 0, { uv: 2 });   // the stair head
+  B.box('metalDark', cx + w / 2 - 1, top + 2.2, cz - d / 2 + 1, 0.05, 4.4, 0.05, 0, nc);   // an aerial
+}
+
 
 // ------------------------------------------------------------------------------------------- the apartment block
 // 20 x 12 m, three floors of 3.4 m. Stairwell in the middle (x -2..2): flight 1 runs north on the west side,
 // a half landing, flight 2 comes back south on the east side to the next floor. Each floor: a west and an east
 // apartment, each a living room (south) and two rooms (north), doors off the stair landing.
-function tower(world, B, cx, cz, Y0) {
-  const FH = 3.4, NF = 3, r = FH / 16, t = 0.625, HX = 10, HZ = 6, th = 0.25, ith = 0.14;
-  const T = new Building('מגדל המגורים', cx, cz, HX, HZ); T.Y0 = Y0; T.FH = FH; T.floors = NF; T.kind = 'tower';
-  const X = (x) => cx + x, Z = (z) => cz + z;
-  const ext = 'plasterW', inn = 'plasterW';
+function tower(world, B, cx, cz, Y0, o = {}) {
+  const f0 = o.f || 1, gN = o.gN || 5, FH = 3.4, NF = o.floors || 3, r = FH / 16, t = 0.625, HX = 10, HZ = 6, th = 0.25, ith = 0.14;
+  const T = new Building(o.name || 'מגדל המגורים', cx, cz, HX, HZ, f0); T.Y0 = Y0; T.FH = FH; T.floors = NF; T.kind = 'tower';
+  const X = (x) => cx + x, Z = (z) => cz + f0 * z, atan = (x, z) => Math.atan2(x, f0 * z), Y = (a) => (f0 > 0 ? a : Math.PI - a);
+  const ext = o.ext || 'plasterW', inn = 'plasterW';
   // foundation / ground floor
   B.box('concrete', cx, Y0 - 0.7, cz, HX * 2 + 0.6, 1.4, HZ * 2 + 0.6, 0, { uv: 2.5 });
   B.box('concrete', cx, Y0 - 0.12, Z(HZ + 1.2), 3.4, 0.24, 2.0, 0, { uv: 2 });   // entrance step
@@ -155,16 +207,16 @@ function tower(world, B, cx, cz, Y0) {
       T.link('C' + f, p + 'd'); T.link(p + 'd', p + 'L'); T.link(p + 'L', p + 'Ad'); T.link(p + 'Ad', p + 'A'); T.link(p + 'L', p + 'Bd'); T.link(p + 'Bd', p + 'B');
       // who is held where: two hostages in the back room, five gunmen in the apartment
       T.rooms.push({
-        name: `${f === 0 ? 'קומת קרקע' : 'קומה ' + f}, דירה ${k === 'W' ? 'מערבית' : 'מזרחית'}`, floor: f, y,
-        hostages: [[X(s * 8.9), Z(-5.1), 0], [X(s * 7.3), Z(-5.2), 0]],
-        guards: [[X(s * 7.0), Z(-2.3), atan(s * 1, 2.3)], [X(s * 9.0), Z(-1.2), atan(-s * 1, 1.5)], [X(s * 4.2), Z(-4.4), atan(0, 1)], [X(s * 5.0), Z(4.4), atan(-s, -0.4)], [X(s * 8.6), Z(2.0), atan(-s, 0.6)]],
+        name: `${o.short ? o.short + ', ' : ''}${f === 0 ? 'קומת קרקע' : 'קומה ' + f}, דירה ${(k === 'W') === (f0 > 0) ? 'מערבית' : 'מזרחית'}`, floor: f, y,
+        hostages: [[X(s * 8.9), Z(-5.1), Y(0)], [X(s * 7.3), Z(-5.2), Y(0)]],
+        guards: [[X(s * 7.0), Z(-2.3), atan(s * 1, 2.3)], [X(s * 9.0), Z(-1.2), atan(-s * 1, 1.5)], [X(s * 4.2), Z(-4.4), atan(0, 1)], [X(s * 5.0), Z(4.4), atan(-s, -0.4)], [X(s * 8.6), Z(2.0), atan(-s, 0.6)]].slice(0, gN),
         free: [X(s * 8), Z(-3.4)],
       });
     }
   }
   T.link('E', 'C0');
-  T.stairGuards = [[cx, Z(-4.9), lv(0) + 8 * r, 0], [cx, Z(-4.9), lv(1) + 8 * r, 0]];
-  T.door = { x: cx, z: Z(HZ), ox: 0, oz: 1, y: Y0 };
+  T.stairGuards = [[cx, Z(-4.9), lv(0) + 8 * r, Y(0)], [cx, Z(-4.9), lv(1) + 8 * r, Y(0)]];
+  T.door = { x: cx, z: Z(HZ), ox: 0, oz: f0, y: Y0 };
   return T;
 }
 const atan = (x, z) => Math.atan2(x, z);
@@ -183,9 +235,9 @@ function furnish(B, X, Z, s, y) {
 
 // ------------------------------------------------------------------------------------------- a house, 3 rooms
 // 14 x 9 m: a hall along the front (door in the middle), three rooms along the back, each off the hall.
-function house3(world, B, cx, cz, Y0, name, mat) {
-  const HX = 7, HZ = 4.5, FH = 3.2, th = 0.3, ith = 0.15, X = (x) => cx + x, Z = (z) => cz + z;
-  const H = new Building(name, cx, cz, HX, HZ); H.Y0 = Y0; H.FH = FH; H.floors = 1; H.kind = 'house';
+function house3(world, B, cx, cz, Y0, name, mat, f0 = 1) {
+  const HX = 7, HZ = 4.5, FH = 3.2, th = 0.3, ith = 0.15, X = (x) => cx + x, Z = (z) => cz + f0 * z, atan = (x, z) => Math.atan2(x, f0 * z), Y = (a) => (f0 > 0 ? a : Math.PI - a);
+  const H = new Building(name, cx, cz, HX, HZ, f0); H.Y0 = Y0; H.FH = FH; H.floors = 1; H.kind = 'house';
   B.box('concrete', cx, Y0 - 0.6, cz, HX * 2 + 0.5, 1.2, HZ * 2 + 0.5, 0, { uv: 2.5 });
   B.box('concrete', cx, Y0 - 0.1, Z(HZ + 0.9), 2.6, 0.2, 1.6, 0, { uv: 2 });
   B.wall(mat, X(-HX), Z(HZ), X(HX), Z(HZ), Y0, FH, th, [win(2.5), door(7, 1.4, 2.2), win(11.5)]);
@@ -207,10 +259,10 @@ function house3(world, B, cx, cz, Y0, name, mat) {
     if (i !== 1) H.link('D', 'h' + i); H.link('h' + i, 'd' + i); H.link('d' + i, 'r' + i);
     if (i === 1) H.link('D', 'h1');
     H.rooms.push({ name: `${name}, חדר ${i + 1}`, floor: 0, y: Y0,
-      hostages: [[X(x - 0.6), Z(-3.8), 0], [X(x + 0.8), Z(-3.9), 0]],
-      guards: [[X(x - 1.2), Z(0.2), Math.PI], [X(x + 1.4), Z(-1.6), atan(-1, 1.5)]],
+      hostages: [[X(x - 0.6), Z(-3.8), Y(0)], [X(x + 0.8), Z(-3.9), Y(0)]],
+      guards: [[X(x - 1.2), Z(0.2), Y(Math.PI)], [X(x + 1.4), Z(-1.6), atan(-1, 1.5)]],
       free: [X(x), Z(-2.6)] });
   }
-  H.door = { x: cx, z: Z(HZ), ox: 0, oz: 1, y: Y0 };
+  H.door = { x: cx, z: Z(HZ), ox: 0, oz: f0, y: Y0 };
   return H;
 }

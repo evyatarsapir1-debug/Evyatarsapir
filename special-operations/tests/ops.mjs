@@ -43,7 +43,7 @@ const { page, g, shot } = await open({ viewport: { width: 1280, height: 720 }, m
 {
   const r = await g(() => { const W = __game.world; return { obj: getComputedStyle(document.getElementById('objective')).display, blds: W.buildings.map((b) => b.rooms.length), panes: W.panes.length, title: __game.missionDef.title }; });
   check('open world: no objective panel, title "עולם פתוח"', r.obj === 'none' && r.title === 'עולם פתוח', r);
-  check('town: apartment block (6 apartments) + 2 houses (3 rooms each), glass windows', r.blds.join() === '6,3,3' && r.panes > 250, r);
+  check('town: two apartment blocks (6 + 8 apartments) + 4 houses (3 rooms each), glass windows', r.blds.join() === '6,3,3,8,3,3' && r.panes > 250, r);
 }
 
 // ---- a teammate climbs the stairs to the second floor (walking graph)
@@ -85,20 +85,12 @@ const { page, g, shot } = await open({ viewport: { width: 1280, height: 720 }, m
   const r = await g(() => ({ st: __game.state, op: __game.mission.ops.active?.z.id, he: document.getElementById('filmHe').textContent, en: document.getElementById('filmEn').textContent, skip: !!document.getElementById('filmSkip').offsetParent, bars: document.getElementById('film').classList.contains('in') ? 1 : 0, hud: getComputedStyle(document.getElementById('hud')).display }));
   check('near the block: a cinematic briefing (bars, Hebrew subtitle + English line, skip, no HUD)', r.st === 'film' && r.op === 'tower' && /[א-ת]/.test(r.he) && /[a-z]/i.test(r.en) && r.skip && r.bars && r.hud === 'none', r);
   await page.screenshot({ path: `${SH}/ops-brief.png` });
-  await page.click('#filmSkip'); await g(() => __game.frame(1 / 30));
-  const c = await g(() => ({ st: __game.state, b: [...document.querySelectorAll('#filmEnd button')].map((b) => b.dataset.k), sub: document.getElementById('filmHe').textContent, people: __game.mission.ops.active.z.list.length }));
-  check('skip: straight to the choice — go in with the team, or sniper', c.st === 'film' && c.b.join() === 'team,sniper' && !c.sub, c);
-  await page.screenshot({ path: `${SH}/ops-choice.png` });
-}
-
-// ---- sniper: you on high ground with the rifle, the team at a start line out of sight, then in they go
-{
-  await page.click('#filmEnd button[data-k=sniper]'); await page.waitForTimeout(1200);
-  const r = await g(() => { const G = __game, P = G.player, T = G.world.tower, A = G.mission.ops.active; return { st: G.state, cur: P.cur, stance: P.stance, d: Math.round(Math.hypot(P.pos.x - T.cx, P.pos.z - T.cz)), mode: A.mode, team: G.mission.team.map((a) => Math.round(Math.hypot(a.pos.x - A.stage.x, a.pos.z - A.stage.z))) }; });
-  check('sniper: the rifle, prone or crouched, 150–300 m from the block; team at the start line', r.st === 'playing' && r.cur === 'sniper' && r.stance >= 1 && r.d > 150 && r.d < 310 && r.mode === 'sniper' && r.team.every((d) => d < 6), r);
-  await g(() => __sim(1)); await shot(`${SH}/ops-sniper`.replace(OUT + '/', ''));
-  const h = await g(() => { __sim(9); return __game.mission.team.map((a) => a.order); });
-  check('after a few seconds the team goes in (hunt)', h.every((o) => o === 'hunt'), h);
+  await page.click('#filmSkip'); await g(() => __game.frame(1 / 30)); await page.waitForFunction(() => __game.mission.ops.active?.stage, null, { timeout: 60000 }).catch(() => {}); await g(() => __sim(0.2));
+  const c = await g(() => { const G = __game, P = G.player, T = G.world.tower, A = G.mission.ops.active; return { st: G.state, b: document.querySelectorAll('#filmEnd button').length, sniper: P.inv.includes('sniper'), d: Math.round(Math.hypot(P.pos.x - T.cx, P.pos.z - T.cz)), mode: A.mode, team: G.mission.team.map((a) => Math.round(Math.hypot(a.pos.x - A.stage.x, a.pos.z - A.stage.z))), people: A.z.list.length }; });
+  check('skip: no choice buttons — the film ends, you stay where you are (sniper rifle in your kit), the team is at the start line', c.st === 'playing' && c.b === 0 && c.sniper && c.d > 150 && c.mode === 'free' && c.team.every((d) => d < 6), c);
+  await g(() => __sim(1)); await shot(`${SH}/ops-after`.replace(OUT + '/', ''));
+  const h = await g(() => { __sim(4); return __game.mission.team.map((a) => a.order); });
+  check('a few seconds later the team goes in by itself (hunt)', h.every((o) => o === 'hunt'), h);
 }
 
 // ---- the assault: flashbangs, rooms cleared, hostages freed by the team
@@ -108,6 +100,8 @@ const { page, g, shot } = await open({ viewport: { width: 1280, height: 720 }, m
     __sim(150, () => { if (G.agents.some((a) => a.team === 'red' && a.stunT > 0)) stun++; });
     return { deaths: window.__deaths, n0, left: A.z.list.filter((e) => !e.dead).length, stun, freed: A.rooms.filter((r) => r.freed).length, alive: G.mission.team.filter((a) => !a.dead).length, floors: G.mission.team.map((a) => a.pos.y.toFixed(1)) }; });
   check('the team storms the block: flashbangs stun the guards, gunmen go down', r.stun > 0 && r.left < r.n0 - 4, r);
+  const dr = await g(() => { const G = __game, T = G.world.tower, D = G.doors.list.filter((d) => T.inside(d.x, d.z, 0.6)); return { n: D.length, open: D.filter((d) => d.open).length, kicked: D.filter((d) => d.how === 'kick').length }; });
+  check('doors: the block has real doors, the team kicked its way in', dr.n >= 18 && dr.kicked >= 2, dr);
 }
 
 // ---- you free hostages yourself: room clear, walk up, F
@@ -129,34 +123,72 @@ const { page, g, shot } = await open({ viewport: { width: 1280, height: 720 }, m
   const r = await g(() => ({ st: __game.state, he: document.getElementById('filmHe').textContent, tag: document.getElementById('filmTag').textContent, freed: __game.mission.ops.active?.rooms.every((x) => x.freed || !x.hostages.some((h) => !h.dead)) }));
   check('all gunmen down: the team frees the rest, a debrief plays', r0.done && r.st === 'film' && /CLEAR/.test(r.tag) && /[א-ת]/.test(r.he) && r.freed, { ...r0, ...r });
   await page.screenshot({ path: `${SH}/ops-debrief.png` });
-  await page.click('#filmSkip'); await g(() => __game.frame(1 / 30));
-  const b = await g(() => [...document.querySelectorAll('#filmEnd button')].map((x) => x.dataset.k));
-  await page.click('#filmEnd button[data-k=back]'); await page.waitForTimeout(300);
-  const e = await g(() => { const G = __game, P = G.player, L = G.mission.team.find((a) => !a.dead); return { st: G.state, active: !!G.mission.ops.active, d: L ? Math.round(Math.hypot(P.pos.x - L.pos.x, P.pos.z - L.pos.z)) : -1, civ: G.actors.filter((h) => h.team === 'civ').length, zone: G.mission.zones.find((z) => z.id === 'tower').state }; });
-  check('debrief ends: "back to the team" puts you with them, hostages taken out, block clear', b.join() === 'back,stay' && e.st === 'playing' && !e.active && e.d >= 0 && e.d < 5 && e.civ === 0 && e.zone === 'clear', { b, ...e });
+  await page.click('#filmSkip'); await g(() => __game.frame(1 / 30)); await page.waitForTimeout(300);
+  const b = await g(() => document.querySelectorAll('#filmEnd button').length);
+  const e = await g(() => { const G = __game, P = G.player, L = G.mission.team.find((a) => !a.dead); return { st: G.state, active: !!G.mission.ops.active, back: G.mission.team.filter((a) => !a.dead).every((a) => a.returning || a.pos.distanceTo(P.pos) < 5), civ: G.actors.filter((h) => h.team === 'civ').length, zone: G.mission.zones.find((z) => z.id === 'tower').state }; });
+  check('debrief ends by itself (no buttons): the team comes back to you, hostages taken out, block clear', b === 0 && e.st === 'playing' && !e.active && e.back && e.civ === 0 && e.zone === 'clear', { b, ...e });
+}
+
+// ---- order 5: everyone to me (far away ones arrive behind you)
+{
+  const r = await g(() => { window.__opsTest = false; const G = __game, P = G.player, team = G.mission.team.filter((a) => !a.dead); if (G.film.on) { G.film.finish(null, true); G.state = 'playing'; } G.mission.ops.busy = false; team.forEach((a, i) => { a.order = 'hold'; a.holdAt = { x: P.pos.x + 400, z: P.pos.z + i * 3 }; a.h.setPos(P.pos.x + 400, P.pos.z + i * 3, 0); });
+    P.yaw = 0; __sim(0.2); G.input.tap('KeyT'); __sim(0.1); G.input.tap('Digit5'); __sim(0.2); const label = [...document.querySelectorAll('#orders div')].map((d) => d.textContent).join('|');
+    return { d: team.map((a) => Math.round(a.pos.distanceTo(P.pos))), ord: team.map((a) => a.order + (a.returning ? '+' : '')), label }; });
+  check('order 5 "כולם אליי": every soldier drops what he does and comes back (from 400 m: arrives behind you)', r.d.every((d) => d < 40) && r.ord.every((o) => o === 'follow+'), r);
+  const hud = await g(() => document.getElementById('squadHud').textContent.trim());
+  check('the team on the screen: one short line, no list of names', !/שועל|דנה|יוני|עומר|אבי/.test(hud) && hud.length < 40, hud);
+}
+
+// ---- you kick in a door; a grenade throw the hands actually do
+{
+  const r = await g(() => { window.__opsTest = false; const G = __game, P = G.player, H = G.world.buildings[2], d = G.doors.list.find((x) => H.inside(x.x, x.z, 0.6) && !x.open && x.nz * x.nz > 0.9);
+    G.vehicles.forceOut(true); P.pos.set(d.x + d.nx * 0.8, d.y, d.z + d.nz * 0.8); P.vel.set(0, 0, 0); __sim(0.3); const prompt = document.getElementById('prompt').textContent;
+    const blocked = !G.physics.clear({ x: d.x + d.nx, y: d.y + 1, z: d.z + d.nz }, { x: d.x - d.nx, y: d.y + 1, z: d.z - d.nz });
+    G.input.tap('KeyF'); __sim(0.6); const through = G.physics.clear({ x: d.x + d.nx, y: d.y + 1, z: d.z + d.nz }, { x: d.x - d.nx, y: d.y + 1, z: d.z - d.nz });
+    return { prompt, blocked, open: d.open, ang: +d.ang.toFixed(2), through }; });
+  check('a shut door blocks; F "פרוץ את הדלת" kicks it in (it swings open, the way is clear)', /פרוץ/.test(r.prompt) && r.blocked && r.open && Math.abs(r.ang) > 1.2 && r.through, r);
+  const n = await g(() => { const G = __game, P = G.player; P.grenades = 3; P.pos.x += 30; __sim(0.2); const n0 = G.grenades.list.length; G.input.tap('KeyG'); __sim(0.45);
+    const mid = { nade: G.vm.s.nade, gun: G.vm.cur.group.visible, inHand: !!G.vm.nadeM?.visible, flying: G.grenades.list.length - n0 }; __sim(0.6);
+    const out = { flying: G.grenades.list.length - n0 }; __sim(0.6); return { mid, out, gunBack: G.vm.cur.group.visible, done: G.vm.s.nade < 0 }; });
+  check('grenade: the weapon goes away, the grenade in the hand (pin, swing), it flies, the weapon comes back', n.mid.nade >= 0 && !n.mid.gun && n.mid.inHand && n.mid.flying === 0 && n.out.flying === 1 && n.gunBack && n.done, n);
+}
+
+// ---- order 7 at a shut door in the town: the team stacks on it and kicks it in
+{
+  const r = await g(() => { const G = __game, P = G.player, H = G.world.buildings[5], d = G.doors.list.find((x) => H.inside(x.x, x.z, 0.6) && !x.open && x.nz * x.nz > 0.9 && Math.abs(x.z - H.cz) > 3);
+    P.pos.set(d.x + d.nx * 5, d.y, d.z + d.nz * 5); P.vel.set(0, 0, 0); G.mission.team.filter((a) => !a.dead).forEach((a, i) => { a.order = 'follow'; a.returning = false; a.h.setPos(P.pos.x + (i - 1.5) * 1.2, P.pos.z + d.nz * 1.5, 0); a.path = null; a.goal = null; });
+    __sim(0.3); G.input.tap('KeyT'); __sim(0.1); G.input.tap('Digit7'); let t = 0; __sim(14, () => { t += 1 / 30; if (d.open) return false; });
+    __sim(2); const inside = G.mission.team.filter((a) => !a.dead && H.inside(a.pos.x, a.pos.z, 0)).length;
+    return { open: d.open, how: d.how, t: +t.toFixed(1), inside }; });
+  check('order 7 at a town door: the team stacks on it, kicks it in and goes through', r.open && r.how === 'kick' && r.t < 14 && r.inside >= 1, r);
+}
+
+// ---- the second block across the street and the other houses are there too
+{
+  const z = await g(() => __game.mission.zones.filter((z) => z.blds).map((z) => z.id + ':' + z.blds.map((b) => b.rooms.length).join('+')));
+  check('more buildings with hostages: two blocks and four houses', z.join() === 'tower:6,houses:3+3,tower2:8,houses2:3+3', z);
 }
 
 // ---- going in with the team: the houses on the main street
 {
-  await g(() => { const G = __game, Z = G.mission.zones.find((z) => z.id === 'houses'); G.player.pos.set(Z.x - 20, G.physics.groundAt(Z.x - 20, Z.z + 120), Z.z + 120); G.mission.team.forEach((a, i) => { if (!a.dead) a.h.setPos(Z.x - 24 + i * 2, Z.z + 124, 0); }); __sim(1); });
+  await g(() => { window.__opsTest = true; const G = __game, Z = G.mission.zones.find((z) => z.id === 'houses'); G.player.pos.set(Z.x - 20, G.physics.groundAt(Z.x - 20, Z.z - 120), Z.z - 120); G.mission.team.forEach((a, i) => { if (!a.dead) a.h.setPos(Z.x - 24 + i * 2, Z.z - 124, 0); }); __sim(1); });
   for (let k = 0; k < 4 && !(await g(() => __game.state === 'film')); k++) await g(() => __sim(1));
   const st = await g(() => __game.state);
-  await page.click('#filmSkip'); await g(() => __game.frame(1 / 30)); await page.click('#filmEnd button[data-k=team]'); await page.waitForTimeout(400);
+  await page.click('#filmSkip'); await g(() => __game.frame(1 / 30)); await page.waitForFunction(() => __game.mission.ops.active?.stage, null, { timeout: 60000 }).catch(() => {});
   const r = await g(() => { const G = __game, A = G.mission.ops.active; return { st: G.state, op: A?.z.id, mode: A?.mode, n: A?.z.list.length, rooms: A?.rooms.map((x) => x.hostages.length + '/' + x.guards.length).join(' '), cur: G.player.cur }; });
-  check('the houses: briefing, "with the team" — 6 rooms, 2 hostages + 2 gunmen each, you stay where you are', st === 'film' && r.st === 'playing' && r.op === 'houses' && r.mode === 'team' && r.rooms === '2/2 2/2 2/2 2/2 2/2 2/2' && r.n === 12, r);
+  check('the houses: briefing, then straight in — 6 rooms, 2 hostages + 2 gunmen each', st === 'film' && r.st === 'playing' && r.op === 'houses' && r.mode === 'free' && r.rooms === '2/2 2/2 2/2 2/2 2/2 2/2' && r.n === 12, r);
   const o = await g(() => { const G = __game; G.input.tap('KeyT'); __sim(0.1); G.input.tap('Digit6'); __sim(0.1); return G.mission.team.filter((a) => !a.dead).map((a) => a.order); });
   check('order 6 (attack) in an operation = the team clears the position', o.length && o.every((x) => x === 'hunt'), o);
 }
 
 // ---- the opening cinematic (after "how to play")
 {
-  await g(() => { const G = __game; G.mission.ops.active && G.mission.ops.abandon(G.mission.ops.active); G.mission.ops.intro(); });
+  await g(() => { window.__opsTest = false; const G = __game; G.mission.ops.active && G.mission.ops.abandon(G.mission.ops.active); G.mission.ops.intro(); });
   const r = await g(() => ({ st: __game.state, tag: document.getElementById('filmTag').textContent, he: document.getElementById('filmHe').textContent }));
-  await page.click('#filmSkip'); await g(() => __game.frame(1 / 30));
-  const b = await g(() => [...document.querySelectorAll('#filmEnd button')].map((x) => x.textContent));
-  await page.click('#filmEnd button'); await page.waitForTimeout(200);
+  await page.click('#filmSkip'); await g(() => __game.frame(1 / 30)); await page.waitForTimeout(200);
+  const b = await g(() => document.querySelectorAll('#filmEnd button').length);
   const e = await g(() => __game.state);
-  check('the opening: the commander talks (English + Hebrew), skip, "יוצאים לשטח"', r.st === 'film' && /OPEN WORLD/.test(r.tag) && /[א-ת]/.test(r.he) && /יוצאים/.test(b[0]) && e === 'playing', { ...r, b, e });
+  check('the opening: the commander talks (English + Hebrew), skip, and you are in the world (no buttons)', r.st === 'film' && /OPEN WORLD/.test(r.tag) && /[א-ת]/.test(r.he) && b === 0 && e === 'playing', { ...r, b, e });
 }
 
 check('no page errors', errors.length === 0, errors.slice(0, 4));

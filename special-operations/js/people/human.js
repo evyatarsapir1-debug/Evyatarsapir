@@ -14,9 +14,11 @@ const CLIPS = { idle: 'm_idle_neutral_01', walk: 'm_walk_neutral_01', run: 'm_ru
 const SPEEDS = { walk: 1.42, run: 3.7, sprint: 6.0 };
 const damp = THREE.MathUtils.damp;
 const V = () => new THREE.Vector3();
-const _v = V(), _w = V(), _u = V(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4();
+const _s = new THREE.Sphere(), _v = V(), _w = V(), _u = V(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4();
 const UP = new THREE.Vector3(0, 1, 0);
 
+let _slot = Promise.resolve();
+function slot() { const p = _slot.then(() => new Promise((r) => setTimeout(r, window.__test ? 0 : 14))); _slot = p; return p; }
 export class Human {
   constructor(game, o) {
     this.game = game; this.o = o;
@@ -30,8 +32,9 @@ export class Human {
   }
   async load() {
     const o = this.o, [T, clips] = await Promise.all([loadAvatar(o.body), loadClips()]);
+    await slot();   // many people at once (a building filling up): one by one, so the picture never freezes
     const model = this.model = skeletonClone(T.scene); model.scale.setScalar(0.01 * T.k * (o.scale || 1));
-    this.root.add(model);
+    this.lod = new THREE.Group(); this.root.add(this.lod); this.lod.add(model);
     if (o.head && o.head !== o.body) await this.swapHead(o.head);
     model.traverse((m) => { if (m.isSkinnedMesh) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; } });
     if (o.noHelmet) model.traverse((m) => { if (m.isMesh && /helmet/.test([m.material].flat()[0]?.name)) m.visible = false; });
@@ -43,7 +46,8 @@ export class Human {
     this.B = { head: b('Bip01_Head'), neck: b('Bip01_Neck'), spine: b('Bip01_Spine'), spine1: b('Bip01_Spine1'), spine2: b('Bip01_Spine2'), pelvis: b('Bip01_Pelvis'), jaw: b('Bip01_MJaw'),
       lt: b('Bip01_L_Thigh'), lc: b('Bip01_L_Calf'), lf: b('Bip01_L_Foot'), rt: b('Bip01_R_Thigh'), rc: b('Bip01_R_Calf'), rf: b('Bip01_R_Foot'), lu: b('Bip01_L_UpperArm'), lfo: b('Bip01_L_Forearm'), lh: b('Bip01_L_Hand'), ru: b('Bip01_R_UpperArm'), rfo: b('Bip01_R_Forearm'), rh: b('Bip01_R_Hand') };
     this.R = armBones(model, 'R'); this.L = armBones(model, 'L');
-    if (o.weapon) { this.gun = buildWeapon(o.weapon, false, { fde: o.team === 'blue' }); this.game.scene.add(this.gun.group); }
+    if (o.weapon) { this.gun = buildWeapon(o.weapon, false, { fde: o.team === 'blue' }); this.gunHold = new THREE.Group(); this.gunHold.add(this.gun.group); this.game.scene.add(this.gunHold); }
+    this.meshes = []; model.traverse((m) => { if (m.isSkinnedMesh) this.meshes.push(m); }); this.inView = true; this.shadowOn = true;
     this.ready = true;
     this.root.position.copy(this.pos); this.root.rotation.y = this.yaw;
     return this;
@@ -70,8 +74,19 @@ export class Human {
   chest(out = V()) { return out.set(this.pos.x, this.pos.y + (this.crouch > 0.5 ? 0.9 : 1.3), this.pos.z); }
   say(dur) { this.talkT = Math.max(this.talkT, dur); }
   // ------------------------------------------------------------------------------------------- per frame
+  // what the camera sees of him: off screen (or very far) he is not drawn, his animation runs slowly, and only
+  // the people close by cast a shadow - a street full of people stays smooth
+  cull(fr, cp) {
+    if (!this.ready) return;
+    const d = this.pos.distanceTo(cp); _s.center.set(this.pos.x, this.pos.y + 0.9, this.pos.z); _s.radius = 1.6;
+    const v = d < 3 || (d < 700 && fr.intersectsSphere(_s));
+    if (v !== this.inView) { this.inView = v; this.lod.visible = v; if (this.gunHold) this.gunHold.visible = v; }
+    const sh = d < 55; if (sh !== this.shadowOn) { this.shadowOn = sh; for (const m of this.meshes) m.castShadow = sh; if (this.gun) this.gun.group.traverse((m) => { if (m.isMesh) m.castShadow = sh; }); }
+    this.lodIv = !v ? 0.25 : d < 18 ? 0 : d < 45 ? 1 / 20 : d < 120 ? 0.1 : 0.2;
+  }
   update(dt, far) {
     if (!this.ready) return;
+    if (this.lodIv != null) far = this.lodIv; else far = far ? 0.1 : 0;
     const G = this.game, ph = G.physics;
     if (this.dead) { this.updateDeath(dt); return; }
     if (this.seat) { this.updateSeated(dt); return; }
@@ -99,7 +114,7 @@ export class Human {
       if (!this.downPool && this.downT > 1.2) { this.downPool = true; this.game.fx?.pool(this.pos.x, this.game.physics.groundAt(this.pos.x, this.pos.z, this.pos.y + 0.5), this.pos.z, 0.9, 12); }
     }
     // animation (far away: lower rate)
-    this.acc = (this.acc || 0) + dt; if (far && this.acc < 0.1) return;
+    this.acc = (this.acc || 0) + dt; if (far && this.acc < far) return;
     const adt = this.acc; this.acc = 0;
     this.crouch = damp(this.crouch, this.wantCrouch ? 1 : 0, 6, adt);
     this.blend(adt);
@@ -248,5 +263,5 @@ export class Human {
     else { this.seat = false; this.seatQ = null; this.noHit = false; this.noCollide = false; this.gesture = null; this.root.rotation.set(0, this.yaw, 0); if (this.gun) this.gun.group.visible = this.visible; }
   }
   setVisible(v) { if (this.visible === v) return; this.visible = v; this.root.visible = v; if (this.gun) this.gun.group.visible = v; }
-  dispose() { this.game.scene.remove(this.root); if (this.gun) this.game.scene.remove(this.gun.group); this.mixer?.stopAllAction(); }
+  dispose() { this.game.scene.remove(this.root); if (this.gun) this.gun.group.removeFromParent(); this.gunHold?.removeFromParent(); this.mixer?.stopAllAction(); }
 }

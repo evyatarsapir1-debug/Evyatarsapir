@@ -21,7 +21,7 @@ await g(() => __sim(0.5)); await shot('dp1-start');
 const gr = await g(() => { const G = __game, P = G.player, e = G.mission.outside.find((x) => !x.dead && !x.roof && x.pos.distanceTo(new (P.pos.constructor)(G.world.spots.depotGate.x, 0, G.world.spots.depotGate.z)) < 6);
   e.update = () => {}; P.pos.set(e.pos.x, 0, e.pos.z + 16); const d = e.pos.clone().sub(P.pos); P.yaw = Math.atan2(-d.x, -d.z); P.pitch = 0.12; G.god = true;
   const ex = G.grenades.explode.bind(G.grenades); let at = null; G.grenades.explode = (p, ...r) => { at = p.clone(); return ex(p, ...r); };
-  G.input.tap('KeyG'); __sim(3.6); G.grenades.explode = ex; return { dead: e.dead, n: P.grenades, at: at && at.toArray().map((v) => +v.toFixed(1)), e: e.pos.toArray().map((v) => +v.toFixed(1)), hp: e.h.hp }; });
+  G.input.tap('KeyG'); __sim(4.6); G.grenades.explode = ex; return { dead: e.dead, n: P.grenades, at: at && at.toArray().map((v) => +v.toFixed(1)), e: e.pos.toArray().map((v) => +v.toFixed(1)), hp: e.h.hp }; });
 check('grenade explodes and kills', gr.dead, JSON.stringify(gr));
 // clear the yard (scripted), go to the door
 await g(() => { const G = __game; for (const e of G.mission.outside) if (!e.dead) e.h.damage(999, new (G.player.pos.constructor)(0, 0, 1), 'torso', 'player'); __sim(0.5); });
