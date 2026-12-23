@@ -4,6 +4,7 @@
 // fall when killed. Hit zones follow the bones (head / torso / limbs). Soldiers can wear another person's head
 // under the helmet, so every member of the team has his own face.
 import * as THREE from 'three';
+import { Ragdoll } from './ragdoll.js';
 import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
 import { loadAvatar, loadClips } from './loader.js';
 import { armBones, reachArm, curlFingers } from './ik.js';
@@ -225,10 +226,17 @@ export class Human {
     // fall forward or backward relative to the body (whichever the bullet pushes)
     this.fallBack = this.fallDir.dot(_v.set(Math.sin(this.yaw), 0, Math.cos(this.yaw))) < 0;
     this.headshot = zone === 'head'; this.fallK = 1 + Math.min(1, (this.lastHit?.power || 0.5) * 0.6); this.pooled = false;
+    // the body goes limp: a ragdoll takes over from the animation (pushed by the bullet, carried by his own motion)
+    try { const r = this.B && this.R?.ha && new Ragdoll(this, { d: this.fallDir, l: 1.0 + Math.min(1.6, (this.lastHit?.power || 0.5) * 1.6) }, zone); this.rag = r?.ok ? r : null; } catch (e) { this.rag = null; }
     this.onDeath?.(from, zone);
     if (this.gun) { this.dropGun = { p: this.gun.group.position.clone(), q: this.gun.group.quaternion.clone(), v: new THREE.Vector3((Math.random() - 0.5), 1.2, (Math.random() - 0.5)), t: 0 }; }
   }
   updateDeath(dt) {
+    if (this.rag) {
+      this.fallT += dt; this.rag.update(dt);
+      if (!this.pooled && (this.rag.asleep || this.fallT > 1.6)) { this.pooled = true; const c = this.rag.center(V()); this.game.fx?.pool(c.x, this.game.physics.groundAt(c.x, c.z, c.y + 0.5), c.z, 1.3 + Math.random() * 0.6, 8); }
+      this.dropGunStep(dt); return;
+    }
     if (this.fallT > 3) return;
     this.fallT += dt; const t = this.fallT;
     // once he is on the ground, blood spreads under him
@@ -244,8 +252,11 @@ export class Human {
     this.root.updateMatrixWorld(true);
     // arms go limp: they hang toward the ground
     for (const A of [this.R, this.L]) { const s = A.up.getWorldPosition(V()); reachArm(A, s.clone().add(_u.set((Math.random() - 0.5) * 0.02, -0.5, 0)).addScaledVector(this.fallDir, 0.2), this.fallDir.clone().negate(), null, null); }
+    this.dropGunStep(dt);
+  }
+  dropGunStep(dt) {
     if (this.dropGun) {
-      const D = this.dropGun; D.t += dt; const g = this.game.physics.groundAt(D.p.x, D.p.z, D.p.y) + 0.03;
+      const D = this.dropGun; if (D.rest) return; D.t += dt; if (D.t > 3) D.rest = true; const g = this.game.physics.groundAt(D.p.x, D.p.z, D.p.y) + 0.03;
       if (D.p.y > g) { D.v.y -= 9.8 * dt; D.p.addScaledVector(D.v, dt); if (D.p.y < g) D.p.y = g; }
       this.gun.group.position.copy(D.p); this.gun.group.quaternion.slerp(_q.setFromEuler(new THREE.Euler(0, this.yaw, Math.PI / 2)), Math.min(1, dt * 4));
     }

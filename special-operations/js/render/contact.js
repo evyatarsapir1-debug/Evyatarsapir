@@ -24,7 +24,7 @@ export class ContactShadows {
       if (!h.ready || h.seat || h.inView === false || !h.lod?.visible) continue;
       const d = Math.abs(h.pos.x - cp.x) + Math.abs(h.pos.z - cp.z); if (d > 90) continue;
       const g = ph.groundAt(h.pos.x, h.pos.z, h.pos.y + 0.3); if (h.pos.y - g > 0.6) continue;
-      if (h.dead) put(h.pos.x, g, h.pos.z, 1.0, 1.9, h.yaw);
+      if (h.dead) { if (h.rag) { const c = h.rag.center(); put(c.x, ph.groundAt(c.x, c.z, c.y + 0.3), c.z, 1.1, 1.6, h.yaw); } else put(h.pos.x, g, h.pos.z, 1.0, 1.9, h.yaw); }
       else put(h.pos.x, g, h.pos.z, 0.95, 0.95, h.yaw, h.crouch > 0.5 ? 1.1 : 1);
     }
     for (const v of G.vehicles?.list || []) {

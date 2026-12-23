@@ -26,12 +26,12 @@ export class Ballistics {
         let best = wh ? wh.t : L, who = null, zone = null;
         // people
         for (const A of G.actors) {
-          if (A.dead || A === B.shooter || A.noHit || (B.shooter?.team && B.shooter.team === A.team)) continue;   // the AI never shoots its own side
+          if (A.dead || A === B.shooter || A.noHit || (B.shooter?.team && B.shooter.team === A.team) || (B.owner === 'player' && A.team === 'blue')) continue;   // no friendly fire: nobody's bullets hurt his own side (you and your soldiers included)
           if (A.pos.distanceToSquared(_a) > (L + 3) * (L + 3) && A.pos.distanceToSquared(_b.copy(_a).addScaledVector(_d, L)) > 9) continue;
           const r = A.hitTest(_a, _d, best); if (r && r.t < best) { best = r.t; who = A; zone = r.zone; }
         }
         // the player
-        if (B.owner !== 'player' && !G.player.dead) {
+        if (B.owner !== 'player' && B.shooter?.team !== 'blue' && !G.player.dead) {
           const P = G.player, ph0 = _b.set(P.pos.x, P.pos.y + 0.3, P.pos.z), top = _c.set(P.pos.x, P.pos.y + P.eye, P.pos.z);
           const r = segRay(ph0, top, _a, _d, P.stance === 2 ? 0.3 : 0.28, best); if (r !== null && r < best) { best = r; who = 'player'; zone = 'torso'; }
           // near miss: closest approach to the camera

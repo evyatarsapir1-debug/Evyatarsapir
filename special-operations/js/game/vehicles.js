@@ -928,8 +928,9 @@ export class Vehicles {
     // cockpit / chase camera, with free look (mouse or drag), easing back ahead when you stop looking around
     const sens = (G.settings.sens || 1) * 0.0022;
     if (I.mx || I.my) this.look.idle = 0; else this.look.idle += dt;
-    this.look.y = clamp(this.look.y - I.mx * sens, -2.6, 2.6); this.look.p = clamp(this.look.p - I.my * sens, -1.0, 0.9);
-    if (this.look.idle > 2 && v.hspeed > 3) { this.look.y = damp(this.look.y, 0, 1.5, dt); this.look.p = damp(this.look.p, this.camMode === 'chase' ? -0.15 : 0, 1.5, dt); }
+    // all the way round: 360 degrees, behind you too (it only drifts back ahead after a long while of not looking, at speed)
+    this.look.y -= I.mx * sens; this.look.y = Math.atan2(Math.sin(this.look.y), Math.cos(this.look.y)); this.look.p = clamp(this.look.p - I.my * sens, -1.3, 1.2);
+    if (this.look.idle > 7 && v.hspeed > 6) { this.look.y = damp(this.look.y, 0, 0.8, dt); this.look.p = damp(this.look.p, this.camMode === 'chase' ? -0.15 : 0, 0.8, dt); }
     this.placeCamera(dt);
     if (this.body) this.body.setVisible(this.camMode === 'chase' && this.state === 'in');
     if (G.time > (this.dashT || 0) && this.camMode === 'cockpit') { this.dashT = G.time + 1 / 12; v.drawDash(); }

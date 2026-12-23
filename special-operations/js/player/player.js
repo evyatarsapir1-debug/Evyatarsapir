@@ -31,7 +31,8 @@ export class Player {
   get eyePos() { return this.eyeW || this.game.camera.position; }   // the eyes (not the camera, which may be behind you)
   hurt(dmg, from) {
     if (this.dead || this.game.god) return;
-    this.health -= dmg; this.lastHurt = this.game.time; this.game.hud?.hurt(from);
+    if (from?.team === 'blue') return;   // your own soldiers can't hurt you
+    this.health -= dmg * 0.45; this.lastHurt = this.game.time; this.game.hud?.hurt(from);   // tougher: you take a little under half of what a hit does
     this.game.audio.hurt();
     if (this.health <= 0) { this.health = 0; this.dead = true; this.game.onPlayerDeath?.(); }
   }
@@ -39,7 +40,7 @@ export class Player {
     const G = this.game, I = G.input, ph = G.physics, W = this.W, sens = (G.settings.sens || 1) * 0.0022;
     this.landedK = 0;
     // health comes back after a few seconds out of fire
-    if (!this.dead && this.health < 100 && G.time - (this.lastHurt ?? -99) > 4.5) this.health = Math.min(100, this.health + 18 * dt);
+    if (!this.dead && this.health < 100 && G.time - (this.lastHurt ?? -99) > 3.5) this.health = Math.min(100, this.health + 24 * dt);
     if (this.vehicle) { this.ads = false; this.sprinting = false; return; }   // driving / flying: the vehicle has the controls and the camera
     if (this.dead) { this.eye = damp(this.eye, 0.25, 3, dt); this.updateCamera(dt); return; }
     // frag grenade (G)
