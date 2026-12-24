@@ -85,12 +85,14 @@ const { page, g, shot } = await open({ viewport: { width: 1280, height: 720 }, m
   const r = await g(() => ({ st: __game.state, op: __game.mission.ops.active?.z.id, he: document.getElementById('filmHe').textContent, en: document.getElementById('filmEn').textContent, skip: !!document.getElementById('filmSkip').offsetParent, bars: document.getElementById('film').classList.contains('in') ? 1 : 0, hud: getComputedStyle(document.getElementById('hud')).display }));
   check('near the block: a cinematic briefing (bars, Hebrew subtitle + English line, skip, no HUD)', r.st === 'film' && r.op === 'tower' && /[א-ת]/.test(r.he) && /[a-z]/i.test(r.en) && r.skip && r.bars && r.hud === 'none', r);
   await page.screenshot({ path: `${SH}/ops-brief.png` });
-  await page.click('#filmSkip'); await g(() => __game.frame(1 / 30)); await page.waitForFunction(() => __game.mission.ops.active?.stage, null, { timeout: 60000 }).catch(() => {}); await g(() => __sim(0.2));
-  const c = await g(() => { const G = __game, P = G.player, T = G.world.tower, A = G.mission.ops.active; return { st: G.state, b: document.querySelectorAll('#filmEnd button').length, sniper: P.inv.includes('sniper'), d: Math.round(Math.hypot(P.pos.x - T.cx, P.pos.z - T.cz)), mode: A.mode, team: G.mission.team.map((a) => Math.round(Math.hypot(a.pos.x - A.stage.x, a.pos.z - A.stage.z))), people: A.z.list.length }; });
-  check('skip: no choice buttons — the film ends, you stay where you are (sniper rifle in your kit), the team is at the start line', c.st === 'playing' && c.b === 0 && c.sniper && c.d > 150 && c.mode === 'free' && c.team.every((d) => d < 6), c);
+  await page.click('#filmSkip'); await g(() => __game.frame(1 / 30)); await page.waitForFunction(() => __game.mission.ops.active?.spot, null, { timeout: 60000 }).catch(() => {}); await g(() => __sim(0.2));
+  const c = await g(() => { const G = __game, P = G.player, T = G.world.tower, A = G.mission.ops.active; return { st: G.state, b: document.querySelectorAll('#filmEnd button').length, sniper: P.inv.includes('sniper'), d: Math.round(Math.hypot(P.pos.x - T.cx, P.pos.z - T.cz)), mode: A.mode, team: G.mission.team.map((a) => a.order), people: A.z.list.length }; });
+  check('skip: no choice buttons — the film ends, you stay where you are (sniper rifle in your kit), the team stays with you', c.st === 'playing' && c.b === 0 && c.sniper && c.d > 150 && c.mode === 'free' && c.team.every((o) => o === 'follow'), c);
   await g(() => __sim(1)); await shot(`${SH}/ops-after`.replace(OUT + '/', ''));
-  const h = await g(() => { __sim(4); return __game.mission.team.map((a) => a.order); });
-  check('a few seconds later the team goes in by itself (hunt)', h.every((o) => o === 'hunt'), h);
+  const h = await g(() => { __sim(6); const G = __game, P = G.player; return { o: G.mission.team.map((a) => a.order), d: G.mission.team.map((a) => Math.round(a.pos.distanceTo(P.pos))) }; });
+  check('the team always stays with you: still following, close by', h.o.every((o) => o === 'follow') && h.d.every((d) => d < 30), h);
+  // to send them in on their own: the attack order
+  await g(() => { const G = __game, A = G.mission.ops.active; for (const a of G.mission.team) { a.order = 'hunt'; a.huntOp = A.hunt; a.prey = null; } });
 }
 
 // ---- the assault: flashbangs, rooms cleared, hostages freed by the team
@@ -112,7 +114,7 @@ const { page, g, shot } = await open({ viewport: { width: 1280, height: 720 }, m
     const h = R.hostages.find((x) => !x.dead), P = G.player; G.vehicles.forceOut(true); P.pos.set(h.pos.x + 1.2, h.pos.y, h.pos.z + 0.5); P.vel.set(0, 0, 0);
     __sim(0.5); const prompt = document.getElementById('prompt').textContent;
     G.input.tap('KeyF'); __sim(0.5);
-    return { prompt, freed: R.freed, state: R.hostages.map((x) => x.agent.state) }; });
+    return { prompt, freed: R.freed, state: R.hostages.filter((x) => !x.dead).map((x) => x.agent.state) }; });
   check('a cleared room: "שחרר את החטופים" (F) — they are free and follow you', /שחרר/.test(r.prompt) && r.freed && r.state.every((s) => s === 'follow'), r);
 }
 
@@ -174,7 +176,7 @@ const { page, g, shot } = await open({ viewport: { width: 1280, height: 720 }, m
   await g(() => { window.__opsTest = true; const G = __game, Z = G.mission.zones.find((z) => z.id === 'houses'); G.player.pos.set(Z.x - 20, G.physics.groundAt(Z.x - 20, Z.z - 120), Z.z - 120); G.mission.team.forEach((a, i) => { if (!a.dead) a.h.setPos(Z.x - 24 + i * 2, Z.z - 124, 0); }); __sim(1); });
   for (let k = 0; k < 4 && !(await g(() => __game.state === 'film')); k++) await g(() => __sim(1));
   const st = await g(() => __game.state);
-  await page.click('#filmSkip'); await g(() => __game.frame(1 / 30)); await page.waitForFunction(() => __game.mission.ops.active?.stage, null, { timeout: 60000 }).catch(() => {});
+  await page.click('#filmSkip'); await g(() => __game.frame(1 / 30)); await page.waitForFunction(() => __game.mission.ops.active?.spot, null, { timeout: 60000 }).catch(() => {});
   const r = await g(() => { const G = __game, A = G.mission.ops.active; return { st: G.state, op: A?.z.id, mode: A?.mode, n: A?.z.list.length, rooms: A?.rooms.map((x) => x.hostages.length + '/' + x.guards.length).join(' '), cur: G.player.cur }; });
   check('the houses: briefing, then straight in — 6 rooms, 2 hostages + 2 gunmen each', st === 'film' && r.st === 'playing' && r.op === 'houses' && r.mode === 'free' && r.rooms === '2/2 2/2 2/2 2/2 2/2 2/2' && r.n === 12, r);
   const o = await g(() => { const G = __game; G.input.tap('KeyT'); __sim(0.1); G.input.tap('Digit6'); __sim(0.1); return G.mission.team.filter((a) => !a.dead).map((a) => a.order); });

@@ -65,6 +65,7 @@ export class FX {
     this.decals.count = 0; this.dNext = 0; this.decals.frustumCulled = false; scene.add(this.decals);
     // tracers: stretched glowing lines
     this.tracers = []; this.trMat = new THREE.MeshBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+    this.trMat2 = new THREE.MeshBasicMaterial({ color: 0xfff0b8, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false, fog: false });
     this.trGeo = new THREE.CylinderGeometry(0.012, 0.012, 1, 4, 1, true); this.trGeo.rotateX(Math.PI / 2); this.trGeo.translate(0, 0, -0.5);
     // shell casings
     this.shells = []; this.shellGeo = new THREE.CylinderGeometry(0.005, 0.005, 0.045, 6); this.shellMat = new THREE.MeshStandardMaterial({ color: 0xc8a050, metalness: 1, roughness: 0.3 });
@@ -158,10 +159,12 @@ export class FX {
     }
     if (this.shards.length > 500) this.shards.splice(0, this.shards.length - 500);
   }
-  tracer(from, to, speed = 700) {
-    const m = new THREE.Mesh(this.trGeo, this.trMat); const d = to.clone().sub(from), L = d.length(); if (L < 2) return;
-    m.position.copy(from); m.lookAt(to); m.scale.set(1, 1, Math.min(14, L * 0.2)); this.scene.add(m);
-    this.tracers.push({ m, from: from.clone(), dir: d.normalize(), L, t: 0, speed });
+  tracer(from, to, speed = 700, mine = false) {
+    const m = new THREE.Mesh(this.trGeo, mine ? this.trMat2 : this.trMat); const d = to.clone().sub(from), L = d.length(); if (L < 2) return;
+    // your own: a short, bright streak you can follow to the target (starting a little ahead of the barrel)
+    const len = mine ? Math.min(22, L * 0.5) : Math.min(14, L * 0.2);
+    m.position.copy(from); m.lookAt(to); m.scale.set(mine ? 1.6 : 1, mine ? 1.6 : 1, len); m.renderOrder = 3; this.scene.add(m);
+    this.tracers.push({ m, from: from.clone(), dir: d.normalize(), L, t: mine ? 0.5 : 0, speed, len });
   }
   shell(p, v) {
     const m = this.shells.length > 40 ? this.shells.shift().m : new THREE.Mesh(this.shellGeo, this.shellMat);
@@ -203,7 +206,7 @@ export class FX {
       for (const s of this.shards) { if (s.p.y > s.f) { s.v.y -= 9.8 * dt; s.p.addScaledVector(s.v, dt); if (s.p.y <= s.f) { s.p.y = s.f; s.v.set(0, 0, 0); } } this.shPos[n * 3] = s.p.x; this.shPos[n * 3 + 1] = s.p.y; this.shPos[n * 3 + 2] = s.p.z; n++; }
       this.shMesh.geometry.setDrawRange(0, n); this.shMesh.geometry.attributes.position.needsUpdate = true; } else this.shMesh.geometry.setDrawRange(0, 0);
     // tracers fly
-    this.tracers = this.tracers.filter((T) => { T.t += dt * T.speed; if (T.t > T.L) { this.scene.remove(T.m); return false; } T.m.position.copy(T.from).addScaledVector(T.dir, T.t); return true; });
+    this.tracers = this.tracers.filter((T) => { T.t += dt * T.speed; if (T.t > T.L + (T.len || 0) * 0.5) { this.scene.remove(T.m); return false; } T.m.position.copy(T.from).addScaledVector(T.dir, Math.min(T.t, T.L)); if (T.len) { T.m.scale.z = Math.max(0.05, Math.min(T.len, T.t - 0.15, T.L - T.t + T.len * 0.5)); const w = Math.max(1.6, (this.cam ? T.m.position.distanceTo(this.cam.position) : 20) * 0.12); T.m.scale.x = T.m.scale.y = w; } return true; });
     // shells
     for (const S of this.shells) { if (S.t <= 0) continue; S.t -= dt; S.v.y -= 9.8 * dt; S.m.position.addScaledVector(S.v, dt); S.m.rotation.x += S.spin.x * dt; S.m.rotation.y += S.spin.y * dt; const h = heightAt(S.m.position.x, S.m.position.z); if (S.m.position.y < h + 0.005) { S.m.position.y = h + 0.005; S.v.y = Math.abs(S.v.y) * 0.3; S.v.x *= 0.5; S.v.z *= 0.5; S.spin.multiplyScalar(0.5); } }
     // pools spread (fast at first, then slower)

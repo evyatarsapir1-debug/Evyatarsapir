@@ -92,7 +92,7 @@ class Game {
     this.player = new Player(this);
     this.playerProxy = { isPlayer: true, team: 'blue', pos: this.player.pos, get dead() { return G.player.dead; }, chest: (o = new THREE.Vector3()) => o.set(this.player.pos.x, this.player.pos.y + this.player.eye - 0.35, this.player.pos.z), get speed() { return G.player.hSpeed; } };
     const G = this;
-    this.ballistics = new Ballistics(this); this.fx = new FX(this.scene); this.fx.groundAt = (x, z, y) => this.physics.groundAt(x, z, y); this.radio = new Radio(this); this.hud = new HUD(this); this.film = new Film(this);
+    this.ballistics = new Ballistics(this); this.fx = new FX(this.scene); this.fx.cam = this.camera; this.fx.groundAt = (x, z, y) => this.physics.groundAt(x, z, y); this.radio = new Radio(this); this.hud = new HUD(this); this.film = new Film(this);
     this.menu = new Menu(this); this.touch = new Touch(this); this.grenades = new Grenades(this); this.doors = new Doors(this); this.contact = new ContactShadows(this);
     this.vehicles = new Vehicles(this); this.vehicles.initWorld();
     this.minimap = new Minimap(this); this.minimap.build();

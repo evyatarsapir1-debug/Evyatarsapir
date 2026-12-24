@@ -151,7 +151,10 @@ export class Player {
     dir.x += (Math.random() - 0.5) * 2 * spread; dir.y += (Math.random() - 0.5) * 2 * spread; dir.z += (Math.random() - 0.5) * 2 * spread; dir.normalize();
     // the bullet starts at the eye (where you aim), the tracer at the muzzle
     const muzzle = (eye !== cam.position ? G.tpBody?.muzzle() : G.vm.muzzleWorld(cam)) || eye.clone();
-    G.ballistics.fire({ from: eye.clone(), dir, W, owner: 'player', tracerFrom: this.ads ? null : muzzle, tracer: W.type !== 'sniper' ? 0.35 : 0 });
+    // every shot of yours shows: a streak from the barrel to the hit, slow enough to see (a sniper round a touch faster).
+    // Looking through the sight, the streak starts a little below the line of sight, where the barrel is
+    const trFrom = this.ads ? eye.clone().addScaledVector(dir, 1.2).add(new THREE.Vector3(0, -0.07, 0).applyQuaternion(cam.quaternion)) : muzzle;
+    G.ballistics.fire({ from: eye.clone(), dir, W, owner: 'player', tracerFrom: trFrom, tracer: 1, trSpeed: W.type === 'sniper' ? 420 : 240 });
     G.audio.shot(W.sound, 0, 0, 0, true);
     G.vm.fire(W); this.shots++;
     // camera recoil

@@ -133,9 +133,12 @@ export class Touch {
     }
     if (this.vkind) { this.vkind = null; V.btn.up = V.btn.down = V.btn.brake = false; }
     if (P.reloadT > 0) this.aim = false;
-    if (this.aim) I.buttons |= 4; else I.buttons &= ~4;
+    // holding fire looks down the sight by itself (a sniper rifle aims only with the aim button, or it would fire at once);
+    // drag the fire button left, right, up or down to aim while you shoot
+    const fireAim = (I.buttons & 1) && P.W && P.W.type !== 'sniper' && !P.vehicle;
+    if (this.aim || fireAim) I.buttons |= 4; else I.buttons &= ~4;
     // push the stick to the edge (forward) to run - unless aiming, where Shift means hold breath
-    const run = !this.aim && I.joyY < -0.9 && Math.abs(I.joyX) < 0.5;
+    const run = !this.aim && !(I.buttons & 1) && I.joyY < -0.9 && Math.abs(I.joyX) < 0.5;
     if (run) I.keys.add('ShiftLeft'); else if (![...this.held.values()].includes('breath')) I.keys.delete('ShiftLeft');
     const W = P.W, scoped = this.aim && W && (W.type === 'sniper' || W.type === 'dmr');
     this.el.classList.toggle('scoped', !!scoped);

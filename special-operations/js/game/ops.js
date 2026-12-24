@@ -94,23 +94,14 @@ export class Ops {
   // no choice to make: the team takes the start line and goes in; you join them inside, or cover them from where
   // you are (the sniper rifle is in your kit) - just by what you do
   async goIn(A) {
-    const G = this.G, P = G.player, V = G.vehicles, z = A.z; A.mode = 'free';
-    const spot = this.overwatch(z), st = this.stagePoint(z, spot), team = this.team;
-    const far = team.some((a) => a.pos.distanceTo(new THREE.Vector3(st.x, a.pos.y, st.z)) > 60);
-    if (far) await this.film.fade(true);
-    team.forEach((a, i) => {
-      if (a.seatedIn) V.unseat(a, true); if (a.board) { a.board.seat.res = null; a.board = null; }
-      a.script = null; a.breach = null; a.returning = false; a.roam = false; a.huntOp = A.hunt;
-      if (far) a.h.setPos(st.x + (i % 3 - 1) * 1.6, st.z + Math.floor(i / 3) * 1.6, Math.atan2(z.x - st.x, z.z - st.z));
-      a.order = 'hold'; a.holdAt = { x: a.pos.x, z: a.pos.z }; a.holdFace = Math.atan2(z.x - st.x, z.z - st.z); a.stop?.();
-    });
+    const G = this.G, P = G.player, z = A.z; A.mode = 'free';
+    // the team stays with you, whatever happens: they come in behind you and fight beside you. To send them in on
+    // their own there are the orders (T)
+    for (const a of this.team) { a.huntOp = A.hunt; if (a.order === 'hold' || a.order === 'move') { a.order = 'follow'; a.settled = null; } }
     if (!P.inv.includes('sniper')) P.inv.push('sniper');
     if (!P.ammo.sniper) P.ammo.sniper = { mag: 5, res: 40 };
-    A.goT = G.time + (window.__test ? 3 : 9); A.stage = st; A.spot = spot;
-    G.teamMarker = { x: st.x, z: st.z, t: G.time + 25 };
-    if (far) await this.film.fade(false);
-    const d = Math.round(Math.hypot(st.x - P.pos.x, st.z - P.pos.z));
-    G.hud.toast('🪖 הצוות בקו הזינוק', `${d} מ׳ ממך · נכנסים בעוד רגע — הצטרף אליהם, או חפה מרחוק עם רובה הצלפים`, 4);
+    A.spot = this.overwatch(z);
+    G.hud.toast('🪖 הצוות איתך', A.rooms.length ? 'חסל את המחבלים ושחרר את החטופים — הצוות בא אחריך' : 'חסל את המחבלים — הצוות בא אחריך', 4);
   }
   goTeam(A) {
     const G = this.G, L = this.lead(); A.mode = 'team';

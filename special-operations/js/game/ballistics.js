@@ -10,7 +10,11 @@ export class Ballistics {
     const v = o.dir.clone().multiplyScalar(o.W.vel);
     const B = { p: o.from.clone(), v, W: o.W, owner: o.owner, shooter: o.shooter, dist: 0, life: 3, snapped: false, dmgK: o.dmgK ?? 1 };
     this.list.push(B);
-    if (o.tracer && Math.random() < o.tracer) { const to = o.from.clone().addScaledVector(o.dir, 600); this.game.fx.tracer(o.tracerFrom || o.from.clone().addScaledVector(o.dir, 2), to); }
+    // the tracer: from the muzzle to where the bullet will actually land (it stops at walls and the ground)
+    if (o.tracer && Math.random() < o.tracer) {
+      const f = o.from, d = o.dir, h = this.game.physics.ray(f.x, f.y, f.z, d.x, d.y, d.z, 600), to = f.clone().addScaledVector(d, h ? h.t : 600);
+      this.game.fx.tracer(o.tracerFrom || f.clone().addScaledVector(d, 2), to, o.trSpeed || 700, o.owner === 'player');
+    }
     return B;
   }
   update(dt) {

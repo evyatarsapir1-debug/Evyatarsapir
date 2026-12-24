@@ -212,7 +212,9 @@ export class Teammate extends Agent {
       else { if (!this.path || !this.goal || Math.hypot(this.goal.x - L.x, this.goal.z - L.z) > 3) this.goTo(L.x, L.z, 5.2); else this.runSpeed = 5.2; this.stance = 'stand'; return; }
     }
     // in a fight: take cover near the formation slot, shoot from there
-    if (this.target && this.order !== 'attack') {
+    // ...but on 'follow' they never lose you: once you move on (or you're inside a building), they come with you, shooting as they go
+    const lead = Math.hypot(leaderPos.x - this.pos.x, leaderPos.z - this.pos.z), stay = this.order !== 'follow' || (lead < 12 && Math.abs(leaderPos.y - this.pos.y) < 1.5 && G.leaderSpeed() < 1.2 && !G.world.buildings?.some((b) => b.inside(leaderPos.x, leaderPos.z)));
+    if (this.target && this.order !== 'attack' && stay) {
       if ((this.coverT -= dt) <= 0) { this.coverT = rnd(4, 7); const c = this.findCover(this.target.pos.clone().setY(this.target.pos.y + 1.2), 10); if (c) { this.cover = c; this.goTo(c.x, c.z, 3.8); } }
       this.stance = this.path ? 'stand' : 'crouch'; return;
     }
