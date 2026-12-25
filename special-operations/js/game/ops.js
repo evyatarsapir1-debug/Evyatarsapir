@@ -59,7 +59,7 @@ export class Ops {
     if (A) this.track(A, dt);
     if (window.__test && !window.__opsTest) return;
     if (G.time - this.t0 < 12 || this.busy) return;
-    const inBase = Math.abs(P.pos.x) < 85 && Math.abs(P.pos.z) < 75;
+    const inBase = Math.abs(P.pos.x) < 150 && P.pos.z > -130 && P.pos.z < 135;
     if (inBase || (A && Math.hypot(A.z.x - P.pos.x, A.z.z - P.pos.z) < 450)) return;   // still busy at the last one
     // the nearest position you are closing in on
     let best = null, bd = 1e9;
@@ -139,7 +139,7 @@ export class Ops {
     let best = null;
     for (let i = 0; i < 36; i++) for (const R of [180, 230, 280]) {
       const a = i / 36 * Math.PI * 2, x = z.x + Math.sin(a) * R, zz = z.z + Math.cos(a) * R;
-      if (!nav.freeAt(x, zz) || (Math.abs(x) < 95 && Math.abs(zz) < 85) || G.world.buildings?.some((b) => b.inside(x, zz, 3))) continue;
+      if (!nav.freeAt(x, zz) || (Math.abs(x) < 160 && zz > -140 && zz < 145) || G.world.buildings?.some((b) => b.inside(x, zz, 3))) continue;
       const y = heightAt(x, zz); let vis = 0;
       // flat enough to lie or kneel on (on a dune face the view would dig into the sand)
       if (Math.max(...[[2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5], [1.8, 1.8], [-1.8, -1.8]].map(([a, b]) => Math.abs(heightAt(x + a, zz + b) - y))) > 0.6) continue;

@@ -6,7 +6,7 @@ import { TEX } from '../world/textures.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const WEAPONS = {
-  carbine: { name: 'M4 קרבין', short: 'CARBINE', type: 'rifle', mag: 30, reserve: 210, rpm: 800, dmg: 34, spread: 0.008, aimSpread: 0.0008, recoil: 0.018, vel: 880, modes: ['AUTO', 'SEMI'], reload: 2.3, optic: 'reddot', range: 400, sound: 'rifle' },
+  carbine: { name: 'M4 קרבין', short: 'CARBINE', type: 'rifle', mag: 60, reserve: 300, rpm: 800, dmg: 34, spread: 0.008, aimSpread: 0.0008, recoil: 0.018, vel: 880, modes: ['AUTO', 'SEMI'], reload: 2.3, optic: 'reddot', range: 400, sound: 'rifle' },
   tavor: { name: 'X95 תבור', short: 'BULLPUP', type: 'rifle', mag: 30, reserve: 210, rpm: 850, dmg: 33, spread: 0.008, aimSpread: 0.0009, recoil: 0.016, vel: 870, modes: ['AUTO', 'SEMI'], reload: 2.1, optic: 'reddot', range: 380, sound: 'rifle', unlock: 1 },
   dmr: { name: 'SR-25 רובה סער', short: 'DMR', type: 'dmr', mag: 20, reserve: 100, rpm: 300, dmg: 60, spread: 0.01, aimSpread: 0.0004, recoil: 0.03, vel: 900, modes: ['SEMI'], reload: 2.6, optic: 'acog', range: 700, sound: 'dmr', unlock: 2 },
   sniper: { name: 'M24 רובה צלפים', short: 'SNIPER', type: 'sniper', mag: 5, reserve: 40, rpm: 45, dmg: 150, spread: 0.03, aimSpread: 0.00005, recoil: 0.06, vel: 820, modes: ['BOLT'], reload: 3.2, optic: 'scope', zoom: [6, 12], range: 1200, sound: 'sniper', bolt: 1.1 },

@@ -124,7 +124,7 @@ export class Touch {
     this.el.classList.toggle('veh', !!veh);
     if (veh) {
       this.aim = false; I.buttons &= ~4; I.keys.delete('ShiftLeft');
-      const L = { car: ['גז', 'בלם', veh.D.siren ? 'סירנה' : 'צופר'], heli: ['למעלה', 'למטה', ''], plane: ['מצערת<br>+', 'מצערת<br>−', ''] }[veh.kind], key = veh.type;
+      const L = { car: ['גז', 'בלם<br>אחורה', veh.D.siren ? 'סירנה' : 'צופר'], heli: ['למעלה', 'למטה', ''], plane: ['מצערת<br>+', 'מצערת<br>−', ''] }[veh.kind], key = veh.type;
       if (this.vkind !== key) { this.vkind = key; const q = (n) => this.el.querySelector(`[data-a=${n}]`); q('vmain').innerHTML = L[0]; q('valt').innerHTML = L[1]; q('vextra').innerHTML = L[2]; q('vextra').style.display = L[2] ? '' : 'none'; }
       this.el.querySelector('[data-a=vextra]').classList.toggle('on', !!veh.siren);
       this.el.classList.toggle('pass', !!V.pSeat);
@@ -133,10 +133,8 @@ export class Touch {
     }
     if (this.vkind) { this.vkind = null; V.btn.up = V.btn.down = V.btn.brake = false; }
     if (P.reloadT > 0) this.aim = false;
-    // holding fire looks down the sight by itself (a sniper rifle aims only with the aim button, or it would fire at once);
-    // drag the fire button left, right, up or down to aim while you shoot
-    const fireAim = (I.buttons & 1) && P.W && P.W.type !== 'sniper' && !P.vehicle;
-    if (this.aim || fireAim) I.buttons |= 4; else I.buttons &= ~4;
+    // the sight only with the aim button; firing from the hip stays from the hip. Drag the fire button to aim while you shoot
+    if (this.aim) I.buttons |= 4; else I.buttons &= ~4;
     // push the stick to the edge (forward) to run - unless aiming, where Shift means hold breath
     const run = !this.aim && !(I.buttons & 1) && I.joyY < -0.9 && Math.abs(I.joyX) < 0.5;
     if (run) I.keys.add('ShiftLeft'); else if (![...this.held.values()].includes('breath')) I.keys.delete('ShiftLeft');

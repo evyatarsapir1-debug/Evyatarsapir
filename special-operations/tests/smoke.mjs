@@ -62,7 +62,7 @@ await sim(1.5, { mouse: 1 | 4 }); await sim(0.8);
 const climb = await g(() => { const c = __game.camera, e = new (c.rotation.constructor)().setFromQuaternion(c.quaternion, 'YXZ'); return [e.x, __game.player.pitch]; });
 check('recoil returns to the aim point', Math.abs(climb[0]) < 0.01 && Math.abs(climb[1]) < 1e-6, `camera pitch ${climb[0].toFixed(4)}, aim ${climb[1].toFixed(4)}`);
 await sim(0.1, { press: ['KeyR'] }); await sim(3);
-check('reloads', await g(() => __game.player.ammo[__game.player.cur].mag === 30));
+check('reloads', await g(() => __game.player.ammo[__game.player.cur].mag === 60));
 await g(() => { const P = __game.player; P.pos.set(5, 0, -10); P.yaw = 0.3; P.pitch = 0; }); await sim(0.5);
 await sim(0.4, { mouse: 4 }); await g(() => __game.frame(0)); await shot('03-fp-hip');
 await sim(0.6, { mouse: 4, each: 'g.input.buttons |= 4' }); await g(() => { __game.input.buttons |= 4; __game.frame(0); __game.input.buttons = 0; }); await shot('04-fp-ads');

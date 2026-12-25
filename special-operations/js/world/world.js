@@ -102,15 +102,38 @@ export class World {
   }
   // --------------------------------------------------------------------------------------- FOB Gideon
   buildBase(B) {
-    const X0 = -85, X1 = 85, Z0 = -75, Z1 = 75;
-    // perimeter (north gate in the middle, south service gate)
-    P.hescoLine(B, X0, Z0, X1, Z0, 2.2, [[78, 92]]);
-    P.hescoLine(B, X1, Z0, X1, Z1);
-    P.hescoLine(B, X1, Z1, X0, Z1, 2.2, [[100, 108]]);
-    P.hescoLine(B, X0, Z1, X0, Z0);
-    // corner towers (front faces outward)
-    P.guardTower(B, -79, -69, 0); P.guardTower(B, 79, -69, 0); P.guardTower(B, 79, 69, Math.PI); P.guardTower(B, -79, 69, Math.PI);
-    P.guardTower(B, 14, -69, 0);
+    // FOB Gideon, enlarged: the old camp is the inner core, the new perimeter runs far out round it - a high wall of
+    // stacked HESCO (two tiers, 4.4 m) with a guard tower every 60 m or so, a main gate north and a service gate south
+    const X0 = -150, X1 = 150, Z0 = -130, Z1 = 135, WH = 4.4;
+    this.baseRect = { X0, X1, Z0, Z1 };
+    P.hescoLine(B, X0, Z0, X1, Z0, WH, [[137, 163]]);
+    P.hescoLine(B, X1, Z0, X1, Z1, WH);
+    P.hescoLine(B, X1, Z1, X0, Z1, WH, [[160, 178]]);
+    P.hescoLine(B, X0, Z1, X0, Z0, WH);
+    // towers: corners, both sides of the gates and along the walls (front faces outward)
+    const T = (x, z, a) => P.guardTower(B, x, z, a, 6.2);
+    for (const [x, z, a] of [[X0 + 6, Z0 + 6, 0], [X1 - 6, Z0 + 6, 0], [X1 - 6, Z1 - 6, Math.PI], [X0 + 6, Z1 - 6, Math.PI], [-26, Z0 + 6, 0], [26, Z0 + 6, 0], [-80, Z0 + 6, 0], [80, Z0 + 6, 0],
+      [X1 - 6, -60, -Math.PI / 2], [X1 - 6, 0, -Math.PI / 2], [X1 - 6, 65, -Math.PI / 2], [X0 + 6, -60, Math.PI / 2], [X0 + 6, 0, Math.PI / 2], [X0 + 6, 65, Math.PI / 2], [-70, Z1 - 6, Math.PI], [40, Z1 - 6, Math.PI], [100, Z1 - 6, Math.PI]]) T(x, z, a);
+    this.spots.baseTowers = [[X0 + 6, Z0 + 6], [X1 - 6, Z0 + 6], [X1 - 6, Z1 - 6], [X0 + 6, Z1 - 6], [-26, Z0 + 6], [26, Z0 + 6], [-80, Z0 + 6], [80, Z0 + 6], [X1 - 6, 0], [X0 + 6, 0]].map(([x, z]) => ({ x, z, y: 6.2 }));
+    // the main gate: heavy barriers zig-zag outside it, a booth and sandbags inside
+    P.sandbagWall(B, -18, Z0 + 10, -12, Z0 + 12, 3); P.sandbagWall(B, 12, Z0 + 12, 18, Z0 + 10, 3);
+    B.box('plasterW', 20, 1.3, Z0 + 9, 2.4, 2.6, 2.4, 0, { uv: 2 }); B.box('concreteDark', 20, 2.65, Z0 + 9, 2.8, 0.12, 2.8, 0, { collide: false });
+    B.box('stripe', 0, 1.0, Z0 + 3, 24, 0.12, 0.12, 0, { collide: false, uv: 1 });
+    for (const [x, z] of [[-6, Z0 - 12], [6, Z0 - 20], [-6, Z0 - 28]]) { for (let i = 0; i < 3; i++) P.tWall(B, x + (i - 1) * 1.22, z, 0, 1.2); this.physics.add(x, 0.6, z, 1.83, 0.6, 0.45, 0, { mat: 'concrete' }); }
+    // T-walls along the inside of the north wall by the gate (blast protection)
+    for (let x = -40; x <= 40; x += 1.25) if (Math.abs(x) > 24) P.tWall(B, x, Z0 + 3.2, 0, 3.2);
+    // the new quarters: barracks rows in the west, a second motor pool, ammo bunkers, the helicopter line in the east
+    for (const xx of [-128, -112]) for (const zz of [-95, -80, -65, 45, 60, 75]) P.tent(B, xx, zz, Math.PI / 2, 10, 5.4);
+    for (let i = 0; i < 6; i++) P.container(B, -138, -20 + i * 7, Math.PI / 2, ['containerG', 'container', 'containerB'][i % 3]);
+    // the second motor pool, south-west: parked nose east, a clear run out along the south road of the camp
+    P.camoNet(B, -118, 112, 12, 36, 4.6, 0);
+    for (const [z, c] of [[98, 0x5b6142], [105, 0x67664a], [112, 0x5b6142]]) this.cars.push({ t: 'jeep', x: -118, z, yaw: Math.PI / 2, color: c });
+    for (const z of [120, 128]) this.cars.push({ t: 'mrap', x: -118, z, yaw: Math.PI / 2, color: 0xbca784 });
+    for (const [x, z] of [[60, 105], [72, 105], [84, 105]]) { P.sandbagWall(B, x - 3, z - 3, x + 3, z - 3, 3); P.container(B, x, z + 1, 0, 'containerG'); }
+    for (const [x, z] of [[110, -60], [110, -12]]) B.geo('helipad', new THREE.PlaneGeometry(18, 18).rotateX(-Math.PI / 2), x, 0.04, z);
+    this.spots.helis = [{ x: 110, z: -60, yaw: -Math.PI / 2 }, { x: 110, z: -12, yaw: -Math.PI / 2 }];
+    P.container(B, 132, 40, 0, 'containerB'); P.container(B, 132, 48, 0, 'container'); P.generator(B, 125, 60, 0);
+    for (const [x, z, y] of [[-120, -110, 0], [120, -110, 0], [-120, 115, Math.PI], [120, 115, Math.PI], [0, -110, 0], [-130, 0, Math.PI / 2], [130, 0, -Math.PI / 2]]) P.floodlight(B, x, z, y, this.lights);
     // gate: booth, barrier arm, sandbags, the sign
     B.box('plasterW', -10.5, 1.3, -70, 2.4, 2.6, 2.4, 0, { uv: 2 });
     B.box('dark', -10.5, 1.5, -71.21, 1.0, 0.8, 0.02, 0, { collide: false });
@@ -120,9 +143,6 @@ export class World {
     const sign = new THREE.PlaneGeometry(4.2, 1.05); B.geo('sign', sign, -14, 3.2, -75.6, Math.PI);
     B.geo('sign', sign, -14, 3.2, -75.6 + 0.02, 0);
     B.box('metalDark', -16, 1.6, -75.6, 0.1, 3.2, 0.1, 0, { collide: false }); B.box('metalDark', -12, 1.6, -75.6, 0.1, 3.2, 0.1, 0, { collide: false });
-    // concrete barriers zig-zag outside the gate
-    for (const [x, z] of [[-6, -86], [6, -94], [-6, -102]]) for (let i = 0; i < 3; i++) P.tWall(B, x + (i - 1) * 1.22, z, 0, 1.2);
-    for (const [x, z] of [[-6, -86], [6, -94], [-6, -102]]) this.physics.add(x, 0.6, z, 1.83, 0.6, 0.45, 0, { mat: 'concrete' });
 
     // TOC (tactical operations centre): prefab building inside T-walls, real interior
     this.buildTOC(B, -32, -18);
@@ -156,7 +176,7 @@ export class World {
     this.heliBoxes = [this.physics.add(52, 1.9, -24, 1.5, 1.9, 4, -0.6, { mat: 'metal', walk: false, tag: 'heli' }),
       this.physics.add(52 - Math.sin(-0.6) * 9.5, 2.5, -24 - Math.cos(-0.6) * 9.5, 0.5, 0.6, 3.8, -0.6, { mat: 'metal', walk: false })];
     // sandbag fighting positions & bunkers on the perimeter
-    for (const [x, z, a] of [[-40, -69, 0], [40, -69, 0], [79, 0, Math.PI / 2], [-79, 0, -Math.PI / 2]]) {
+    for (const [x, z, a] of [[-50, -123, 0], [50, -123, 0], [143, -30, Math.PI / 2], [-143, -30, -Math.PI / 2], [143, 35, Math.PI / 2], [-143, 35, -Math.PI / 2]]) {
       const c = Math.cos(a), s = Math.sin(a); P.sandbagWall(B, x - 2 * c, z + 2 * s, x + 2 * c, z - 2 * s, 4);
     }
     // gym corner: pull-up bar, tyres

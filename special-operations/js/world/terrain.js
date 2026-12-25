@@ -8,7 +8,7 @@ import { fbm2, TEX } from './textures.js';
 export const MAP = { size: 1600, cx: -100, cz: -300 };   // terrain square (centre)
 // places in the world (metres; -z is north)
 export const PLACES = {
-  base: { x: 0, z: 0, r: 105 },
+  base: { x: 0, z: 0, r: 190 },
   village: { x: 40, z: -640, r: 125, h: 3.0 },
   ridge: { x: -330, z: -560 },          // sniper overwatch, on the ridge top
   wadi: [[60, -120], [110, -250], [90, -380], [120, -500], [85, -560]],
@@ -51,7 +51,7 @@ export function buildHeights(res) {
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const x = x0 + i * step, z = z0 + j * step; let h = rawHeight(x, z);
     // flat base pad
-    const bd = Math.max(Math.abs(x - PLACES.base.x) - 85, Math.abs(z - PLACES.base.z) - 75, 0);
+    const bd = Math.max(Math.abs(x - PLACES.base.x) - 152, Math.abs(z - PLACES.base.z) - 137, 0);
     h = h + (0 - h) * (1 - smooth(0, 45, bd));
     // weapons depot pad
     const dd = Math.max(Math.abs(x - PLACES.depot.x) - 50, Math.abs(z - PLACES.depot.z) - 40, 0);

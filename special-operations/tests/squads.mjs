@@ -38,7 +38,7 @@ async function open(ctxOpts) {
   await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2); await g(() => __sim(0.2));
   const m = await g(() => { const e = document.getElementById('squadMenu'); return { open: __game.squadsOpen, vis: !!e && getComputedStyle(e).display !== 'none', rows: e ? e.querySelectorAll('.sm-row').length : 0, car: e ? e.querySelectorAll('[data-k]').length : 0, txt: e?.textContent.slice(0, 80) }; });
   await shot('sq_menu');
-  check('squads pill opens the squads menu: each squad, by car or on foot', m.open && m.vis && m.rows === 3 && m.car === 7, m);
+  check('squads pill opens the squads menu: each squad (six at the big base), by car or on foot', m.open && m.vis && m.rows === 6 && m.car >= 13, m);
   const x = await page.locator('#squadMenu [data-k="0"]').boundingBox(); await page.touchscreen.tap(x.x + x.width / 2, x.y + x.height / 2); await g(() => __sim(0.2));
   check('the ✕ closes it', await g(() => !__game.squadsOpen && getComputedStyle(document.getElementById('squadMenu')).display === 'none'));
   await ctx.close();
@@ -100,9 +100,9 @@ async function open(ctxOpts) {
     const e = h.entryWorld(0, new P.pos.constructor()); P.pos.set(e.x, G.physics.groundAt(e.x, e.z, 99), e.z); P.vel.set(0, 0, 0);
     M.team.forEach((a, i) => { a.h.setPos(e.x - 4 - (i % 4) * 1.5, e.z + (Math.floor(i / 4) - 1.5) * 1.6); a.settled = null; a.goal = null; a.path = null; });
     __sim(0.5); V.enter(h); __sim(40, () => M.team.some((a) => !a.seatedIn));
-    return { seats: h.seats.length, team: M.team.length, aboard: M.team.filter((a) => a.seatedIn === h).length }; });
+    return { seats: h.seats.length, team: M.team.length, aboard: M.team.filter((a) => a.seatedIn === h).length, other: M.team.filter((a) => a.seatedIn && a.seatedIn !== h && a.seatedIn.kind === 'heli').length }; });
   await shot('sq_heli');
-  check('helicopter: room for the whole team (14 seats), everyone boards', Hh.seats >= 14 && Hh.aboard === Hh.team, Hh);
+  check('helicopter: 14 seats, filled; the rest board the next helicopter to fly with you', Hh.seats >= 14 && Hh.aboard === Hh.seats - 1 && Hh.aboard + Hh.other === Hh.team, Hh);
   await g(() => { const G = __game, V = G.vehicles, h = V.cur; V.setCamZoom(0.5); __sim(1); });
   await shot('sq_heli_out');
   await ctx.close();

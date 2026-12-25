@@ -108,8 +108,8 @@ export function camoNet(B, x, z, w, d, h, yaw, y0 = 0) {
   for (const [lx, lz] of [[-w / 2, -d / 2], [w / 2, -d / 2], [-w / 2, d / 2], [w / 2, d / 2]]) B.geo('metalDark', new THREE.CylinderGeometry(0.04, 0.04, h, 5), x + lx * c + lz * s, y0 + h / 2, z - lx * s + lz * c);
 }
 // guard tower: steel legs, plywood cabin with sandbags, roof, stairs you can climb
-export function guardTower(B, x, z, yaw) {
-  const H = 4.2, c = Math.cos(yaw), s = Math.sin(yaw), P = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c];
+export function guardTower(B, x, z, yaw, H = 4.2) {
+  H = H || 4.2; const c = Math.cos(yaw), s = Math.sin(yaw), P = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c];
   for (const [lx, lz] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]]) { const [px, pz] = P(lx, lz); B.box('metalDark', px, H / 2, pz, 0.2, H, 0.2, yaw, { pmat: 'metal' }); }
   // cross braces
   for (const k of [-1, 1]) { const [px, pz] = P(k * 1.6, 0); B.geo('metalDark', new THREE.BoxGeometry(0.06, 0.06, 4.6), px, H / 2, pz, yaw, 0.8); const [qx, qz] = P(0, k * 1.6); B.geo('metalDark', new THREE.BoxGeometry(4.6, 0.06, 0.06), qx, H / 2, qz, yaw, 0, 0.8); }
@@ -122,8 +122,9 @@ export function guardTower(B, x, z, yaw) {
   for (const [lx, lz] of [[-1.7, -1.7], [1.7, -1.7], [-1.7, 1.7], [1.7, 1.7]]) { const [px, pz] = P(lx, lz); B.box('wood', px, H + 1.95, pz, 0.12, 2.1, 0.12, yaw, { collide: false }); }
   const [rx, rz] = P(0, 0); B.box('container', rx, H + 3.05, rz, 4.2, 0.1, 4.2, yaw, { collide: false, uv: 2 });
   // stairs (steps you can walk up), down the back side
-  for (let i = 0; i < 12; i++) { const t = i / 12, [px, pz] = P(1.0, 2.1 + (1 - t) * 3.6); B.box('metal', px, (t + 1 / 12) * H - 0.08, pz, 1.0, 0.1, 0.36, yaw, { uv: 1 }); }
-  for (const k of [0.5, 1.5]) { const [px, pz] = P(k, 3.9); B.geo('metalDark', new THREE.BoxGeometry(0.05, 0.05, 5.7), px, H / 2 + 0.9, pz, yaw, -0.86); }
+  const nS = Math.ceil(H / 0.35), run = H * 0.86;
+  for (let i = 0; i < nS; i++) { const t = i / nS, [px, pz] = P(1.0, 2.1 + (1 - t) * run); B.box('metal', px, (t + 1 / nS) * H - 0.08, pz, 1.0, 0.1, Math.max(0.36, run / nS + 0.05), yaw, { uv: 1 }); }
+  for (const k of [0.5, 1.5]) { const [px, pz] = P(k, 2.1 + run / 2); B.geo('metalDark', new THREE.BoxGeometry(0.05, 0.05, Math.hypot(run, H)), px, H / 2 + 0.9, pz, yaw, -Math.atan2(H, run)); }
 }
 // military tent: arched canvas on frames, open front, cots inside
 export function tent(B, x, z, yaw, L = 9, W = 5.2) {

@@ -359,7 +359,7 @@ export class Teammate extends Agent {
 export class Enemy extends Agent {
   constructor(game, human, o = {}) {
     super(game, human, { team: 'red', acc: o.acc ?? 0.9, react: o.react ?? 0.7, view: o.view ?? 90, fov: 1.0, ...o });
-    this.kind = o.kind || 'guard'; this.patrol = o.patrol || null; this.pIdx = 0; this.home = o.home || { x: human.pos.x, z: human.pos.z }; this.waitT = 0;
+    this.kind = o.kind || 'guard'; this.patrol = o.patrol || null; this.pSpeed = o.speed; this.pWait = o.wait; this.pIdx = 0; this.home = o.home || { x: human.pos.x, z: human.pos.z }; this.waitT = 0;
     this.roof = o.roof || false; this.lookout = !!o.lookout; this.gesture = o.gesture || null; human.gesture = this.gesture;
     this.sniperAware = 0;
   }
@@ -390,7 +390,7 @@ export class Enemy extends Agent {
     }
     // idle routine
     if (this.kind === 'patrol' && this.patrol) {
-      if (!this.path) { if ((this.waitT -= dt) <= 0) { const p = this.patrol[this.pIdx = (this.pIdx + 1) % this.patrol.length]; this.goTo(p[0], p[1], 1.25); this.waitT = rnd(3, 8); } }
+      if (!this.path) { if ((this.waitT -= dt) <= 0) { const p = this.patrol[this.pIdx = (this.pIdx + 1) % this.patrol.length]; this.goTo(p[0], p[1], this.pSpeed || 1.25); this.waitT = this.pWait ?? rnd(3, 8); } }
     } else if (!this.path && this.home && Math.hypot(this.home.x - this.pos.x, this.home.z - this.pos.z) > 2) this.goTo(this.home.x, this.home.z, 1.3);
     else if (!this.path) { h.gesture = this.gesture || (Math.random() < 0.002 ? 'look' : h.gesture); if (this.faceHome != null) h.faceYaw = this.faceHome; }
   }

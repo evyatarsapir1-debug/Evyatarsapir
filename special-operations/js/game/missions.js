@@ -75,6 +75,8 @@ export const MISSIONS = [
         'בעיר: שני בנייני מגורים וארבעה בתים עם חטופים. הדלתות סגורות — עמוד ליד דלת ולחץ <b>F</b> לפרוץ (או פקודה 7 והצוות פורץ). נקה את החדר ושחרר את החטופים.', 'עיגולים אדומים במפה = עמדות אויב. יש גם סיורים של חמושים שמסתובבים בשטח.',
         ['כל רכב בעולם נוסע: גש אליו ולחץ <b>פעולה</b>. ברכב, <b>שתי אצבעות</b>: מקרבים = מבחוץ ולמעלה, מרחיקים = תא הנהג.', 'כל רכב בעולם נוסע: גש אליו ולחץ <b>F</b>. ברכב, <b>+ / −</b>: מבחוץ ולמעלה או תא הנהג.'],
         ['בבסיס מחכות חוליות — גש לחייל ולחץ <b>פעולה</b> כדי לצרף. מכל מקום: כפתור <b>צוותים</b> — ברכב או ברגל.', 'בבסיס מחכות חוליות — גש לחייל ולחץ <b>F</b> כדי לצרף. מכל מקום: <b>Y</b> — ברכב או ברגל.'],
+        'הבסיס גדול: חומה גבוהה, מגדלי שמירה עם שומרים, שש חוליות ושלושה מסוקים. מדי פעם <b>הבסיס מותקף</b> — רצים לחומה ומגינים.',
+        'כשכולם לא נכנסים לרכב או למסוק שלך — השאר לוקחים עוד אחד ונוסעים/טסים אחריך, ונוחתים לידך.',
         'נפגעת? חוזרים לבסיס אחרי כמה שניות.'] } },
   { id: 'base', n: '—', code: 'FOB GIDEON', title: 'בסיס גדעון — סיור חופשי', place: 'בסיס גדעון', time: 'morning', timeName: 'בוקר, 09:40', roles: ['soldier'], tag: 'חופשי', free: true,
     text: 'הבסיס של היחידה. סייר בין האוהלים, חדר המבצעים, מגרש הרכבים ומנחת המסוקים. חברי הצוות כאן - גש ודבר איתם (F). מטווח בצפון־מזרח הבסיס לתרגול ירי.', obj: ['סייר בבסיס', 'דבר עם חברי הצוות'],
@@ -578,6 +580,7 @@ export class OpenWorld extends Mission {
     this.stage = { x: V.x + 40, z: V.z + 170 };   // the village's lookouts face the south (where you come from)
     await this.spawnReserves();
     if (this.sandbox) {
+      await this.spawnGuards(); this.attackT = window.__test ? 1e9 : 300; this.attack = null;
       this.cleared = 0; this.tObj = 0; this.setObj('', null, { quiet: true });
       this.ops = new Ops(G, this); this.ops.pendingIntro = true;
       return;
@@ -589,8 +592,10 @@ export class OpenWorld extends Mission {
   }
   // squads waiting at the base: walk up to one (F) and his squad joins you; order 9 calls the next one from anywhere
   async spawnReserves() {
-    const N = [['גיל', 'Male_Adult_06'], ['נדב', 'Male_Adult_01'], ['תומר', 'Male_Adult_09'], ['אורי', 'Male_Adult_02'], ['שחר', 'Male_Adult_10'], ['איתי', 'Male_Adult_03'], ['רון', 'Male_Adult_12'], ['אלון', 'Male_Adult_05'], ['יואב', 'Male_Adult_04']];
-    const C = [[-30, 32, 'נמר'], [-12, -32, 'זאב'], [18, 4, 'נחש']];
+    const N = [['גיל', 'Male_Adult_06'], ['נדב', 'Male_Adult_01'], ['תומר', 'Male_Adult_09'], ['אורי', 'Male_Adult_02'], ['שחר', 'Male_Adult_10'], ['איתי', 'Male_Adult_03'], ['רון', 'Male_Adult_12'], ['אלון', 'Male_Adult_05'], ['יואב', 'Male_Adult_04'],
+      ['עידו', 'Male_Adult_08'], ['ליאור', 'Male_Adult_14'], ['עמית', 'Male_Adult_06'], ['בן', 'Male_Adult_02'], ['אסף', 'Male_Adult_09'], ['דניאל', 'Male_Adult_12'], ['יונתן', 'Male_Adult_01'], ['אביב', 'Male_Adult_10'], ['רועי', 'Male_Adult_05']];
+    // the big base: six squads waiting (in the open world); the campaign keeps its three
+    const C = [[-30, 32, 'נמר'], [-12, -32, 'זאב'], [18, 4, 'נחש']].concat(this.def.sandbox ? [[-120, -15, 'נשר'], [-120, 20, 'דוב'], [100, 40, 'ברק']] : []);
     this.reserves = []; let k = 0;
     for (const [cx, cz, call] of C) {
       const ms = [0, 1, 2].map((i) => { const [nm, head] = N[k]; return { id: 'r' + k, name: nm, short: nm, call: `${call} ${i + 1}`, role: 'לוחם', head, voice: k % 4, pitch: 0.85 + (k++ % 4) * 0.08, rate: 1, lines: TEAM[k % 4].lines }; });
@@ -599,6 +604,60 @@ export class OpenWorld extends Mission {
       const g = { name: call, x: cx, z: cz, list, joined: false };
       for (const a of list) { a.reserve = g; a.order = 'hold'; a.holdAt = { x: a.pos.x, z: a.pos.z }; a.home = { x: a.pos.x, z: a.pos.z }; a.holdFace = null; a.h.faceYaw = Math.atan2(cx - a.pos.x, cz - a.pos.z); a.h.gesture = Math.random() < 0.6 ? 'talk' : 'look'; }
       this.reserves.push(g);
+    }
+  }
+  // soldiers on the base's towers: they watch the desert and fire on whoever comes at the walls. One who falls is
+  // replaced after a while
+  async spawnGuards() {
+    const T = this.G.world.spots.baseTowers || []; if (!T.length) return;
+    const heads = ['Male_Adult_03', 'Male_Adult_08', 'Male_Adult_14', 'Male_Adult_04', 'Male_Adult_10'];
+    const ms = T.map((t, i) => ({ id: 'g' + i, name: 'שומר', short: 'שומר', call: `מגדל ${i + 1}`, role: 'שומר', head: heads[i % heads.length], voice: i % 4, pitch: 0.9, rate: 1, lines: TEAM[i % 4].lines }));
+    const list = await this.spawnTeam(ms, T.map((t) => [t.x, t.z]), { reserve: true, weapons: T.map((_, i) => (i % 2 ? 'dmr' : 'carbine')) });
+    this.guards = list;
+    list.forEach((a, i) => this.postGuard(a, T[i]));
+  }
+  postGuard(a, t) {
+    const out = Math.atan2(t.x, t.z);   // looking out, away from the middle of the base
+    a.h.pos.set(t.x, t.y + 0.12, t.z); a.guard = t; a.order = 'hold'; a.holdAt = { x: t.x, z: t.z }; a.holdFace = out; a.h.faceYaw = out; a.offTeam = true;
+    a.h.onDeath = () => this.later(120, async () => { if (this.done) return; const [n] = await this.spawnTeam([a.M], [[t.x, t.z]], { reserve: true, weapons: [a.weapon || 'carbine'] }); this.guards[this.guards.indexOf(a)] = n; this.postGuard(n, t); });
+  }
+  // an attack on the base: groups of gunmen come out of the desert from one side and storm the walls. The towers,
+  // the squads at the base and you hold them off
+  async baseAttack(side) {
+    const G = this.G, R = G.world.baseRect || { X0: -150, X1: 150, Z0: -130, Z1: 135 };
+    side ??= ['north', 'east', 'west'][Math.floor(Math.random() * 3)];
+    const dir = { north: [0, -1], east: [1, 0], west: [-1, 0], south: [0, 1] }[side], name = { north: 'מצפון', east: 'ממזרח', west: 'ממערב', south: 'מדרום' }[side];
+    const gate = side === 'north' ? [0, R.Z0 - 8] : side === 'east' ? [R.X1 + 8, -20] : side === 'west' ? [R.X0 - 8, 10] : [-19, R.Z1 + 8];
+    const A = this.attack = { side, list: [], t0: G.time };
+    G.hud.toast('⚠️ הבסיס מותקף!', `חמושים מתקרבים ${name} — לעמדות!`, 5); G.audio.ui?.('objective');
+    this.say(HQ, `כל הכוחות, כאן נשר: כוח אויב מתקרב לבסיס ${name}. לעמדות, להחזיק את החומה!`, { pri: true });
+    if (!window.__test) { const S = G.audio.siren?.(); if (S) { S.set?.(0, 6, 0, false); setTimeout(() => S.stop(), 9000); } }
+    const n = window.__test ? 6 : 10 + Math.floor(Math.random() * 5), groups = window.__test ? 2 : 4;
+    for (let gI = 0; gI < groups; gI++) {
+      const spread = (gI - (groups - 1) / 2) * 70, D = 330 + Math.random() * 60;
+      const x0 = gate[0] + dir[0] * D + (dir[1] ? spread : 0), z0 = gate[1] + dir[1] * D + (dir[0] ? spread : 0);
+      const wx = gate[0] + dir[0] * 25 + (dir[1] ? spread * 0.4 : 0), wz = gate[1] + dir[1] * 25 + (dir[0] ? spread * 0.4 : 0);
+      const L = await Promise.all(Array.from({ length: Math.ceil(n / groups) }, (_, i) => this.spawnEnemy(x0 + (i % 3) * 2, z0 + Math.floor(i / 3) * 2, { kind: 'patrol', patrol: [[x0, z0], [wx, wz], [gate[0] - dir[0] * 30, gate[1] - dir[1] * 30], [0, 0]], speed: 3.8, wait: 0.3, view: 160, weapon: i % 4 === 3 ? 'dmr' : 'carbine' })));
+      for (const e of L) { e.attacker = true; e.alert = 1; } A.list.push(...L);
+    }
+    G.warmShaders?.();
+    return A;
+  }
+  updateAttack(dt) {
+    const G = this.G, P = G.player;
+    if (!this.attack) {
+      if ((this.attackT -= dt) > 0) return;
+      // only while you're within reach of the base (otherwise it waits)
+      if (Math.hypot(P.pos.x, P.pos.z) > 1400 || this.ops?.active || this.ops?.busy) { this.attackT = 30; return; }
+      this.attackT = 420 + Math.random() * 240; this.baseAttack(); return;
+    }
+    const A = this.attack, left = A.list.filter((e) => !e.dead);
+    if (!A.marked && A.list.length) { A.marked = true; this.setObj(`הגנה על הבסיס: ${left.length} חמושים`, A.list, { quiet: true }); }
+    if (A.left !== left.length) { A.left = left.length; if (left.length) this.setObj(`הגנה על הבסיס: נותרו ${left.length} חמושים`, left, { quiet: true }); }
+    if (A.list.length && !left.length) {
+      this.attack = null; this.setObj('', null, { quiet: true }); this.resupply();
+      G.hud.toast('✓ ההתקפה נהדפה', 'הבסיס מאובטח · תחמושת מולאה', 4); G.audio.ui?.('objective');
+      this.say(HQ, 'כאן נשר: ההתקפה נהדפה. כל הכבוד, חזרה לשגרה.');
     }
   }
   recruit(g, from) {
@@ -657,7 +716,7 @@ export class OpenWorld extends Mission {
     const G = this.G, P = G.player.pos;
     for (let n = 0; n < 12; n++) {
       const a = Math.random() * Math.PI * 2, d = 240 + Math.random() * 120, x = P.x + Math.sin(a) * d, z = P.z + Math.cos(a) * d;
-      if (Math.abs(x) > 900 || Math.abs(z) > 900 || (Math.abs(x) < 110 && Math.abs(z) < 100)) continue;
+      if (Math.abs(x) > 900 || Math.abs(z) > 900 || (Math.abs(x) < 180 && z > -170 && z < 170)) continue;
       const tx = P.x + (Math.random() - 0.5) * 120, tz = P.z + (Math.random() - 0.5) * 120;
       const L = await Promise.all([0, 1, 2].map((i) => this.spawnEnemy(x + i * 1.8, z + i * 1.2, { kind: 'patrol', patrol: [[x, z], [tx, tz], [x + (tx - x) * 0.5 + 60, z + (tz - z) * 0.5]], view: 110 })));
       this.roamers.push(...L.flat()); return;
@@ -701,6 +760,7 @@ export class OpenWorld extends Mission {
     const out = (await Promise.all(j)).flat();
     for (const a of out) a.zone = z;
     z.list = out; z.state = 'live';
+    this.G.warmShaders?.();   // the newcomers' materials ready on the GPU before they come into view (no hitch then)
   }
   // an operation called off (you went far away): the people of a hostage position go until next time
   unpopulate(z) {
@@ -729,15 +789,15 @@ export class OpenWorld extends Mission {
     for (const z of this.zones) if (z.state === 'live' && z.list.length && z.list.every((a) => a.dead)) this.onCleared(z);
     if (this.sandbox) {
       // positions fill up again a few minutes after you leave them; patrols wander in
-      this.ops?.update(dt);
+      this.ops?.update(dt); this.updateAttack(dt);
       for (const z of this.zones) if (z.state === 'clear' && G.time - z.clearT > 180 && Math.hypot(z.x - P.pos.x, z.z - P.pos.z) > z.act + 50) { z.state = 'idle'; z.list = []; z.briefed = false; z.rooms = null; }
       this.roamers = this.roamers.filter((a) => !a.dead);
       if ((this.roamT -= dt) < 0) { this.roamT = 75; if (this.roamers.length < 6 && !this.roamBusy) { this.roamBusy = true; this.spawnRoamers().finally(() => { this.roamBusy = false; }); } }
-      if (Math.abs(P.pos.x) < 85 && Math.abs(P.pos.z) < 75 && G.time - (this.supT || -99) > 30 && !P.vehicle) { const low = P.inv.some((id) => P.ammo[id] && P.ammo[id].res < WEAPONS[id].reserve * 0.6) || P.grenades < 3; if (low) { this.supT = G.time; this.resupply(); G.hud.toast('תחמושת', 'התחמשת מחדש בבסיס', 1.8); } }
+      if (Math.abs(P.pos.x) < 150 && P.pos.z > -130 && P.pos.z < 135 && G.time - (this.supT || -99) > 30 && !P.vehicle) { const low = P.inv.some((id) => P.ammo[id] && P.ammo[id].res < WEAPONS[id].reserve * 0.6) || P.grenades < 3; if (low) { this.supT = G.time; this.resupply(); G.hud.toast('תחמושת', 'התחמשת מחדש בבסיס', 1.8); } }
       return;
     }
     // resupply at the base
-    if (Math.abs(P.pos.x) < 85 && Math.abs(P.pos.z) < 75 && G.time - (this.supT || -99) > 30 && !P.vehicle) { const low = P.inv.some((id) => P.ammo[id] && P.ammo[id].res < WEAPONS[id].reserve * 0.6) || P.grenades < 3; if (low) { this.supT = G.time; this.resupply(); G.hud.toast('תחמושת', 'התחמשת מחדש בבסיס', 1.8); } }
+    if (Math.abs(P.pos.x) < 150 && P.pos.z > -130 && P.pos.z < 135 && G.time - (this.supT || -99) > 30 && !P.vehicle) { const low = P.inv.some((id) => P.ammo[id] && P.ammo[id].res < WEAPONS[id].reserve * 0.6) || P.grenades < 3; if (low) { this.supT = G.time; this.resupply(); G.hud.toast('תחמושת', 'התחמשת מחדש בבסיס', 1.8); } }
     // the objective text (only when it changes)
     if ((this.tObj -= dt) > 0) return; this.tObj = 0.4;
     const z = this.cur; if (!z) return;

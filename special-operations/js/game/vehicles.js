@@ -535,7 +535,7 @@ export class Vehicle {
     const G = this.G, ph = G.physics, on = this.engineOn;
     this.rotor = clamp(this.rotor + (on ? dt / 4.5 : -dt / 9), 0, 1);
     const lift = this.rotor > 0.92 && on && c;
-    const fwd = lift ? c.thr : 0, turn = lift || (on && c && this.rotor > 0.6) ? c.steer : 0, side = lift ? c.side : 0, col = lift ? (c.up ? 1 : 0) - (c.down ? 1 : 0) : 0;
+    const fwd = lift ? c.thr : 0, turn = lift || (on && c && this.rotor > 0.6) ? c.steer : 0, side = lift ? c.side : 0, col = lift ? clamp((+c.up || 0) - (+c.down || 0), -1, 1) : 0;
     this.thr = Math.abs(fwd) + Math.max(0, col) * 0.6;
     const gH = ph.groundAt(this.pos.x, this.pos.z, this.pos.y + 1.5), alt = this.pos.y - gH;
     const air = alt > 0.15 || this.vel.y > 0.2;
@@ -732,6 +732,7 @@ export class Vehicles {
     for (const b of W.heliBoxes || []) G.physics.remove(b);
     this.spawn('jeep', -8, 22, 0); this.spawn('police', -1.5, 22, 0); this.spawn('mrap', 6.5, 24, 0);
     G.scene.remove(W.heli); const h = this.spawn('heli', 52, -24, -0.6, { model: W.heli }); W.heli = h.model;
+    for (const H of W.spots.helis || []) this.spawn('heli', H.x, H.z, H.yaw);   // the helicopter line: three in all
     const s = W.spots.plane || { x: A.x - A.len / 2 + 40, z: A.z + 60, yaw: Math.PI }; this.spawn('plane', s.x, s.z, s.yaw);
     // every vehicle parked around the world is a real one: get in and drive it
     for (const c of W.cars || []) this.spawn(c.t, c.x, c.z, c.yaw, { color: c.color });
@@ -814,6 +815,7 @@ export class Vehicles {
   aiCtl(v, dt) {
     const G = this.G, A = v.ai, P = G.player;
     if (v.dead || !A.driver || A.driver.dead || v.seats[0].occ !== A.driver) { v.ai = null; v.stop(); return null; }
+    if (v.kind === 'heli' && v !== this.cur) return this.heliAI(v, dt);
     if (!v.engineOn) v.start();
     A.t += dt;
     const hold = { thr: 0, steer: 0, hand: true };
@@ -840,11 +842,21 @@ export class Vehicles {
       return hold;
     }
     // follow a path to (at most) 220 m ahead, re-planned every few seconds
+    // left far behind (and out of sight): it catches up, appearing on the road behind you
+    if (A.mode === 'convoy' && this.cur && this.cur.kind === 'car' && dist > 380 && G.time > (A.jumpT || 0)) {
+      A.jumpT = G.time + 8; const L = this.cur, bx = L.pos.x - Math.sin(L.yaw) * 45, bz = L.pos.z - Math.cos(L.yaw) * 45, cam = G.camera.position;
+      const seen = _v.set(bx - cam.x, 0, bz - cam.z).normalize().dot(new THREE.Vector3(0, 0, -1).applyQuaternion(G.camera.quaternion).setY(0).normalize()) > 0.3;
+      if (!seen && G.nav.freeAt(bx, bz)) { v.pos.set(bx, G.physics.groundAt(bx, bz, 1e9), bz); v.yaw = L.yaw; v.speed = Math.max(0, L.speed * 0.9); v.place?.(); A.path = null; return hold; }
+    }
     if (!A.path || G.time > A.repath) {
       const k = Math.min(1, 220 / dist), tx = v.pos.x + (d.x - v.pos.x) * k, tz = v.pos.z + (d.z - v.pos.z) * k;
-      A.path = G.nav.path(v.pos.x, v.pos.z, tx, tz, 25000) || [{ x: tx, z: tz }]; A.pi = 0; A.repath = G.time + 2.5;
+      // open ground straight to it: drive straight (no zig-zag along the grid); otherwise a path round the obstacles
+      A.path = this.wideClear(v.pos.x, v.pos.z, tx, tz) ? [{ x: tx, z: tz }] : (G.nav.path(v.pos.x, v.pos.z, tx, tz, 25000) || [{ x: tx, z: tz }]); A.pi = 0; A.repath = G.time + (A.mode === 'convoy' ? 1.0 : 2.5);
     }
+    // look ahead along the path (further at speed): smooth lines instead of node to node
     while (A.pi < A.path.length - 1 && Math.hypot(A.path[A.pi].x - v.pos.x, A.path[A.pi].z - v.pos.z) < 8) A.pi++;
+    // ...and skip ahead to a further point when the way there is clear for the whole width of the car
+    if (Math.abs(v.speed) > 8) { const look = Math.abs(v.speed) * 0.7; let j = A.pi; while (j < A.path.length - 1 && Math.hypot(A.path[j + 1].x - v.pos.x, A.path[j + 1].z - v.pos.z) < look && this.wideClear(v.pos.x, v.pos.z, A.path[j + 1].x, A.path[j + 1].z)) j++; A.pi = j; }
     let t = A.path[A.pi] || d;
     if (A.detour) { if (G.time > A.detour.t || Math.hypot(A.detour.x - v.pos.x, A.detour.z - v.pos.z) < 3) A.detour = null; else t = A.detour; }
     const want = Math.atan2(t.x - v.pos.x, t.z - v.pos.z); let diff = want - v.yaw; diff = Math.atan2(Math.sin(diff), Math.cos(diff));
@@ -859,10 +871,73 @@ export class Vehicles {
         const r = Math.min(14, best.room - 3), f = -4; A.detour = { x: v.pos.x + best.dx * r + Math.sin(v.yaw) * f, z: v.pos.z + best.dz * r + Math.cos(v.yaw) * f, t: G.time + A.revT + 6 }; }
       return hold;
     }
-    const vmax = A.mode === 'convoy' ? Math.min(v.D.vmax * 0.85, dist > 40 ? 30 : 20) : Math.min(v.D.vmax * 0.6, 20), turn = Math.min(1, Math.abs(diff) / 1.1);
-    let spT = vmax * (1 - turn * 0.75); spT = Math.min(spT, (dist - d.stop) * 0.5 + 3);
+    const L = this.cur, conv = A.mode === 'convoy' && L && L !== v, lsp = conv ? Math.abs(L.kind === 'car' ? L.speed : Math.hypot(L.vel.x, L.vel.z)) : 0;
+    // in convoy: keep pace with you (a little faster while catching up), never ram you
+    const vmax = conv ? Math.min(v.D.vmax * 0.97, lsp + 4 + Math.max(0, dist - d.stop) * 0.35) : A.mode === 'convoy' ? Math.min(v.D.vmax * 0.85, dist > 40 ? 30 : 20) : Math.min(v.D.vmax * 0.6, 20), turn = Math.min(1, Math.abs(diff) / 1.1);
+    const inBase = Math.abs(v.pos.x) < 150 && v.pos.z > -130 && v.pos.z < 135;   // slow among the tents and towers
+    let spT = Math.min(inBase ? (conv ? 20 : 10) : 99, vmax) * (1 - turn * 0.75); spT = Math.min(spT, (dist - d.stop) * 0.5 + 3 + lsp);
+    if (conv) { const gap = Math.hypot(L.pos.x - v.pos.x, L.pos.z - v.pos.z) - (L.D?.L || 5) - 3; spT = Math.min(spT, Math.max(0, gap - 4) * 0.8 + lsp * 0.9); }
     const sp = v.speed, thr = sp < spT - 0.5 ? clamp((spT - sp) / 4, 0.25, 1) : sp > spT + 2 ? -0.7 : 0.1;
     return { thr, steer: clamp(-diff * 2.0, -1, 1), hand: false };
+  }
+  // the straight line from a to b is free for a car's width (centre and both sides)
+  wideClear(ax, az, bx, bz, w = 2.4) {
+    const nav = this.G.nav, d = Math.hypot(bx - ax, bz - az) || 1, ox = -(bz - az) / d * w, oz = (bx - ax) / d * w;
+    return nav.line(ax, az, bx, bz) && nav.line(ax + ox, az + oz, bx + ox, bz + oz) && nav.line(ax - ox, az - oz, bx - ox, bz - oz);
+  }
+  // a helicopter flown by a teammate: it flies in formation with your aircraft (behind and to one side, at your
+  // height, never low over the ground), and when you land - or get out - it lands close by and they jump out
+  heliAI(v, dt) {
+    const G = this.G, A = v.ai, P = G.player, ph = G.physics;
+    if (!v.engineOn) v.start(); A.t += dt;
+    const hold = { thr: 0, steer: 0, side: 0, up: 0, down: 0 };
+    if (A.mode === 'convoy' && A.t < 14 && v.seats.some((x) => x.res)) return hold;   // the rest are still climbing in
+    if (A.mode !== 'convoy') { A.mode = 'convoy'; }
+    const L = this.cur && this.cur !== v ? this.cur : null;
+    if (A.slot == null) A.slot = this.list.filter((w) => w.kind === 'heli' && w.ai && w !== v).length;
+    const sd = A.slot % 2 ? 1 : -1, back = 35 + Math.floor(A.slot / 2) * 28, lat = 32 * sd;
+    const lx = L ? L.pos.x : P.pos.x, lz = L ? L.pos.z : P.pos.z, lyaw = L ? L.yaw : P.yaw + Math.PI;
+    const fx = Math.sin(lyaw), fz = Math.cos(lyaw), rx = -fz, rz = fx;
+    const lAlt = L ? L.pos.y - ph.groundAt(lx, lz, L.pos.y + 1) : 0;
+    const leadAir = !!L && L.kind !== 'car' && lAlt > 4;
+    let T;
+    if (leadAir) { T = { x: lx - fx * back + rx * lat, z: lz - fz * back + rz * lat }; A.lz = null; }
+    else { if (!A.lz || Math.hypot(A.lz.cx - lx, A.lz.cz - lz) > 40) { const s = this.landSpot(lx - fx * 25 + rx * lat, lz - fz * 25 + rz * lat, v); A.lz = { ...s, cx: lx, cz: lz }; } T = A.lz; }
+    const dx = T.x - v.pos.x, dz = T.z - v.pos.z, dist = Math.hypot(dx, dz) || 1e-3;
+    // far behind your aircraft and not in view: it catches up
+    if (leadAir && dist > 900) { v.pos.set(T.x, L.pos.y, T.z); v.vel.copy(L.vel); v.yaw = L.yaw; return hold; }
+    const gHere = ph.groundAt(v.pos.x, v.pos.z, v.pos.y + 1), alt = v.pos.y - gHere;
+    let ahead = gHere; for (const k of [20, 45, 80]) { const t = Math.min(1, k / dist); ahead = Math.max(ahead, ph.heightAt(v.pos.x + dx * t, v.pos.z + dz * t)); }
+    const lvx = leadAir ? L.vel.x : 0, lvz = leadAir ? L.vel.z : 0;
+    let k = Math.min(60, dist * 0.35); if (!leadAir && dist < 60) k = Math.min(k, dist * 0.22 + 0.5);
+    const vx = dx / dist * k + lvx, vz = dz / dist * k + lvz;
+    const ex = vx - v.vel.x, ez = vz - v.vel.z, sy = Math.sin(v.yaw), cy = Math.cos(v.yaw);
+    const thr = clamp((ex * sy + ez * cy) / 7, -1, 1), side = clamp((ex * -cy + ez * sy) / 7, -1, 1);
+    const sp = Math.hypot(vx, vz), want = sp > 8 ? Math.atan2(vx, vz) : (leadAir ? lyaw : Math.atan2(lx - v.pos.x, lz - v.pos.z));
+    let diff = want - v.yaw; diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+    // height: yours in the air (never under 30 m over the ground ahead); landing: down slowly once over the spot
+    let yT;
+    if (leadAir) yT = Math.max(L.pos.y + (sd > 0 ? 5 : -3), ahead + 30);
+    else if (dist > 45) yT = Math.max(v.pos.y, ahead + 30);
+    else yT = ph.groundAt(T.x, T.z, 1e9) - 2;
+    let col = clamp((yT - v.pos.y) * 0.25, -1, 1);
+    if (!leadAir && dist <= 45) { if (Math.hypot(v.vel.x, v.vel.z) > 7 && alt < 20) col = Math.max(col, 0); col = Math.max(col, alt < 10 ? -0.3 : -0.7); }
+    // down: on foot, you - they get out and come with you
+    if (!leadAir && !this.cur && v.landed && dist < 25) {
+      v.ai = null; v.stop(); const out = v.seats.filter((x) => x.occ && x.occ !== 'player').map((x) => x.occ);
+      for (const a of out) this.unseat(a); if (out[0]) G.radio.say(out[0].who, 'נחתנו, יורדים אליך.', { local: true }); return hold;
+    }
+    if (!leadAir && v.landed && dist < 25) return hold;   // landed beside your aircraft: waits on the ground
+    return { thr, steer: clamp(-diff * 1.6, -1, 1), side, up: Math.max(0, col), down: Math.max(0, -col) };
+  }
+  // flat open ground for a helicopter near (x, z): no buildings or walls within the rotor, no slope
+  landSpot(x, z, v) {
+    const G = this.G, nav = G.nav, ph = G.physics;
+    const ok = (px, pz) => { for (const [a, b] of [[0, 0], [8, 0], [-8, 0], [0, 8], [0, -8], [6, 6], [-6, -6], [6, -6], [-6, 6]]) if (!nav.freeAt(px + a, pz + b)) return false;
+      const h0 = ph.groundAt(px, pz, 1e9); for (const [a, b] of [[7, 0], [-7, 0], [0, 7], [0, -7]]) if (Math.abs(ph.groundAt(px + a, pz + b, 1e9) - h0) > 1.2) return false;
+      return !this.list.some((w) => w !== v && w.kind === 'heli' && Math.hypot(w.pos.x - px, w.pos.z - pz) < 20); };
+    for (let r = 0; r < 120; r += 8) for (let i = 0; i < Math.max(1, Math.round(r / 4)); i++) { const a = i / Math.max(1, Math.round(r / 4)) * Math.PI * 2, px = x + Math.sin(a) * r, pz = z + Math.cos(a) * r; if (ok(px, pz)) return { x: px, z: pz }; }
+    return { x, z };
   }
   // on foot: is a door close? show the prompt, F gets in
   nearby() {
@@ -1035,12 +1110,13 @@ export class Vehicles {
     const left = M.team.filter((a) => !a.dead && !a.offTeam && !a.roam && !a.script && !a.seatedIn && !a.board && a.order === 'follow' && a.pos.distanceTo(lead.pos) < 90);
     if (!left.length) return;
     const c = left[0].pos, cost = (w) => w.pos.distanceTo(c) * (w.type === 'mrap' ? 1.6 : 1) - w.seats.length * 4;
-    const cars = this.list.filter((w) => w.kind === 'car' && w !== lead && !w.dead && !w.ai && !w.seats.some((st) => st.occ || st.res) && w.pos.distanceTo(c) < 120);
+    const kind = lead.kind === 'heli' || lead.kind === 'plane' ? 'heli' : 'car';   // in the air: the others take the helicopters and fly with you
+    const cars = this.list.filter((w) => w.kind === kind && w !== lead && !w.dead && !w.ai && !w.seats.some((st) => st.occ || st.res) && w.pos.distanceTo(c) < (kind === 'heli' ? 200 : 120));
     if (!cars.length) { if (G.time - (this.noCarT || -99) > 20) { this.noCarT = G.time; G.radio.say(left[0].who, 'אין מקום לכולנו ואין רכב פנוי. נחכה לך פה.', { local: true }); } return; }
     const w = cars.reduce((b, x) => (cost(x) < cost(b) ? x : b)), drv = left.reduce((b, x) => (x.pos.distanceTo(w.pos) < b.pos.distanceTo(w.pos) ? x : b));
     w.seats[0].res = drv; drv.board = { v: w, seat: w.seats[0], drive: true, convoy: true }; drv.stop();
     for (const a of left) { if (a === drv) continue; const st = w.seats.find((x) => !x.occ && !x.res && !x.driver); if (!st) break; st.res = a; a.board = { v: w, seat: st, convoy: true }; a.stop(); }
-    G.radio.say(drv.who, `אין מקום אצלך — אנחנו לוקחים את ה${w.name} ונוסעים אחריך.`, { local: drv.pos.distanceTo(G.player.pos) < 25 });
+    G.radio.say(drv.who, kind === 'heli' ? 'אין מקום אצלך — אנחנו עולים למסוק השני וטסים אחריך.' : `אין מקום אצלך — אנחנו לוקחים את ה${w.name} ונוסעים אחריך.`, { local: drv.pos.distanceTo(G.player.pos) < 25 });
   }
   // called from a teammate's think() while boarding
   boardStep(a) {

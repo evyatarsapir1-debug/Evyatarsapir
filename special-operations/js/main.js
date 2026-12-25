@@ -195,7 +195,22 @@ class Game {
     $('loading').classList.remove('show'); this.hud.show(true);
     this.hud.cine(true, def.title, def.timeName); setTimeout(() => this.hud.cine(false), 4200);
     this.playerActive = true; this.state = 'playing';
+    this.warmShaders();
     if (!window.__test) this.showHowTo(true);
+  }
+  // stutter fix: a material seen for the first time makes the GPU build its shader right then (a hitch while you run).
+  // Build them all now, hidden things and effects included, in the background where the browser allows it
+  warmShaders() {
+    if (this._warming) { this._warmAgain = true; return; }
+    const R = this.renderer, S = this.scene, hidden = [], tmp = [], fx = this.fx;
+    try {
+      S.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true; } });
+      if (fx?.trGeo) for (const m of [fx.trMat, fx.trMat2]) if (m) { const x = new THREE.Mesh(fx.trGeo, m); x.position.copy(this.camera.position); S.add(x); tmp.push(x); }
+      const p = R.compileAsync ? R.compileAsync(S, this.camera) : (R.compile(S, this.camera), Promise.resolve());
+      this._warming = true;
+      p.catch(() => {}).finally(() => { this._warming = false; if (this._warmAgain) { this._warmAgain = false; setTimeout(() => this.warmShaders(), 500); } });
+    } catch (e) { this._warming = false; }
+    for (const o of hidden) o.visible = false; for (const x of tmp) S.remove(x);
   }
   // the "how to play" card: what this mission is about, step by step, for touch or keyboard
   showHowTo(on) {
