@@ -9,7 +9,7 @@ import { TEAM, HQ, PILOT, bearing } from './unit.js';
 import { PLACES } from '../world/terrain.js';
 import { helicopter, spinHeli } from '../world/props.js';
 import { WEAPONS, buildWeapon } from './weapons.js';
-import { Ops, populateRooms } from './ops.js';
+import { Ops, populateRooms, captiveGroup } from './ops.js';
 
 export const MISSIONS = [
   { id: 'hawk', n: '01', code: 'OP. SWORD OF DAWN — 01 / HAWK EYE', title: 'עין הנץ', place: 'רכס אל־נסר, 380 מ׳ מכפר סאחל', time: 'dawn', timeName: 'עלות השחר, 05:12',
@@ -576,6 +576,7 @@ export class OpenWorld extends Mission {
       if (T2) this.zones.push({ id: 'tower2', name: 'הבניין הדרומי', x: T2.cx, z: T2.cz, y: T2.Y0, r: 26, act: 330, n: 26, lazy: true, blds: [T2] });
       if (H3 && H4) this.zones.push({ id: 'houses2', name: 'הבתים מעבר לרחוב', x: (H3.cx + H4.cx) / 2, z: H3.cz, y: H3.Y0, r: 26, act: 330, n: 12, lazy: true, blds: [H3, H4] });
     }
+    if (this.sandbox) for (const z of this.zones) if (['cp', 'camp', 'depot', 'radar'].includes(z.id)) { z.hostages = { cp: 2, camp: 3, depot: 3, radar: 2 }[z.id]; z.hint += ` מחזיקים שם ${z.hostages} חטופים — חסל את השומרים שלידם ושחרר אותם (F).`; }
     for (const z of this.zones) { z.state = 'idle'; z.list = []; }
     this.stage = { x: V.x + 40, z: V.z + 170 };   // the village's lookouts face the south (where you come from)
     await this.spawnReserves();
@@ -756,6 +757,12 @@ export class OpenWorld extends Mission {
       j.push(this.spawnVillage().then((L) => L));
     } else if (z.blds) {
       j.push(populateRooms(this, z, z.blds));
+    }
+    // the open world: hostages held at the depot and at the desert positions too
+    if (this.sandbox && !z.blds) {
+      z.rooms = null; const C = S.camp, R = S.radar, X = PLACES.depot.x, Zd = PLACES.depot.z;
+      const H = { cp: [-11, -305, 0, 2, 0.4], camp: [C.x + 6, C.z - 12, PLACES.camp.h, 3, -0.1], depot: [X + 1, Zd - 14.5, 0, 3, 0], radar: [R.x - 2.5, R.z - 8.5, PLACES.radar.h, 2, 0.3] }[z.id];
+      if (H) { const [hx, hz, hy0, n, f] = H, hy = this.G.physics.groundAt(hx, hz, hy0 + 2); j.push(captiveGroup(this, z, hx, hz, hy, n, f)); }
     }
     const out = (await Promise.all(j)).flat();
     for (const a of out) a.zone = z;

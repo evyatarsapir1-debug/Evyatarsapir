@@ -425,6 +425,7 @@ export class Vehicle {
   update(dt, ctl) {
     if (this.dead) { this.burn(dt); return; }
     if (this.kind === 'car') this.drive(dt, ctl); else if (this.kind === 'heli') this.fly(dt, ctl); else this.planeStep(dt, ctl);
+    this.dust(dt);
     this.place();
     // doors
     for (const [i, d] of this.doors.entries()) {
@@ -475,7 +476,7 @@ export class Vehicle {
     // collisions: three circles along the body
     let push = 0, sx = 0, sz = 0, hitB = null;
     for (const k of [-1, 0, 1]) {
-      const off = k * (D.L / 2 - D.W / 2), px = nx + fx * off, pz = nz + fz * off, r = ph.resolve(px, pz, this.pos.y + 0.5, (D.roof + D.C) - 0.5, D.W / 2, this.box);
+      const off = k * (D.L / 2 - D.W / 2), px = nx + fx * off, pz = nz + fz * off, r = ph.resolve(px, pz, this.pos.y + 0.5, (D.roof + D.C) - 0.5, D.W / 2, this.ghost());
       if (r.hit) { const dx = r.x - px, dz = r.z - pz, d = Math.hypot(dx, dz); if (d > push) { push = d; sx = dx; sz = dz; hitB = ph.lastHit; } }
     }
     if (push > 0) {
@@ -655,10 +656,33 @@ export class Vehicle {
     if (!this.mission && this.G.time - this.deadT > 35 && this.G.player.pos.distanceTo(this.pos) > 80) this.V.respawn(this);
   }
   // ---------------------------------------------------------------- engine
+  // the cars of a convoy don't jam against each other (they all set off at once from a crowded park): to each other
+  // they are ghosts; walls, buildings and every other vehicle still stop them
+  ghost() {
+    if (this.ai?.mode !== 'convoy') return this.box;
+    const G = this.G; if (!this._gh || G.time > this._ghT) { this._ghT = G.time + 0.5; this._gh = new Set([this.box]); for (const w of this.V.list) if (w !== this && w.ai?.mode === 'convoy' && w.box) this._gh.add(w.box); }
+    return this._gh;
+  }
+  // sand: a dust trail behind the wheels off the asphalt, a storm of it under a helicopter close to the ground
+  dust(dt) {
+    const G = this.G, fx = G.fx; if (!fx || this.dead) return;
+    const cam = G.camera.position, d = Math.abs(this.pos.x - cam.x) + Math.abs(this.pos.z - cam.z); if (d > 320) return;
+    this.dustT = (this.dustT || 0) - dt; if (this.dustT > 0) return;
+    const C = PLACES.city, onRoad = Math.abs(this.pos.x - C.x) < C.hx + 4 && Math.abs(this.pos.z - C.z) < C.hz + 4;
+    if (this.kind === 'car') {
+      const sp = Math.abs(this.speed); if (sp < 3.5 || onRoad || this.air) return;
+      this.dustT = 0.05; const k = Math.min(1, sp / 25), fx0 = Math.sin(this.yaw), fz0 = Math.cos(this.yaw), rx = -fz0, rz = fx0, back = (this.D.L || 4.5) * 0.45 * (this.D.sc || 1), w = (this.D.W || 2) * 0.42;
+      for (const s of [-1, 1]) { const x = this.pos.x - fx0 * back + rx * w * s, z = this.pos.z - fz0 * back + rz * w * s; fx.puff(x, this.pos.y + 0.25, z, 'sand', 1, 0.7 + k * 1.3, 0.6 + k * 1.4, 1.6 + k * 1.6, 0.5); }
+    } else if (this.kind === 'heli' && this.rotor > 0.6) {
+      const g = G.physics.groundAt(this.pos.x, this.pos.z, this.pos.y + 1), alt = this.pos.y - g; if (alt > 16) return;
+      this.dustT = 0.06; const k = 1 - alt / 16, n = Math.round(2 + k * 4);
+      for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, r = 4 + Math.random() * 6; fx.puff(this.pos.x + Math.sin(a) * r, g + 0.3, this.pos.z + Math.cos(a) * r, 'sand', 1, 1.2 + k * 1.5, 3 + k * 5, 1.4, 0.35); }
+    }
+  }
   start() {
     const G = this.G; if (this.engineOn || this.dead) return;
     this.engineOn = true;
-    if (this.kind === 'car') { this.cranking = 0.75; G.audio.starter?.(this.pos.x, this.pos.y, this.pos.z, this.D.eng.diesel); }
+    if (this.kind === 'car') { this.cranking = this.V.cur === this ? 0.75 : 0.35; G.audio.starter?.(this.pos.x, this.pos.y, this.pos.z, this.D.eng.diesel); }
     if (!this.snd) this.snd = G.audio.engine?.(this.kind === 'car' ? (this.D.eng.diesel ? 'diesel' : 'car') : this.kind, this.D.eng?.cyl || 4) || null;
   }
   stop() { if (!this.engineOn) return; this.engineOn = false; this.offAt = this.G.time + (this.kind === 'car' ? 0.6 : 12); this.siren = false; }
@@ -807,7 +831,10 @@ export class Vehicles {
     const G = this.G, A = v.ai, P = G.player;
     if (A.mode === 'pickup') return { x: P.pos.x, z: P.pos.z, stop: 7 };
     if (A.mode === 'deliver') return { x: P.pos.x, z: P.pos.z, stop: 11 };   // a squad from the base, coming to you
-    if (A.mode === 'convoy') { const L = this.cur; if (L && L !== v) { const back = L.kind === 'car' ? (L.D.L || 5) + 7 : 14; return { x: L.pos.x - Math.sin(L.yaw) * back, z: L.pos.z - Math.cos(L.yaw) * back, stop: L.kind === 'car' ? 6 : 12 }; } return { x: P.pos.x, z: P.pos.z, stop: 10 }; }   // behind your vehicle; you got out: to you
+    if (A.mode === 'convoy') { let L = this.cur;
+      // a column: each car follows the one in front of it (the first one follows you), not all of them the same spot
+      if (L && L !== v && L.kind === 'car') { const col = this.list.filter((w) => w.ai?.mode === 'convoy' && w.kind === 'car' && !w.dead && w !== L).sort((p, q) => p.ai.cIdx - q.ai.cIdx), i = col.indexOf(v); if (i > 0) L = col[i - 1]; }
+      if (L && L !== v) { const back = L.kind === 'car' ? (L.D.L || 5) + 7 : 14; return { x: L.pos.x - Math.sin(L.yaw) * back, z: L.pos.z - Math.cos(L.yaw) * back, stop: L.kind === 'car' ? 6 : 12 }; } return { x: P.pos.x, z: P.pos.z, stop: 10 }; }   // behind your vehicle; you got out: to you
     const m = G.teamMarker; if (m && G.time < m.t) return { x: m.x, z: m.z, stop: 12 };
     const o = G.hud.objPos(); if (o) return { x: o.x, z: o.z, stop: G.mission?.driveStop?.(o) ?? 30 };
     return null;
@@ -820,11 +847,14 @@ export class Vehicles {
     A.t += dt;
     const hold = { thr: 0, steer: 0, hand: true };
     if (A.mode === 'pickup' && P.vehicle === v) { A.mode = 'board'; A.t = 0; }
-    if (A.mode === 'convoy' && A.t < 14 && v.seats.some((x) => x.res)) return hold;   // wait for the others to get in
+    if (A.mode === 'convoy' && v.seats.some((x) => x.res)) {   // wait (briefly) for the others to get in; whoever is late takes the next car
+      if (A.t < 6) return hold;
+      for (const st of v.seats) if (st.res && !st.occ) { const a = st.res; st.res = null; if (a.board?.v === v) a.board = null; }
+    }
     if (A.mode === 'convoy' && this.cur) A.footT = 0;
     if (A.mode === 'convoy' && !this.cur) { const d0 = this.aiDest(v), dd = Math.hypot(d0.x - v.pos.x, d0.z - v.pos.z);   // you are on foot: pull up near you and get out
       A.footT = (A.footT || 0) + dt;   // stuck or held up on the way: after a while they get out where they are and run to you
-      if ((dd < 14 && Math.abs(v.speed) < 1.5) || A.footT > 25 || (A.stuckN || 0) >= 3) { v.ai = null; v.stop(); const out = v.seats.filter((x) => x.occ && x.occ !== 'player').map((x) => x.occ); for (const a of out) this.unseat(a); if (out[0]) G.radio.say(out[0].who, 'יורדים, אנחנו איתך.', { local: true }); return hold; } }
+      if ((dd < 14 && Math.abs(v.speed) < 1.5) || A.footT > 60 || (A.stuckN || 0) >= 4) { v.ai = null; v.stop(); const out = v.seats.filter((x) => x.occ && x.occ !== 'player').map((x) => x.occ); for (const a of out) this.unseat(a); if (out[0]) G.radio.say(out[0].who, 'יורדים, אנחנו איתך.', { local: true }); return hold; } }
     if (A.mode === 'board') {
       const pending = v.seats.some((x) => x.res); if ((pending && A.t < 14) || A.t < 1.5) return hold;
       A.mode = 'drive'; A.path = null; const d = this.aiDest(v);
@@ -843,8 +873,10 @@ export class Vehicles {
     }
     // follow a path to (at most) 220 m ahead, re-planned every few seconds
     // left far behind (and out of sight): it catches up, appearing on the road behind you
-    if (A.mode === 'convoy' && this.cur && this.cur.kind === 'car' && dist > 380 && G.time > (A.jumpT || 0)) {
-      A.jumpT = G.time + 8; const L = this.cur, bx = L.pos.x - Math.sin(L.yaw) * 45, bz = L.pos.z - Math.cos(L.yaw) * 45, cam = G.camera.position;
+    const Lme = this.cur && this.cur.kind === 'car' ? this.cur : null, dMe = Math.hypot((Lme || P).pos.x - v.pos.x, (Lme || P).pos.z - v.pos.z);
+    if (A.mode === 'convoy' && (Lme || !this.cur) && dMe > 300 && G.time > (A.jumpT || 0)) {
+      A.jumpT = G.time + 8; const yw = Lme ? Lme.yaw : P.yaw + Math.PI, back = Lme ? 40 + (A.cIdx % 6) * 14 : 55 + (A.cIdx % 6) * 10, L = Lme || { pos: P.pos, yaw: yw, speed: 0 };
+      const bx = L.pos.x - Math.sin(yw) * back, bz = L.pos.z - Math.cos(yw) * back, cam = G.camera.position;
       const seen = _v.set(bx - cam.x, 0, bz - cam.z).normalize().dot(new THREE.Vector3(0, 0, -1).applyQuaternion(G.camera.quaternion).setY(0).normalize()) > 0.3;
       if (!seen && G.nav.freeAt(bx, bz)) { v.pos.set(bx, G.physics.groundAt(bx, bz, 1e9), bz); v.yaw = L.yaw; v.speed = Math.max(0, L.speed * 0.9); v.place?.(); A.path = null; return hold; }
     }
@@ -891,7 +923,7 @@ export class Vehicles {
     const G = this.G, A = v.ai, P = G.player, ph = G.physics;
     if (!v.engineOn) v.start(); A.t += dt;
     const hold = { thr: 0, steer: 0, side: 0, up: 0, down: 0 };
-    if (A.mode === 'convoy' && A.t < 14 && v.seats.some((x) => x.res)) return hold;   // the rest are still climbing in
+    if (A.mode === 'convoy' && A.t < 30 && v.seats.some((x) => x.res)) return hold;   // the rest are still walking over and climbing in
     if (A.mode !== 'convoy') { A.mode = 'convoy'; }
     const L = this.cur && this.cur !== v ? this.cur : null;
     if (A.slot == null) A.slot = this.list.filter((w) => w.kind === 'heli' && w.ai && w !== v).length;
@@ -1098,7 +1130,7 @@ export class Vehicles {
     const G = this.G, v = this.cur, M = G.mission; if (!v || !M || G.leader) return;
     for (const a of M.team) {
       if (a.dead || a.offTeam || a.roam || a.script || a.seatedIn || a.board || a.order !== 'follow') continue;
-      if (a.pos.distanceTo(v.pos) > 70) continue;
+      if (a.pos.distanceTo(v.pos) > 120) continue;
       const seat = v.seats.find((s) => !s.occ && !s.res && !s.driver); if (!seat) { this.convoy(v); break; }
       seat.res = a; a.board = { v, seat }; a.stop();
       if (!this.saidBoard || G.time - this.saidBoard > 8) { this.saidBoard = G.time; G.radio.say(a.who, pick(SAY.board), { local: a.pos.distanceTo(G.player.pos) < 15 }); }
@@ -1107,16 +1139,23 @@ export class Vehicles {
   // no room left in your vehicle: the rest take a car of their own and drive behind you
   convoy(lead) {
     const G = this.G, M = G.mission;
-    const left = M.team.filter((a) => !a.dead && !a.offTeam && !a.roam && !a.script && !a.seatedIn && !a.board && a.order === 'follow' && a.pos.distanceTo(lead.pos) < 90);
+    let left = M.team.filter((a) => !a.dead && !a.offTeam && !a.roam && !a.script && !a.seatedIn && !a.board && a.order === 'follow' && a.pos.distanceTo(lead.pos) < 220);
     if (!left.length) return;
-    const c = left[0].pos, cost = (w) => w.pos.distanceTo(c) * (w.type === 'mrap' ? 1.6 : 1) - w.seats.length * 4;
     const kind = lead.kind === 'heli' || lead.kind === 'plane' ? 'heli' : 'car';   // in the air: the others take the helicopters and fly with you
-    const cars = this.list.filter((w) => w.kind === kind && w !== lead && !w.dead && !w.ai && !w.seats.some((st) => st.occ || st.res) && w.pos.distanceTo(c) < (kind === 'heli' ? 200 : 120));
-    if (!cars.length) { if (G.time - (this.noCarT || -99) > 20) { this.noCarT = G.time; G.radio.say(left[0].who, 'אין מקום לכולנו ואין רכב פנוי. נחכה לך פה.', { local: true }); } return; }
-    const w = cars.reduce((b, x) => (cost(x) < cost(b) ? x : b)), drv = left.reduce((b, x) => (x.pos.distanceTo(w.pos) < b.pos.distanceTo(w.pos) ? x : b));
-    w.seats[0].res = drv; drv.board = { v: w, seat: w.seats[0], drive: true, convoy: true }; drv.stop();
-    for (const a of left) { if (a === drv) continue; const st = w.seats.find((x) => !x.occ && !x.res && !x.driver); if (!st) break; st.res = a; a.board = { v: w, seat: st, convoy: true }; a.stop(); }
-    G.radio.say(drv.who, kind === 'heli' ? 'אין מקום אצלך — אנחנו עולים למסוק השני וטסים אחריך.' : `אין מקום אצלך — אנחנו לוקחים את ה${w.name} ונוסעים אחריך.`, { local: drv.pos.distanceTo(G.player.pos) < 25 });
+    // everyone at once: as many cars as it takes, each with a driver and a full load
+    let made = 0;
+    while (left.length) {
+      const c = left[0].pos, cost = (w) => w.pos.distanceTo(c) * (w.type === 'mrap' ? 1.3 : 1) - w.seats.length * 4;
+      const cars = this.list.filter((w) => w.kind === kind && w !== lead && !w.dead && !w.ai && !w.seats.some((st) => st.occ || st.res) && w.pos.distanceTo(c) < (kind === 'heli' ? 250 : 160));
+      if (!cars.length) { if (!made && G.time - (this.noCarT || -99) > 20) { this.noCarT = G.time; G.radio.say(left[0].who, 'אין מקום לכולנו ואין רכב פנוי. נחכה לך פה.', { local: true }); } return; }
+      const w = cars.reduce((b, x) => (cost(x) < cost(b) ? x : b)), drv = left.reduce((b, x) => (x.pos.distanceTo(w.pos) < b.pos.distanceTo(w.pos) ? x : b));
+      w.seats[0].res = drv; drv.board = { v: w, seat: w.seats[0], drive: true, convoy: true }; drv.stop();
+      const took = [drv];
+      for (const a of [...left].sort((p, q) => p.pos.distanceTo(w.pos) - q.pos.distanceTo(w.pos))) { if (a === drv) continue; const st = w.seats.find((x) => !x.occ && !x.res && !x.driver); if (!st) break; st.res = a; a.board = { v: w, seat: st, convoy: true }; a.stop(); took.push(a); }
+      left = left.filter((a) => !took.includes(a)); made++;
+    }
+    const L0 = M.team.find((a) => a.board?.convoy && a.board.drive);
+    if (L0 && G.time - (this.convoySaid || -99) > 15) { this.convoySaid = G.time; G.radio.say(L0.who, kind === 'heli' ? 'אין מקום אצלך — עולים למסוקים וטסים אחריך.' : made > 1 ? `אין מקום אצלך — לוקחים ${made} רכבים ונוסעים אחריך.` : 'אין מקום אצלך — לוקחים רכב ונוסעים אחריך.', { local: L0.pos.distanceTo(G.player.pos) < 25 }); }
   }
   // called from a teammate's think() while boarding
   boardStep(a) {
@@ -1137,7 +1176,7 @@ export class Vehicles {
     B.t = (B.t || 0) + (this.G.dt || 1 / 30); if (d < 3) B.near = (B.near || 0) + (this.G.dt || 1 / 30);
     if (d < 1.3 || (d < 2.6 && a.h.blocked) || B.near > 4 || (B.t > 20 && d < 12)) {
       const drive = B.drive; v.openDoor(B.seat.door, 0.8); this.seatIn(a, v, B.seat);
-      if (drive && B.convoy) { v.ai = { driver: a, mode: 'convoy', t: 0 }; v.start(); return; }
+      if (drive && B.convoy) { v.ai = { driver: a, mode: 'convoy', t: 0, cIdx: (this.cIdx = (this.cIdx || 0) + 1) }; v.start(); return; }
       if (drive) { v.ai = { driver: a, mode: this.cur === v ? 'board' : 'pickup', t: 0 }; v.start(); G.radio.say(a.who, line(a.M, this.cur === v ? 'drive' : 'pickup'), { local: a.pos.distanceTo(G.player.pos) < 20 }); return; }
       const want = v.seats.filter((s) => s.res && s.occ !== s.res).length;
       if (!want) G.radio.say(a.who, pick(SAY.allIn[v.kind]), { local: true });

@@ -127,7 +127,7 @@ const { page, g, shot } = await open({ viewport: { width: 1280, height: 720 }, m
   await page.screenshot({ path: `${SH}/ops-debrief.png` });
   await page.click('#filmSkip'); await g(() => __game.frame(1 / 30)); await page.waitForTimeout(300);
   const b = await g(() => document.querySelectorAll('#filmEnd button').length);
-  const e = await g(() => { const G = __game, P = G.player, L = G.mission.team.find((a) => !a.dead); return { st: G.state, active: !!G.mission.ops.active, back: G.mission.team.filter((a) => !a.dead).every((a) => a.returning || a.pos.distanceTo(P.pos) < 5), civ: G.actors.filter((h) => h.team === 'civ').length, zone: G.mission.zones.find((z) => z.id === 'tower').state }; });
+  const e = await g(() => { const G = __game, P = G.player, L = G.mission.team.find((a) => !a.dead); return { st: G.state, active: !!G.mission.ops.active, back: G.mission.team.filter((a) => !a.dead).every((a) => a.returning || a.pos.distanceTo(P.pos) < 5), civ: G.actors.filter((h) => h.team === 'civ' && G.world.tower.inside(h.pos.x, h.pos.z, 2)).length, zone: G.mission.zones.find((z) => z.id === 'tower').state }; });
   check('debrief ends by itself (no buttons): the team comes back to you, hostages taken out, block clear', b === 0 && e.st === 'playing' && !e.active && e.back && e.civ === 0 && e.zone === 'clear', { b, ...e });
 }
 

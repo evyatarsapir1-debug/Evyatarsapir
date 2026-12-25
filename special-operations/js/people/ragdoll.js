@@ -68,7 +68,10 @@ export class Ragdoll {
         // the ground (and floors, stairs, roofs): no sinking; on the ground it slides to a stop
         for (let i = 0; i < n; i++) {
           const x = X[i], r = this.r[i], g = ph.groundAt(x.x, x.z, x.y + 0.25) + r;
-          if (x.y < g) { x.y = g; const p = P[i]; p.x = x.x - (x.x - p.x) * 0.55; p.z = x.z - (x.z - p.z) * 0.55; if (p.y < x.y) p.y = x.y - (x.y - p.y) * 0.2; }
+          if (x.y < g) {
+            // the body meets the ground: a heavy thud and a puff of dust (once, when the torso lands)
+            if ((i === 0 || i === 1) && !this.landed && (P[i].y - x.y) / H > 1.2) { this.landed = true; const v = (P[i].y - x.y) / H; this.G.audio.thud?.(x.x, g, x.z, Math.min(1, v / 5)); this.G.fx?.puff(x.x, g - r + 0.05, x.z, 'sand', 6, 0.5, 1.4, 1.2, 0.4); }
+            x.y = g; const p = P[i]; p.x = x.x - (x.x - p.x) * 0.55; p.z = x.z - (x.z - p.z) * 0.55; if (p.y < x.y) p.y = x.y - (x.y - p.y) * 0.2; }
         }
       }
       // walls: pushed out of whatever box it fell into

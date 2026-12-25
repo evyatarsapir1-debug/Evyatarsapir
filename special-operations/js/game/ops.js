@@ -361,6 +361,17 @@ export async function populateRooms(M, z, buildings) {
   z.rooms = rooms;
   return out;
 }
+// hostages held at an open-air position (the depot, the desert camps): a group sitting on the ground, two guards over them.
+// The same room record as in the town buildings, so the briefing, freeing them (F) and the debrief all work alike
+export async function captiveGroup(M, z, x, zz, y, n, face = 0) {
+  const room = { name: z.name, guards: [], hostages: [], freed: false }, c = Math.cos(face), s = Math.sin(face);
+  const jobs = [];
+  for (let i = 0; i < n; i++) { const o = (i - (n - 1) / 2) * 0.95; jobs.push(spawnCaptive(M, x + c * o, zz - s * o, y, face).then((h) => { room.hostages.push(h); return null; })); }
+  for (const k of [-1, 1]) jobs.push(M.spawnEnemy(x + c * k * 2.4 + Math.sin(face) * 1.6, zz - s * k * 2.4 + Math.cos(face) * 1.6, { y, kind: 'guard', face, yaw: face, view: 40, acc: 0.6, react: 1.1, gesture: 'nervous' }).then((a) => { room.guards.push(a); return a; }));
+  const out = (await Promise.all(jobs)).filter(Boolean);
+  (z.rooms ||= []).push(room);
+  return out;
+}
 const CIV = ['Business_Male_01', 'Male_Adult_08', 'Male_Adult_14', 'Business_Male_01'];
 async function spawnCaptive(M, x, z, y, face) {
   const G = M.G; let h = new Human(G, { body: pick(CIV), team: 'civ', hp: 100, name: 'חטוף' });

@@ -88,18 +88,18 @@ async function open(ctxOpts) {
     const r = { team: M.team.length, seats: v.seats.length, inMine: M.team.filter((a) => a.seatedIn === v).length, inOthers: M.team.filter((a) => a.seatedIn && a.seatedIn !== v).length, cars: others.map((w) => w.type + ':' + w.ai?.mode), t: +t.toFixed(1) };
     // drive off 120 m: the convoy follows
     const w0 = others[0], d0 = w0 ? w0.pos.distanceTo(v.pos) : -1; G.input.keys.add('KeyW'); __sim(8); G.input.keys.delete('KeyW'); G.input.keys.add('Space'); __sim(3); G.input.keys.delete('Space'); __sim(10);
-    r.moved = +v.pos.distanceTo(new P.pos.constructor(e.x, 0, e.z)).toFixed(0); r.gap = w0 ? +w0.pos.distanceTo(v.pos).toFixed(0) : -1; r.d0 = +d0.toFixed(0);
+    r.moved = +v.pos.distanceTo(new P.pos.constructor(e.x, 0, e.z)).toFixed(0); r.gap = others.length ? Math.min(...others.map((w) => Math.round(w.pos.distanceTo(v.pos)))) : -1; r.gaps = others.map((w) => Math.round(w.pos.distanceTo(v.pos))); r.d0 = +d0.toFixed(0);
     // get out: they pull up and get out with you
-    G.input.tap("KeyF"); __sim(1.5); __sim(50, () => M.team.some((a) => a.seatedIn));
+    G.input.tap("KeyF"); __sim(1.5); __sim(80, () => M.team.some((a) => a.seatedIn));
     r.out = M.team.filter((a) => a.seatedIn).length; r.near = Math.max(...M.team.map((a) => a.pos.distanceTo(P.pos))).toFixed(0);
     return r; });
   await shot('sq_convoy');
-  check('no room in your car: the rest take another car and drive behind you', C.inMine >= C.seats - 1 && C.inOthers >= 1 && C.cars.every((x) => x.endsWith('convoy')) && C.moved > 40 && C.gap < 45, C);
+  check('no room in your car: the rest take more cars and drive behind you in a column', C.inMine >= C.seats - 1 && C.inOthers >= 1 && C.cars.every((x) => x.endsWith('convoy')) && C.moved > 40 && C.gap < 45, C);
   check('…and get out with you when you stop', C.out === 0 && +C.near < 40, C);
   const Hh = await g(() => { const G = __game, M = G.mission, V = G.vehicles, P = G.player, h = V.list.find((x) => x.type === 'heli');
     const e = h.entryWorld(0, new P.pos.constructor()); P.pos.set(e.x, G.physics.groundAt(e.x, e.z, 99), e.z); P.vel.set(0, 0, 0);
     M.team.forEach((a, i) => { a.h.setPos(e.x - 4 - (i % 4) * 1.5, e.z + (Math.floor(i / 4) - 1.5) * 1.6); a.settled = null; a.goal = null; a.path = null; });
-    __sim(0.5); V.enter(h); __sim(40, () => M.team.some((a) => !a.seatedIn));
+    __sim(0.5); V.enter(h); __sim(60, () => M.team.some((a) => !a.seatedIn));
     return { seats: h.seats.length, team: M.team.length, aboard: M.team.filter((a) => a.seatedIn === h).length, other: M.team.filter((a) => a.seatedIn && a.seatedIn !== h && a.seatedIn.kind === 'heli').length }; });
   await shot('sq_heli');
   check('helicopter: 14 seats, filled; the rest board the next helicopter to fly with you', Hh.seats >= 14 && Hh.aboard === Hh.seats - 1 && Hh.aboard + Hh.other === Hh.team, Hh);

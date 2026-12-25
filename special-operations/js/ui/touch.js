@@ -76,6 +76,19 @@ export class Touch {
       const b = this.held?.get(e.pointerId); if (b) { this.button(b, false, e); this.held.delete(e.pointerId); }
     };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    // never a stuck stick or button: when the last finger leaves the screen (or the page loses focus, or the pointer
+    // is lost without its 'up' - a system gesture, an overlay), everything is let go
+    const releaseAll = () => {
+      this.stick.id = null; I.joyX = I.joyY = 0; $('tStick').classList.remove('on'); $('tStick').firstElementChild.style.transform = '';
+      this.looks.clear(); this.pinch = null;
+      for (const [id, b] of [...this.held]) { this.button(b, false); this.held.delete(id); }
+      I.buttons &= ~1; const V = G.vehicles; if (V?.btn) { V.btn.gas = V.btn.brake = V.btn.up = V.btn.down = false; }
+    };
+    this.releaseAll = releaseAll;
+    document.addEventListener('touchend', (e) => { if (!e.touches.length) releaseAll(); }, { capture: true, passive: true });
+    document.addEventListener('touchcancel', (e) => { if (!e.touches.length) releaseAll(); }, { capture: true, passive: true });
+    el.addEventListener('lostpointercapture', (e) => { if (e.pointerId === this.stick.id) up(e); });
+    addEventListener('blur', releaseAll); document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     this.held = new Map();
   }
@@ -118,7 +131,7 @@ export class Touch {
     if (!this.on) return;
     const G = this.G, I = this.I, P = G.player, playing = G.state === 'playing';
     this.el.classList.toggle('show', playing);
-    if (!playing) { I.joyX = I.joyY = 0; this.stick.id = null; return; }
+    if (!playing) { if (this.stick.id !== null || this.held.size || I.joyX || I.joyY) this.releaseAll?.(); return; }
     // in a vehicle: the driving / flying buttons replace the weapon ones
     const V = G.vehicles, veh = V?.cur;
     this.el.classList.toggle('veh', !!veh);
@@ -131,7 +144,7 @@ export class Touch {
       this.el.querySelector('[data-a=orders]').style.display = (G.commander || G.missionDef?.free) ? '' : 'none';
       return;
     }
-    if (this.vkind) { this.vkind = null; V.btn.up = V.btn.down = V.btn.brake = false; }
+    if (this.vkind) { this.vkind = null; V.btn.up = V.btn.down = V.btn.brake = V.btn.gas = false; }
     if (P.reloadT > 0) this.aim = false;
     // the sight only with the aim button; firing from the hip stays from the hip. Drag the fire button to aim while you shoot
     if (this.aim) I.buttons |= 4; else I.buttons &= ~4;
