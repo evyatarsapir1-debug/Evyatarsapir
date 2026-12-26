@@ -35,8 +35,17 @@ export class Agent {
     const Bs = this.G.world.buildings, Bd = Bs && Bs.find((b) => b.inside(x, z) || b.inside(this.pos.x, this.pos.z));
     if (Bd && y == null) y = Bd.inside(x, z) ? (this.team === 'red' ? this.pos.y : this.G.leaderPos().y) : undefined;
     if (this.goal && Math.hypot(this.goal.x - x, this.goal.z - z) < 0.6 && Math.abs((this.goal.y ?? 0) - (y ?? 0)) < 1.2 && this.path) { this.runSpeed = speed; return; }
+    // a search that found no way there: not again at once for the same place (it would run every frame)
+    if (this.noWay && this.G.time < this.noWay.t && Math.hypot(this.noWay.x - x, this.noWay.z - z) < 6) { this.runSpeed = speed; return; }
+    // a time budget for route searches each frame, for everyone together: the rest wait a frame or two (keeping the
+    // way they were going) - never a frame frozen while thirty soldiers each look for the way out of the base
+    const G = this.G; if (G.navFrame !== G.time) { G.navFrame = G.time; G.navMs = 0; }
+    if (!Bd && G.navMs > 5 && this.path) { this.runSpeed = speed; return; }   // (one with no way to go yet always gets his search)
     this.goal = { x, z, y }; this.runSpeed = speed; if (stance) this.stance = stance;
+    const t0 = performance.now();
     this.path = Bd ? Bd.route(this.pos, { x, z, y: y ?? this.pos.y }, this.G.nav, this.G.physics) : this.G.nav.path(this.pos.x, this.pos.z, x, z); this.pi = 0; this.stuckT = 0;
+    G.navMs += performance.now() - t0;
+    if (!Bd && !this.G.nav.lastFound) this.noWay = { x, z, t: this.G.time + 1.5 }; else this.noWay = null;
   }
   stop() { this.path = null; this.goal = null; this.h.wish.set(0, 0, 0); }
   arrived(r = 0.8) { return !this.goal || (Math.hypot(this.goal.x - this.pos.x, this.goal.z - this.pos.z) < r && (this.goal.y == null || Math.abs(this.goal.y - this.pos.y) < 1.4)); }
@@ -63,7 +72,7 @@ export class Agent {
   // ---------------------------------------------------------------- senses
   hostiles() {
     const G = this.G, out = [];
-    if (this.team === 'red') { if (!G.player.dead && G.playerActive) out.push(G.playerProxy); for (const a of G.actors) if (!a.dead && a.team === 'blue' && !a.seat) out.push(a); }
+    if (this.team === 'red') { if (!G.player.dead && G.playerActive && (!G.player.downed || G.player.pos.distanceTo(this.pos) < 7)) out.push(G.playerProxy); for (const a of G.actors) if (!a.dead && a.team === 'blue' && !a.seat) out.push(a); }
     else for (const a of G.actors) if (!a.dead && a.team === 'red' && !a.surrendered && !a.seat) out.push(a);
     return out;
   }
@@ -192,6 +201,7 @@ export class Teammate extends Agent {
   think(dt) {
     const G = this.G, P = G.player;
     if (this.board) { this.h.aimAt = null; G.vehicles.boardStep(this); return; }   // getting into your vehicle
+    if (this.medicFor) return;   // running to you / treating you (see Medic)
     if (this.target) this.shoot(dt); else { this.h.aimAt = null; }
     // the player shooting nearby makes the team look where you look
     if (this.script) { this.runScript(dt); return; }

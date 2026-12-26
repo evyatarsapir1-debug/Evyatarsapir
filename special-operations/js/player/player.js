@@ -21,7 +21,7 @@ export class Player {
   }
   spawn(x, z, yaw, loadout) {
     const ph = this.game.physics; this.pos.set(x, ph.groundAt(x, z, 1e9), z); this.vel.set(0, 0, 0);
-    this.yaw = yaw; this.pitch = 0; this.stance = 0; this.eye = EYE[0]; this.health = 100; this.dead = false; this.stamina = 1; this.breath = 1;
+    this.yaw = yaw; this.pitch = 0; this.stance = 0; this.eye = EYE[0]; this.health = 100; this.dead = false; this.downed = false; this.stamina = 1; this.breath = 1;
     this.inv = [loadout.primary, loadout.third, loadout.secondary].filter(Boolean); this.ammo = {}; this.zoomMul = 1;
     for (const id of this.inv) { const W = WEAPONS[id]; this.ammo[id] = { mag: W.mag, res: W.reserve }; }
     this.cur = this.inv[0]; this.mode = 0; this.reloadT = 0; this.boltT = 0; this.kills = this.shots = this.hits = 0; this.grenades = 3; this.lastHurt = -99;
@@ -32,17 +32,29 @@ export class Player {
   hurt(dmg, from) {
     if (this.dead || this.game.god) return;
     if (from?.team === 'blue') return;   // your own soldiers can't hurt you
-    this.health -= dmg * 0.45; this.lastHurt = this.game.time; this.game.hud?.hurt(from);   // tougher: you take a little under half of what a hit does
-    this.game.audio.hurt();
-    if (this.health <= 0) { this.health = 0; this.dead = true; this.game.onPlayerDeath?.(); }
+    const G = this.game;
+    if (this.downed) { this.downHits = (this.downHits || 0) + dmg * 0.45; G.hud?.hurt(from); if (this.downHits > 70 || dmg >= 400) { G.medic?.end(true); this.health = 0; this.dead = true; G.onPlayerDeath?.(); } return; }   // hit again while down
+    if (G.time < (this.safeT || 0) && dmg < 400) return;   // just back on your feet
+    this.health -= dmg * 0.45; this.lastHurt = G.time; G.hud?.hurt(from);   // tougher: you take a little under half of what a hit does
+    G.audio.hurt();
+    if (this.health <= 0) {
+      // wounded, not dead: one of your soldiers comes and treats you (see Medic)
+      if (G.medic?.canDown(dmg)) { G.medic.down(); return; }
+      this.health = 0; this.dead = true; G.onPlayerDeath?.();
+    }
   }
   update(dt) {
     const G = this.game, I = G.input, ph = G.physics, W = this.W, sens = (G.settings.sens || 1) * 0.0022;
     this.landedK = 0;
     // health comes back after a few seconds out of fire
-    if (!this.dead && this.health < 100 && G.time - (this.lastHurt ?? -99) > 3.5) this.health = Math.min(100, this.health + 24 * dt);
+    if (!this.dead && !this.downed && this.health < 100 && G.time - (this.lastHurt ?? -99) > 3.5) this.health = Math.min(100, this.health + 24 * dt);
     if (this.vehicle) { this.ads = false; this.sprinting = false; return; }   // driving / flying: the vehicle has the controls and the camera
     if (this.dead) { this.eye = damp(this.eye, 0.25, 3, dt); this.updateCamera(dt); return; }
+    // down, wounded: you can look around (and see your medic working on you), nothing else
+    if (this.downed) {
+      const zk = G.camera.fov / this.fov; this.yaw -= I.mx * sens * zk; this.pitch = THREE.MathUtils.clamp(this.pitch - I.my * sens * zk, -1.2, 0.9);
+      this.ads = false; this.sprinting = false; this.vel.set(0, this.vel.y, 0); this.eye = damp(this.eye, 0.5, 3, dt); this.updateCamera(dt); return;
+    }
     // frag grenade (G)
     if (I.hit('KeyG') && this.grenades > 0 && !(G.ordersOpen || G.squadsOpen) && G.grenades && (this.nadeT ?? 0) <= G.time) {
       this.grenades--; this.nadeT = G.time + 1.5;
@@ -187,7 +199,7 @@ export class Player {
     _e.set(this.pitch + swY + this.kickP - this.land * 0.035 + (this.grounded ? 0 : THREE.MathUtils.clamp(this.vel.y, -6, 5) * 0.003), this.yaw + swX + this.kickY, leanRoll + Math.sin(ph) * 0.004 * bob, 'YXZ'); cam.quaternion.setFromEuler(_e);
     (this.eyeW ||= new THREE.Vector3()).copy(cam.position);
     // pinch out (zoom under 1): the camera pulls back over your shoulder and you see yourself; aiming brings it back to your eyes
-    const zm0 = this.zoomMul || 1, tpWant = zm0 < 0.95 && !this.ads && !this.dead ? 1.5 + (0.95 - zm0) / 0.55 * 2.5 : 0;
+    const zm0 = this.zoomMul || 1, tpWant = this.downed ? 2.8 : zm0 < 0.95 && !this.ads && !this.dead ? 1.5 + (0.95 - zm0) / 0.55 * 2.5 : 0;
     this.tpD = damp(this.tpD || 0, tpWant, tpWant ? 6 : 14, dt); if (this.tpD < 0.02 && !tpWant) this.tpD = 0;
     if (this.tpD > 0.02) {
       const k = Math.min(1, this.tpD / 1.5), b = _v.set(0, 0, 1).applyQuaternion(cam.quaternion), r = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion).setY(0).normalize();

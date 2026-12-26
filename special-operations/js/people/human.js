@@ -221,7 +221,7 @@ export class Human {
     return best;
   }
   die(dir, from, zone) {
-    this.dead = true; this.hp = 0; this.fallT = 0; this.wish.set(0, 0, 0); this.vel.set(0, 0, 0);
+    this.dead = true; this.hp = 0; this.fallT = 0; this.diedAt = this.game.time; this.wish.set(0, 0, 0); this.vel.set(0, 0, 0);
     this.fallDir = dir ? new THREE.Vector3(dir.x, 0, dir.z).normalize() : new THREE.Vector3(Math.sin(this.yaw + Math.PI), 0, Math.cos(this.yaw + Math.PI));
     // fall forward or backward relative to the body (whichever the bullet pushes)
     this.fallBack = this.fallDir.dot(_v.set(Math.sin(this.yaw), 0, Math.cos(this.yaw))) < 0;

@@ -28,6 +28,7 @@ import { Vehicles } from './game/vehicles.js';
 import { Minimap } from './ui/minimap.js';
 import { loadAvatar, loadClips } from './people/loader.js';
 import { WEAPONS, buildWeapon } from './game/weapons.js';
+import { Medic } from './game/medic.js';
 import { Human } from './people/human.js';
 
 const $ = (id) => document.getElementById(id);
@@ -94,7 +95,7 @@ class Game {
     const G = this;
     this.ballistics = new Ballistics(this); this.fx = new FX(this.scene); this.fx.cam = this.camera; this.fx.groundAt = (x, z, y) => this.physics.groundAt(x, z, y); this.radio = new Radio(this); this.hud = new HUD(this); this.film = new Film(this);
     this.menu = new Menu(this); this.touch = new Touch(this); this.grenades = new Grenades(this); this.doors = new Doors(this); this.contact = new ContactShadows(this);
-    this.vehicles = new Vehicles(this); this.vehicles.initWorld();
+    this.vehicles = new Vehicles(this); this.vehicles.initWorld(); this.medic = new Medic(this);
     this.minimap = new Minimap(this); this.minimap.build();
     this.uiSounds();
     $('howGo').onclick = () => this.showHowTo(false);
@@ -139,8 +140,8 @@ class Game {
   get scoped() { const P = this.player; return P.ads && P.W?.type === 'sniper' && !P.vehicle; }
   zoomNow() { return this.player.vehicle ? this.vehicles.camZoom : this.scoped ? (this.player.scopeMag || 6) / 6 : this.player.zoomMul || 1; }
   setZoom(z) {
-    // in the sniper scope: the scope's own magnification ×3 – ×24
-    if (this.scoped) { const P = this.player, old = P.scopeMag; P.scopeMag = THREE.MathUtils.clamp(z * 6, 3, 24); if (Math.abs(P.scopeMag - old) > 0.05) { this.hud.zoom?.(1, '×' + Math.round(P.scopeMag)); this.audio.click?.(2400, 0.15); } return; }
+    // in the sniper scope: the scope's own magnification ×3 – ×30
+    if (this.scoped) { const P = this.player, old = P.scopeMag; P.scopeMag = THREE.MathUtils.clamp(z * 6, 3, 30); if (Math.abs(P.scopeMag - old) > 0.05) { this.hud.zoom?.(1, '×' + Math.round(P.scopeMag)); this.audio.click?.(2400, 0.15); } return; }
     if (this.player.vehicle) { this.vehicles.setCamZoom(z); return; }
     const P = this.player, old = P.zoomMul || 1; P.zoomMul = THREE.MathUtils.clamp(z, 0.4, 2);   // 0.4–0.95: third person · 1–2: closer
     if (Math.abs(P.zoomMul - old) > 0.01) this.hud.zoom?.(P.zoomMul);
@@ -167,6 +168,10 @@ class Game {
     const f = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
     h.aimAt = (h._aim ||= new THREE.Vector3()).copy(P.eyeW).addScaledVector(f, 40);
     h.wantCrouch = P.stance > 0;
+    // down, wounded: the body on the ground (you see yourself lying there, and the medic beside you)
+    if (P.downed && !h.downed) { h.downed = true; h.downT = 0; h.downPool = false; h.yaw = P.yaw + Math.PI; }
+    if (!P.downed && h.downed) { h.downed = false; h.root.rotation.set(0, h.yaw, 0); }
+    if (h.downed) { h.aimAt = null; h.wish.set(0, 0, 0); h.vel.set(0, 0, 0); h.pos.copy(P.pos); }
     h.update(dt, false);
   }
   clearMission() {
@@ -174,7 +179,7 @@ class Game {
     if (this.squadsOpen) this.squadsMenu(false);
     if (this.hud) { this.hud.resetAway(); this.hud.prompt(''); }
     if (this.tpBody) this.tpBody.setVisible(false);
-    this.vehicles?.forceOut(true);
+    this.vehicles?.forceOut(true); this.medic?.end(); this.player.downed = false;
     for (const a of this.agents) if (a.glint) this.scene.remove(a.glint);
     for (const a of this.actors) a.dispose(); this.actors = []; this.agents = [];
     this.vehicles?.reset(); this.teamMarker = null;
@@ -416,6 +421,7 @@ class Game {
     for (const h of this.actors) if (h.model && h.ready) { const inside = !h.dead && Math.hypot(h.pos.x - cp.x, h.pos.z - cp.z) < 0.6 && cp.y > h.pos.y - 0.2 && cp.y < h.pos.y + 2.0; if (h.model.visible === inside) { h.model.visible = !inside; if (h.gun && h.visible) h.gun.group.visible = !inside && !h.seat; } }
     this.ballistics.update(dt); this.grenades.update(dt);
     this.mission?.update(dt);
+    this.medic.update(dt);
     this.doors.update(dt);
     this.vehicles.afterMission();
     this.radio.update(dt);

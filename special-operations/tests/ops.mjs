@@ -11,7 +11,7 @@ const errors = [];
 async function open(ctxOpts) {
   const { mission, ...co } = ctxOpts; const ctx = await browser.newContext(co); const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.addInitScript(() => { window.__noLoop = true; window.__test = true; });
+  await page.addInitScript(() => { window.__noLoop = true; window.__test = true; window.__noAudio = true; });
   await page.goto(URL);
   await page.waitForFunction(() => window.__game && __game.state === 'menu', null, { timeout: 300000 });
   await page.evaluate(() => {
@@ -29,7 +29,7 @@ async function open(ctxOpts) {
 {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }); const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.addInitScript(() => { window.__noLoop = true; window.__test = true; });
+  await page.addInitScript(() => { window.__noLoop = true; window.__test = true; window.__noAudio = true; });
   await page.goto(URL); await page.waitForFunction(() => window.__game && __game.state === 'menu', null, { timeout: 300000 });
   const m = await page.evaluate(() => ({ btns: [...document.querySelectorAll('.menu-list button')].filter((b) => b.offsetParent).map((b) => b.textContent.trim()), home: document.getElementById('p-home').classList.contains('show'), start: !!document.getElementById('hStart')?.offsetParent }));
   check('menu: one open world, no campaign / missions', m.btns.length === 4 && /עולם פתוח/.test(m.btns[0]) && !m.btns.some((t) => /קמפיין|משימות/.test(t)) && m.home && m.start, m);
@@ -85,7 +85,7 @@ const { page, g, shot } = await open({ viewport: { width: 1280, height: 720 }, m
   const r = await g(() => ({ st: __game.state, op: __game.mission.ops.active?.z.id, he: document.getElementById('filmHe').textContent, en: document.getElementById('filmEn').textContent, skip: !!document.getElementById('filmSkip').offsetParent, bars: document.getElementById('film').classList.contains('in') ? 1 : 0, hud: getComputedStyle(document.getElementById('hud')).display }));
   check('near the block: a cinematic briefing (bars, Hebrew subtitle + English line, skip, no HUD)', r.st === 'film' && r.op === 'tower' && /[א-ת]/.test(r.he) && /[a-z]/i.test(r.en) && r.skip && r.bars && r.hud === 'none', r);
   await page.screenshot({ path: `${SH}/ops-brief.png` });
-  await page.click('#filmSkip'); await g(() => __game.frame(1 / 30)); await page.waitForFunction(() => __game.mission.ops.active?.spot, null, { timeout: 60000 }).catch(() => {}); await g(() => __sim(0.2));
+  await g(() => document.getElementById('filmSkip').click()); await g(() => __game.frame(1 / 30)); await page.waitForFunction(() => __game.mission.ops.active?.spot, null, { timeout: 60000 }).catch(() => {}); await g(() => __sim(0.2));
   const c = await g(() => { const G = __game, P = G.player, T = G.world.tower, A = G.mission.ops.active; return { st: G.state, b: document.querySelectorAll('#filmEnd button').length, sniper: P.inv.includes('sniper'), d: Math.round(Math.hypot(P.pos.x - T.cx, P.pos.z - T.cz)), mode: A.mode, team: G.mission.team.map((a) => a.order), people: A.z.list.length }; });
   check('skip: no choice buttons — the film ends, you stay where you are (sniper rifle in your kit), the team stays with you', c.st === 'playing' && c.b === 0 && c.sniper && c.d > 150 && c.mode === 'free' && c.team.every((o) => o === 'follow'), c);
   await g(() => __sim(1)); await shot(`${SH}/ops-after`.replace(OUT + '/', ''));
@@ -125,7 +125,7 @@ const { page, g, shot } = await open({ viewport: { width: 1280, height: 720 }, m
   const r = await g(() => ({ st: __game.state, he: document.getElementById('filmHe').textContent, tag: document.getElementById('filmTag').textContent, freed: __game.mission.ops.active?.rooms.every((x) => x.freed || !x.hostages.some((h) => !h.dead)) }));
   check('all gunmen down: the team frees the rest, a debrief plays', r0.done && r.st === 'film' && /CLEAR/.test(r.tag) && /[א-ת]/.test(r.he) && r.freed, { ...r0, ...r });
   await page.screenshot({ path: `${SH}/ops-debrief.png` });
-  await page.click('#filmSkip'); await g(() => __game.frame(1 / 30)); await page.waitForTimeout(300);
+  await g(() => document.getElementById('filmSkip').click()); await g(() => __game.frame(1 / 30)); await page.waitForTimeout(300);
   const b = await g(() => document.querySelectorAll('#filmEnd button').length);
   const e = await g(() => { const G = __game, P = G.player, L = G.mission.team.find((a) => !a.dead); return { st: G.state, active: !!G.mission.ops.active, back: G.mission.team.filter((a) => !a.dead).every((a) => a.returning || a.pos.distanceTo(P.pos) < 5), civ: G.actors.filter((h) => h.team === 'civ' && G.world.tower.inside(h.pos.x, h.pos.z, 2)).length, zone: G.mission.zones.find((z) => z.id === 'tower').state }; });
   check('debrief ends by itself (no buttons): the team comes back to you, hostages taken out, block clear', b === 0 && e.st === 'playing' && !e.active && e.back && e.civ === 0 && e.zone === 'clear', { b, ...e });
@@ -176,7 +176,7 @@ const { page, g, shot } = await open({ viewport: { width: 1280, height: 720 }, m
   await g(() => { window.__opsTest = true; const G = __game, Z = G.mission.zones.find((z) => z.id === 'houses'); G.player.pos.set(Z.x - 20, G.physics.groundAt(Z.x - 20, Z.z - 120), Z.z - 120); G.mission.team.forEach((a, i) => { if (!a.dead) a.h.setPos(Z.x - 24 + i * 2, Z.z - 124, 0); }); __sim(1); });
   for (let k = 0; k < 4 && !(await g(() => __game.state === 'film')); k++) await g(() => __sim(1));
   const st = await g(() => __game.state);
-  await page.click('#filmSkip'); await g(() => __game.frame(1 / 30)); await page.waitForFunction(() => __game.mission.ops.active?.spot, null, { timeout: 60000 }).catch(() => {});
+  await g(() => document.getElementById('filmSkip').click()); await g(() => __game.frame(1 / 30)); await page.waitForFunction(() => __game.mission.ops.active?.spot, null, { timeout: 60000 }).catch(() => {});
   const r = await g(() => { const G = __game, A = G.mission.ops.active; return { st: G.state, op: A?.z.id, mode: A?.mode, n: A?.z.list.length, rooms: A?.rooms.map((x) => x.hostages.length + '/' + x.guards.length).join(' '), cur: G.player.cur }; });
   check('the houses: briefing, then straight in — 6 rooms, 2 hostages + 2 gunmen each', st === 'film' && r.st === 'playing' && r.op === 'houses' && r.mode === 'free' && r.rooms === '2/2 2/2 2/2 2/2 2/2 2/2' && r.n === 12, r);
   const o = await g(() => { const G = __game; G.input.tap('KeyT'); __sim(0.1); G.input.tap('Digit6'); __sim(0.1); return G.mission.team.filter((a) => !a.dead).map((a) => a.order); });
@@ -187,7 +187,7 @@ const { page, g, shot } = await open({ viewport: { width: 1280, height: 720 }, m
 {
   await g(() => { window.__opsTest = false; const G = __game; G.mission.ops.active && G.mission.ops.abandon(G.mission.ops.active); G.mission.ops.intro(); });
   const r = await g(() => ({ st: __game.state, tag: document.getElementById('filmTag').textContent, he: document.getElementById('filmHe').textContent }));
-  await page.click('#filmSkip'); await g(() => __game.frame(1 / 30)); await page.waitForTimeout(200);
+  await g(() => document.getElementById('filmSkip').click()); await g(() => __game.frame(1 / 30)); await page.waitForTimeout(200);
   const b = await g(() => document.querySelectorAll('#filmEnd button').length);
   const e = await g(() => __game.state);
   check('the opening: the commander talks (English + Hebrew), skip, and you are in the world (no buttons)', r.st === 'film' && /OPEN WORLD/.test(r.tag) && /[א-ת]/.test(r.he) && b === 0 && e === 'playing', { ...r, b, e });

@@ -38,30 +38,42 @@ export class Nav {
     for (let r = 1; r < 8; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) if (Math.max(Math.abs(di), Math.abs(dj)) === r && this.free(i + di, j + dj)) return [i + di, j + dj];
     return [i, j];
   }
-  path(ax, az, bx, bz, maxNodes = 40000) {
+  path(ax, az, bx, bz, maxNodes = 150000) {
     if (this.line(ax, az, bx, bz)) return [{ x: bx, z: bz }];
-    const W = this.W, [si, sj] = this.nearestFree(ax, az), [ti, tj] = this.nearestFree(bx, bz);
+    const W = this.W, N = W * this.H, [si, sj] = this.nearestFree(ax, az), [ti, tj] = this.nearestFree(bx, bz);
     const start = sj * W + si, goal = tj * W + ti;
-    const gS = new Map(), came = new Map(), heap = [], closed = new Set();
+    // typed arrays, reused between searches (a stamp says which entries belong to this search): no Map/Set garbage,
+    // several times faster - a long way round (out of the base through a gate) no longer stalls the frame
+    if (!this.gS) { this.gS = new Float32Array(N); this.came = new Int32Array(N); this.seen = new Uint32Array(N); this.hf = new Float32Array(1 << 16); this.hn = new Int32Array(1 << 16); this.stamp = 0; }
+    const gS = this.gS, came = this.came, seen = this.seen, st = (this.stamp += 2), CL = st + 1;   // seen[n] === st: open, === st+1: closed
+    let hf = this.hf, hn = this.hn, hl = 0;
     const h = (i, j) => { const dx = Math.abs(i - ti), dz = Math.abs(j - tj); return (dx + dz) + (1.4142 - 2) * Math.min(dx, dz); };
-    const push = (n, f) => { heap.push([f, n]); let k = heap.length - 1; while (k > 0) { const p = (k - 1) >> 1; if (heap[p][0] <= heap[k][0]) break; [heap[p], heap[k]] = [heap[k], heap[p]]; k = p; } };
-    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let k = 0; for (;;) { const l = 2 * k + 1, r = l + 1; let m = k; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } } return top[1]; };
-    gS.set(start, 0); push(start, h(si, sj));
+    const push = (n, f) => {
+      if (hl >= hf.length) { const a = new Float32Array(hf.length * 2), b = new Int32Array(hf.length * 2); a.set(hf); b.set(hn); this.hf = hf = a; this.hn = hn = b; }
+      let k = hl++; while (k > 0) { const p = (k - 1) >> 1; if (hf[p] <= f) break; hf[k] = hf[p]; hn[k] = hn[p]; k = p; } hf[k] = f; hn[k] = n;
+    };
+    const pop = () => {
+      const top = hn[0]; hl--; if (hl > 0) { const f = hf[hl], n = hn[hl]; let k = 0; for (;;) { const l = 2 * k + 1, r = l + 1; let m = -1, mf = f; if (l < hl && hf[l] < mf) { m = l; mf = hf[l]; } if (r < hl && hf[r] < mf) { m = r; mf = hf[r]; } if (m < 0) break; hf[k] = hf[m]; hn[k] = hn[m]; k = m; } hf[k] = f; hn[k] = n; }
+      return top;
+    };
+    seen[start] = st; gS[start] = 0; came[start] = -1; push(start, h(si, sj));
     let n = 0, found = false, bestN = start, bestH = 1e9;
-    while (heap.length && n++ < maxNodes) {
-      const c = pop(); if (closed.has(c)) continue; closed.add(c);
+    while (hl && n++ < maxNodes) {
+      const c = pop(); if (seen[c] === CL) continue; seen[c] = CL;
       if (c === goal) { found = true; break; }
-      const ci = c % W, cj = (c - ci) / W, gc = gS.get(c);
+      const ci = c % W, cj = (c - ci) / W, gc = gS[c];
       const hh = h(ci, cj); if (hh < bestH) { bestH = hh; bestN = c; }
       for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
         if (!di && !dj) continue; const ni = ci + di, nj = cj + dj; if (!this.free(ni, nj)) continue;
         if (di && dj && (!this.free(ci + di, cj) || !this.free(ci, cj + dj))) continue;   // no corner cutting
-        const nn = nj * W + ni, ng = gc + (di && dj ? 1.4142 : 1);
-        if (ng < (gS.get(nn) ?? 1e9)) { gS.set(nn, ng); came.set(nn, c); push(nn, ng + h(ni, nj)); }
+        const nn = nj * W + ni; if (seen[nn] === CL) continue;
+        const ng = gc + (di && dj ? 1.4142 : 1);
+        if (seen[nn] !== st || ng < gS[nn]) { seen[nn] = st; gS[nn] = ng; came[nn] = c; push(nn, ng + h(ni, nj)); }
       }
     }
+    this.lastFound = found;
     let c = found ? goal : bestN; const cells = [];
-    while (c !== undefined && c !== start) { cells.push(c); c = came.get(c); }
+    while (c >= 0 && c !== start && cells.length < 20000) { cells.push(c); c = came[c]; }
     cells.reverse();
     const pts = cells.map((k) => ({ x: this.x0 + (k % W) + 0.5, z: this.z0 + Math.floor(k / W) + 0.5 }));
     if (found) pts.push({ x: bx, z: bz });

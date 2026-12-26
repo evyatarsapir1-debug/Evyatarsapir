@@ -769,6 +769,23 @@ export class OpenWorld extends Mission {
     z.list = out; z.state = 'live';
     this.G.warmShaders?.();   // the newcomers' materials ready on the GPU before they come into view (no hitch then)
   }
+  // a long game stays light: the dead are taken away after a while (out of your sight), a position you left far behind
+  // empties until you come back, patrols that wandered far off go. Without this, after a quarter of an hour the
+  // world carries every body and every gunman you ever passed, and the game slows down
+  reap() {
+    const G = this.G, cam = G.camera.position, P = G.player.pos, A = G.ops?.active || this.ops?.active;
+    for (const z of this.zones) if (z.state === 'live' && (!A || A.z !== z) && Math.hypot(z.x - P.x, z.z - P.z) > z.act + 320) { this.unpopulate(z); z.briefed = false; }
+    const team = new Set(this.team), far = (h) => Math.hypot(h.pos.x - cam.x, h.pos.z - cam.z);
+    const kill = (h) => { const i = G.actors.indexOf(h); if (i >= 0) G.actors.splice(i, 1); const a = h.agent || G.agents.find((x) => x.h === h); if (a) { const k = G.agents.indexOf(a); if (k >= 0) G.agents.splice(k, 1); const e = this.enemies.indexOf(a); if (e >= 0) this.enemies.splice(e, 1); } h.dispose(); };
+    const dead = G.actors.filter((h) => h.dead && h !== G.tpBody && h.diedAt != null).sort((a, b) => a.diedAt - b.diedAt);
+    let n = dead.length;
+    for (const h of dead) {
+      const age = G.time - h.diedAt, d = far(h), seen = h.inView && d < 120;
+      if ((age > 150 && !seen) || (age > 40 && d > 260) || (n > 18 && age > 8 && (!seen || d > 40))) { kill(h); n--; }
+    }
+    for (const a of this.roamers || []) if (!a.dead && Math.hypot(a.pos.x - P.x, a.pos.z - P.z) > 750) { a.h.dead = true; kill(a.h); }
+    if (this.roamers) this.roamers = this.roamers.filter((a) => !a.dead);
+  }
   // an operation called off (you went far away): the people of a hostage position go until next time
   unpopulate(z) {
     const G = this.G, gone = new Set([...(z.list || []), ...(z.rooms || []).flatMap((r) => r.hostages.map((h) => h.agent))]);
@@ -797,7 +814,8 @@ export class OpenWorld extends Mission {
     if (this.sandbox) {
       // positions fill up again a few minutes after you leave them; patrols wander in
       this.ops?.update(dt); this.updateAttack(dt);
-      for (const z of this.zones) if (z.state === 'clear' && G.time - z.clearT > 180 && Math.hypot(z.x - P.pos.x, z.z - P.pos.z) > z.act + 50) { z.state = 'idle'; z.list = []; z.briefed = false; z.rooms = null; }
+      for (const z of this.zones) if (z.state === 'clear' && G.time - z.clearT > 180 && Math.hypot(z.x - P.pos.x, z.z - P.pos.z) > z.act + 50) { this.unpopulate(z); z.briefed = false; }
+      if ((this.reapT = (this.reapT || 0) - dt) < 0) { this.reapT = 3; this.reap(); }
       this.roamers = this.roamers.filter((a) => !a.dead);
       if ((this.roamT -= dt) < 0) { this.roamT = 75; if (this.roamers.length < 6 && !this.roamBusy) { this.roamBusy = true; this.spawnRoamers().finally(() => { this.roamBusy = false; }); } }
       if (Math.abs(P.pos.x) < 150 && P.pos.z > -130 && P.pos.z < 135 && G.time - (this.supT || -99) > 30 && !P.vehicle) { const low = P.inv.some((id) => P.ammo[id] && P.ammo[id].res < WEAPONS[id].reserve * 0.6) || P.grenades < 3; if (low) { this.supT = G.time; this.resupply(); G.hud.toast('תחמושת', 'התחמשת מחדש בבסיס', 1.8); } }

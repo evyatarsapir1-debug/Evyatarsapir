@@ -4,6 +4,7 @@
 export class Audio {
   constructor() { this.ctx = null; this.vol = 0.8; this.listener = { x: 0, y: 0, z: 0, yaw: 0 }; }
   init() {
+    if (window.__noAudio) return;   // (headless tests: their audio clock barely moves, sounds never end)
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     const C = this.ctx = new (window.AudioContext || window.webkitAudioContext)();
     this.master = C.createGain(); this.master.gain.value = this.vol;
@@ -60,13 +61,20 @@ export class Audio {
   shot(kind, x, y, z, self = false, suppressed = false) {
     if (!this.ctx) return; const C = this.ctx;
     const d = self ? 0 : this.dist(x, y, z), delay = self ? 0 : d / 343, t0 = C.currentTime + delay;
+    // a big firefight: dozens of shots a second would choke the phone's audio (stutter). Your own always sound;
+    // the others share a budget - the near ones first, the far ones dropped when it's busy, simplified when far
+    if (!self) {
+      const now = C.currentTime; if (now - (this._vT || 0) > 0.25) { this._vT = now; this._vN = 0; }
+      const n = ++this._vN; if ((n > 6 && d > 80) || (n > 12 && d > 25) || n > 18 || d > 1100) return;
+    }
+    const thin = !self && d > 220;
     const out = self ? this.master : this._pan(x, y, z);
     const big = { sniper: 1.4, dmr: 1.2, rifle: 1, pistol: 0.7, mg: 1.1 }[kind] || 1, far = Math.min(1, d / 400), R = this._r(0.1);
     const vol = (self ? 0.9 : 1.6) * big * (suppressed ? 0.25 : 1) * this._r(0.08) * (1 + this.env * 0.35);
     // crack (high, lost with distance)
     const C1 = C.createBufferSource(); C1.buffer = this.noise; const hp = C.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = (1400 - far * 1100) * R;
     const lp = C.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 9000 - far * 7600;
-    C1.connect(hp).connect(lp); this._env(lp, t0, 0.0008, vol * (1 - far * 0.6), 0.09 + big * 0.03, out); C1.start(t0, Math.random()); C1.stop(t0 + 0.3);
+    if (!thin) { C1.connect(hp).connect(lp); this._env(lp, t0, 0.0008, vol * (1 - far * 0.6), 0.09 + big * 0.03, out); C1.start(t0, Math.random()); C1.stop(t0 + 0.3); }
     // body thump
     const o = C.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(140 * (1.2 - big * 0.2) * this._r(0.08), t0); o.frequency.exponentialRampToValueAtTime(42, t0 + 0.16);
     this._env(o, t0, 0.001, vol * 0.9, 0.22, out); o.start(t0); o.stop(t0 + 0.3);
@@ -76,7 +84,7 @@ export class Audio {
     // echo off the terrain / walls: through the reverb
     const send = C.createGain(); send.gain.value = (self ? 0.35 : 0.6) * big * (0.6 + far * 0.8); lp2.connect(send).connect(this.verbIn); send.connect(this.verbIn2);
     // distant rolling echo
-    if (big >= 1 && !suppressed) { const C3 = C.createBufferSource(); C3.buffer = this.noise; const bp = C.createBiquadFilter(); bp.type = 'lowpass'; bp.frequency.value = 500; C3.connect(bp); this._env(bp, t0 + 0.25 + Math.random() * 0.2, 0.08, vol * 0.12, 1.6, this.master); C3.start(t0 + 0.2, Math.random()); C3.stop(t0 + 2.2); }
+    if (big >= 1 && !suppressed && !thin) { const C3 = C.createBufferSource(); C3.buffer = this.noise; const bp = C.createBiquadFilter(); bp.type = 'lowpass'; bp.frequency.value = 500; C3.connect(bp); this._env(bp, t0 + 0.25 + Math.random() * 0.2, 0.08, vol * 0.12, 1.6, this.master); C3.start(t0 + 0.2, Math.random()); C3.stop(t0 + 2.2); }
     // mechanical click for your own weapon
     if (self) { const k = this._src(0.03, 3200, 2000, 'bandpass', 4); this._env(k, t0 + 0.01, 0.001, 0.25, 0.04, this.master); }
   }

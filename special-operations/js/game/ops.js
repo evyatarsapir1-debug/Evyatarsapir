@@ -224,7 +224,7 @@ export class Ops {
       who: { lead: this.lead() },
     }, (choice) => {
       // the hostages are taken out; the team comes back to you
-      for (const h of H) { G.actors.splice(G.actors.indexOf(h), 1); const i = G.agents.indexOf(h.agent); if (i >= 0) G.agents.splice(i, 1); h.dispose(); }
+      for (const h of H) { const k = G.actors.indexOf(h); if (k < 0) continue; G.actors.splice(k, 1); const i = G.agents.indexOf(h.agent); if (i >= 0) G.agents.splice(i, 1); h.dispose(); }
       for (const R of A.rooms) R.hostages = [];
       this.active = null; this._prR = null; this._txt = null; G.hud.objective('', '', true); this.M.objTarget = null;
       const P = G.player, team = this.team;
