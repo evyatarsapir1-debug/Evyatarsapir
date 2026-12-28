@@ -221,7 +221,7 @@ export class Dialogue {
           this._show(name, en, he, null);
           const spoken = g.voice.speak(who || { voice: N.voice || { g: 'f', pitch: 0.8, rate: 0.85 } }, en, { he });
           const skip = this._waitSkip();
-          await Promise.race([Promise.all([spoken, this._read(he || en)]).then(() => this._delay(N.choices ? 0 : 450)), skip]);   // never faster than the subtitle can be read
+          await Promise.race([this._voiced(spoken, he || en).then(() => this._delay(N.choices ? 0 : 250)), skip]);   // as long as the voice (the reading time only without one)
           g.voice.stop(); this._cleanupSkip?.();
         }
         if (N.choices) {
@@ -231,7 +231,7 @@ export class Dialogue {
           if (pick.say !== false && pick.en) {   // the hero says the chosen line
             this._shot(hero, actors[tree.focus] || listener);
             this._show(g.state.hero.name, this._fmt(pick.en), this._fmt(pick.he || ''), null);
-            await Promise.race([Promise.all([g.voice.speak(hero, this._fmt(pick.en), { he: this._fmt(pick.he || '') }), this._read(this._fmt(pick.he || pick.en))]).then(() => this._delay(300)), this._waitSkip()]); g.voice.stop(); this._cleanupSkip?.();
+            await Promise.race([this._voiced(g.voice.speak(hero, this._fmt(pick.en), { he: this._fmt(pick.he || '') }), this._fmt(pick.he || pick.en)).then(() => this._delay(200)), this._waitSkip()]); g.voice.stop(); this._cleanupSkip?.();
           }
           id = pick.next;
         } else id = N.next;
@@ -295,6 +295,10 @@ export class Dialogue {
   // the time a line stays up at the least, whatever the voice does (a voice that fails or ends at once - the speech
   // engine in an iPhone app - used to send the lines flying past unread): about a word every third of a second
   _read(t) { const n = String(t || '').length; return this._delay(Math.min(9000, 1400 + n * 62)); }
+  // a line said aloud: over when the voice is over (a real recording: no extra wait after it). Only a voice that failed,
+  // is turned off or ended at once leaves the subtitle up for its reading time
+  _voiced(spoken, t) { const t0 = performance.now(), n = String(t || '').length, want = Math.min(9000, 1400 + n * 62);
+    return Promise.resolve(spoken).catch(() => {}).then(() => { const el = performance.now() - t0; if (el > 900) return; return this._delay(Math.max(0, want - el)); }); }
   // a tap anywhere on the screen (or space) skips the current line - one line at a time, never the whole talk
   _waitSkip() { this._cleanupSkip?.(); return new Promise((res) => { const t0 = performance.now(); this._skipRes = (now) => { if (!now && performance.now() - t0 < 350) return; this._skipRes = null; this.game.audio.play('ui'); res(); }; this._cleanupSkip = () => { this._skipRes = null; }; }); }
   _choose(opts) {

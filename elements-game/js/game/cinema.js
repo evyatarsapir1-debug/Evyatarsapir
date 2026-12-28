@@ -81,7 +81,10 @@ export class Cinema {
   // `follow`: an actor whose position the look point (and optionally the camera) tracks
   shot(from, look, o = {}) {
     const V = (p) => (p instanceof THREE.Vector3 ? p.clone() : p ? new THREE.Vector3(...p) : null);
-    this.shotK = { from: V(from), look: V(look), to: V(o.to), lookTo: V(o.lookTo), dur: o.dur || 4, t: 0, fov: o.fov || 42, fov2: o.fov2, follow: o.follow, off: V(o.off), orbit: o.orbit, lin: o.linear };
+    // o.glide (seconds): no cut - the lens travels on from where it is now into the new shot
+    const C0 = this.game.cam.cine, g0 = o.glide && C0 ? { pos: C0.pos.clone(), look: C0.look.clone(), fov: C0.fov || o.fov || 42 } : null;
+    this.shotK = { from: V(from), look: V(look), to: V(o.to), lookTo: V(o.lookTo), dur: o.dur || 4, t: 0, fov: o.fov || 42, fov2: o.fov2, follow: o.follow, off: V(o.off), orbit: o.orbit, lin: o.linear, glide: g0 ? o.glide : 0, g0 };
+    if (g0) { this._applyShot(0); return; }
     this.game.cam.setCine(this.shotK.from, this.shotK.look); this.game.cam.cine.hard = true; this.game.cam.cine.fov = this.shotK.fov; this.game.cam.cine.cut = true;
     this._applyShot(0);
   }
@@ -97,13 +100,14 @@ export class Cinema {
     else { pos = S.to ? S.from.clone().lerp(S.to, k) : S.from.clone(); look = S.lookTo ? S.look.clone().lerp(S.lookTo, k) : S.look.clone(); }
     if (S.follow) { const f = S.follow.char?.headPos || S.follow.pos; const base = S.follow.pos; look = f.clone().add(S.look); if (S.off) pos = base.clone().add(S.off); }
     if (S.ride) { const hy = this.head(S.ride.a, -0.04).y - S.ride.y, b = Math.max(-1.5, Math.min(1.5, Math.abs(hy) < 0.06 ? 0 : hy - Math.sign(hy) * 0.06)); S.rideY = S.rideY === undefined ? b : S.rideY + (b - S.rideY) * Math.min(1, dt * 8); pos.y += S.rideY; look.y += S.rideY; }
+    if (S.g0) { const q = ease(clamp(S.t / S.glide, 0, 1)); if (q >= 1) S.g0 = null; else { pos = S.g0.pos.clone().lerp(pos, q); look = S.g0.look.clone().lerp(look, q); S._gq = q; } }
     let gy = g.terrain.heightAt(pos.x, pos.z) + 0.4;
     // over a stormy sea, keep the lens above the swell (unless the scene is under the water)
     if (!g.underwater && g.water?.storm > 0.02 && g.water.isSea?.(pos.x, pos.z)) gy = Math.max(gy, g.water.waveH(pos.x, pos.z) + 1.1);
     if (pos.y < gy) pos.y = gy;
     // the one followed walks right up to the lens: hold the view instead of swinging round
     if (S.follow && Math.hypot(look.x - pos.x, look.z - pos.z) < 1.1 && S.dir) look.copy(pos).add(S.dir); else if (S.follow) S.dir = look.clone().sub(pos);
-    const C = g.cam.cine; if (!C) return; C.pos.copy(pos); C.look.copy(look); C.hard = true; C.fov = S.fov2 ? lerp(S.fov, S.fov2, k) : S.fov;
+    const C = g.cam.cine; if (!C) return; C.pos.copy(pos); C.look.copy(look); C.hard = true; C.fov = S.fov2 ? lerp(S.fov, S.fov2, k) : S.fov; if (S.g0) C.fov = lerp(S.g0.fov, C.fov, S._gq || 0);
   }
   update(dt) {
     const D = this.game.dialogue, show = !this.avatarHeld && !this.active && !!D?.active && !!D._skipRes;   // conversations only (not while answers are on offer, never in a story scene)
@@ -153,7 +157,7 @@ export class Cinema {
     (this.speakers ||= new Set()).add(who); this._gazeSet(who, o);
     if (who?.char && who !== g.player && o.anim !== null) who.char.play(o.anim || 'talk', 0.4);
     if (who?.char) { who.char.smile = o.face === 'smile' ? 1 : 0; who.char.browUp = o.face === 'surprised' || o.face === 'concern' ? 1 : 0; who.char.browDown = o.face === 'angry' ? 1 : 0; }   // angry: a hard frown
-    await Promise.race([Promise.all([g.voice.speak(who || NARRATOR, en, { he: F(he || ''), boom: o.boom }), g.dialogue._read(F(he || en))]).then(() => this.wait(o.hold ?? 0.35)), this._tap()]);   // (never faster than the subtitle can be read)
+    await Promise.race([g.dialogue._voiced(g.voice.speak(who || NARRATOR, en, { he: F(he || ''), boom: o.boom }), F(he || en)).then(() => this.wait(o.hold ?? 0.2)), this._tap()]);   // (as long as the voice; the reading time only when there is no voice)
     g.voice.stop(); this.subEl.classList.remove('show');
     if (who?.char && who !== g.player && o.anim !== null && !o.keep) who.char.play(null, 0.5);
   }
