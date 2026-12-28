@@ -222,12 +222,13 @@ export class Magic {
   // the water whip: not a ball - a real stream of water lashes out of the hand at the target and splashes over it
   _water_whip(c, A, aim) {
     this.gatherWater(c, 0.25);
+    const big = c.bigWater ? 1 : 0; c.bigWater = false;   // the third press of the Power combo: the same whip, a size bigger and harder
     this.later(0.2, () => {
-      const k = c.fxK || 1, dmg = A.dmg * c.power;
-      this.audio.play('waterStream', this._from(c));
-      this.jet({ owner: c, dur: 0.42, rate: 75, speed: 26, w0: 0.07 * k, w1: 0.2 * k, h0: 0.07 * k, h1: 0.17 * k, grow: 0.45, gravity: 3, spread: 0.4, life: 0.95, splashK: 0.5, mist: 3, froth: 1,
+      const k = (c.fxK || 1) * (big ? 1.45 : 1), dmg = A.dmg * c.power * (big ? 1.7 : 1);
+      this.audio.play('waterStream', this._from(c)); if (big) this.audio.play('splash', this._from(c), 0.6);
+      this.jet({ owner: c, dur: big ? 0.55 : 0.42, rate: big ? 95 : 75, speed: 26, w0: 0.07 * k, w1: 0.2 * k, h0: 0.07 * k, h1: 0.17 * k, grow: 0.45, gravity: 3, spread: 0.4, life: 0.95, splashK: 0.5, mist: 3, froth: 1,
         src: () => { const a = c.aim ? c.aim() : aim, from = this._from(c); return { pos: from, dir: this._dirTo(from, a) }; },
-        onTarget: (t, p) => { t.hit?.(dmg, 'water', p.v.clone().setY(0).normalize(), 3.5, c); this.splash(p.p.clone(), 0.8); } });
+        onTarget: (t, p) => { t.hit?.(dmg, 'water', p.v.clone().setY(0).normalize(), big ? 6 : 3.5, c); this.splash(p.p.clone(), big ? 1.3 : 0.8); } });
     });
   }
   _water_shield(c, A) {

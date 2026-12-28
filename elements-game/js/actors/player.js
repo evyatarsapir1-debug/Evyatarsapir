@@ -104,6 +104,9 @@ export class Player {
       if (!airMode && T.gliderMode) this.setGlider(T.gliderMode);
       const airB = !this.glider?.inHand && this._airButtons(input, T);   // air: four powers, one per power button
       if (!airB && (input.mouse.leftPressed || T.cast0)) { if (this.glider?.inHand) this._gliderCombo(); else this.powerCombo(); }
+      // water: the ice on its own button (X): the sea freezes round the target
+      this.iceCd = Math.max(0, (this.iceCd || 0) - dt);
+      if (P.active === 'water' && P.el.water?.learned && !this.glider?.inHand && (input.hit('KeyX') || T.ice)) { if (this.iceCd <= 0) { this.iceCd = 2.5; this.combo = 4; this._closing('water'); this.combo = 0; this.lastPower = 0; } }
       // the 4th air press waits a moment: let go quickly = the burst of wind to the sides (as before); hold it =
       // a storm of wind to every side for three seconds
       if (this.airHold) {
@@ -272,9 +275,12 @@ export class Player {
   powerCombo() {
     if (this.airHold) return;   // still deciding tap / hold on the 4th air press
     const g = this.game, P = g.progress, el = P.active, now = performance.now();
-    this.combo = this.lastPower && now - this.lastPower < 1300 ? this.combo % 4 + 1 : 1; this.lastPower = now;
+    this.combo = this.lastPower && now - this.lastPower < 1300 ? this.combo % (el === 'water' ? 3 : 4) + 1 : 1; this.lastPower = now;
     const basic = BASIC_OF[el], aim = this.aim();
-    if (this.combo <= 2) this.castId(basic, true);
+    if (this.combo <= 2) { this.bigWater = false; this.castId(basic, true); }
+    // water: three whips - two plain ones and a third a size bigger (the ice has its own button beside this one; the
+    // whip itself reads the flag when it leaves the hand, a moment later)
+    else if (el === 'water') { this.bigWater = true; this.castId(basic, true); }
     // (up in the air too: the third power is a volley straight ahead, not a whirl around the hero)
     else if (this.combo === 3) { this._closing(el); this.cds[basic] = 0; }
     else if (el !== 'air') { this._closing(el); this.cds[basic] = 0; }

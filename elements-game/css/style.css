@@ -530,3 +530,6 @@ body.touch #elBar { left: calc(max(24px, env(safe-area-inset-left, 0px)) + 128px
 .act.sp2.gr { border-width: 3px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45), 0 0 18px -2px var(--c, #fff); }
 body.touch #btnGrand { position: fixed; margin: 0 !important; right: calc(max(18px, env(safe-area-inset-right, 0px)) + 77px); bottom: calc(max(16px, env(safe-area-inset-bottom, 0px)) + 82px); }
 body.touch #btnGrand.air { right: calc(max(18px, env(safe-area-inset-right, 0px)) + 139px); }
+/* water: the ice powers on their own button, beside the Power button on its left (the great power steps aside, as in air mode) */
+body.touch #btnIce { position: fixed; margin: 0 !important; right: calc(max(18px, env(safe-area-inset-right, 0px)) + 73px); bottom: calc(max(16px, env(safe-area-inset-bottom, 0px)) + 82px); }
+.act.sp2.ice { --c: #bfe8ff; }
