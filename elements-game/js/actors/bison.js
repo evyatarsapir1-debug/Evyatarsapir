@@ -505,26 +505,37 @@ export class Bison {
   }
   modeLabel() { return MODE_HE[this.mode] || ''; }
   // a clear, flat, dry place for a big animal to land near a point (no water, roofs, trees or walls)
+  // somewhere to stand near c: flat enough, dry, clear of houses and walls. It looks anywhere in the world (it used to
+  // look only near the old valley: everywhere else it found nothing and came down right on you - on a roof, a cliff or
+  // into the water). First flat ground; on a mountain, where there is none, a gentler slope will do; and failing even
+  // that, the least steep dry place round about - never the water and never inside a house
   findSpot(c, rMin = 6) {
-    const g = this.game, C = g.collision, T = g.terrain, tmp = [];
-    for (const r of [rMin, 7, 9, 12, 15, 19, 24, 30, 38]) {
-      if (r < rMin) continue;
-      for (let k = 0; k < 14; k++) {
-        const a = k / 14 * Math.PI * 2 + r * 0.7, x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r;
-        if (Math.hypot(x, z) > 430 || T.waterAt(x, z) !== null) continue;
-        const h = T.heightAt(x, z); if (T.normalAt(x, z).y < 0.86) continue;
-        let ok = true;
-        for (const [dx, dz] of [[3.4, 0], [-3.4, 0], [0, 3.4], [0, -3.4], [2.4, 2.4], [-2.4, -2.4]]) { const hh = T.heightAt(x + dx, z + dz); if (Math.abs(hh - h) > 0.9 || T.waterAt(x + dx, z + dz) !== null) { ok = false; break; } }
-        if (!ok) continue;
-        for (const s of C.near(x, z, tmp)) {
-          if (s === this.solid || s.y1 < h + 0.4) continue;
-          if (s.type === 'c') { if (Math.hypot(x - s.x, z - s.z) < s.r + 3.8) { ok = false; break; } }
-          else { const [lx, lz] = C._local(s, x, z); if (Math.abs(lx) < s.hx + 3.8 && Math.abs(lz) < s.hz + 3.8) { ok = false; break; } }
+    const g = this.game, C = g.collision, T = g.terrain, tmp = [], half = 4300;
+    const radii = [rMin, 7, 9, 12, 15, 19, 24, 30, 38, 48, 60, 75];
+    let best = null, bestBad = Infinity;
+    for (const [ny, flat, room] of [[0.86, 0.9, 3.8], [0.74, 1.8, 2.8]]) {
+      for (const r of radii) {
+        if (r < rMin) continue;
+        for (let k = 0; k < 14; k++) {
+          const a = k / 14 * Math.PI * 2 + r * 0.7, x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r;
+          if (Math.abs(x) > half || Math.abs(z) > half || T.waterAt(x, z) !== null) continue;
+          const h = T.heightAt(x, z), n = T.normalAt(x, z).y;
+          let ok = n >= ny, bump = 0, wet = false;
+          for (const [dx, dz] of [[3.4, 0], [-3.4, 0], [0, 3.4], [0, -3.4], [2.4, 2.4], [-2.4, -2.4]]) { bump = Math.max(bump, Math.abs(T.heightAt(x + dx, z + dz) - h)); if (T.waterAt(x + dx, z + dz) !== null) wet = true; }
+          if (wet) continue;
+          let clear = true;
+          for (const s of C.near(x, z, tmp)) {
+            if (s === this.solid || s.y1 < h + 0.4) continue;
+            if (s.type === 'c') { if (Math.hypot(x - s.x, z - s.z) < s.r + room) { clear = false; break; } }
+            else { const [lx, lz] = C._local(s, x, z); if (Math.abs(lx) < s.hx + room && Math.abs(lz) < s.hz + room) { clear = false; break; } }
+          }
+          if (!clear) continue;
+          if (ok && bump <= flat) return new THREE.Vector3(x, h, z);
+          const bad = (1 - n) * 10 + bump + r * 0.02; if (bad < bestBad) { bestBad = bad; best = new THREE.Vector3(x, h, z); }
         }
-        if (ok) return new THREE.Vector3(x, h, z);
       }
     }
-    return new THREE.Vector3(c.x, T.heightAt(c.x, c.z), c.z);
+    return best || new THREE.Vector3(c.x, T.heightAt(c.x, c.z), c.z);
   }
   // a big sneeze at someone (at: a world point - their face)
   sneeze(at) { this.sneezeT = 0; this._snzOut = false; this._snzAt = at ? at.clone() : null; this.game.audio.play('bisonSneeze', this.pos); }
@@ -620,7 +631,7 @@ export class Bison {
         if (!this.air && pd > 30) this.takeOff(9);
         if (this.air) { const d = this._flyTo(dt, this.spot, pd > 120 ? 34 : 22, true); if (d < 2.5 && this.pos.y - this.spot.y < 1.5) { this.land(); } }
         else { const d = this._walkTo(dt, this.spot, pd > 14 ? 11 : 5); if (d < 1.5) { this.vel.set(0, 0, 0); this.gSpeed = 0; } }
-        if (!this.air && this.mode === 'arrive') { this.mode = 'follow'; g.audio.play('bisonCall', this.pos); g.hud?.toast('🦬 הביזון הגיע — אפשר לעלות עליו (E)'); }
+        if (!this.air && this.mode === 'arrive') { this.mode = 'follow'; g.audio.play('bisonCall', this.pos); g.hud?.toast(pd > 16 ? `🦬 הביזון נחת במקום הקרוב שיש בו מקום לעמוד (${Math.round(pd)} מ׳ ממך) — אפשר לעלות עליו (E)` : '🦬 הביזון הגיע — אפשר לעלות עליו (E)'); }
         else if (!this.air && this.mode === 'come' && (Math.hypot(this.spot.x - this.pos.x, this.spot.z - this.pos.z) < 2 || pd < 8 || this.stuck > 1.5)) { this.mode = 'follow'; this.spot = null; this.fAnchor = null; }   // arrived: it stays with you
         if (this.mode === 'arrive' && pd < 70 && this.callT < 0) { this.callT = 99; g.audio.play('bisonCall', this.pos); }
         break;

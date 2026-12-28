@@ -137,6 +137,64 @@ function makeFish(g, p, yaw) {
   return { G, body, dispose() { G.removeFromParent(); G.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose?.(); } }); } };
 }
 
+// the houses burning round the square by the canal: points on the roofs (where the ground the feet would stand on is
+// well above the earth, a house is standing there)
+export function siegeFires(g) {
+  const gy = (x, z) => g.collision.groundAt(x, z, 1e9), rr = (a, b) => a + Math.random() * (b - a), roof = (x, z) => gy(x, z) - g.terrain.heightAt(x, z) > 2.5, fires = [];
+  for (let i = 0; i < 400 && fires.length < (LITE ? 9 : 14); i++) { const s = i % 2 ? 1 : -1, x = O.x + s * rr(17, 75), z = O.z + rr(-175, -80);
+    if (roof(x, z) && !fires.some((f) => Math.hypot(f.x - x, f.z - z) < 9)) fires.push({ x, y: gy(x, z) - 0.6, z, s: rr(1.1, 1.7) }); }
+  return fires;
+}
+export const SIEGE_ON = { v: false };   // the fight in the burning streets is on (the quest's objective reads it)
+
+// ---- the part you play: when the quays are held, the city is found burning. Arin runs through the streets to the
+// great canal and stops the soldiers setting it on fire; when the last of them falls, the scene by the canal follows,
+// and after it the admiral comes ashore ----
+export class SiegePlay {
+  constructor(game) { this.game = game; this.on = false; this.starting = false; this.ending = false; this.foes = []; this.fires = null; this.blaze = null; this.t = 0; }
+  begin() { if (this.on || this.starting || this.ending) return; this.starting = true; this.game.saga.scene('siegeOpen').finally(() => { this.starting = false; }); }
+  update(dt) {
+    const g = this.game; if (!this.blaze) return;
+    this.t += dt; this.blaze.material.uniforms.uT.value = this.t;
+    if (Math.random() < 0.4 && this.fires?.length) { const f = this.fires[(Math.random() * this.fires.length) | 0]; g.particles.emit({ pos: V(f.x, f.y + 5 * f.s, f.z), count: 1, radius: 1, vel: V(0.6, 2.6, 0.3), life: [2.2, 3.6], size: [2.5, 6], color: 0x2a2420, alpha: [0.5, 0], sprite: 'smoke', drag: 0.25 }); }
+    if (!this.on || g.cinema.active || g.player.dead) return;
+    if (!this.foes.some((e) => e.alive)) { this.on = false; SIEGE_ON.v = false; this.ending = true; g.hud?.questUpdate();
+      g.saga.scene('siege').then(() => g.saga.scene('admiral')).finally(() => { this.ending = false; }); }
+  }
+  clear(fires = false) {
+    const g = this.game; for (const e of this.foes) { try { if (!e.gone) e.remove(); } catch (er) { /* */ } } this.foes = [];
+    if (fires && this.blaze) { this.blaze.removeFromParent(); this.blaze.geometry.dispose(); this.blaze.material.dispose(); this.blaze = null; this.fires = null; }
+  }
+}
+
+export async function siegeOpenScene(c, g, saga) {
+  const SP = saga.ch4.siegePlay, R = g.companion?.inParty ? g.companion : null, gy = (x, z) => g.collision.groundAt(x, z, 1e9);
+  await c.fade(1, 0.8);
+  c.mood('battle');
+  g.sky.time = 6.6; g.sky.envTimer = 0; g.sky.setWeather('fog'); g.sky.weatherTimer = 99999;
+  SP.clear(true);
+  SP.fires = siegeFires(g); SP.blaze = makeBlaze(g, SP.fires);
+  // the soldiers by the canal (made now, behind the black, not in the middle of the fight)
+  const spots = [[24, -128], [29, -146], [21, -156], [33, -136]].slice(0, LITE ? 3 : 4);
+  for (const [x0, z0] of spots) {
+    let x = x0, z = z0; for (let k = 0; k < 12 && (gy(O.x + x, O.z + z) - g.terrain.heightAt(O.x + x, O.z + z) > 0.6 || g.terrain.heightAt(O.x + x, O.z + z) < 1); k++) z += (k % 2 ? 1 : -1) * k * 1.5;
+    try { const off = SP.foes.length === 0; const s = await Soldier.create(g, at(x, z), { tag: 'siege', hp: off ? 120 : 75, dmg: 8, yaw: 0.8, passive: true, cape: off ? 0x1a0c0a : undefined, capeLen: 1.1 });
+      try { dress(s.char, 'fire', off ? 'officer' : 'soldier'); } catch (e) { /* plain */ }
+      g.enemies.push(s); SP.foes.push(s);
+    } catch (e) { console.warn('siege soldier', e); }
+  }
+  try { g.renderer.compile(g.scene, g.camera); } catch (e) { /* */ }
+  const ctr = SIEGE.canal;
+  c.shot(ctr.clone().add(V(-30, 26, 40)), ctr.clone().add(V(10, 4, -20)), { to: ctr.clone().add(V(-18, 18, 24)), dur: 9, fov: 52 });
+  await c.fade(0, 1.0);
+  g.audio.play('fireBoom', ctr); c.shake(0.3);
+  for (let i = 0; i < 3; i++) { const s = SP.foes[i % Math.max(1, SP.foes.length)], f = SP.fires[(i * 3) % Math.max(1, SP.fires.length)]; if (s && f) { const from = s.pos.clone().setY(s.pos.y + 1.4); fireBolt(g, from, V(f.x, f.y + 2, f.z).sub(from).normalize(), 0, null, 26, { life: 3, scene: true }); } }
+  await c.narrate('While Arin held the quays, the soldiers came in along the great canal. Iskarra was burning.', 'בזמן שארין החזיק את הרציפים, החיילים חדרו לאורך התעלה הגדולה. איסקרה בערה.');
+  if (R) { c.closeUp(R); await c.say(R, "Arin! They came in by the canal - the whole city is on fire!", 'ארין! הם נכנסו דרך התעלה — כל העיר בוערת!', { anim: null, face: 'concern' }); }
+  c.after(() => { for (const s of SP.foes) { s.passive = false; s.aggro = true; s.state = 'hunt'; } SP.on = true; SIEGE_ON.v = true;
+    g.hud?.banner('העיר בוערת!', 'רוץ/רוצי לתעלה הגדולה ועצור/עצרי את החיילים ששורפים אותה', 4.5); g.hud?.questUpdate(); });
+}
+
 export async function siegeScene(c, g, saga) {
   const hero = g.player, A = g.avatar, R = g.companion?.inParty ? g.companion : null, T = g.companion2?.inParty ? g.companion2 : null, ch4 = saga.ch4;
   const gy = (x, z) => g.collision.groundAt(x, z, 1e9);
@@ -162,10 +220,8 @@ export async function siegeScene(c, g, saga) {
     for (const [n, k] of [[R, -3.2], [T, -4.6]]) n?.placeAt?.(bank.clone().add(V(4.2, 0, k)), -Math.PI / 2 - 0.3);
     for (const n of [R, T]) if (n) n.held = true;   // (they stay where they are put: no running off after the soldiers in the middle of the scene)
     // the fires among the houses on both banks, and a few right by the water
-    // (on the roofs: wherever the ground the feet would stand on is well above the earth, a house is standing there)
-    const fires = []; const rr = (a, b) => a + Math.random() * (b - a), roof = (x, z) => gy(x, z) - g.terrain.heightAt(x, z) > 2.5;
-    for (let i = 0; i < 400 && fires.length < (LITE ? 9 : 14); i++) { const s = i % 2 ? 1 : -1, x = O.x + s * rr(17, 75), z = O.z + rr(-175, -80);
-      if (roof(x, z) && !fires.some((f) => Math.hypot(f.x - x, f.z - z) < 9)) fires.push({ x, y: gy(x, z) - 0.6, z, s: rr(1.1, 1.7) }); }
+    // the same fires as in the fight in the streets (one set of flames: the fight's own is let go behind the black)
+    const SP = saga.ch4?.siegePlay, fires = SP?.fires?.length ? SP.fires : siegeFires(g); SP?.clear(true);
     made.blaze = makeBlaze(g, fires);
     // the sacred fish on the bank at the water's edge
     made.fish = makeFish(g, V(SIEGE.edge + 0.7, gy(SIEGE.edge + 0.7, bank.z + 0.4), bank.z + 0.4), 0.3); made.fish.G.scale.setScalar(0.8);
@@ -204,7 +260,7 @@ export async function siegeScene(c, g, saga) {
     await c.fade(0, 1.0);
     g.audio.play('fireBoom', ctr); c.shake(0.3);
     for (let i = 0; i < 3; i++) { const s = made.foes[i % Math.max(1, made.foes.length)], f = fires[(i * 3) % fires.length]; if (s) { const from = s.pos.clone().setY(s.pos.y + 1.4); fireBolt(g, from, V(f.x, f.y + 2, f.z).sub(from).normalize(), 0, null, 26, { life: 3, scene: true }); s.char.play?.('punch', 0.2); } }
-    await c.narrate('While Arin held the quays, the soldiers came in along the great canal. Iskarra was burning.', 'בזמן שארין החזיק את הרציפים, החיילים חדרו לאורך התעלה הגדולה. איסקרה בערה.');
+    await c.wait(2.4);   // (more of them came along the canal)
 
     // ---- 2. by the water: the sacred fish, and the woman ----
     hero.char.play('crouch', 0.6); hero.char.browUp = 1;

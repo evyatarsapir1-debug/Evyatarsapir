@@ -67,25 +67,43 @@ class Game {
     return { quality: s.quality || 'medium', vol: s.vol, voice: s.voice ?? true, sens: s.sens ?? 1, invertY: !!s.invertY };
   }
   saveSettings() { try { localStorage.setItem('elements_settings', JSON.stringify(this.settings)); } catch {} }
-  async step(p, text) { this._realP = p; if (!this._pacing) this._showPct(p); if (text) $('#loadText').textContent = text; await new Promise((r) => setTimeout(r, 16)); }
+  async step(p, text) { this._realP = Math.max(this._pacing ? (this._realP || 0) : 0, p); if (!this._pacing) this._showPct(p); if (text) $('#loadText').textContent = text; await new Promise((r) => setTimeout(r, 16)); }
   // the loading bar with a percentage under it
   _showPct(p) { $('#loadBar').style.width = p + '%'; $('#loading').style.setProperty('--p', p); let e = document.getElementById('loadPct'); if (!e) { e = document.createElement('div'); e.id = 'loadPct'; e.style.cssText = 'margin-top:12px;font:600 22px/1 system-ui,sans-serif;color:#f3ead8;letter-spacing:1px;direction:ltr'; $('#loadBar').parentElement.after(e); } e.textContent = Math.round(p) + '%'; }
   // entering the world: the percentage glides after the real progress (never standing still, never past 95 before the
   // world is ready) and the moment everything is loaded it goes to 100 and in - no waiting on a fixed timetable
   _paceLoad() {
     this._pacing = true; this._loadDone = false; this._realP = 0; this._showPct(1);
+    // the number climbs one by one after the real work (with a small jump now and then when a big piece is done), never
+    // stands still for long, never goes back, and only reaches 100 when everything really is ready
     return new Promise((res) => {
       let p = 1;
       const tick = () => {
-        if (this._loadDone) { this._showPct(100); this._pacing = false; return setTimeout(res, 250); }
-        const goal = Math.min(95, (this._realP || 0) + 28); p += Math.max(0, goal - p) * 0.035;
-        this._showPct(Math.floor(p)); setTimeout(tick, 100);
+        if (this._loadDone) { p = Math.min(100, p + Math.max(3, (100 - p) * 0.3)); this._showPct(Math.floor(p)); if (p >= 100) { this._pacing = false; return setTimeout(res, 200); } return setTimeout(tick, 40); }
+        const goal = Math.min(99, (this._realP || 0) + 3);   // (a little ahead of the real work, never far: it must not reach the end and wait there)
+        if (p < goal) p = Math.min(goal, p + Math.max(0.3, (goal - p) * 0.1));
+        this._showPct(Math.floor(p)); setTimeout(tick, 80);
       };
       tick();
     });
   }
+  // every shader of the world made ready a piece at a time behind the loading screen (it was all at once: the page
+  // froze for many seconds and the number stood still at one percent). Where the graphics chip can build them in the
+  // background, the page does not wait at all; elsewhere each piece is a short pause and the number moves between them
+  async _precompile(p0, p1) {
+    const R = this.renderer, kids = [...this.scene.children]; if (!kids.length || !R.compileAsync) return;
+    const per = Math.max(1, Math.ceil(kids.length / 30));
+    for (let i = 0; i < kids.length; i += per) {
+      for (const [j, o] of kids.slice(i, i + per).entries()) { this._realP = Math.max(this._realP || 0, p0 + (p1 - p0) * Math.min(1, (i + j) / kids.length)); try { await Promise.race([R.compileAsync(o, this.camera, this.scene), new Promise((r) => setTimeout(r, 1500))]); } catch (e) { /* built when first drawn */ }
+        // and its pictures sent to the graphics chip now, a few at a time (all of them in one draw was a long freeze)
+        const tex = new Set(); o.traverse((m) => { for (const mt of m.material ? [m.material].flat() : []) for (const k in mt) if (mt[k]?.isTexture && mt[k].image) tex.add(mt[k]); });
+        let n = 0; for (const t of tex) { try { if (R.properties.get(t).__version === t.version) continue; R.initTexture(t); } catch (e) { continue; } if (++n % 3 === 0) await new Promise((r) => setTimeout(r, 0)); } }
+      this._realP = Math.max(this._realP || 0, p0 + (p1 - p0) * Math.min(1, (i + per) / kids.length));
+      await new Promise((r) => setTimeout(r, 0));
+    }
+  }
   async boot() {
-    const canvas = $('#game'), q = this.settings.quality;
+    const canvas = $('#game'), q = this.settings.quality; const paced = this._paceLoad();
     await this.step(4, 'מכין את מנוע הגרפיקה…');
     this.renderer = createRenderer(canvas, q);
     // the graphics context can be lost (a phone short of memory takes it back): keep the game, save it, and wait for the
@@ -144,8 +162,9 @@ class Game {
     // warm up shaders
     this.cam.setOrbit(new THREE.Vector3(PL.lake.x - 40, 8, PL.lake.z - 10), 80, 30);
     this.sky.time = 17.6; this.sky.update(0.016, this.camera.position); this.water.update(0.016);
+    await this._precompile(96, 99);
     this.renderer.compile(this.scene, this.camera);
-    await this.step(100, '');
+    this._loadDone = true; await paced;
     $('#loading').classList.remove('show');
     try { sessionStorage.removeItem('bootTry'); } catch (e) { /* */ }
     this._title();
@@ -220,7 +239,8 @@ class Game {
     $('#title').classList.remove('show');
     Object.assign(this.state, S.state); this.state.phase = 'loading';
     this.progress.fromJSON(S.progress); this.inv.items = S.inv || {};
-    await this._enterWorld();
+    const { paced } = await this._enterWorld(false, true);
+    this._holdScenes = true;
     this.quests.fromJSON(S.quests, false);
     // saves from before the journey: the old chapter-two quest becomes the teachers' path
     if (this.quests.started('main2') && !this.quests.started('path_water')) { this.quests.state.main2.done = true; this.quests.start('path_water'); }
@@ -238,8 +258,10 @@ class Game {
     this.bringIvo(S.ivo || 'village');
     for (const f of this.petals) if (this.state.flags['petal' + f.i]) { f.taken = true; this.scene.remove(f.g); }
     this.hud.questUpdate(); this.hud.elementChanged();
-    // everything is in place: make every shader of what is now on stage ready, so the first steps do not stutter
-    this._warmAll();
+    // everything is in place: make every shader of what is now on stage ready, so the first steps do not stutter -
+    // still behind the loading screen (it used to happen after it was gone: the game froze just as it began)
+    await this.step(93, 'כמעט מוכן…'); await this._warmAll(93, 99);
+    this._loadDone = true; await paced; this._holdScenes = false; this._revealWorld();
     this.hud.banner('ברוכים השבים', `${this.state.hero.name} · ${ELEMENTS[this.progress.active].en}`, 3);
   }
   // a new game: a narrator explains the world, the hero and the Avatar State over the loading screen (English voice, Hebrew subtitles)
@@ -260,7 +282,8 @@ class Game {
     $('#loading').appendChild(b); $('#loadText').textContent = '';
     return Promise.race([told, new Promise((r) => { b.onclick = r; })]).then(() => { this._introSkip = true; this.voice.stop(); b.remove(); const s = document.getElementById('loadSub'); if (s) s.textContent = ''; });
   }
-  async _enterWorld(intro = false) {
+  // hold: the loading screen stays up (a saved game still has its own setting-up to do behind it - see continueGame)
+  async _enterWorld(intro = false, hold = false) {
     $('#loading').classList.add('show'); const paced = this._paceLoad(); const told = intro ? this._playIntro().catch(() => {}) : null; await this.step(30, 'מכין את הגיבור/ה…');
     const H = this.state.hero = { ...HERO, name: this.state.hero?.name || HERO.name };   // the one fixed hero
     if (this.preview) { this.preview.removeFrom(this.scene); this.preview = null; }
@@ -274,11 +297,18 @@ class Game {
     this.bison ||= new Bison(this);   // the sky bison: away until you call it
     // story lights exist from the start, switched off (phones skip them: every light costs every pixel)
     if (!this._fixedLights) { this._fixedLights = {}; if (!matchMedia('(pointer: coarse)').matches) { for (const e of ['water', 'fire', 'earth', 'air']) { const l = new THREE.PointLight(0xffffff, 0, 14, 2); this.scene.add(l); this._fixedLights['mono_' + e] = l; } const h = new THREE.PointLight(0xffd27a, 0, 16, 2); this.scene.add(h); this._fixedLights.heart = h; } }
-    this._warmup();
-    await this.step(60, 'אנשי לומנריץ׳ מתעוררים…');
+    await this.step(32, 'מכין את העולם…'); await this._precompile(32, 52);
+    await this._warmup();
+    await this.step(56, 'אנשי לומנריץ׳ מתעוררים…');
     await this._spawnCast();
-    this._warmAll();
-    await this.step(100, 'כמעט מוכן…'); this._loadDone = true; await paced; if (told) await this._startButton(told);
+    await this.step(72, 'מכין את האור והצבעים…'); await this._precompile(72, 92);
+    if (!hold) await this._warmAll(92, 95);   // (a saved game does this once its own state is in place)
+    await this.step(hold ? 92 : 96, 'כמעט מוכן…');
+    if (hold) { this.state.phase = 'playing'; return { paced }; }
+    this._loadDone = true; await paced; if (told) await this._startButton(told);
+    this._revealWorld();
+  }
+  _revealWorld() {
     $('#loading').classList.remove('show'); this.hud.show(true); document.body.classList.add('playing');
     this.state.phase = 'playing'; this.input.wantLock = true; this.input.requestLock(); setTimeout(() => this.voice._warm?.(), 25000);   // (the voices of the rest of the story, quietly in the background)
     this.cam.mode = 'follow'; this.cam.orbit = null; this.sky.weatherTimer = rand(200, 400);
@@ -292,6 +322,7 @@ class Game {
       ch.addTo(this.scene);
       const npc = o.companion ? new Companion(this, ch, o) : new NPC(this, ch, { ...o, routine: o.villager ? R : [], home: o.villager ? this.village.houses[this.npcs.length % this.village.houses.length].door : null });
       this.npcs.push(npc); this.npcById[o.id] = npc; if (o.companion) this.companion = npc;
+      if (this._pacing) this._realP = Math.min(71, (this._realP || 0) + 1);   // (the number moves with every person)
       return npc;
     };
     for (const o of CAST.filter((c) => !c.villager)) await make(o);
@@ -533,7 +564,7 @@ class Game {
   closeMenu() { $('#menu').classList.remove('show'); this.uiBlocking = false; this.paused = false; if (this.state.phase === 'playing') this.input.requestLock(); }
   // ---------------- the frame ----------------
   // draw every effect material once while loading, so the first fireball / shield / Avatar State never stalls
-  _warmup() {
+  async _warmup() {
     try {
       const grp = new THREE.Group(), geo = new THREE.SphereGeometry(0.1, 8, 6);
       for (const m of Object.values(this.magic.mat)) if (m?.isMaterial) { const o = new THREE.Mesh(geo, m); o.position.copy(this.player.pos).add(new THREE.Vector3(0, -50, 0)); grp.add(o); }
@@ -544,6 +575,7 @@ class Game {
       const bz = this.bison; if (bz) { bz.root.visible = true; bz.root.position.copy(this.player.pos).add(new THREE.Vector3(0, -60, 0)); }
       const av = this.avatar, keep = [...Object.values(av.lines), ...Object.values(av.glows), ...Object.values(av.arrows)].map((r) => r.mesh).concat(av.eyes, av.flares, av.orbs.map((o) => o.m), av.voices.meshes(), this.guard.meshes(), (this.birds || []).map((b) => b.m), this.sky.rainPts ? [this.sky.rainPts] : []);   // birds / rain are hidden at times: compile them now too
       for (const o of keep) o.visible = true; if (this.player.char.cap) this.player.char.setTattooGlow(0.01);
+      await this._precompile(53, 56);   // (piece by piece: the rest of this is then quick)
       this.renderer.compile(this.scene, this.camera);
       this.avatar.k = 1; this.avatar.reveal = 1; this.avatar.active = true; this.avatar.update(0.016); this.post.draw(); this.avatar.active = false; this.avatar.k = 0; this.avatar.reveal = 0;   // a real draw uploads every texture now, not on the first use
       for (const o of keep) o.visible = false; this.scene.remove(grp); for (const h of hw) this.scene.remove(h.group); if (bz && !bz.present) bz.root.visible = false; this.avatar._arms(0, 0);
@@ -554,12 +586,14 @@ class Game {
   // compiled and every texture uploaded now. Otherwise each one was built the first time it came into view (a
   // villager walking out at dawn, a house behind you, a reflection) and that frame froze.
   _pinPrograms() { for (const pr of this.renderer.info.programs || []) if (!pr.__pin) { pr.__pin = 1; pr.usedTimes++; } }
-  _warmAll() {
+  // p0, p1: the stretch of the loading percentage it moves through (its work is done piece by piece, not in one freeze)
+  async _warmAll(p0 = 92, p1 = 95) {
     this.sanctum?._flames();   // the fire of the night attack: made and compiled now, not when it breaks out
     this._recallTier(); let props = null; try { props = this.saga?.warmProps?.(); } catch (e) { console.warn('warmProps', e); }   // the ice, the deep water, the canoe, the ship and the pillar of light of the scenes to come
     this.detail?.showAll(); const shown = [], culled = []; try { this._liteTextures(true); } catch (e) { /* */ }   // phones: shrink first, so the big versions are never uploaded
     try {
       this.scene.traverse((o) => { if (!o.visible) { shown.push(o); o.visible = true; } if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; } });
+      await this._precompile(p0, p1);
       this.renderer.compile(this.scene, this.camera);
       this.renderer.shadowMap.needsUpdate = true; this.post.draw();
       // the same people once more as the story's leaders wear them (lit a little from within)
@@ -645,7 +679,8 @@ class Game {
     // (phones: one extra step at most - three of them made a slow moment even slower, and the next one slower still)
     else { let rem = Math.min(this.input?.isTouch ? 0.09 : 0.15, real); try { while (rem > 0.05) { this.__noRender = true; this.tick(0.04); rem -= 0.04; } } finally { this.__noRender = false; } dt = rem; }
     // behind the loading screen nothing is drawn: the phone's whole strength goes into loading
-    if (this._pacing && this.state.phase !== 'playing') { this.__noRender = true; try { this.tick(dt); } finally { this.__noRender = false; } return; }
+    // (a saved game setting itself up counts as playing already: still nothing drawn)
+    if (this._pacing && (this.state.phase !== 'playing' || this._holdScenes)) { this.__noRender = true; try { this.tick(dt); } finally { this.__noRender = false; } return; }
     this.tick(dt);
   }
   tick(dt) {

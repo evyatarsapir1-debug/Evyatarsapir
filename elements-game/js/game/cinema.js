@@ -18,11 +18,13 @@ export class Cinema {
     this.fadeEl = $('#cineFade'); this.cardEl = $('#titleCard'); this.skipEl = $('#skipCine'); this.subEl = $('#cineSub');
     // no skip button: a tap anywhere on the screen moves the scene on by one line (never the whole scene)
     // (story scenes cannot be hurried at all: every line plays to its end)
-    // the skip button (top right): only in a conversation - one you chose to have, or a quest's talk - where it moves
-    // on to the next line. Story scenes (the sea, the attack, the Avatar State…) can never be skipped.
+    // the skip button (top right): in a conversation, and in a story scene too, it moves on to the next line (never the
+    // whole scene at once, and only by the button: a tap on the screen does nothing). The Avatar State's moments and the
+    // lines that must be seen (the opening) cannot be skipped: there the button is not shown.
     // Taps are spaced out: a burst of taps moves on one line at a time (it used to cut the voice off for good)
     const press = (e) => { e.stopPropagation(); e.preventDefault(); const D = game.dialogue, now = performance.now();
       if (!this._skipShown || now - (this._lastPress || 0) < 600) return; this._lastPress = now;
+      if (this.active) { this.skipLine(); return; }
       if (D?.active && D._skipRes) { D._skipRes._t0 = 0; D._skipRes(true); } };
     this.skipEl.addEventListener('pointerdown', (e) => e.stopPropagation(), true);
     this.skipEl.addEventListener('touchstart', (e) => e.stopPropagation(), { capture: true, passive: true });
@@ -31,7 +33,8 @@ export class Cinema {
   }
   // run a scene; resolves when it is over (or skipped)
   async play(script) {
-    const g = this.game; if (this.active) { await this.idle(); }
+    const g = this.game; while (g._holdScenes) await new Promise((r) => setTimeout(r, 100));   // (a saved game is still setting up behind the loading screen: the scene waits to be seen)
+    if (this.active) { await this.idle(); }
     this.active = true; this.skipping = false; this.keepBlack = false; this.lock = false; g.input.releaseLock();
     document.body.classList.add('cinematic', 'cine'); SIGN.show = false;
     g.cam.prevMode = 'follow'; const wasHud = g.hud;
@@ -110,7 +113,7 @@ export class Cinema {
     const C = g.cam.cine; if (!C) return; C.pos.copy(pos); C.look.copy(look); C.hard = true; C.fov = S.fov2 ? lerp(S.fov, S.fov2, k) : S.fov; if (S.g0) C.fov = lerp(S.g0.fov, C.fov, S._gq || 0);
   }
   update(dt) {
-    const D = this.game.dialogue, show = !this.avatarHeld && !this.active && !!D?.active && !!D._skipRes;   // conversations only (not while answers are on offer, never in a story scene)
+    const D = this.game.dialogue, show = !this.avatarHeld && (this.active ? !this.lock && !this.skipping : !!D?.active && !!D._skipRes);   // (not while answers are on offer)
     if (show !== this._skipShown) { this._skipShown = show; this.skipEl.classList.toggle('show', show); }
     if (!this.active) return; this._applyShot(dt); this.onUpdate?.(dt); this._gazeTick(dt); }
   // a camera position relative to an actor: right / up / forward of where they face

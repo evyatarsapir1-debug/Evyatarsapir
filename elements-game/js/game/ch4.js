@@ -11,7 +11,7 @@ import { Soldier, fireBolt } from '../actors/soldier.js';
 import { dress } from '../actors/attire.js';
 import { rand, pick } from '../core/util.js';
 import { SCENES } from './saga.js';   // (used only at run time, so the circular import is safe)
-import { siegeScene } from './siege.js';
+import { siegeScene, siegeOpenScene, SiegePlay, SIEGE_ON } from './siege.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const O = OUTER.ncity;
@@ -107,8 +107,11 @@ export const CH4_QUESTS = {
     { type: 'talk', npc: 'chief', dlg: 'chief_warn', text: 'רוץ/רוצי להזהיר את הצ׳יף טרווס!', marker: chiefM },
   ], onComplete: (g) => g.saga.scene('fleet').then(() => g.quests.start('c4_harbor')) },
   c4_harbor: { main: true, chapter: 3, title: 'קרב הנמל', titleEn: 'The Battle of the Harbour', reward: { xp: 300, items: { draught: 3, coin: 40 } }, stages: [
-    { type: 'kill', tag: 'fleet', count: 8, text: 'הדוף/הדפי את חיילי אומת האש מהרציפים', marker: (g) => g.saga.nearestFoe('fleet') || ground(g, C4.harbor, 1), onStart: (g) => g.saga.ch4.battle(), onLoad: (g) => g.saga.ch4.battle(), onDone: (g) => g.saga.scene('siege'), journal: 'צי הברזל של האדמירל קיידרין הגיע עם הערפל.' },
-    { type: 'kill', tag: 'admiral', count: 1, text: 'הבס/הביסי את האדמירל קיידרין', marker: (g) => g.saga.nearestFoe('admiral') || ground(g, C4.harbor, 1), onStart: (g) => g.saga.scene('admiral'), onLoad: (g) => g.saga.ch4.battle(true) },
+    { type: 'kill', tag: 'fleet', count: 8, text: 'הדוף/הדפי את חיילי אומת האש מהרציפים', marker: (g) => g.saga.nearestFoe('fleet') || ground(g, C4.harbor, 1), onStart: (g) => g.saga.ch4.battle(), onLoad: (g) => g.saga.ch4.battle(), journal: 'צי הברזל של האדמירל קיידרין הגיע עם הערפל.' },
+    // (first the fight in the burning streets by the canal and the scene there - siege.js - then the admiral comes ashore)
+    { type: 'kill', tag: 'admiral', count: 1, get text() { return SIEGE_ON.v ? 'העיר בוערת! עצור/עצרי את החיילים ששורפים אותה ליד התעלה הגדולה' : 'הבס/הביסי את האדמירל קיידרין'; },
+      marker: (g) => (SIEGE_ON.v ? g.saga.nearestFoe('siege') : null) || g.saga.nearestFoe('admiral') || ground(g, C4.harbor, 1),
+      onStart: (g) => (g.flag('c4Siege') ? g.saga.scene('admiral') : g.saga.ch4.siegePlay.begin()), onLoad: (g) => (g.flag('c4Siege') ? g.saga.ch4.battle(true) : g.saga.ch4.siegePlay.begin()) },
     { type: 'talk', npc: 'chief', dlg: 'c4_after', text: 'דבר/י עם הצ׳יף, נאלה והחברים', marker: chiefM, onStart: (g) => g.saga.scene('wave') },
   ], onComplete: (g) => g.saga.ch4.finale() },
 };
@@ -387,6 +390,7 @@ export const CH4_SCENES = {
 
 // the city burns: the sacred fish, "there is no hope" - "there is hope", and the giant of water (siege.js)
 CH4_SCENES.siege = (c, g, saga) => siegeScene(c, g, saga);
+CH4_SCENES.siegeOpen = (c, g, saga) => siegeOpenScene(c, g, saga);
 
 CH4_SCENES.ch4End = async (c, g) => {
   c.mood('hope');
@@ -400,7 +404,7 @@ CH4_SCENES.ch4End = async (c, g) => {
 
 // ---------------- the chapter's helper ----------------
 export class Ch4 {
-  constructor(game, saga) { this.game = game; this.saga = saga; this.iceT = []; this.actors = []; this.fleetShips = null; this.boltT = 3; this.spawning = false; this.kaelan = null; this.skiff = null; }
+  constructor(game, saga) { this.game = game; this.saga = saga; this.iceT = []; this.actors = []; this.fleetShips = null; this.boltT = 3; this.spawning = false; this.kaelan = null; this.skiff = null; this.siegePlay = new SiegePlay(game); }
   // the Chief before his palace, Nala on the training plaza
   place() {
     const g = this.game, put = (id, p, yaw) => { const n = g.npcById[id]; if (!n) return; n.placeAt(p, yaw); n.home = n.pos.clone(); n.o.x = p.x; n.o.z = p.z; n.o.yaw = yaw; n.o.stay = true; };
@@ -530,6 +534,7 @@ export class Ch4 {
 
   update(dt) {
     const g = this.game, Q = g.quests, pl = g.player;
+    this.siegePlay.update(dt);
     for (const a of this.actors) { a.char.root.position.copy(a.pos); a.char.root.rotation.y = a.yaw; a.char.update(dt, g.camera); }
     for (const t of this.iceT) { t.cd -= dt; if (t.wob > 0) { t.wob = Math.max(0, t.wob - dt * 3); t.grp.rotation.z = Math.sin(t.wob * 20) * 0.06 * t.wob; }
       for (const b of t.bits) if (b.on && !b.rest) { b.v.y -= 13 * dt; b.m.position.addScaledVector(b.v, dt); b.m.rotation.x += b.w.x * dt; b.m.rotation.y += b.w.y * dt; b.m.rotation.z += b.w.z * dt; if (b.m.position.y < b.m.scale.y * 0.55 && b.v.y < 0) { b.m.position.y = b.m.scale.y * 0.55; b.v.y *= -0.28; b.v.x *= 0.5; b.v.z *= 0.5; b.w.multiplyScalar(0.45); if (b.v.lengthSq() < 0.25) b.rest = true; } } }
@@ -555,6 +560,7 @@ export class Ch4 {
   // the duel with the admiral: falling to him does not end the game - it wakes the Avatar State
   interceptDefeat() {
     const g = this.game; if (!g.quests.is('c4_harbor', 1) || g.flag('c4Awoke') || this._awaking || g.cinema.active) return false;
+    if (!g.flag('c4Siege') || this.siegePlay.on || this.siegePlay.ending) return false;   // (falling in the streets is an ordinary fall: the admiral is not even here yet)
     this._awaking = true; g.player.hp = g.player.maxHp * 0.4; g.player.dead = false;
     g.saga.scene('defeatAwaken').finally?.(() => { this._awaking = false; });
     setTimeout(() => { this._awaking = false; }, 60000);
