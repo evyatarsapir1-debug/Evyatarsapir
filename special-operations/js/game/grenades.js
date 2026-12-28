@@ -7,8 +7,10 @@ let GEO = null, MAT = null;
 
 export class Grenades {
   constructor(game) { this.G = game; this.list = []; }
+  mk() { if (!GEO) { GEO = new THREE.SphereGeometry(0.045, 10, 8); GEO.scale(1, 1.3, 1); MAT = new THREE.MeshStandardMaterial({ color: 0x3d4630, roughness: 0.7, metalness: 0.3 }); } }
+  warmMats() { this.mk(); const m = new THREE.Mesh(GEO, MAT); m.castShadow = true; return [m]; }   // its shader built at load (see warmShaders)
   throw(from, dir, owner = 'player') {
-    if (!GEO) { GEO = new THREE.SphereGeometry(0.045, 10, 8); GEO.scale(1, 1.3, 1); MAT = new THREE.MeshStandardMaterial({ color: 0x3d4630, roughness: 0.7, metalness: 0.3 }); }
+    this.mk();
     const m = new THREE.Mesh(GEO, MAT); m.castShadow = true; m.position.copy(from); this.G.scene.add(m);
     this.list.push({ m, v: dir.clone().multiplyScalar(15).add(_v.set(0, 3.2, 0)), t: 2.6, owner, spin: new THREE.Vector3(Math.random() * 9, Math.random() * 9, 0) });
     this.G.audio.mech('equip');

@@ -630,7 +630,7 @@ export class OpenWorld extends Mission {
     const dir = { north: [0, -1], east: [1, 0], west: [-1, 0], south: [0, 1] }[side], name = { north: 'מצפון', east: 'ממזרח', west: 'ממערב', south: 'מדרום' }[side];
     const gate = side === 'north' ? [0, R.Z0 - 8] : side === 'east' ? [R.X1 + 8, -20] : side === 'west' ? [R.X0 - 8, 10] : [-19, R.Z1 + 8];
     const A = this.attack = { side, list: [], t0: G.time };
-    G.hud.toast('⚠️ הבסיס מותקף!', `חמושים מתקרבים ${name} — לעמדות!`, 5); G.audio.ui?.('objective');
+    if (!G.quiet) G.hud.toast('⚠️ הבסיס מותקף!', `חמושים מתקרבים ${name} — לעמדות!`, 5); G.audio.ui?.('objective');
     this.say(HQ, `כל הכוחות, כאן נשר: כוח אויב מתקרב לבסיס ${name}. לעמדות, להחזיק את החומה!`, { pri: true });
     if (!window.__test) { const S = G.audio.siren?.(); if (S) { S.set?.(0, 6, 0, false); setTimeout(() => S.stop(), 9000); } }
     const n = window.__test ? 6 : 10 + Math.floor(Math.random() * 5), groups = window.__test ? 2 : 4;
@@ -657,7 +657,7 @@ export class OpenWorld extends Mission {
     if (A.left !== left.length) { A.left = left.length; if (left.length) this.setObj(`הגנה על הבסיס: נותרו ${left.length} חמושים`, left, { quiet: true }); }
     if (A.list.length && !left.length) {
       this.attack = null; this.setObj('', null, { quiet: true }); this.resupply();
-      G.hud.toast('✓ ההתקפה נהדפה', 'הבסיס מאובטח · תחמושת מולאה', 4); G.audio.ui?.('objective');
+      if (!G.quiet) G.hud.toast('✓ ההתקפה נהדפה', 'הבסיס מאובטח · תחמושת מולאה', 4); G.audio.ui?.('objective');
       this.say(HQ, 'כאן נשר: ההתקפה נהדפה. כל הכבוד, חזרה לשגרה.');
     }
   }
@@ -841,7 +841,7 @@ export class OpenWorld extends Mission {
   resupply() { const P = this.G.player; for (const id of P.inv) if (P.ammo[id]) P.ammo[id].res = WEAPONS[id].reserve; P.grenades = 3; this.G.audio.mech('magIn'); }
   onCleared(z) {
     const G = this.G; z.state = 'clear'; z.clearT = G.time; this.cleared++;
-    if (this.sandbox) { this.resupply(); G.hud.toast(`✓ ${z.name} נוקה`, 'תחמושת מולאה · העמדה תתמלא שוב בעוד כמה דקות', 3); G.audio.ui('objective'); return; }
+    if (this.sandbox) { this.resupply(); if (!G.quiet) { G.hud.toast(`✓ ${z.name} נוקה`, 'תחמושת מולאה · העמדה תתמלא שוב בעוד כמה דקות', 3); G.audio.ui('objective'); } return; }
     G.stats.kills = G.stats.kills || 0; this.resupply();
     G.hud.toast(`✓ ${z.name} נוקה`, `${this.cleared}/${this.zones.length} עמדות · תחמושת ורימונים מולאו`, 3.5); G.audio.ui('objective');
     const a = this.team.find((t) => !t.dead); if (a) this.say(a.who, ['נקי! העמדה שלנו.', 'שטח נקי. יפה מאוד.', 'זהו, אין יותר תנועה. נקי.'][Math.floor(Math.random() * 3)], { local: a.pos.distanceTo(G.player.pos) < 30 });

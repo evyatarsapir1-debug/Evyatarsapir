@@ -21,6 +21,7 @@ import { Nav } from './ai/nav.js';
 import { HUD } from './ui/hud.js';
 import { Menu, UNIFORMS } from './ui/menu.js';
 import { Touch } from './ui/touch.js';
+import { Armory } from './ui/armory.js';
 import { Grenades } from './game/grenades.js';
 import { Doors } from './game/doors.js';
 import { ContactShadows } from './render/contact.js';
@@ -94,7 +95,7 @@ class Game {
     this.playerProxy = { isPlayer: true, team: 'blue', pos: this.player.pos, get dead() { return G.player.dead; }, chest: (o = new THREE.Vector3()) => o.set(this.player.pos.x, this.player.pos.y + this.player.eye - 0.35, this.player.pos.z), get speed() { return G.player.hSpeed; } };
     const G = this;
     this.ballistics = new Ballistics(this); this.fx = new FX(this.scene); this.fx.cam = this.camera; this.fx.groundAt = (x, z, y) => this.physics.groundAt(x, z, y); this.radio = new Radio(this); this.hud = new HUD(this); this.film = new Film(this);
-    this.menu = new Menu(this); this.touch = new Touch(this); this.grenades = new Grenades(this); this.doors = new Doors(this); this.contact = new ContactShadows(this);
+    this.menu = new Menu(this); this.touch = new Touch(this); this.armory = new Armory(this); this.grenades = new Grenades(this); this.doors = new Doors(this); this.contact = new ContactShadows(this);
     this.vehicles = new Vehicles(this); this.vehicles.initWorld(); this.medic = new Medic(this);
     this.minimap = new Minimap(this); this.minimap.build();
     this.uiSounds();
@@ -103,7 +104,7 @@ class Game {
     this.toast = (t, s) => this.hud.toast(t, s);
     await this.step(100, 'מוכן.');
     addEventListener('resize', () => this.resize());
-    this.input.onLock = (l) => { if (!l && this.state === 'playing') this.pause(true); };
+    this.input.onLock = (l) => { if (!l && this.state === 'playing' && !this.armoryOpen) this.pause(true); };   // (the armoury list frees the mouse on purpose)
     $('pResume').onclick = () => this.pause(false); $('pRestart').onclick = () => { this.pause(false, true); this.startMission(this.missionDef, this.missionRole); }; $('pQuit').onclick = () => this.toMenu();
     $('clickToPlay').onclick = () => { $('clickToPlay').classList.remove('show'); this.input.lock(); };
     $('rMenu').onclick = () => this.toMenu(); $('rRetry').onclick = () => { $('result').classList.remove('show'); this.startMission(this.missionDef, this.missionRole); };
@@ -139,9 +140,14 @@ class Game {
   // zoom the view (two-finger pinch on a phone, + / - on a keyboard): 1x to 4x, on top of the scope
   get scoped() { const P = this.player; return P.ads && P.W?.type === 'sniper' && !P.vehicle; }
   zoomNow() { return this.player.vehicle ? this.vehicles.camZoom : this.scoped ? (this.player.scopeMag || 6) / 6 : this.player.zoomMul || 1; }
+  // the sniper scope: every + / - (key, wheel, button) is 4 more / less magnification, up to x42
+  stepZoom(dir) {
+    if (this.scoped && !this.player.vehicle) { const m = this.player.scopeMag || 6; return this.setZoom((dir > 0 ? Math.min(42, m + 4) : Math.max(3, m - 4)) / 6); }
+    this.setZoom(this.zoomNow() * (dir > 0 ? 1.4 : 1 / 1.4));
+  }
   setZoom(z) {
-    // in the sniper scope: the scope's own magnification ×3 – ×30
-    if (this.scoped) { const P = this.player, old = P.scopeMag; P.scopeMag = THREE.MathUtils.clamp(z * 6, 3, 30); if (Math.abs(P.scopeMag - old) > 0.05) { this.hud.zoom?.(1, '×' + Math.round(P.scopeMag)); this.audio.click?.(2400, 0.15); } return; }
+    // in the sniper scope: the scope's own magnification ×3 – ×42
+    if (this.scoped) { const P = this.player, old = P.scopeMag; P.scopeMag = THREE.MathUtils.clamp(z * 6, 3, 42); if (Math.abs(P.scopeMag - old) > 0.05) { this.hud.zoom?.(1, '×' + Math.round(P.scopeMag)); this.audio.click?.(2400, 0.15); } return; }
     if (this.player.vehicle) { this.vehicles.setCamZoom(z); return; }
     const P = this.player, old = P.zoomMul || 1; P.zoomMul = THREE.MathUtils.clamp(z, 0.4, 2);   // 0.4–0.95: third person · 1–2: closer
     if (Math.abs(P.zoomMul - old) > 0.01) this.hud.zoom?.(P.zoomMul);
@@ -192,30 +198,60 @@ class Game {
     $('loading').classList.add('show'); await this.step(30, `${def.title} — מכין את המשימה...`);
     this.player.zero = 300; this.stats = { kills: 0, t0: this.time };
     this.vm.addWeapon(this.loadoutFor(role).primary, this.loadout);
+    // the open world is a quiet one: no talk on the radio, no briefings or films, no mission text - you and your
+    // men, the town and the enemy
+    this.quiet = !!def.sandbox;
     const M = this.mission = new MISSION_CLASSES[def.id](this, def, role);
     await M.start();
     this.vm.equip(this.player.cur);
     this.applyUniform();
+    // every shader built while the loading screen is still up (not in the first seconds of play: freezes and
+    // half-drawn frames - the "broken" picture at the start). At most a few seconds, then go anyway
+    await this.step(96, 'מכין גרפיקה…');
+    await Promise.race([this.warmShaders(), new Promise((r) => setTimeout(r, window.__test ? 4000 : 9000))]);
     await this.step(100, 'מוכן.');
     $('loading').classList.remove('show'); this.hud.show(true);
-    this.hud.cine(true, def.title, def.timeName); setTimeout(() => this.hud.cine(false), 4200);
-    this.playerActive = true; this.state = 'playing';
-    this.warmShaders();
-    if (!window.__test) this.showHowTo(true);
+    if (!this.quiet) { this.hud.cine(true, def.title, def.timeName); setTimeout(() => this.hud.cine(false), 4200); }
+    this.playerActive = true; this.state = 'playing'; this.playT = 0;
+    if (!window.__test && !this.quiet) this.showHowTo(true);
   }
   // stutter fix: a material seen for the first time makes the GPU build its shader right then (a hitch while you run).
   // Build them all now, hidden things and effects included, in the background where the browser allows it
   warmShaders() {
-    if (this._warming) { this._warmAgain = true; return; }
+    if (this._warming) { this._warmAgain = true; return this._warmP || Promise.resolve(); }
+    let done = Promise.resolve();
     const R = this.renderer, S = this.scene, hidden = [], tmp = [], fx = this.fx;
     try {
-      S.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true; } });
-      if (fx?.trGeo) for (const m of [fx.trMat, fx.trMat2]) if (m) { const x = new THREE.Mesh(fx.trGeo, m); x.position.copy(this.camera.position); S.add(x); tmp.push(x); }
-      const p = R.compileAsync ? R.compileAsync(S, this.camera) : (R.compile(S, this.camera), Promise.resolve());
+      // not the lights: the number of lights is part of every shader - with the hidden ones on, all of them were built
+      // for a lighting that is never there, and built again for real in the first frame of play
+      S.traverse((o) => { if (!o.visible && !o.isLight) { hidden.push(o); o.visible = true; } });
+      // one of every effect that is only made when it happens (the first shot, shell, flash, wound, grenade...):
+      // otherwise each one builds its shader the first time - a hitch at the worst moment, in the middle of a fight
+      const at = (x) => { x.position.copy(this.camera.position); x.position.y -= 0.5; S.add(x); tmp.push(x); };
+      if (fx?.trGeo) for (const m of [fx.trMat, fx.trMat2]) if (m) at(new THREE.Mesh(fx.trGeo, m));
+      if (fx?.shellMat) at(new THREE.Mesh(fx.shellGeo, fx.shellMat));
+      if (fx?.flashMat) at(new THREE.Sprite(fx.flashMat));
+      if (fx?.woundMat) at(new THREE.Mesh(fx.woundGeo || new THREE.PlaneGeometry(0.1, 0.1), fx.woundMat));
+      for (const m of this.grenades?.warmMats?.() || []) at(m);
+      for (const m of this.medic?.warmMats?.() || []) at(m);
+      // the textures sent to the GPU now too (else in the first frame that shows them)
+      if (R.initTexture) { const seen = new Set(), up = (m) => { for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'alphaMap', 'bumpMap']) { const t = m?.[k]; if (t && !seen.has(t)) { seen.add(t); try { R.initTexture(t); } catch (e) {} } } };
+        for (const sc of [S, this.vmScene]) sc.traverse((o) => { if (o.material) for (const m of [o.material].flat()) up(m); }); }
+      const vmHidden = []; this.vm?.prepNade?.(); this.vmScene.traverse((o) => { if (!o.visible) { vmHidden.push(o); o.visible = true; } });
+      // built for where the game really draws: into the post-processing buffer (linear colour, no tone mapping at this
+      // stage) - built for the screen instead, every shader was made a second time in play, at the first shot / hit
+      const rt0 = R.getRenderTarget(); R.setRenderTarget(this.post?.composer?.readBuffer || null);
+      const p = R.compileAsync ? Promise.all([R.compileAsync(S, this.camera), R.compileAsync(this.vmScene, this.vmCamera)]) : (R.compile(S, this.camera), R.compile(this.vmScene, this.vmCamera), Promise.resolve());
+      R.setRenderTarget(rt0);
+      // the first time (loading, behind the loading screen): one real frame through the whole chain, with all of it
+      // shown - the exact state every material is drawn in, so nothing is left to build later
+      if (!this._warmedFull && this.post) { this._warmedFull = true; try { this.post.render(0); } catch (e) {} }
+      for (const o of vmHidden) o.visible = false;
       this._warming = true;
-      p.catch(() => {}).finally(() => { this._warming = false; if (this._warmAgain) { this._warmAgain = false; setTimeout(() => this.warmShaders(), 500); } });
+      done = p.catch(() => {}).finally(() => { this._warming = false; if (this._warmAgain) { this._warmAgain = false; setTimeout(() => this.warmShaders(), 500); } });
     } catch (e) { this._warming = false; }
     for (const o of hidden) o.visible = false; for (const x of tmp) S.remove(x);
+    return (this._warmP = done);
   }
   // the "how to play" card: what this mission is about, step by step, for touch or keyboard
   showHowTo(on) {
@@ -366,7 +402,12 @@ class Game {
   // dynamic resolution: when frames get slow (phones, big fights, explosions) render fewer pixels, and go back
   // up when there is room - the game keeps moving smoothly instead of stuttering
   adapt(raw) {
-    if (this.state !== 'playing' || !(raw > 0) || raw > 0.5) return;
+    if (this.state !== 'playing' || !(raw > 0) || raw > 0.5) { this.playT = 0; return; }
+    // the first seconds of a mission are slow for a one-off reason (shaders and textures still being built): judged
+    // as a weak device, bloom went off and the resolution down - then back up a few seconds later: a blurred,
+    // flickering picture at the start. Not judged then, nor on a frame where a shader was built
+    const np = this.renderer.info.programs?.length || 0, built = np !== this._np; this._np = np;
+    if ((this.playT = (this.playT || 0) + raw) < 4 || built) { if (built) this.adaptT = 0; return; }
     this.ft = this.ft ? this.ft * 0.95 + raw * 0.05 : raw;
     if ((this.adaptT = (this.adaptT || 0) + raw) < 1.5) return; this.adaptT = 0;
     let pr = this.pr; const B = this.post.bloom, floor = Math.min(this.prMax, this.touchDev ? 1.4 : 1);

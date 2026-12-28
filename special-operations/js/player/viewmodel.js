@@ -78,7 +78,8 @@ export class ViewModel {
   get busy() { return this.s.reload >= 0 || this.s.equip > 0.3 || this.s.nade >= 0; }
   // a frag grenade: the weapon goes down, the right hand brings up the grenade, the left pulls the pin, the arm
   // swings back and throws (onRelease is the moment it leaves the hand), and the weapon comes back up
-  throwNade(onRelease) {
+  prepNade() { if (!this.nadeM) this.throwNade(null, true); }   // the hand grenade built at load, hidden (no hitch on the first throw)
+  throwNade(onRelease, prepOnly) {
     if (!this.nadeM) {
       const g = new THREE.Group(), od = new THREE.MeshStandardMaterial({ color: 0x47503a, roughness: 0.65, metalness: 0.25 }), mt = new THREE.MeshStandardMaterial({ color: 0x9a9a92, roughness: 0.35, metalness: 0.85 });
       const body = new THREE.Mesh(new THREE.SphereGeometry(0.03, 16, 12).scale(1, 1.25, 1), od); g.add(body);
@@ -87,6 +88,7 @@ export class ViewModel {
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.0018, 6, 16), mt); ring.position.set(0.018, 0.045, 0); ring.rotation.y = Math.PI / 2;
       this.nadeM = g; this.ringM = ring; g.visible = ring.visible = false; this.root.add(g, ring);
     }
+    if (prepOnly) return;
     this.s.nade = 0; this.nadeCb = onRelease; this.nadeRel = false; this.nadePin = false;
   }
   // ------------------------------------------------------------------------------------------------ per frame

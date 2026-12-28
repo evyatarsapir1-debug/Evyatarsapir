@@ -28,6 +28,8 @@ export class Player {
     this.game.vm.equip(this.cur);
   }
   get W() { return WEAPONS[this.cur]; }
+  // straight into your hands (the armoury list): drawn as when you switch
+  equipNow(id) { if (!this.inv.includes(id)) return; if (id !== this.cur) { this.cur = id; this.reloadT = 0; this.mode = 0; this.ads = false; this.game.vm.equip(id); this.fireT = 0.45; this.zoomIdx = 0; } }
   get eyePos() { return this.eyeW || this.game.camera.position; }   // the eyes (not the camera, which may be behind you)
   hurt(dmg, from) {
     if (this.dead || this.game.god) return;
@@ -124,8 +126,9 @@ export class Player {
     // switch
     const nx = (this.inv.indexOf(this.cur) + 1) % this.inv.length;
     const want = (G.ordersOpen || G.squadsOpen) ? -1 : I.hit('Digit1') ? 0 : I.hit('Digit2') ? 1 : I.hit('Digit3') && this.inv.length > 2 ? 2 : I.hit('KeyX') || (I.wheel && !I.mouse(2)) ? nx : -1;
+    if (I.hit('KeyI') && !G.ordersOpen && !G.squadsOpen) G.armory?.toggle();   // the armoury: every weapon, in a list
     if (want >= 0 && this.inv[want] && this.inv[want] !== this.cur && !(G.ordersOpen || G.squadsOpen)) { this.cur = this.inv[want]; this.reloadT = 0; this.mode = 0; vm.equip(this.cur); this.fireT = 0.45; this.zoomIdx = 0; G.hud?.toast(WEAPONS[this.cur].name, this.inv.map((id, i) => (id === this.cur ? '▶ ' : '') + WEAPONS[id].short).join(' · '), 1.1); return; }
-    if (I.hit('Equal') || I.hit('NumpadAdd')) G.setZoom(G.zoomNow() * 1.4); if (I.hit('Minus') || I.hit('NumpadSubtract')) G.setZoom(G.zoomNow() / 1.4);
+    if (I.hit('Equal') || I.hit('NumpadAdd')) G.stepZoom(1); if (I.hit('Minus') || I.hit('NumpadSubtract')) G.stepZoom(-1);
     if (I.hit('KeyB')) { this.mode = (this.mode + 1) % W.modes.length; G.audio.click(1800, 0.2); }
     // reload
     if ((I.hit('KeyR') || (A.mag === 0 && I.click(0))) && A.mag < W.mag && A.res > 0 && this.reloadT <= 0) { this.reloadT = W.reload; vm.reload(W.reload); G.audio.mech('magOut'); this._magIn = false; G.squad?.onPlayerReload?.(); }
@@ -136,7 +139,7 @@ export class Player {
     }
     // aim
     this.ads = I.mouse(2) && !(G.vm?.s.nade >= 0) && !this.sprinting && this.reloadT <= 0 && !(G.ordersOpen || G.squadsOpen);
-    if (W.type === 'sniper' && this.ads && I.wheel) G.setZoom(G.zoomNow() * (I.wheel < 0 ? 1.4 : 1 / 1.4));
+    if (W.type === 'sniper' && this.ads && I.wheel) G.stepZoom(I.wheel < 0 ? 1 : -1);
     // hold breath while scoped (Shift)
     this.holdBreath = this.ads && (W.type === 'sniper' || W.type === 'dmr') && I.down('ShiftLeft') && this.breath > 0.02;
     this.breath = THREE.MathUtils.clamp(this.breath + (this.holdBreath ? -dt / 6 : dt / 4), 0, 1);

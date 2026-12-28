@@ -46,8 +46,14 @@ export class FX {
     const mat = new THREE.ShaderMaterial({
       uniforms: { map: { value: puffTex() }, fogColor: { value: new THREE.Color() }, fogDensity: { value: 0 } },
       vertexShader: `attribute vec3 iPos; attribute vec4 iCol; attribute vec2 iSize; varying vec2 vUv; varying vec4 vCol; varying float vFog;
-        void main(){ vUv = uv; vCol = iCol; vec4 mv = modelViewMatrix * vec4(iPos, 1.0); float c = cos(iSize.y), s = sin(iSize.y); vec2 p = vec2(position.x*c - position.y*s, position.x*s + position.y*c);
-        mv.xy += p * iSize.x; vFog = -mv.z; gl_Position = projectionMatrix * mv; }`,
+        void main(){
+          // a spent slot draws nothing (it used to be rasterised, invisible, at its last size: big smoke = the whole screen)
+          if (iCol.a <= 0.002) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vUv = uv; vCol = vec4(0.0); vFog = 0.0; return; }
+          vUv = uv; vCol = iCol; vec4 mv = modelViewMatrix * vec4(iPos, 1.0); float c = cos(iSize.y), s = sin(iSize.y); vec2 p = vec2(position.x*c - position.y*s, position.x*s + position.y*c);
+          float d = -mv.z;
+          // smoke right on the lens fades out (and is never bigger than the view): no screen-filling layers
+          vCol.a *= clamp((d - 0.4) / 2.2, 0.0, 1.0);
+          mv.xy += p * min(iSize.x, max(0.3, d * 0.9)); vFog = d; gl_Position = projectionMatrix * mv; }`,
       fragmentShader: `uniform sampler2D map; uniform vec3 fogColor; uniform float fogDensity; varying vec2 vUv; varying vec4 vCol; varying float vFog;
         void main(){ vec4 t = texture2D(map, vUv); float f = 1.0 - exp(-fogDensity*fogDensity*vFog*vFog); vec3 c = mix(vCol.rgb, fogColor, f); gl_FragColor = vec4(c, t.a * vCol.a); if (gl_FragColor.a < 0.01) discard; }`,
       transparent: true, depthWrite: false,
@@ -193,7 +199,8 @@ export class FX {
       const kind = this.pKind[k], drag = kind === 1 ? 1.2 : kind === 3 ? 3.2 : 1.8;
       this.pVel[k * 3] *= 1 - dt * drag; this.pVel[k * 3 + 1] = this.pVel[k * 3 + 1] * (1 - dt * drag) - (kind === 1 ? 9 : kind === 3 ? 0.35 : -0.05) * dt; this.pVel[k * 3 + 2] *= 1 - dt * drag;
       this.pPos[k * 3] += this.pVel[k * 3] * dt + (kind === 0 ? 0.15 * dt : 0); this.pPos[k * 3 + 1] += this.pVel[k * 3 + 1] * dt; this.pPos[k * 3 + 2] += this.pVel[k * 3 + 2] * dt;
-      this.pSize[k * 2] *= 1 + dt * (kind === 1 ? 0.1 : kind === 3 ? 1.1 : 0.9); this.pSize[k * 2 + 1] += dt * 0.3;
+      { const sz = this.pSize[k * 2], cap = kind === 2 ? 5.5 : kind === 1 ? 0.6 : kind === 3 ? 2.2 : 4; this.pSize[k * 2] = Math.min(cap, sz * (1 + dt * (kind === 1 ? 0.1 : kind === 3 ? 1.1 : 0.9) * Math.max(0.15, 1 - sz / cap))); }   // grows and slows (a cloud, not an exponential)
+      this.pSize[k * 2 + 1] += dt * 0.3;
       this.pCol[k * 4 + 3] = (kind === 1 ? 1 - t * t : (1 - t) * (1 - t)) * (kind === 1 ? 0.95 : kind === 3 ? 0.7 : 0.75) * Math.min(1, t * 12);
     }
     const g = this.pMesh.geometry; g.attributes.iPos.needsUpdate = g.attributes.iCol.needsUpdate = g.attributes.iSize.needsUpdate = true;

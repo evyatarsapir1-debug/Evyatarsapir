@@ -29,6 +29,7 @@ export class Touch {
       <button data-a="sout" class="t-m t-scope t-foot t-pm" style="right:204px;bottom:30px">−</button>
       <button data-a="sin" class="t-m t-scope t-foot t-pm" style="right:204px;bottom:110px">+</button>
       <button data-a="use" class="t-ctx t-noscope t-foot"></button>
+      <button data-a="depot" class="t-depot t-noscope t-foot"><small>מחסן נשק</small><span></span></button>
       <button data-a="vmain" class="t-big t-veh" style="right:16px;bottom:16px">בלם</button>
       <button data-a="valt" class="t-m t-veh" style="right:122px;bottom:30px">צופר</button>
       <button data-a="vcam" class="t-m t-veh" style="right:33px;bottom:124px">מצלמה</button>
@@ -124,10 +125,12 @@ export class Touch {
       case 'zdn': I.tap('PageDown'); break;
       case 'switch': I.tap('KeyX'); this.aim = false; break;
       case 'pause': this.aim = false; G.pause(true); break;
+      case 'depot': this.aim = false; G.armory?.toggle(); break;   // the armoury list
     }
   }
   // every frame: show the controls only while playing, keep the aim toggle and auto-run in step
   update() {
+    this.G.armory?.update();
     if (!this.on) return;
     const G = this.G, I = this.I, P = G.player, playing = G.state === 'playing';
     this.el.classList.toggle('show', playing);

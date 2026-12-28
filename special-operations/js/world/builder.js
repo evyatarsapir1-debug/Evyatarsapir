@@ -42,6 +42,8 @@ export class Builder {
     for (const H of hs) {
       const a = H.at - H.w / 2, b = H.at + H.w / 2, sill = H.sill || 0;
       seg(cur, a, y0, h);
+      // a doorway (on the floor, a person's height): remembered for the walking map, so people find their way through it
+      if (sill < 0.3 && H.h >= 1.8) { const m = (a + b) / 2; (this.physics.gaps ||= []).push({ x: x0 + dx * m, z: z0 + dz * m, y: y0 + sill, ux: dx, uz: dz, nx: -dz, nz: dx, w: H.w, th }); }
       if (sill > 0) seg(a, b, y0, sill);
       seg(a, b, y0 + sill + H.h, h - sill - H.h);
       if (H.frame && o.frame !== false) {   // dark recess inside a window (glassless) / door frame

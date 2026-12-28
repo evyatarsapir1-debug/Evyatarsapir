@@ -23,14 +23,39 @@ export class Nav {
         const i = x - x0, j = z - z0; if (i < 0 || j < 0 || i >= W || j >= H) continue; g[j * W + i] = 1;
       }
     }
+    // doorways: the cells straight through each one are walkable again. In a grid of 1 m cells, with the walls grown by
+    // a body's width, a 1 m doorway had no free cell left - and the door leaf itself is a box: every door was a wall,
+    // the way into a house was never found and they walked into the wall beside it. (The door is opened / kicked in
+    // when they get to it - game/doors.js.) A route through a doorway is pulled to its middle line (see line / path)
+    this.doorCells = new Map();
+    const carGrid = g.slice();   // (cars: the map without the doorways - a doorway is for people, not for a jeep)
+    for (const D of physics.gaps || []) {
+      if (Math.abs(D.y - heightAt(D.x, D.z)) > 0.7) continue;   // an upper floor / a roof: their own walking graph
+      const reach = D.th / 2 + 1.3;
+      for (let t = -reach; t <= reach + 1e-6; t += 0.25) {
+        const i = Math.floor(D.x + D.nx * t - x0), j = Math.floor(D.z + D.nz * t - z0); if (i < 0 || j < 0 || i >= W || j >= H) continue;
+        const k = j * W + i; g[k] = 0; if (!this.doorCells.has(k)) this.doorCells.set(k, D);
+      }
+    }
+    // the same searches for the vehicles, on their own map (no doorways); the search arrays and their stamp are shared
+    const N = W * H; this.gS = new Float32Array(N); this.came = new Int32Array(N); this.seen = new Uint32Array(N); this.hf = new Float32Array(1 << 16); this.hn = new Int32Array(1 << 16); this.stampBox = { v: 0 };
+    this.cars = Object.create(this); this.cars.grid = carGrid; this.cars.doorCells = new Map();
   }
   cell(x, z) { return [Math.floor(x - this.x0), Math.floor(z - this.z0)]; }
   free(i, j) { return i >= 0 && j >= 0 && i < this.W && j < this.H && !this.grid[j * this.W + i]; }
-  freeAt(x, z) { const [i, j] = this.cell(x, z); return this.free(i, j); }
+  // outside the map (the open desert beyond the play area) there is nothing to bump into
+  inMap(x, z) { const i = Math.floor(x - this.x0), j = Math.floor(z - this.z0); return i >= 0 && j >= 0 && i < this.W && j < this.H; }
+  freeAt(x, z) { if (!this.inMap(x, z)) return true; const [i, j] = this.cell(x, z); return this.free(i, j); }
   // grid line of sight (walkable straight line)
+  // (through a doorway only near its middle line: not a straight run that cuts the door post)
   line(ax, az, bx, bz) {
-    const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / 0.5);
-    for (let k = 1; k < n; k++) { const t = k / n; if (!this.freeAt(ax + (bx - ax) * t, az + (bz - az) * t)) return false; }
+    const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / 0.25), DC = this.doorCells;
+    for (let k = 1; k < n; k++) {
+      const t = k / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t, i = Math.floor(x - this.x0), j = Math.floor(z - this.z0);
+      if (i < 0 || j < 0 || i >= this.W || j >= this.H) continue;   // beyond the map: open desert
+      if (!this.free(i, j)) return false;
+      if (DC.size) { const D = DC.get(j * this.W + i); if (D && Math.abs((x - D.x) * D.ux + (z - D.z) * D.uz) > Math.max(0.06, D.w / 2 - 0.34)) return false; }
+    }
     return true;
   }
   nearestFree(x, z) {
@@ -39,13 +64,16 @@ export class Nav {
     return [i, j];
   }
   path(ax, az, bx, bz, maxNodes = 150000) {
-    if (this.line(ax, az, bx, bz)) return [{ x: bx, z: bz }];
+    if (this.line(ax, az, bx, bz)) { this.lastFound = true; return [{ x: bx, z: bz }]; }
+    // from / to beyond the map: straight there (a cell index past the edge wrapped round to the next row - a way
+    // to the far side of the map, 800 m off)
+    if (!this.inMap(ax, az) || !this.inMap(bx, bz)) { this.lastFound = true; return [{ x: bx, z: bz }]; }
     const W = this.W, N = W * this.H, [si, sj] = this.nearestFree(ax, az), [ti, tj] = this.nearestFree(bx, bz);
+    if (!this.free(si, sj) || !this.free(ti, tj)) { this.lastFound = false; return [{ x: bx, z: bz }]; }   // walled in all round: no search
     const start = sj * W + si, goal = tj * W + ti;
     // typed arrays, reused between searches (a stamp says which entries belong to this search): no Map/Set garbage,
     // several times faster - a long way round (out of the base through a gate) no longer stalls the frame
-    if (!this.gS) { this.gS = new Float32Array(N); this.came = new Int32Array(N); this.seen = new Uint32Array(N); this.hf = new Float32Array(1 << 16); this.hn = new Int32Array(1 << 16); this.stamp = 0; }
-    const gS = this.gS, came = this.came, seen = this.seen, st = (this.stamp += 2), CL = st + 1;   // seen[n] === st: open, === st+1: closed
+    const gS = this.gS, came = this.came, seen = this.seen, st = (this.stampBox.v += 2), CL = st + 1;   // seen[n] === st: open, === st+1: closed
     let hf = this.hf, hn = this.hn, hl = 0;
     const h = (i, j) => { const dx = Math.abs(i - ti), dz = Math.abs(j - tj); return (dx + dz) + (1.4142 - 2) * Math.min(dx, dz); };
     const push = (n, f) => {
@@ -75,7 +103,10 @@ export class Nav {
     let c = found ? goal : bestN; const cells = [];
     while (c >= 0 && c !== start && cells.length < 20000) { cells.push(c); c = came[c]; }
     cells.reverse();
-    const pts = cells.map((k) => ({ x: this.x0 + (k % W) + 0.5, z: this.z0 + Math.floor(k / W) + 0.5 }));
+    const DC = this.doorCells, pts = cells.map((k) => { const x = this.x0 + (k % W) + 0.5, z = this.z0 + Math.floor(k / W) + 0.5, D = DC.get(k);
+      if (!D) return { x, z };
+      const t = (x - D.x) * D.nx + (z - D.z) * D.nz; return { x: D.x + D.nx * t, z: D.z + D.nz * t, door: true };   // on the doorway's middle line
+    });
     if (found) pts.push({ x: bx, z: bz });
     // string pulling
     const out = []; let ox = ax, oz = az, i = 0;

@@ -72,14 +72,17 @@ export class Medic {
       if (k >= 1) this.revive(a);
     }
   }
+  warmMats() { this.buildKit(); return [this.kit.clone()]; }
+  buildKit() {
+    if (this.kit) return;
+    const g = new THREE.Group(), box = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.14, 0.24), new THREE.MeshStandardMaterial({ color: 0x3b4a2c, roughness: 0.8 }));
+    const cross = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.12), new THREE.MeshBasicMaterial({ map: crossTex() })); cross.rotation.x = -Math.PI / 2; cross.position.y = 0.071;
+    const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.1, 10), new THREE.MeshStandardMaterial({ color: 0xeeeeea, roughness: 0.9 })); roll.rotation.z = Math.PI / 2; roll.position.set(0.28, -0.02, 0.05);
+    box.castShadow = true; g.add(box, cross, roll); this.kit = g;
+  }
   showKit(a) {
     const G = this.G, P = G.player;
-    if (!this.kit) {
-      const g = new THREE.Group(), box = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.14, 0.24), new THREE.MeshStandardMaterial({ color: 0x3b4a2c, roughness: 0.8 }));
-      const cross = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.12), new THREE.MeshBasicMaterial({ map: crossTex() })); cross.rotation.x = -Math.PI / 2; cross.position.y = 0.071;
-      const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.1, 10), new THREE.MeshStandardMaterial({ color: 0xeeeeea, roughness: 0.9 })); roll.rotation.z = Math.PI / 2; roll.position.set(0.28, -0.02, 0.05);
-      box.castShadow = true; g.add(box, cross, roll); this.kit = g;
-    }
+    this.buildKit();
     const x = (a.pos.x + P.pos.x) / 2 + Math.sin(P.yaw) * 0.45, z = (a.pos.z + P.pos.z) / 2 + Math.cos(P.yaw) * 0.45;
     this.kit.position.set(x, G.physics.groundAt(x, z, P.pos.y + 1) + 0.07, z); this.kit.rotation.y = Math.random() * 6;
     G.scene.add(this.kit);

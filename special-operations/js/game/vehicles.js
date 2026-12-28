@@ -882,12 +882,12 @@ export class Vehicles {
       A.jumpT = G.time + 8; const yw = Lme ? Lme.yaw : P.yaw + Math.PI, back = Lme ? 40 + (A.cIdx % 6) * 14 : 55 + (A.cIdx % 6) * 10, L = Lme || { pos: P.pos, yaw: yw, speed: 0 };
       const bx = L.pos.x - Math.sin(yw) * back, bz = L.pos.z - Math.cos(yw) * back, cam = G.camera.position;
       const seen = _v.set(bx - cam.x, 0, bz - cam.z).normalize().dot(new THREE.Vector3(0, 0, -1).applyQuaternion(G.camera.quaternion).setY(0).normalize()) > 0.3;
-      if (!seen && G.nav.freeAt(bx, bz)) { v.pos.set(bx, G.physics.groundAt(bx, bz, 1e9), bz); v.yaw = L.yaw; v.speed = Math.max(0, L.speed * 0.9); v.place?.(); A.path = null; return hold; }
+      if (!seen && (G.nav.cars || G.nav).freeAt(bx, bz)) { v.pos.set(bx, G.physics.groundAt(bx, bz, 1e9), bz); v.yaw = L.yaw; v.speed = Math.max(0, L.speed * 0.9); v.place?.(); A.path = null; return hold; }
     }
     if (!A.path || G.time > A.repath) {
       const k = Math.min(1, 220 / dist), tx = v.pos.x + (d.x - v.pos.x) * k, tz = v.pos.z + (d.z - v.pos.z) * k;
       // open ground straight to it: drive straight (no zig-zag along the grid); otherwise a path round the obstacles
-      A.path = this.wideClear(v.pos.x, v.pos.z, tx, tz) ? [{ x: tx, z: tz }] : (G.nav.path(v.pos.x, v.pos.z, tx, tz, 25000) || [{ x: tx, z: tz }]); A.pi = 0; A.repath = G.time + (A.mode === 'convoy' ? 1.0 : 2.5);
+      A.path = this.wideClear(v.pos.x, v.pos.z, tx, tz) ? [{ x: tx, z: tz }] : ((G.nav.cars || G.nav).path(v.pos.x, v.pos.z, tx, tz, 25000) || [{ x: tx, z: tz }]); A.pi = 0; A.repath = G.time + (A.mode === 'convoy' ? 1.0 : 2.5);
     }
     // look ahead along the path (further at speed): smooth lines instead of node to node
     while (A.pi < A.path.length - 1 && Math.hypot(A.path[A.pi].x - v.pos.x, A.path[A.pi].z - v.pos.z) < 8) A.pi++;
@@ -928,7 +928,7 @@ export class Vehicles {
   }
   // the straight line from a to b is free for a car's width (centre and both sides)
   wideClear(ax, az, bx, bz, w = 2.4) {
-    const nav = this.G.nav, d = Math.hypot(bx - ax, bz - az) || 1, ox = -(bz - az) / d * w, oz = (bx - ax) / d * w;
+    const nav = this.G.nav.cars || this.G.nav, d = Math.hypot(bx - ax, bz - az) || 1, ox = -(bz - az) / d * w, oz = (bx - ax) / d * w;
     return nav.line(ax, az, bx, bz) && nav.line(ax + ox, az + oz, bx + ox, bz + oz) && nav.line(ax - ox, az - oz, bx - ox, bz - oz);
   }
   // a helicopter flown by a teammate: it flies in formation with your aircraft (behind and to one side, at your
@@ -978,7 +978,7 @@ export class Vehicles {
   }
   // flat open ground for a helicopter near (x, z): no buildings or walls within the rotor, no slope
   landSpot(x, z, v) {
-    const G = this.G, nav = G.nav, ph = G.physics;
+    const G = this.G, nav = G.nav.cars || G.nav, ph = G.physics;
     const ok = (px, pz) => { for (const [a, b] of [[0, 0], [8, 0], [-8, 0], [0, 8], [0, -8], [6, 6], [-6, -6], [6, -6], [-6, 6]]) if (!nav.freeAt(px + a, pz + b)) return false;
       const h0 = ph.groundAt(px, pz, 1e9); for (const [a, b] of [[7, 0], [-7, 0], [0, 7], [0, -7]]) if (Math.abs(ph.groundAt(px + a, pz + b, 1e9) - h0) > 1.2) return false;
       return !this.list.some((w) => w !== v && w.kind === 'heli' && Math.hypot(w.pos.x - px, w.pos.z - pz) < 20); };

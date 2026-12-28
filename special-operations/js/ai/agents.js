@@ -45,6 +45,8 @@ export class Agent {
     const t0 = performance.now();
     this.path = Bd ? Bd.route(this.pos, { x, z, y: y ?? this.pos.y }, this.G.nav, this.G.physics) : this.G.nav.path(this.pos.x, this.pos.z, x, z); this.pi = 0; this.stuckT = 0;
     G.navMs += performance.now() - t0;
+    // how far it really is on foot (round the walls, through the gate) - not the straight line
+    { let L = 0, ox = this.pos.x, oz = this.pos.z; for (const q of this.path || []) { L += Math.hypot(q.x - ox, q.z - oz); ox = q.x; oz = q.z; } this.pathLen = L; }
     if (!Bd && !this.G.nav.lastFound) this.noWay = { x, z, t: this.G.time + 1.5 }; else this.noWay = null;
   }
   stop() { this.path = null; this.goal = null; this.h.wish.set(0, 0, 0); }
@@ -54,7 +56,7 @@ export class Agent {
     if (!this.path || this.pi >= this.path.length) { h.wish.set(0, 0, 0); if (this.path) this.path = null; return; }
     const p = this.path[this.pi], dx = p.x - h.pos.x, dz = p.z - h.pos.z, d = Math.hypot(dx, dz);
     const last = this.pi === this.path.length - 1;
-    if (d < (last ? 0.5 : p.y != null ? 0.6 : 1.0) && (p.y == null || Math.abs(p.y - h.pos.y) < 1.0)) { this.pi++; if (this.pi >= this.path.length) { h.wish.set(0, 0, 0); this.path = null; } return; }
+    if (d < (last ? 0.5 : p.y != null ? 0.6 : p.door ? 0.4 : 1.0) && (p.y == null || Math.abs(p.y - h.pos.y) < 1.0)) { this.pi++; if (this.pi >= this.path.length) { h.wish.set(0, 0, 0); this.path = null; } return; }
     let sp = this.runSpeed * (this.stance === 'crouch' ? 0.62 : 1); if (last && d < 2) sp *= Math.max(0.35, d / 2);
     h.wish.set(dx / d * sp, 0, dz / d * sp);
     // keep apart from other people
@@ -239,6 +241,10 @@ export class Teammate extends Agent {
   // so turning round never sends them behind your back). Stopped, or walking towards them: each one stays where he
   // is, or picks a spot near you on his own side - behind cover if there is some - and watches his own sector.
   // They keep out of your line of fire and step aside if you walk into them.
+  // the way round is long (a wall between us, the gate on the other side): run, don't stroll
+  walkFar() { const L = this.path ? this.pathLen || 0 : 0; if (L > 16) this.runSpeed = Math.max(this.runSpeed, 6); else if (L > 8) this.runSpeed = Math.max(this.runSpeed, 4.4); }
+  // a place on your side of the walls: free to stand on, and a clear straight walk from you to it
+  sameSide(x, z, L) { const N = this.G.nav; return N.freeAt(x, z) && N.line(L.x, L.z, x, z); }
   follow(dt, L, lyaw) {
     const G = this.G, P = G.player, lsp = G.leaderSpeed(), hv = G.leader ? (G.leadVel || { x: 0, z: 0 }) : P.vehicle ? { x: 0, z: 0 } : P.vel;
     // inside a building with floors: no formation, just stay close behind you, up and down the stairs
@@ -255,11 +261,14 @@ export class Teammate extends Agent {
     this.stance = G.leaderStance() >= 1 ? 'crouch' : 'stand';
     if (moving) {
       this.settled = null;
-      const off = this.slotOff(), tx = L.x + off.x, tz = L.z + off.z, d = Math.hypot(tx - this.pos.x, tz - this.pos.z);
+      // my place in the wedge - only if it is on your side of the walls (a clear walk from you to it); else right behind you
+      const off = this.slotOff(); let tx = L.x + off.x, tz = L.z + off.z;
+      if (!this.sameSide(tx, tz, L)) { const hy0 = G.leadHeading ?? lyaw, bx = L.x + Math.sin(hy0) * (1.8 + this.slot * 0.9), bz = L.z + Math.cos(hy0) * (1.8 + this.slot * 0.9); if (this.sameSide(bx, bz, L)) { tx = bx; tz = bz; } else { tx = L.x; tz = L.z; } }
+      const d = Math.hypot(tx - this.pos.x, tz - this.pos.z);
       // already in a decent place beside / behind you and keeping up: don't shuffle about
       const hy = G.leadHeading ?? lyaw, ahead = rx * -Math.sin(hy) + rz * -Math.cos(hy);
       const okBand = dl > 2.2 && dl < 8.5 && ahead < 1.5;
-      if (d > (okBand ? 4.5 : 2.2)) { const sp = d > 14 ? 6.2 : d > 8 || lsp > 4 ? Math.max(4.6, Math.min(6.2, lsp + 0.6)) : lsp > 2 ? 3.6 : 1.8; if (!this.path || Math.hypot(this.goal.x - tx, this.goal.z - tz) > 2) this.goTo(tx, tz, sp); else this.runSpeed = sp; }
+      if (d > (okBand ? 4.5 : 2.2)) { const sp = d > 14 ? 6.2 : d > 8 || lsp > 4 ? Math.max(4.6, Math.min(6.2, lsp + 0.6)) : lsp > 2 ? 3.6 : 1.8; if (!this.path || Math.hypot(this.goal.x - tx, this.goal.z - tz) > 2) this.goTo(tx, tz, sp); else this.runSpeed = sp; this.walkFar(); }
       else if (okBand && this.path && d < 3) { this.runSpeed = Math.max(1.4, lsp); }
     } else {
       // stopped: choose (or keep) a spot of my own
@@ -269,18 +278,23 @@ export class Teammate extends Agent {
         // spread out: don't take a side a mate is already watching
         for (const o of G.mission?.team || []) if (o !== this && o.settled && !o.dead) { let db = Math.atan2(o.settled.x - L.x, o.settled.z - L.z) - b; db = Math.atan2(Math.sin(db), Math.cos(db)); if (Math.abs(db) < 0.7) b += (db > 0 ? -1 : 1) * (0.9 - Math.abs(db)); }
         const r = THREE.MathUtils.clamp(dl, 3.2, 7);
+        // a spot on your side of the walls (in the same room as you, not outside its wall): other bearings, closer, if not
         let x = L.x + Math.sin(b) * r, z = L.z + Math.cos(b) * r;
-        if (!G.nav.freeAt(x, z)) { x = this.pos.x; z = this.pos.z; }
+        if (!this.sameSide(x, z, L)) {
+          let ok = false;
+          for (const rr of [r, 2.6, 1.8]) { for (let k = 1; k <= 8 && !ok; k++) { const bb = b + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.75; const xx = L.x + Math.sin(bb) * rr, zz = L.z + Math.cos(bb) * rr; if (this.sameSide(xx, zz, L)) { x = xx; z = zz; b = bb; ok = true; } } if (ok) break; }
+          if (!ok) { x = L.x; z = L.z; }
+        }
         // cover facing outwards, close to that spot
         const c = this.findCoverNear?.(x, z, L.x + Math.sin(b) * 40, L.z + Math.cos(b) * 40);
-        if (c) { x = c.x; z = c.z; }
-        // where I stand now is good enough? stay (no running round you)
-        if (dl >= 2.5 && dl <= 9 && Math.hypot(x - this.pos.x, z - this.pos.z) < 2.5) { x = this.pos.x; z = this.pos.z; }
+        if (c && this.sameSide(c.x, c.z, L)) { x = c.x; z = c.z; }
+        // where I stand now is good enough? stay (no running round you) - not if a wall is between us
+        if (dl >= 2.5 && dl <= 9 && Math.hypot(x - this.pos.x, z - this.pos.z) < 2.5 && this.sameSide(this.pos.x, this.pos.z, L)) { x = this.pos.x; z = this.pos.z; }
         this.settled = { x, z, face: b, cx: L.x, cz: L.z, cover: !!c };
         if (Math.random() < 0.25 && G.time - (G.lastSectorBark || -99) > 25) { G.lastSectorBark = G.time; this.bark('sector', { dir: bearing(L.x, L.z, L.x + Math.sin(b) * 10, L.z + Math.cos(b) * 10) }, { cool: 20 }); }
       }
       const T = this.settled, dT = Math.hypot(T.x - this.pos.x, T.z - this.pos.z);
-      if (dT > 1.0) { if (!this.path || !this.goal || Math.hypot(this.goal.x - T.x, this.goal.z - T.z) > 1.5) this.goTo(T.x, T.z, dT > 16 ? 6 : dT > 8 ? 4.4 : 2.4); }
+      if (dT > 1.0) { if (!this.path || !this.goal || Math.hypot(this.goal.x - T.x, this.goal.z - T.z) > 1.5) this.goTo(T.x, T.z, dT > 16 ? 6 : dT > 8 ? 4.4 : 2.4); this.walkFar(); }
       else if (!this.path) { this.h.faceYaw = T.face + Math.PI; if (T.cover || this.alert > 0.3) this.stance = 'crouch'; }
     }
     // personal space: you walk into me -> I step aside (to the side away from where you are heading)

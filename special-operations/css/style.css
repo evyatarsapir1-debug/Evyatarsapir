@@ -329,3 +329,21 @@ body.touch #filmSkip { font-size: 16px; padding: 11px 20px; }
 #p-home .home-text { max-width: 560px; line-height: 1.7; color: #d8d4c8; font-size: 15px; white-space: pre-line; }
 #p-home .home-list { margin: 14px 0 18px; padding: 0 18px; color: #cfc9b4; line-height: 1.9; font-size: 14px; }
 #hStart { font-size: 20px; padding: 14px 34px; }
+
+/* the armoury: the box at the bottom (the weapon in your hands) and the list of every weapon it opens */
+#touch .t-depot { left: 50%; bottom: 8px; transform: translateX(-50%); width: 124px; height: 42px; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; background: rgba(20,20,16,.55); border: 2px solid rgba(255,255,255,.35); line-height: 1.05; direction: rtl; }
+#touch .t-depot small { font-size: 10px; color: var(--acc); letter-spacing: .5px; }
+#touch .t-depot span { font-size: 12px; font-weight: 600; max-width: 116px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#armory { position: fixed; inset: 0; z-index: 40; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.35); direction: rtl; touch-action: none; }
+#armory.show { display: flex; }
+#armory .ar-box { width: min(340px, 86vw); max-height: 78vh; display: flex; flex-direction: column; background: rgba(18,19,15,.92); border: 1px solid rgba(214,177,94,.55); border-radius: 12px; box-shadow: 0 8px 30px rgba(0,0,0,.6); overflow: hidden; }
+#armory .ar-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-bottom: 1px solid rgba(255,255,255,.12); color: #fff; font-size: 16px; }
+#armory .ar-head b { color: var(--acc); letter-spacing: .5px; }
+#armory .ar-x { background: none; border: 0; color: #fff; font-size: 18px; width: 34px; height: 34px; cursor: pointer; }
+#armory .ar-list { overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain; padding: 6px; }
+#armory .ar-row { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; column-gap: 10px; padding: 11px 12px; margin: 4px 0; border-radius: 8px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); color: #fff; cursor: pointer; }
+#armory .ar-row.cur { background: rgba(214,177,94,.28); border-color: var(--acc); }
+#armory .ar-n { font-size: 15px; font-weight: 600; }
+#armory .ar-k { grid-row: 2; font-size: 11px; color: rgba(255,255,255,.55); }
+#armory .ar-a { grid-row: 1 / span 2; grid-column: 2; align-self: center; font-size: 14px; font-variant-numeric: tabular-nums; color: rgba(255,255,255,.8); direction: ltr; }
+@media (max-height: 380px) { #armory .ar-box { max-height: 88vh; } #armory .ar-head { padding: 6px 12px; } #armory .ar-row { padding: 7px 12px; margin: 3px 0; } #armory .ar-n { font-size: 14px; } }

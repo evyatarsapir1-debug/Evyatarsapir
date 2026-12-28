@@ -38,6 +38,7 @@ export class Ops {
   lead() { return this.team[0]; }
   // ------------------------------------------------------------------------------------------- the opening
   intro() {
+    if (this.G.quiet) return;
     const G = this.G, L = this.lead(), sp = G.world.spots.spawnBase;
     const shots = [aerial(sp.x + 10, sp.z - 20, 1.2, 120, 60, 70, 34), this.teamShot()];
     this.film.play({
@@ -81,6 +82,8 @@ export class Ops {
     const Y = z.y ?? heightAt(z.x, z.z);
     const shots = [aerial(z.x, z.z, Math.atan2(G.player.pos.x - z.x, G.player.pos.z - z.z) + 0.6, z.lazy ? 110 : 170, z.lazy ? 55 : 80, z.lazy ? 60 : 100, z.lazy ? 30 : 45, Y), this.teamShot()];
     const lines = B.lines.map((l) => [...l, 0]).concat([[...pick(ASK), 1]]);
+    // the quiet open world: no film, no words - the place fills up and the team goes with you
+    if (G.quiet) { await ready; this.busy = false; A.rooms = z.rooms || []; A.hunt = { list: z.list }; await this.goIn(A); return; }
     G.audio.ui?.('objective');
     await new Promise((res) => this.film.play({
       tag: `OPERATION · ${B.en}`, shots, lines,
@@ -101,7 +104,7 @@ export class Ops {
     if (!P.inv.includes('sniper')) P.inv.push('sniper');
     if (!P.ammo.sniper) P.ammo.sniper = { mag: 5, res: 40 };
     A.spot = this.overwatch(z);
-    G.hud.toast('🪖 הצוות איתך', A.rooms.length ? 'חסל את המחבלים ושחרר את החטופים — הצוות בא אחריך' : 'חסל את המחבלים — הצוות בא אחריך', 4);
+    if (!G.quiet) G.hud.toast('🪖 הצוות איתך', A.rooms.length ? 'חסל את המחבלים ושחרר את החטופים — הצוות בא אחריך' : 'חסל את המחבלים — הצוות בא אחריך', 4);
   }
   goTeam(A) {
     const G = this.G, L = this.lead(); A.mode = 'team';
@@ -188,7 +191,7 @@ export class Ops {
     // the status line (top right): what is left
     const alive = z.list.filter((e) => !e.dead).length, H = A.rooms.flatMap((r) => r.hostages), held = H.filter((h) => !h.dead && h.agent.state === 'captive').length;
     const txt = `${z.name} · ${alive ? `${alive} מחבלים` : 'נקי'}${H.length ? ` · חטופים: ${H.length - held - A.lost}/${H.length} שוחררו` : ''}`;
-    if (txt !== this._txt) { this._txt = txt; G.hud.objective('מבצע', txt, true); this.M.obj = txt; this.M.objTarget = alive ? z.list.filter((e) => !e.dead) : null; }
+    if (txt !== this._txt && !G.quiet) { this._txt = txt; G.hud.objective('מבצע', txt, true); this.M.obj = txt; this.M.objTarget = alive ? z.list.filter((e) => !e.dead) : null; }
     // done: every gunman down (the team frees whoever is still held)
     if (!alive && z.list.length && !A.done) {
       A.done = true; for (const R of A.rooms) if (!R.freed && R.hostages.some((h) => !h.dead)) this.free(R, this.lead() || 'player', true);
@@ -200,7 +203,7 @@ export class Ops {
   free(R, by, quiet) {
     const G = this.G; R.freed = true;
     for (const h of R.hostages) { if (h.dead) continue; const a = h.agent; a.state = by === 'player' ? 'follow' : 'safe'; a.leader = by === 'player' ? G.playerProxy : null; h.gesture = null; this.active && this.active.freed++; }
-    if (quiet) return;
+    if (quiet || G.quiet) return;
     G.audio.ui?.('objective');
     G.hud.toast('🔓 חטופים שוחררו', R.name, 2.5);
 
@@ -219,17 +222,17 @@ export class Ops {
     if (H.length) lines.push(saved === H.length ? ['hq', `All ${saved} hostages are out and safe. Outstanding work.`, `כל ${saved} החטופים בחוץ ובטוחים. עבודה מצוינת.`, 0] : ['hq', `${saved} of ${H.length} hostages are out. We will take it from here.`, `${saved} מתוך ${H.length} חטופים בחוץ. מכאן אנחנו ממשיכים.`, 0]);
     lines.push(['lead', pick([["That's how it's done. Where to next, boss?", 'ככה עושים את זה. לאן עכשיו, המפקד?'], ['Clean job. Let\'s keep moving.', 'עבודה נקייה. ממשיכים לזוז.'], ['Everybody okay? Good. Next one.', 'כולם בסדר? יופי. ליעד הבא.']]).concat([1]).flat()].flat());
     const Y = z.y ?? heightAt(z.x, z.z), hs = H.find((h) => !h.dead);
-    const shots = [hs ? closeShot(hs) : aerial(z.x, z.z, 2.4, 90, 40, 60, 26, Y), this.teamShot()];
-    this.film.play({ tag: `${BRIEF[z.id]?.en || z.name} · CLEAR`, shots, lines,
-      who: { lead: this.lead() },
-    }, (choice) => {
+    const end = (choice) => {
       // the hostages are taken out; the team comes back to you
       for (const h of H) { const k = G.actors.indexOf(h); if (k < 0) continue; G.actors.splice(k, 1); const i = G.agents.indexOf(h.agent); if (i >= 0) G.agents.splice(i, 1); h.dispose(); }
       for (const R of A.rooms) R.hostages = [];
       this.active = null; this._prR = null; this._txt = null; G.hud.objective('', '', true); this.M.objTarget = null;
       const P = G.player, team = this.team;
       for (const a of team) { a.order = 'follow'; a.huntOp = null; a.settled = null; a.goal = null; a.returning = true; }   // they come back to you
-    });
+    };
+    if (G.quiet) { end(); return; }   // the quiet open world: no film - the freed hostages are led away, the team comes back
+    const shots = [hs ? closeShot(hs) : aerial(z.x, z.z, 2.4, 90, 40, 60, 26, Y), this.teamShot()];
+    this.film.play({ tag: `${BRIEF[z.id]?.en || z.name} · CLEAR`, shots, lines, who: { lead: this.lead() } }, end);
   }
   // ------------------------------------------------------------------------------------------- shots
   teamShot() {

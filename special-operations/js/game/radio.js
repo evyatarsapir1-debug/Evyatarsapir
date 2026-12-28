@@ -6,6 +6,7 @@ export class Radio {
   // who: { name, call, voice, human, hq } ; text ; o: { pri, dur, local }
   say(who, text, o = {}) {
     if (!text) return;
+    if (this.game.quiet && !o.force) return;   // the open world: nobody talks - just the fighting
     if (o.pri) this.q.unshift({ who, text, o }); else this.q.push({ who, text, o });
     if (this.q.length > 6) this.q.length = 6;
   }
