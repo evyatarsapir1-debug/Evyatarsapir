@@ -11,6 +11,7 @@ import { Soldier, fireBolt } from '../actors/soldier.js';
 import { dress } from '../actors/attire.js';
 import { rand, pick } from '../core/util.js';
 import { SCENES } from './saga.js';   // (used only at run time, so the circular import is safe)
+import { siegeScene } from './siege.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const O = OUTER.ncity;
@@ -106,7 +107,7 @@ export const CH4_QUESTS = {
     { type: 'talk', npc: 'chief', dlg: 'chief_warn', text: 'רוץ/רוצי להזהיר את הצ׳יף טרווס!', marker: chiefM },
   ], onComplete: (g) => g.saga.scene('fleet').then(() => g.quests.start('c4_harbor')) },
   c4_harbor: { main: true, chapter: 3, title: 'קרב הנמל', titleEn: 'The Battle of the Harbour', reward: { xp: 300, items: { draught: 3, coin: 40 } }, stages: [
-    { type: 'kill', tag: 'fleet', count: 8, text: 'הדוף/הדפי את חיילי אומת האש מהרציפים', marker: (g) => g.saga.nearestFoe('fleet') || ground(g, C4.harbor, 1), onStart: (g) => g.saga.ch4.battle(), onLoad: (g) => g.saga.ch4.battle(), journal: 'צי הברזל של האדמירל קיידרין הגיע עם הערפל.' },
+    { type: 'kill', tag: 'fleet', count: 8, text: 'הדוף/הדפי את חיילי אומת האש מהרציפים', marker: (g) => g.saga.nearestFoe('fleet') || ground(g, C4.harbor, 1), onStart: (g) => g.saga.ch4.battle(), onLoad: (g) => g.saga.ch4.battle(), onDone: (g) => g.saga.scene('siege'), journal: 'צי הברזל של האדמירל קיידרין הגיע עם הערפל.' },
     { type: 'kill', tag: 'admiral', count: 1, text: 'הבס/הביסי את האדמירל קיידרין', marker: (g) => g.saga.nearestFoe('admiral') || ground(g, C4.harbor, 1), onStart: (g) => g.saga.scene('admiral'), onLoad: (g) => g.saga.ch4.battle(true) },
     { type: 'talk', npc: 'chief', dlg: 'c4_after', text: 'דבר/י עם הצ׳יף, נאלה והחברים', marker: chiefM, onStart: (g) => g.saga.scene('wave') },
   ], onComplete: (g) => g.saga.ch4.finale() },
@@ -383,6 +384,9 @@ export const CH4_SCENES = {
     c.mood('hope');
   },
 };
+
+// the city burns: the sacred fish, "there is no hope" - "there is hope", and the giant of water (siege.js)
+CH4_SCENES.siege = (c, g, saga) => siegeScene(c, g, saga);
 
 CH4_SCENES.ch4End = async (c, g) => {
   c.mood('hope');
