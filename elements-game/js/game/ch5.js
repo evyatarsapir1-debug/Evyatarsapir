@@ -16,8 +16,8 @@ const LITE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)'
 const ground = (g, p, dy = 0) => p.clone().setY(g.terrain.heightAt(p.x, p.z) + dy);
 const O1 = OUTER.v1, O2 = OUTER.v2, O3 = OUTER.v3, L = OUTER.lakeV;
 export const C5 = {
-  oak: V(O1.x, 0, O1.z), elder: V(O1.x - 6, 0, O1.z + 7),
-  dew: V(O2.x, 0, O2.z), talia: V(O2.x - 7, 0, O2.z + 6),
+  oak: V(O1.x, 0, O1.z), elder: V(O1.x - 6, 0, O1.z + 7), orchard: V(O1.x + 70, 0, O1.z - 95),
+  dew: V(OUTER.ecap.x + 300, 0, OUTER.ecap.z + 250), talia: V(OUTER.ecap.x + 296, 0, OUTER.ecap.z + 256),   // (the little earthbender lives in Bar Torrem now, the great capital)
   camp: V(-1965, 0, -1350),
   mill: V(O3.x, 0, O3.z), taliaMill: V(O3.x - 7, 0, O3.z - 5), kaelan: V(O3.x + 5, 0, O3.z + 9),
 };
@@ -34,8 +34,10 @@ const EAST = -0.5, WEST = Math.PI + 0.25;
 
 export const ELDER = { id: 'oakelder', era: 'present', name: 'הזקן גרווין', nameEn: 'Elder Garvin', head: 'Male_Adult_13', body: 'Male_Adult_13', height: 1.72,
   attire: ['earth', 'teacher'], grey: 0.85, voice: { g: 'm', pitch: 0.7, rate: 0.86, idx: 3 } };
-export const TALIA = { id: 'talia', era: 'present', name: 'טליה', nameEn: 'Talia', head: 'Female_Adult_08', body: 'Female_Adult_08', height: 1.56, young: 1.1,
-  attire: ['earth', 'citizen', { acc: ['belt'], shirt: 0x557a32 }], voice: { g: 'f', pitch: 1.18, rate: 1.04, idx: 2 } };
+// a little girl of the earth kingdom: black hair, green clothes, a green band round her forehead
+export const TALIA = { id: 'talia', era: 'present', name: 'טליה', nameEn: 'Talia', head: 'Female_Adult_08', body: 'Female_Adult_08', height: 1.3, young: 1.25, blackHair: true,
+  attire: ['earth', 'citizen', { acc: ['belt', 'headband', 'tail'], shirt: 0x3f6e2a, pants: 0x2c4a1e, belt: 0x8a7a3a, band: 0x4a8a30, hair: 0x0c0a09 }], voice: { g: 'f', pitch: 1.18, rate: 1.04, idx: 2 } };
+const ORA = { name: 'האווטארית אוֹרָה', nameEn: 'Avatar Ora', voice: { g: 'f', pitch: 0.9, rate: 0.92, idx: 1 } };
 const KAELAN = { name: 'הנסיך קאלן', nameEn: 'Prince Kaelan', voice: { g: 'm', pitch: 0.92, rate: 1.05, idx: 1 } };
 
 const line = (who, en, he, next, x = {}) => ({ who, en, he, next, ...x });
@@ -48,12 +50,12 @@ export const CH5_DIALOGUES = {
       { en: 'I need an earth teacher. Do you know one?', he: 'אני צריך מורה אדמה. אתה מכיר מישהו?', next: 'e' },
       { en: 'Where did the soldiers come from?', he: 'מאיפה החיילים האלה באו?', next: 'e2' },
     ] },
-    e: line('oakelder', 'Every earthbender in these villages hides now. The soldiers take them away. But in Dewstone, up in the snow, people whisper about a girl who moves stones when nobody is looking.', 'כל כשף אדמה בכפרים האלה מתחבא עכשיו. החיילים לוקחים אותם. אבל באבן־טל, למעלה בשלג, לוחשים על ילדה שמזיזה אבנים כשאף אחד לא מסתכל.', 'f'),
-    e2: line('oakelder', 'From a camp on the Dewstone road, to the northwest. They take earthbenders there in cages. And in Dewstone, people whisper about a girl who moves stones when nobody is looking.', 'ממחנה על הדרך לאבן־טל, בצפון־מערב. הם לוקחים לשם כשפי אדמה בכלובים. ובאבן־טל לוחשים על ילדה שמזיזה אבנים כשאף אחד לא מסתכל.', 'f'),
-    f: line('tam', 'A secret earthbender in a snowy village. I am putting it on the map. With a little star. A very secret star.', 'כשפית אדמה סודית בכפר מושלג. אני מסמן את זה על המפה. עם כוכב קטן. כוכב סודי מאוד.', 'end', { face: 'smile' }),
+    e: line('oakelder', 'Every earthbender in these villages hides now. The soldiers take them away. But in Bar Torrem, the great city in the west, people whisper about a little girl who moves stones when nobody is looking.', 'כל כשף אדמה בכפרים האלה מתחבא עכשיו. החיילים לוקחים אותם. אבל בבר־טורם, העיר הגדולה במערב, לוחשים על ילדה קטנה שמזיזה אבנים כשאף אחד לא מסתכל.', 'f'),
+    e2: line('oakelder', 'From a camp on the road to the northwest. They take earthbenders there in cages. And in Bar Torrem, people whisper about a little girl who moves stones when nobody is looking.', 'ממחנה על הדרך, בצפון־מערב. הם לוקחים לשם כשפי אדמה בכלובים. ובבר־טורם לוחשים על ילדה קטנה שמזיזה אבנים כשאף אחד לא מסתכל.', 'f'),
+    f: line('tam', 'A secret earthbender in the biggest city in the world. I am putting it on the map. With a little star. A very secret star.', 'כשפית אדמה סודית בעיר הכי גדולה בעולם. אני מסמן את זה על המפה. עם כוכב קטן. כוכב סודי מאוד.', 'end', { face: 'smile' }),
   } },
   talia_meet: { start: 'a', focus: 'talia', nodes: {
-    a: line('talia', 'You are not from here. Nobody comes to Dewstone in winter unless they are lost, or soldiers. You do not look like soldiers.', 'אתם לא מפה. אף אחד לא מגיע לאבן־טל בחורף, חוץ ממי שהלך לאיבוד, או חיילים. אתם לא נראים כמו חיילים.', 'b'),
+    a: line('talia', 'You are not from here. Nobody from outside comes to the lower ring of Bar Torrem unless they are lost, or soldiers. You do not look like soldiers.', 'אתם לא מפה. אף אחד מבחוץ לא מגיע לטבעת התחתונה של בר־טורם, חוץ ממי שהלך לאיבוד, או חיילים. אתם לא נראים כמו חיילים.', 'b'),
     b: line('hero', 'I am Arin. We are looking for someone who can teach me earth. People say there is a girl here who can move stones.', 'אני ארין. אנחנו מחפשים מישהו שילמד אותי אדמה. אומרים שיש פה ילדה שיודעת להזיז אבנים.', 'c'),
     c: line('talia', 'Shh! Do you want them to come back? Last week they took my father, and everyone else who could bend, to their camp on the road.', 'שש! אתה רוצה שהם יחזרו? בשבוע שעבר הם לקחו את אבא שלי, ואת כל מי שיודע לכשף, למחנה שלהם על הדרך.', 'd', { face: 'concern' }),
     d: line('miraw', 'Then we get them out. Today.', 'אז נוציא אותם משם. היום.', 'e'),
@@ -62,11 +64,11 @@ export const CH5_DIALOGUES = {
       { en: 'That is what the Avatar is for.', he: 'בשביל זה יש אווטאר.', next: 'g' },
       { en: 'Nobody should be locked in a cage for what they are.', he: 'אף אחד לא צריך להיות בכלוב בגלל מי שהוא.', next: 'g' },
     ] },
-    g: line('talia', 'The camp is on the road east, before the forest. Free them, and I will tell you everything I know about earth.', 'המחנה על הדרך מזרחה, לפני היער. תשחררו אותם, ואני אספר לכם כל מה שאני יודעת על אדמה.', 'end'),
+    g: line('talia', 'The camp is on the road north-east, toward the river. Free them, and I will tell you everything I know about earth.', 'המחנה על הדרך לצפון־מזרח, לכיוון הנהר. תשחררו אותם, ואני אספר לכם כל מה שאני יודעת על אדמה.', 'end'),
   } },
   talia_free: { start: 'a', focus: 'talia', nodes: {
-    a: line('talia', 'Father! He is safe… they are all safe. I followed you here under the snow. I could not just wait.', 'אבא! הוא בטוח… כולם בטוחים. עקבתי אחריכם לפה מתחת לשלג. לא יכולתי סתם לחכות.', 'b', { face: 'smile' }),
-    b: line('hero', 'Under the snow? You tunnelled all the way here?', 'מתחת לשלג? חפרת מנהרה כל הדרך לפה?', 'c', { face: 'surprised' }),
+    a: line('talia', 'Father! He is safe… they are all safe. I followed you here under the ground. I could not just wait.', 'אבא! הוא בטוח… כולם בטוחים. עקבתי אחריכם לפה מתחת לאדמה. לא יכולתי סתם לחכות.', 'b', { face: 'smile' }),
+    b: line('hero', 'Under the ground? You tunnelled all the way here?', 'מתחת לאדמה? חפרת מנהרה כל הדרך לפה?', 'c', { face: 'surprised' }),
     c: line('talia', 'Earth listens if you are patient with it. But I am not a teacher, Arin. I only know a little. You need a master.', 'האדמה מקשיבה אם אתה סבלני איתה. אבל אני לא מורה, ארין. אני יודעת רק קצת. אתה צריך מאסטר.', 'd'),
     d: line('talia', 'One of the guards said a prince is waiting for the Avatar in Millbrook, by the river. Go carefully. I know the way under the ground, so I will be there before you.', 'אחד השומרים אמר שנסיך מחכה לאווטאר בכפר הטחנות, ליד הנהר. לכו בזהירות. אני מכירה את הדרך מתחת לאדמה, אז אגיע לשם לפניכם.', 'end'),
   } },
@@ -90,13 +92,14 @@ const taliaM = (g) => g.npcById.talia?.pos;
 export const CH5_QUESTS = {
   c5_south: { main: true, chapter: 4, title: 'דרומה, לאורך הנהר', titleEn: 'South, along the River', reward: { xp: 60 }, stages: [
     { type: 'reach', r: 45, text: 'עוף/עופי עם הביזון (B) דרומה, אל כפר אלונים שעל נהר הטורם', marker: (g) => ground(g, C5.oak, 3), journal: 'מים כבר יש לי. עכשיו אדמה. ממלכת האדמה נמצאת דרומה, לאורך נהר הטורם.' },
-  ], onComplete: (g) => g.saga.scene('oakRaid').then(() => { if (!g.quests.started('c5_raid')) g.quests.start('c5_raid'); }) },
+  ], onComplete: (g) => g.saga.scene('oakArrive').then(() => { if (!g.quests.started('c5_raid')) g.quests.start('c5_raid'); }) },
   c5_raid: { main: true, chapter: 4, title: 'פשיטה על כפר אלונים', titleEn: 'The Raid on Oakhollow', reward: { xp: 150, items: { draught: 2 } }, stages: [
-    { type: 'kill', tag: 'raid', count: 6, text: 'הדוף/הדפי את חיילי אומת האש מכפר אלונים', marker: (g) => g.saga.nearestFoe('raid') || ground(g, C5.oak, 1), onStart: (g) => g.saga.ch5.raid(), onLoad: (g) => g.saga.ch5.raid(), journal: 'חיילי אומת האש פושטים על כפר אלונים ושורפים את הבתים.' },
+    { type: 'reach', r: 7, text: 'לך/לכי ברגל לחפש משהו לאכול בפרדס שמעל הכפר', marker: (g) => ground(g, C5.orchard, 1.5), journal: 'אין פה מורה אדמה. כשפי האדמה מתחבאים. בינתיים — משהו לאכול.', onDone: (g) => g.saga.scene('oraVision') },
+    { type: 'kill', tag: 'raid', count: 10, text: 'בגוף של האווטארית אוֹרָה: הבס/הביסי את עשרת חיילי אומת האש', marker: (g) => g.saga.nearestFoe('raid') || ground(g, C5.oak, 1), onStart: (g) => g.saga.ch5.raid(), onLoad: (g) => g.saga.ch5.raid(), journal: 'חיילי אומת האש פושטים על כפר אלונים ושורפים את הבתים.' },
     { type: 'talk', npc: 'oakelder', dlg: 'oak_thanks', text: 'דבר/י עם הזקן גרווין, ראש הכפר', marker: elderM },
   ], onComplete: (g) => g.quests.start('c5_dew') },
-  c5_dew: { main: true, chapter: 4, title: 'הילדה מאבן־טל', titleEn: 'The Girl from Dewstone', reward: { xp: 200, items: { coin: 30 } }, stages: [
-    { type: 'reach', r: 40, text: 'עוף/עופי לכפר אבן־טל המושלג, בצפון־מערב', marker: (g) => ground(g, C5.dew, 3), journal: 'באבן־טל לוחשים על ילדה שמזיזה אבנים כשאף אחד לא מסתכל.' },
+  c5_dew: { main: true, chapter: 4, title: 'הילדה מבר־טורם', titleEn: 'The Girl of Bar Torrem', reward: { xp: 200, items: { coin: 30 } }, stages: [
+    { type: 'reach', r: 40, text: 'עוף/עופי לבר־טורם, העיר הגדולה במערב, ומצא/י את הטבעת התחתונה', marker: (g) => g.saga.ch5._capSpot(), journal: 'בבר־טורם לוחשים על ילדה קטנה שמזיזה אבנים כשאף אחד לא מסתכל.' },
     { type: 'talk', npc: 'talia', dlg: 'talia_meet', text: 'מצא/י את הילדה שמזיזה אבנים', marker: taliaM },
     { type: 'kill', tag: 'camp', count: 4, text: 'הבס/הביסי את שומרי המחנה שעל הדרך', marker: (g) => g.saga.nearestFoe('camp') || ground(g, C5.camp, 1.5), onStart: (g) => g.saga.ch5.camp(true), onLoad: (g) => g.saga.ch5.camp(true), journal: 'החיילים לקחו את אבא של טליה ואת כל כשפי האדמה של הכפר למחנה על הדרך.' },
     { type: 'interact', id: 'cage', count: 3, text: 'שבור/שברי את שלושת הכלובים (פגע/י בהם ביסוד, או לחץ/י E)', marker: (g) => g.saga.ch5.cageMarker(), onStart: (g) => g.saga.ch5.camp(false), onLoad: (g) => g.saga.ch5.camp(false) },
@@ -127,6 +130,89 @@ export const CH5_SCENES = {
     if (N) { c.closeUp(N); await c.say(N, 'Far, but easy to find. You fly south until you hit the Torrem, the biggest river in the world, and then you follow it. Even I can not get lost on that.', 'רחוקה, אבל קל למצוא אותה. עפים דרומה עד שפוגשים את הטורם, הנהר הכי גדול בעולם, ואז הולכים אחריו. אפילו אני לא יכול ללכת שם לאיבוד.'); }
     if (M) { c.closeUp(M); await c.say(M, 'And this time, Arin, we do not fly over the villages pretending we do not see the smoke.', 'והפעם, ארין, אנחנו לא עפים מעל הכפרים ומעמידים פנים שאנחנו לא רואים את העשן.', { face: 'concern' }); }
     c.after(() => g.hud.banner('פרק 5 — נהר הטורם', 'עוף/עופי דרומה עם הביזון (B), אל כפר אלונים', 5));
+  },
+  // Oakhollow: a quiet village by the river - and nobody here can teach earth
+  async oakArrive(c, g, saga) {
+    const hero = g.player, M = g.companion, E = g.npcById.oakelder, ctr = ground(g, C5.oak);
+    c.mood('hope'); if (hero.mount) hero.mount.dismount(true);
+    saga.ch5.place();
+    const P = ground(g, C5.elder.clone().add(V(0, 0, -5))); hero.place(P.x, P.z, 0);
+    for (const [n, k] of [[g.companion, 1.6], [g.companion2, -1.6]]) n?.placeAt(P.clone().add(V(k, 0, -1.8)), 0);
+    c.shot(ctr.clone().add(V(-70, 34, 80)), ctr.clone().setY(ctr.y + 6), { to: ctr.clone().add(V(-40, 22, 56)), dur: 8, fov: 48 });
+    await c.card('כפר אלונים', 'על גדת נהר הטורם', '', 3);
+    await c.narrate('Oakhollow had stood by the river for two hundred years. Its founder, the old people said, had been an Avatar.', 'כפר אלונים עמד על גדת הנהר מאתיים שנה. המייסדת שלו, כך אמרו הזקנים, הייתה אווטארית.');
+    if (E) { c.closeUp(hero, E); await c.say(hero, 'We are looking for an earth teacher. Is there anyone here who can teach me?', 'אנחנו מחפשים מורה אדמה. יש פה מישהו שיכול ללמד אותי?');
+      c.closeUp(E, hero); await c.say(E, 'Here? No, boy. Every earthbender in these villages is hiding, or in a cage. There is nobody here.', 'פה? לא, ילד. כל כשף אדמה בכפרים האלה מתחבא, או בכלוב. אין פה אף אחד.', { face: 'concern' }); }
+    c.closeUp(hero); await c.say(hero, 'Then… I will go and find us something to eat. There is an orchard up the hill.', 'אז… אני אלך למצוא לנו משהו לאכול. יש פרדס למעלה על הגבעה.');
+    if (M) { c.closeUp(M); await c.say(M, 'Do not go far, Arin.', 'אל תתרחק, ארין.', { anim: null }); }
+    c.after(() => g.hud.banner('כפר אלונים', 'לך/לכי ברגל לפרדס שעל הגבעה', 4));
+  },
+  // in the orchard: soldiers on the road, a pain in his head - and the world goes white
+  async oraVision(c, g, saga) {
+    const hero = g.player, ctr = ground(g, C5.oak), S = saga.ch5; c.lock = true;   // (never skipped)
+    if (hero.mount) hero.mount.dismount(true);
+    for (const n of [g.companion, g.companion2]) if (n) { n.placeAt(ground(g, C5.elder.clone().add(V(n === g.companion ? 2 : -2, 0, -2))), 0); n.held = true; }
+    const op = hero.pos.clone();
+    c.mood('tension'); S.smokeOn = true;
+    c.shot(op.clone().add(V(-4, 2.5, 6)), ctr.clone().setY(ctr.y + 3), { to: op.clone().add(V(-3, 2.2, 4)), dur: 6, fov: 40 });
+    await c.narrate('From the orchard Arin saw them: ten soldiers of the Fire Nation, marching down the road toward the village. And then the pain came.', 'מהפרדס ארין ראה אותם: עשרה חיילים של אומת האש, צועדים בדרך לכיוון הכפר. ואז הגיע הכאב.');
+    hero.char.play('crouch', 0.5); hero.char.browDown = 1; hero.char.eyesClosed = 1; c.shake(0.25);
+    g.audio._tone?.({ type: 'sine', f: 70, dur: 4, vol: 0.12, attack: 0.5 });
+    c.closeUp(hero); await c.say(hero, 'Ah… my head… what is…', 'אה… הראש שלי… מה זה…', { anim: null, look: false });
+    c.flash(1); await c.wait(0.4);
+    // the spirit world: everything goes pale and golden; a tall woman in green and gold stands among the trees
+    const sky0 = g.sky.time; g.sky.time = 17.6; g.sky.envTimer = 0; g.sky.setWeather?.('fog'); g.sky.weatherTimer = 99999;
+    const ora = await S.oraChar(); const oraP = ground(g, op.clone().add(V(0, 0, 3.2)));
+    ora.root.position.copy(oraP); ora.root.rotation.y = Math.atan2(op.x - oraP.x, op.z - oraP.z); ora.root.visible = true;
+    const O = { char: ora, pos: oraP, yaw: ora.root.rotation.y, name: ORA.name, nameEn: ORA.nameEn, voice: ORA.voice };
+    let glow = true; c.onUpdate = (dt) => { ora.update?.(dt, g.camera); if (glow && Math.random() < 0.6) g.particles.emit({ pos: oraP.clone().setY(oraP.y + 1 + Math.random()), count: 1, radius: 1.2, vel: V(0, 0.6, 0), life: [0.8, 1.5], size: [0.06, 0.02], color: 0xffe9a0, intensity: 2, alpha: [0.9, 0], sprite: 'glow', add: true, exact: true }); };
+    hero.char.eyesClosed = 0; hero.char.play(null, 0.6); hero.yaw = Math.atan2(oraP.x - op.x, oraP.z - op.z);
+    c.mood('mystery');
+    c.shot(c.rel(O, -0.6, 1.6, 2.4), c.head(O), { to: c.rel(O, -0.4, 1.6, 1.9), dur: 6, fov: 38 });
+    await c.say(O, 'Arin. The village is in danger. You must help them. You must go back to them.', 'ארין. הכפר בצרה. אתה חייב לעזור להם. אתה חייב לחזור אליהם.', { anim: null });
+    c.closeUp(hero, O); await c.say(hero, 'I do not know what to do. I am just a kid. Just a little kid.', 'אני לא יודע מה לעשות. אני רק ילד. רק ילד קטן.', { face: 'concern', anim: null });
+    c.shot(c.rel(O, 0.5, 1.6, 1.8), c.head(O), { dur: 5, fov: 34 });
+    await c.say(O, 'You are not a little kid. You are the Avatar.', 'אתה לא ילד קטן. אתה האווטאר.', { anim: null });
+    c.closeUp(hero, O); await c.say(hero, 'All right… but what can I do against ten of them?', 'בסדר… אבל מה אני יכול לעשות מול עשרה מהם?', { anim: null });
+    c.shot(c.rel(O, -0.5, 1.6, 1.6), c.head(O), { dur: 5, fov: 32 });
+    await c.say(O, 'I will give you a power that nobody has seen yet. Let me in.', 'אני אתן לך כוח שאף אחד עוד לא ראה. תן לי להיכנס.', { anim: null });
+    // she walks into him: a flash, and a soul of light shoots up out of the orchard
+    { const from = oraP.clone(), t0 = performance.now(); await new Promise((res) => { const step = () => { const k = Math.min(1, (performance.now() - t0) / 1100); ora.root.position.lerpVectors(from, op, k); ora.speed = 1.2; if (k < 1) requestAnimationFrame(step); else res(); }; step(); }); }
+    glow = false; ora.root.visible = false; c.flash(0.9); g.audio.play('avatarOn', op); c.shake(0.5);
+    hero.char.root.visible = false;
+    const top = op.clone().setY(op.y + 38), land = ctr.clone(); let ft = 0;
+    const soul = V(); c.onUpdate = (dt) => { ft = Math.min(1, ft + dt / 2.6); const e = ft * ft * (3 - 2 * ft);
+      soul.copy(op).lerp(land, e); soul.y = (op.y + 1) * (1 - e) + (land.y + 1) * e + Math.sin(Math.PI * e) * 38;
+      for (let i = 0; i < 3; i++) g.particles.emit({ pos: soul, count: 1, radius: 0.4, life: [0.5, 0.9], size: [0.9, 0.2], color: i ? 0xb8ffb0 : 0xfff2b0, intensity: 3, alpha: [1, 0], sprite: 'glow', add: true, exact: true }); };
+    c.shot(op.clone().add(V(-30, 18, 30)), top, { to: land.clone().add(V(-40, 24, 40)), lookTo: land.clone().setY(land.y + 2), dur: 2.8, fov: 56 });
+    await c.wait(2.7);
+    // the landing - and it is not Arin who stands up
+    c.onUpdate = null; g.audio.play('stomp', land); g.audio.play('earthHit', land); c.shake(1); c.flash(0.4);
+    g.particles.emit({ pos: land.clone().setY(land.y + 0.3), count: LITE ? 50 : 90, radius: 1.5, radial: 12, vel: V(0, 2, 0), life: [0.8, 1.8], size: [0.8, 2.6], color: 0xb8a888, alpha: [0.7, 0], sprite: 'dust', drag: 1.6 });
+    g.sky.time = sky0; g.sky.envTimer = 0; g.sky.setWeather?.('clear'); g.sky.weatherTimer = 600;
+    hero.place(land.x, land.z, 0); await S.ora(true);
+    c.mood('epic');
+    c.shot(hero.pos.clone().add(V(2.4, 1.0, 3.4)), hero.pos.clone().setY(hero.pos.y + 1.5), { to: hero.pos.clone().add(V(1.6, 1.4, 2.6)), dur: 6, fov: 40 });
+    await c.narrate('Two hundred years ago, Avatar Ora of the Earth Kingdom founded this village. Now, for a little while, she stood in it again.', 'לפני מאתיים שנה, האווטארית אוֹרָה מממלכת האדמה ייסדה את הכפר הזה. עכשיו, לזמן קצר, היא עמדה בו שוב.');
+    await c.say(hero, 'Leave my village.', 'עזבו את הכפר שלי.', { boom: true, anim: null, face: 'angry' });
+    c.after(() => { g.hud.banner('האווטארית אוֹרָה', 'הבס/הביסי את עשרת החיילים — בכוח האדמה שלה', 4); });
+  },
+  // the fight is won: Ora steps out of him, and is gone
+  async oraLeave(c, g, saga) {
+    const hero = g.player, S = saga.ch5; c.lock = true; c.mood('hope');
+    if (!S.oraOn) return;
+    c.flash(0.7); g.audio.play('avatarOff', hero.pos);
+    const p = hero.pos.clone(); await S.ora(false);
+    const ora = await S.oraChar(); const oraP = ground(g, p.clone().add(V(1.4, 0, 1.4)));
+    ora.root.position.copy(oraP); ora.root.rotation.y = Math.atan2(p.x - oraP.x, p.z - oraP.z); ora.root.visible = true;
+    const O = { char: ora, pos: oraP, yaw: ora.root.rotation.y, name: ORA.name, nameEn: ORA.nameEn, voice: ORA.voice };
+    c.onUpdate = (dt) => { ora.update?.(dt, g.camera); if (Math.random() < 0.6) g.particles.emit({ pos: oraP.clone().setY(oraP.y + 1 + Math.random()), count: 1, radius: 0.8, vel: V(0, 0.8, 0), life: [0.8, 1.4], size: [0.06, 0.02], color: 0xffe9a0, intensity: 2, alpha: [0.9, 0], sprite: 'glow', add: true, exact: true }); };
+    c.shot(c.rel(O, -0.6, 1.6, 2.4), c.head(O), { dur: 6, fov: 38 });
+    await c.say(O, 'You see? You were never just a kid. Find your earth teacher, Arin. Earth will wait for you.', 'אתה רואה? אף פעם לא היית רק ילד. תמצא את מורה האדמה שלך, ארין. האדמה תחכה לך.', { anim: null, face: 'smile' });
+    c.closeUp(hero, O); await c.say(hero, 'Thank you… Avatar Ora.', 'תודה… האווטארית אורה.', { anim: null });
+    c.flash(0.4); ora.root.visible = false; c.onUpdate = null;
+    for (const n of [g.companion, g.companion2]) if (n) { n.held = false; n.teleportNear?.(); }
+    c.after(() => g.hud.banner('כפר אלונים ניצל', 'דבר/י עם הזקן גרווין', 4));
   },
   // smoke over Oakhollow: the soldiers are already there
   async oakRaid(c, g, saga) {
@@ -246,7 +332,7 @@ CH5_SCENES.ch5End = async (c, g) => {
   await c.narrate('Far behind them, on the road along the river, a prince in a torn red coat walked on alone, toward the west.', 'הרחק מאחוריהם, על הדרך שלאורך הנהר, נסיך במעיל אדום קרוע המשיך ללכת לבד, מערבה.');
   await c.fade(1, 1.2);
   await c.card('סוף פרק 5', 'הכפרים של נהר הטורם', 'בדרך לבר־טורם, אל המורה בורגה', 5);
-  c.after(() => { g.hud.banner('פרק 6 — בקרוב', 'בינתיים: חקור/י את כפרי ממלכת האדמה ואת אגם ויל', 6); g.save.auto(); });
+  c.after(() => { g.save.auto(); g.saga.journey.toCh(5); });   // (and the story goes on: Chapter Six)
 };
 
 // ---------------- the chapter's helper ----------------
@@ -254,10 +340,13 @@ export class Ch5 {
   constructor(game, saga) { this.game = game; this.saga = saga; this.actors = []; this.cages = []; this.camp3d = null; this.prince = null; this.smokeOn = false; this._spawnT = 0; this._chk = 0; this._spot = ''; }
 
   // where Elder Garvin and Talia stand: they come on stage in this chapter, and Talia moves on with the story
+  // the little girl's corner of Bar Torrem: a small square of the lower ring, off the market avenue
+  _capSpot() { const g = this.game, o = OUTER.ecap; const G0 = g.cities?.gatesOf?.(o)?.[0] ?? Math.PI / 2, R = o.r * 0.92;
+    return ground(g, V(o.x + Math.cos(G0 - 0.5) * R * 0.44 + 6, 0, o.z + Math.sin(G0 - 0.5) * R * 0.44 + 6)); }
   _taliaSpot() {
     const Q = this.game.quests;
     if (Q.is('c5_dew', 4)) return ['camp', C5.camp.clone().add(V(-3, 0, 9)), 0];
-    if (!Q.done('c5_dew')) return ['dew', C5.talia, Math.PI * 0.75];
+    if (!Q.done('c5_dew')) return ['dew', this._capSpot(), Math.PI * 0.75];
     if (!Q.done('c5_kaelan')) return Q.is('c5_kaelan', 3) ? ['millNear', null, 0] : ['mill', C5.taliaMill, 0.6];
     if (Q.is('c5_lake', 0) || !Q.started('c5_lake')) { const E = shore(this.game, EAST); return ['east', E.land.clone().addScaledVector(E.dir, -2), Math.atan2(E.dir.x, E.dir.z)]; }
     const W = shore(this.game, WEST); return ['west', W.land.clone().addScaledVector(W.dir, -3), Math.atan2(W.dir.x, W.dir.z) + Math.PI];
@@ -290,11 +379,11 @@ export class Ch5 {
   }
 
   // ---- the raid on Oakhollow: soldiers come in twos and threes, smoke over the roofs ----
-  raid() { const g = this.game; this.smokeOn = true; if (g.quests.is('c5_raid', 0)) g.audio.setMood('battle'); this._raidWave(); }
+  raid() { const g = this.game; this.smokeOn = true; if (g.quests.is('c5_raid', 1)) { g.audio.setMood('battle'); this.ora(true); } this._raidWave(); }
   _alive(tag) { return this.game.enemies.filter((e) => e.alive && e.tag === tag).length; }
   _raidWave() {
-    const g = this.game, Q = g.quests; if (!Q.is('c5_raid', 0)) return;
-    const left = 6 - (Q.state.c5_raid?.n || 0) - this._alive('raid'); if (left <= 0) return;
+    const g = this.game, Q = g.quests; if (!Q.is('c5_raid', 1)) return;
+    const left = 10 - (Q.state.c5_raid?.n || 0) - this._alive('raid'); if (left <= 0) return;
     const n = Math.min(left, LITE ? 2 : 3), a = rand(0, Math.PI * 2);
     return this.saga._soldiers(n, 'raid', V(C5.oak.x + Math.cos(a) * 12, 0, C5.oak.z + Math.sin(a) * 12), { spread: 5, officer: left >= 5, dmg: 8 }).then((L) => { for (const s of L || []) s.aggro = true; });
   }
@@ -366,7 +455,7 @@ export class Ch5 {
     g.audio.play(el === 'fire' ? 'fireBoom' : 'shatter', c); g.magic.shake?.(0.2, c);
     const a = cage.captive;
     if (a) { a.char.play(null, 0.3); a.run = C5.dew.clone().sub(a.pos).setY(0).normalize(); a.yaw = Math.atan2(a.run.x, a.run.z); a.t = 0; }
-    g.hud.toast(pick(['תודה! תודה לכם!', 'אנחנו חופשיים!', 'הביתה, לאבן־טל!']));
+    g.hud.toast(pick(['תודה! תודה לכם!', 'אנחנו חופשיים!', 'הביתה, לבר־טורם!']));
     g.quests.event('interact', { id: 'cage' });
   }
   cageMarker() { const c = this.cages.find((q) => !q.broken); return c ? c.center : ground(this.game, C5.camp, 1); }
@@ -402,6 +491,30 @@ export class Ch5 {
       return s;
     } catch (e) { console.warn('kaelan', e); return null; }
   }
+  // Avatar Ora: tall, in the green and gold of the Earth Kingdom, black hair under a band of gold (made once)
+  oraChar() {
+    const g = this.game;
+    return this._oraP ||= (async () => { const c = await g.humans.make('Female_Adult_09', 'Female_Adult_09', { height: 1.9, cape: 0x2e5a1e, capeLen: 1.3 });
+      try { c.fairSkin?.(0xd8b08a); c.blackHair?.(); dress(c, 'earth', 'leader', { acc: ['belt', 'sash', 'crownEarth', 'tail'], shirt: 0x2e5a26, pants: 0x1e2a14, hair: 0x0c0a09 }); } catch (e) { /* plain */ }
+      await g.presend?.(c, g.player.pos); c.addTo(g.scene); c.root.visible = false; return c; })();
+  }
+  // for the fight, he IS Ora: her body and her earth (lent for a little while: put back exactly as it was after)
+  async ora(on) {
+    const g = this.game, hero = g.player, P = g.progress, F = g.state.flags;
+    if (on) {
+      if (this.oraOn) return; const c = await this.oraChar(); if (this.oraOn) return;
+      if (!F.oraSnap) F.oraSnap = { learned: !!P.el.earth?.learned, known: Object.keys(P.known), active: P.active };
+      this._arin = hero.char; this._arin.root.visible = false; this._arin.removeFrom(g.scene);
+      c.root.visible = true; c.root.position.copy(hero.pos); hero.char = c; this.oraOn = true;
+      if (!P.el.earth.learned) { P.el.earth.learned = true; P._grantFree('earth'); }
+      P.setActive('earth'); hero.combo = 0; g.hud.elementChanged?.(); g.hud.spellsChanged?.();
+    } else {
+      if (!this.oraOn) return; this.oraOn = false;
+      const c = hero.char; c.root.visible = false; if (this._arin) { this._arin.addTo(g.scene); this._arin.root.visible = true; this._arin.root.position.copy(hero.pos); hero.char = this._arin; }
+      const sn = F.oraSnap; if (sn) { P.el.earth.learned = sn.learned; const keep = new Set(sn.known); for (const id of Object.keys(P.known)) if (!keep.has(id)) delete P.known[id]; try { P.setActive(sn.learned || sn.active !== 'earth' ? sn.active : 'air'); } catch (e) { /* */ } delete F.oraSnap; }
+      hero.combo = 0; g.hud.elementChanged?.(); g.hud.spellsChanged?.(); g.save?.auto();
+    }
+  }
   dropPrince() { const s = this.prince; if (s) { s.remove(); this.game.enemies = this.game.enemies.filter((e) => e !== s); } this.prince = null; }
   async duel(him) {
     const g = this.game, Q = g.quests;
@@ -430,7 +543,8 @@ export class Ch5 {
     if (this.flag) this.flag.rotation.y = Math.sin(performance.now() / 600) * 0.25;
     if (g.cinema.active) return;
     // the raid comes in waves
-    if (Q.is('c5_raid', 0) && (this._spawnT -= dt) < 0) { this._spawnT = 1.5; if (this._alive('raid') < 2) this._raidWave(); }
+    if (Q.is('c5_raid', 1) && (this._spawnT -= dt) < 0) { this._spawnT = 1.5; if (this._alive('raid') < 3) this._raidWave(); }
+    if (this.oraOn && !Q.is('c5_raid', 1) && !this._leaving) { this._leaving = true; this.saga.scene('oraLeave').finally(() => { this._leaving = false; }); }
     // the story's people keep to where the story wants them (Talia moves on through the earth)
     if ((this._chk -= dt) < 0) { this._chk = 2; const want = this.saga.ch >= 4 && !this.saga.isPast(), T = g.npcById.talia, E = g.npcById.oakelder;
       if (T && E && (T.offstage === want || E.offstage === want || this._taliaSpot()[0] !== this._spot) && !T.talking) this.place();

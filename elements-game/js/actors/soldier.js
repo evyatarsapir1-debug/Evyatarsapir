@@ -94,7 +94,7 @@ export class Soldier {
     this.stun -= dt; this.slow -= dt; this.hurtT = (this.hurtT || 0) - dt;
     const P = g.player, tg = this._targets();
     let tgt = null, td = 1e9; for (const t of tg) { const d = t.pos.distanceTo(this.pos); if (d < td * (t === P ? 1 : 0.8)) { tgt = t; td = d; } }
-    if (this.passive) tgt = null;
+    if (this.passive || g.dialogue?.active) tgt = null;   // (nobody attacks in the middle of a conversation)
     if (tgt && (td < 30 || this.aggro)) this.state = 'hunt'; else if (!this.passive && td > 50) { this.state = 'idle'; this.aggro = false; }
     const sp = (this.run ? 4.6 : 3.4) * (this.slow > 0 ? 0.45 : 1);
     let want = _v.set(0, 0, 0);

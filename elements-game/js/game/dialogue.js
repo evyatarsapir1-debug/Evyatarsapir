@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import { fetchRetry } from '../core/net.js';
 import { onTap } from '../ui/tap.js';
+// does this line teach how to play - a button, a key, a control? (those must be read to the end: no skip)
+export function mustRead(en = '', he = '') {
+  return /\b(press|tap|hold down|button|joystick|swipe)\b/i.test(en) || /(^|[\s(])(?![AI]\b)[A-Z](?=[\s,.)!])/.test(en) || /לחצ|לחץ|כפתור|הקש|ג׳ויסטיק/.test(he);
+}
 const LITE_V = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;   // phones keep fewer voice banks in memory
 // Conversations as scenes: English voice acting with Hebrew subtitles and English names (the browser's speech synthesis, a different voice / pitch / pace for
 // each character), subtitles (English + Hebrew translation), lips and jaw moving with the words, expressions and
@@ -17,7 +21,7 @@ export class Voice {
       // the recorded narration (an audio element plays even when speech synthesis is silent, e.g. in an iPhone app's web view)
       this.clip = new Audio(); this.clip.preload = 'auto'; this.clip.setAttribute('playsinline', ''); this._nar = {};
       fetchRetry('assets/voice/narration.json', { as: 'json', timeout: 15000 }).then((j) => { this._nar = j; }).catch(() => {});
-      this._banks = new Map(); fetchRetry('assets/voice/dialogue.json', { as: 'json', tries: 10, timeout: 20000 }).then((j) => { this._dlg = j; this._bank(0).catch(() => {}); }).catch(() => {});
+      this._banks = new Map(); this._dlgP = fetchRetry('assets/voice/dialogue.json', { as: 'json', tries: 10, timeout: 20000 }).then((j) => { this._dlg = j; this._bank(0).catch(() => {}); }).catch(() => {});
       // iPhone: the audio element may only play after it was started from a touch, so every touch until it worked starts it silently
       const SIL = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
       const unlockClip = () => { if (this._clipOk || this._clipBusy) return; const c = this.clip; c.src = SIL; c.muted = true; const p = c.play(); if (p?.then) p.then(() => { c.pause(); c.muted = false; this._clipOk = true; }).catch(() => { c.muted = false; }); else { c.muted = false; this._clipOk = true; } };
@@ -46,6 +50,9 @@ export class Voice {
     if (!line.trim()) return Promise.resolve();
     const on = this.enabled && g.audio.vol.master > 0;
     // the narrator's lines are recorded: played from the file, and only if that fails spoken by the browser
+    // (just after loading, the list of recorded lines may still be on its way: wait for it, rather than give the line
+    // to the browser's own speech voice - that one differs from the recording, and from one visit to the next)
+    if (on && !this._dlg && this._dlgP && !actor?.narrator && !opts._waited) return Promise.race([this._dlgP, new Promise((r) => setTimeout(r, 9000))]).then(() => this.speak(actor, text, { ...opts, _waited: true }));
     if (actor?.narrator) { const k = Voice.key(line); if (on && this._nar?.[k]) return this._playSrc(`assets/voice/n_${k}.mp3`, this._nar[k], null, actor, line, opts); return this._speakTTS(actor, line, opts); }
     // every other line is recorded too, in that character's own voice (the hero: a boy's or a girl's)
     if (on && this._dlg) {
@@ -220,7 +227,8 @@ export class Dialogue {
           const name = who === hero ? g.state.hero.name : who?.nameEn || who?.name || N.nameEn || N.name || '';
           this._show(name, en, he, null);
           const spoken = g.voice.speak(who || { voice: N.voice || { g: 'f', pitch: 0.8, rate: 0.85 } }, en, { he });
-          const skip = this._waitSkip();
+          // a line that explains how to play (a button, a key) is never skipped: missed, the player is left not knowing what to do
+          const must = mustRead(N.en, N.he), skip = must ? new Promise(() => {}) : this._waitSkip();
           await Promise.race([this._voiced(spoken, he || en).then(() => this._delay(N.choices ? 0 : 250)), skip]);   // as long as the voice (the reading time only without one)
           g.voice.stop(); this._cleanupSkip?.();
         }

@@ -60,7 +60,9 @@ export class Cities {
       earthHouse: std({ map: P.map, normalMap: P.normal, color: 0xd9c9a4, roughness: 0.95 }),
       greenRoof: std({ map: tx.grey('roof'), normalMap: R.normal, color: 0x4f8f58, roughness: 0.6 }),
       fireWall: M0.basalt || std({ map: S.map, normalMap: S.normal, color: 0x4a4240, roughness: 0.88 }),
-      fireHouse: std({ map: P.map, normalMap: P.normal, color: 0x8a5a48, roughness: 0.92 }),
+      // the Fire Nation: old plaster blackened by soot and ash, dark glazed tiles - stone and smoke, not painted toys
+      fireHouse: std({ map: P.map, normalMap: P.normal, color: 0x5e4038, roughness: 0.96, normalScale: new THREE.Vector2(1.6, 1.6) }),
+      fireRoof: std({ map: tx.grey('roof'), normalMap: R.normal, color: 0x6e1c16, roughness: 0.55, metalness: 0.15, normalScale: new THREE.Vector2(1.5, 1.5) }),
       redRoof: std({ map: tx.grey('roof'), normalMap: R.normal, color: 0xb23a2e, roughness: 0.6 }),
       gold: M0.gold || std({ color: 0xd8a640, metalness: 0.85, roughness: 0.32 }),
       ice: M0.iceBlock || std({ color: 0xe2f2ff, roughness: 0.3 }),
@@ -76,7 +78,7 @@ export class Cities {
       // the cities' own cloth, stone, timber and tiles
       earthDark: std({ map: S.map, normalMap: S.normal, color: 0x8a7a62, roughness: 0.95 }), earthTrim: std({ map: P.map, normalMap: P.normal, color: 0xcdbf9e, roughness: 0.9 }), earthRed: std({ map: P.map, normalMap: P.normal, color: 0xa8533c, roughness: 0.9 }),
       cream: std({ map: P.map, normalMap: P.normal, color: 0xeee2c6, roughness: 0.95 }), brownRoof: std({ map: tx.grey('roof'), normalMap: R.normal, color: 0x93714c, roughness: 0.8 }), pillar: std({ map: W.map, normalMap: W.normal, color: 0x9c4430, roughness: 0.6 }), jade: std({ color: 0x3f9a6c, roughness: 0.2 }),
-      fireDark: std({ map: S.map, normalMap: S.normal, color: 0x322c2c, roughness: 0.9 }), fireTrim: std({ map: P.map, normalMap: P.normal, color: 0x6a5650, roughness: 0.85 }), fireCream: std({ map: P.map, normalMap: P.normal, color: 0xd8b48c, roughness: 0.9 }), darkRoof: std({ map: tx.grey('roof'), normalMap: R.normal, color: 0x6e332c, roughness: 0.7 }), blackWood: std({ map: W.map, normalMap: W.normal, color: 0x2e221e, roughness: 0.7 }),
+      fireDark: std({ map: S.map, normalMap: S.normal, color: 0x322c2c, roughness: 0.9 }), fireTrim: std({ map: P.map, normalMap: P.normal, color: 0x463632, roughness: 0.9 }), fireCream: std({ map: P.map, normalMap: P.normal, color: 0x8a6c54, roughness: 0.94 }), darkRoof: std({ map: tx.grey('roof'), normalMap: R.normal, color: 0x6e332c, roughness: 0.7 }), blackWood: std({ map: W.map, normalMap: W.normal, color: 0x2e221e, roughness: 0.7 }),
       iceWhite: std({ map: tx.grey('plaster', 232), normalMap: P.normal, color: 0xe6f4ff, roughness: 0.4 }), iceDeep: std({ map: tx.grey('stone', 222), normalMap: S.normal, color: 0x86bce4, roughness: 0.32 }), iceTrim: std({ color: 0x5f93bb, roughness: 0.45 }), iceLine: std({ color: 0xb9cfe0, roughness: 0.6 }), iceRoof: std({ map: tx.grey('roof'), normalMap: R.normal, color: 0x5f9fd0, roughness: 0.4 }), fall: std({ color: 0xd8f0ff, roughness: 0.12, emissive: 0x2a5878, emissiveIntensity: 0.35 }),
       pave: std({ map: S.map, normalMap: S.normal, color: 0xc9b994, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), paveF: std({ map: S.map, normalMap: S.normal, color: 0x7c6a62, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
       hide: std({ map: tx.grey('plaster', 215), normalMap: P.normal, color: 0xc0a27c, roughness: 1, side: THREE.DoubleSide }), clay: std({ color: 0xa8643c, roughness: 0.8 }), soil: std({ color: 0x5a4430, roughness: 1 }), wheat: std({ color: 0xcfae58, roughness: 1 }), woodD: std({ map: W.map, normalMap: W.normal, color: 0x5c4330, roughness: 0.85 }), pondB: std({ color: 0x3f7f9c, roughness: 0.08, metalness: 0.2 }),
@@ -347,11 +349,11 @@ export class Cities {
   }
   *_fireCity(C, kind) {
     const o = C.o, M = this.M, rr = mulberry32(o.z | 0), R = o.r * 0.9, gates = this.gatesOf(o), cap = kind === 'cap';
-    const W = { wall: M.fireWall, base: M.fireDark, trim: M.fireTrim, roof: M.redRoof, hall: M.fireHouse, pillar: M.blackWood, flag: M.clothR };
+    const W = { wall: M.fireWall, base: M.fireDark, trim: M.fireTrim, roof: M.fireRoof, hall: M.fireHouse, pillar: M.blackWood, flag: M.clothR };
     if (kind !== 'port') yield* this.wall(C, o.x, o.z, R, kind === 'fort' ? 16 : 13, 4, W, gates, kind === 'fort' ? 28 : 56, 4);
     const px = o.x - (cap ? 10 : 0), pz = o.z + (cap ? 30 : 0);   // (clear of the volcano's foot)
     if (kind !== 'port') yield* this._firePalace(C, px, pz, cap);
-    const low = { wall: M.fireHouse, roof: M.redRoof, trim: M.blackWood, base: M.fireDark, door: M.blackWood, lamp: M.lanternR, kind: 'hip', lift: 0.9, over: 1.2, beams: true, chimney: true }, tall = { ...low, floors: 2, wall: M.fireCream, lift: 1.1 }, dark = { ...low, roof: M.darkRoof };
+    const low = { wall: M.fireHouse, roof: M.fireRoof, trim: M.blackWood, base: M.fireDark, door: M.blackWood, lamp: M.lanternR, kind: 'hip', lift: 0.9, over: 1.2, beams: true, chimney: true }, tall = { ...low, floors: 2, wall: M.fireCream, lift: 1.1 }, dark = { ...low, roof: M.darkRoof };
     yield* this._rings(C, o.x, o.z, kind === 'fort' ? 40 : 20, R - 13, gates, { rr, arc: 15, avenue: 9, tree: cap ? 'red' : 'pine', lamp: 'fire',
       skip: (x, z) => Math.hypot(x - px, z - pz) < (cap ? 66 : kind === 'fort' ? 30 : 16) || this.gy(x, z) < 1.6 || this._steep(x, z),
       house: (x, z, yaw) => { const q = rr(); if (q > 0.95) this._pagoda(C, x, z, yaw, 4, 5.4); else this.house(C, x, z, yaw, 7.6 + rr() * 3, 6.4 + rr() * 1.6, 3.5, q < 0.4 ? low : q < 0.62 ? dark : tall, (C.entered || 0) < 12 && q < 0.06); } });
@@ -364,7 +366,7 @@ export class Cities {
     C.spots = { plaza: V(px, 0, pz - (cap ? 58 : kind === 'fort' ? -34 : 0)), gate: gates.map((g) => V(o.x + Math.cos(g) * (R - 8), 0, o.z + Math.sin(g) * (R - 8))) };
   }
   // a tower of many roofs, each smaller than the one below
-  _pagoda(C, x, z, yaw, n, w0) { const M = this.M, A = this.at(C, x, z, yaw, this.gy(x, z) - 0.4); A.box(w0 + 2.4, 1.2, w0 + 2.4, M.fireDark, 0, 0, 0, true); let y = 1.1, w = w0; for (let k = 0; k < n; k++) { const h = 3.3 - k * 0.25; A.box(w, h, w, k % 2 ? M.fireCream : M.fireHouse, 0, y, 0, k === 0); A.hip(w + 3, w + 3, 1.5, M.redRoof, 0, y + h, 0, 1.0); y += h + 0.9; w *= 0.84; } A.hip(w + 2.4, w + 2.4, 2.6, M.redRoof, 0, y - 0.9, 0, 1.0); A.cone(0.35, 3.2, M.gold, 0, y + 1, 0, 6);
+  _pagoda(C, x, z, yaw, n, w0) { const M = this.M, A = this.at(C, x, z, yaw, this.gy(x, z) - 0.4); A.box(w0 + 2.4, 1.2, w0 + 2.4, M.fireDark, 0, 0, 0, true); let y = 1.1, w = w0; for (let k = 0; k < n; k++) { const h = 3.3 - k * 0.25; A.box(w, h, w, k % 2 ? M.fireCream : M.fireHouse, 0, y, 0, k === 0); A.hip(w + 3, w + 3, 1.5, M.fireRoof, 0, y + h, 0, 1.0); y += h + 0.9; w *= 0.84; } A.hip(w + 2.4, w + 2.4, 2.6, M.fireRoof, 0, y - 0.9, 0, 1.0); A.cone(0.35, 3.2, M.gold, 0, y + 1, 0, 6);
     this.detail(C, x, z, () => { const B = this.at(C, x, z, yaw, A.y); let yy = 1.1, ww = w0; for (let k = 0; k < n; k++) { const h = 3.3 - k * 0.25; for (let q = 0; q < 4; q++) { const a = q * Math.PI / 2, f = ww / 2 + 0.05; B.box(ww * 0.4, 1.2, 0.12, M.win, Math.sin(a) * f, yy + 1, Math.cos(a) * f, false, 2, a); B.box(0.1, 1.2, 0.2, M.blackWood, Math.sin(a) * f, yy + 1, Math.cos(a) * f, false, 2, a); B.cyl(0.16, 0.16, 0.42, M.lanternR, Math.sin(a + 0.785) * (ww * 0.72 + 1.4), yy + h + 0.2, Math.cos(a + 0.785) * (ww * 0.72 + 1.4), 6); } yy += h + 0.9; ww *= 0.84; } }); }
   // the Fire Lord's palace / a fortress keep: black terraces, a long stair between fire bowls, a spreading hall and over
   // it a tower of five roofs crowned by a golden flame
@@ -374,8 +376,8 @@ export class Cities {
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) { A.cyl(1.3 * k, 0.7 * k, 1 * k, M.iron, sx * (w / 2 - 1.6 * k), (t + 1) * T + 0.2, sz * (d / 2 - 1.6 * k), 8); A.cone(0.9 * k, 2.2 * k, M.flame, sx * (w / 2 - 1.6 * k), (t + 1) * T + 0.9 * k, sz * (d / 2 - 1.6 * k), 6); } yield; }
     const top = T * 3; for (let s = 0; s < 24; s++) A.box(13 * k, top * (1 - s / 24), 1.05, M.fireTrim, 0, 0, 18 * k + s * (big ? 1.0 : 0.62), true);
     const H = 7 * k + 1; A.box(40 * k, H, 24 * k, M.fireHouse, 0, top, -2 * k, true, 3); for (let q = 0; q < 10; q++) for (const s of [-1, 1]) A.cyl(0.6 * k, 0.65 * k, H, M.blackWood, (q / 9 - 0.5) * 44 * k, top, -2 * k + s * 14.4 * k, 9);
-    A.hip(54 * k, 38 * k, 6 * k, M.redRoof, 0, top + H, -2 * k, 3 * k); yield;
-    let y = top + H + 3 * k, w = 20 * k; for (let t = 0; t < 5; t++) { const h = (6.4 - t * 0.5) * k; A.box(w, h + 1, w * 0.86, t % 2 ? M.fireCream : M.fireHouse, 0, y, -2 * k); A.box(w + 0.5, 0.5, w * 0.86 + 0.5, M.gold, 0, y + h * 0.72, -2 * k); A.hip(w + 9 * k, w * 0.86 + 9 * k, 3.4 * k, M.redRoof, 0, y + h, -2 * k, 2.3 * k); for (const s of [-1, 1]) A.box(w * 0.5, h * 0.34, 0.25, M.win, 0, y + h * 0.3, -2 * k + s * (w * 0.43 + 0.1)); y += h + 1.7 * k; w *= 0.82; yield; }
+    A.hip(54 * k, 38 * k, 6 * k, M.fireRoof, 0, top + H, -2 * k, 3 * k); yield;
+    let y = top + H + 3 * k, w = 20 * k; for (let t = 0; t < 5; t++) { const h = (6.4 - t * 0.5) * k; A.box(w, h + 1, w * 0.86, t % 2 ? M.fireCream : M.fireHouse, 0, y, -2 * k); A.box(w + 0.5, 0.5, w * 0.86 + 0.5, M.gold, 0, y + h * 0.72, -2 * k); A.hip(w + 9 * k, w * 0.86 + 9 * k, 3.4 * k, M.fireRoof, 0, y + h, -2 * k, 2.3 * k); for (const s of [-1, 1]) A.box(w * 0.5, h * 0.34, 0.25, M.win, 0, y + h * 0.3, -2 * k + s * (w * 0.43 + 0.1)); y += h + 1.7 * k; w *= 0.82; yield; }
     A.cone(1.7 * k, 9 * k, M.gold, 0, y, -2 * k, 6); for (const s of [-1, 1]) { const f = A.cone(1.0 * k, 5 * k, M.gold, s * 1.3 * k, y + 0.5, -2 * k, 5); f.rotation.z = -s * 0.35; }
     A.box(6 * k, 5.4 * k, 0.4, M.blackWood, 0, top, 10.1 * k); for (const s of [-1, 1]) { A.box(2.4 * k, 6.4 * k, 0.14, M.clothR, s * 10 * k, top + 0.6, 12.6 * k + 2.4 * k); const [tx, tz] = A.P(s * 52 * k, -12 * k); if (big) { this._pagoda(C, tx, tz, 0, 5, 7); const [ux, uz] = A.P(s * 50, 24); this._pagoda(C, ux, uz, 0, 3, 5.5); } yield; }
     if (big) for (const s of [-1, 1]) { const [sx, sz] = A.P(s * 11, 46); this.statue(C, sx, sz, A.yaw, M.fireTrim, 1.4); }

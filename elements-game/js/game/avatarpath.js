@@ -11,6 +11,7 @@ import { OUTER } from '../world/layout.js';
 import { Soldier, fireBolt } from '../actors/soldier.js';
 import { dress } from '../actors/attire.js';
 import { rand, pick } from '../core/util.js';
+import { SCENES } from './saga.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const H = OUTER.hermit, PK = OUTER.peakE;
@@ -225,16 +226,33 @@ export const AP_SCENES = {
   async ambush(c, g, saga) {
     const hero = g.player, S = g.npcById.sage, ctr = SPOT.center.clone(); ctr.y = g.terrain.heightAt(ctr.x, ctr.z);
     c.mood('battle'); g.sky.time = 19.4; g.sky.envTimer = 0;
+    // the friends stay where they are while the commander talks (they used to rush in and strike him mid-sentence)
+    const friends = [g.companion, g.companion2].filter((n) => n?.inParty); for (const n of friends) { n.held = true; n.vel?.set(0, 0, 0); }
     const foes = await saga.path.standSetup(true);
     const cmd = foes[0];
-    if (cmd) { c.shot(cmd.pos.clone().add(V(-9, 5, 9)), cmd.center.clone(), { dur: 5, to: cmd.pos.clone().add(V(-6, 3, 6)) }); await c.wait(1.2);
-      await c.say({ name: 'המפקד דראב', nameEn: 'Commander Drav', voice: { g: 'm', pitch: 0.8, rate: 0.95, idx: 5 } }, 'By order of the Sovereign: the boy comes with us. The old man and his hut can burn.', 'בפקודת הריבון: הילד בא איתנו. הזקן והבקתה שלו יכולים להישרף.'); }
-    c.closeUp(S || hero);
-    if (S) await c.say(S, 'Arin. Remember the breath. And remember: never for anger.', 'ארין. תזכור את הנשימה. ותזכור: אף פעם לא בשביל כעס.', { face: 'concern' });
-    c.orbit(ctr.clone().setY(ctr.y + 1.5), 22, 9, 0, 1.0, { dur: 6, fov: 55 });
-    await c.wait(2.6);
-    for (const f of foes) { f.passive = false; f.aggro = true; }
-    c.after(() => g.quests.start('c3_stand'));
+    try {
+      if (cmd) {
+        Object.assign(cmd, { name: 'המפקד דראב', nameEn: 'Commander Drav', voice: { g: 'm', pitch: 0.8, rate: 0.95, idx: 5 } });
+        // a real face in the dusk, not a black shape against the sky: a natural skin tone, and the face lit a little from within
+        try { cmd.char.fairSkin?.(0xd8ad8e); SCENES.faceGlow(cmd.char, 0.34); } catch (e) { /* as he is */ }
+        // he walks up to Arin, his men behind him
+        const to = hero.pos.clone().sub(cmd.pos).setY(0); const d = to.length(); to.normalize();
+        const stop = cmd.pos.clone().addScaledVector(to, Math.max(0, d - 4.2)); stop.y = g.terrain.heightAt(stop.x, stop.z);
+        cmd.goTo?.(stop); cmd.goalYaw = Math.atan2(to.x, to.z);
+        c.shot(cmd.pos.clone().add(V(-9, 5, 9)), cmd.center.clone(), { dur: 6, to: cmd.pos.clone().add(V(-6, 3, 6)) }); await c.wait(1.2);
+        await c.say(cmd, 'By order of the Sovereign: the boy comes with us. The old man and his hut can burn.', 'בפקודת הריבון: הילד בא איתנו. הזקן והבקתה שלו יכולים להישרף.');
+        await c.wait(1.4);
+        c.closeUp(hero); await c.say(hero, 'Nobody is burning anything. Leave this mountain.', 'אף אחד לא שורף כלום. תעזוב את ההר הזה.', { face: 'angry' });
+        c.closeUp(cmd); await c.say(cmd, 'Brave words, little monk. A hundred years asleep, and you still think the world listens to children.', 'מילים אמיצות, נזיר קטן. מאה שנה ישנת, ואתה עדיין חושב שהעולם מקשיב לילדים.');
+      }
+      c.closeUp(S || hero);
+      if (S) await c.say(S, 'Arin. Remember the breath. And remember: never for anger.', 'ארין. תזכור את הנשימה. ותזכור: אף פעם לא בשביל כעס.', { face: 'concern' });
+      if (cmd) { c.closeUp(cmd); await c.say(cmd, 'Take him!', 'תפסו אותו!', { face: 'angry' }); }
+      c.orbit(ctr.clone().setY(ctr.y + 1.5), 22, 9, 0, 1.0, { dur: 6, fov: 55 });
+      await c.wait(2.2);
+    } finally {
+      c.after(() => { for (const n of friends) n.held = false; for (const f of foes) { f.passive = false; f.aggro = true; } g.quests.start('c3_stand'); });
+    }
   },
   // too many: the friends call out, the world slows, the button blazes
   async call(c, g, saga) {
@@ -252,6 +270,9 @@ export const AP_SCENES = {
     const at = hero.pos.clone(); at.y = g.terrain.heightAt(at.x, at.z);
     c.mood('epic');
     hero.scripted = true; hero.char.pose = { kind: 'raise', k: 0, dur: 0.6, hold: true };
+    // the first time the light comes by choice, and it comes hard: an angry face - the brows down in a deep frown, the mouth
+    // set hard with its corners pulled down (it stays like that for the whole of the Avatar State on the mountain)
+    const angry = () => { hero.char.browUp = 0; hero.char.browDown = 1; hero.char.smile = -0.9; }; angry();
     // the mountain: a rough cone of rock, rising under him; and rings of stone spears bursting out across the ledge
     const geo = new THREE.ConeGeometry(11, 22, 14, 6, false); const P = geo.attributes.position;
     for (let i = 0; i < P.count; i++) { const y = P.getY(i); if (y > 10.9) continue; const k = 1 + (Math.random() - 0.5) * 0.35; P.setX(i, P.getX(i) * k); P.setZ(i, P.getZ(i) * k); P.setY(i, y + (Math.random() - 0.5) * 1.4); }
@@ -262,7 +283,7 @@ export const AP_SCENES = {
     for (let ring = 0; ring < 3; ring++) { const n = 10 + ring * 4, r = 9 + ring * 8; for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2 + ring * 0.3, x = at.x + Math.cos(a) * r, z = at.z + Math.sin(a) * r, m = new THREE.Mesh(sg, mat); m.position.set(x, g.terrain.heightAt(x, z) - 7.5, z); m.rotation.set(rand(-0.3, 0.3), rand(0, 6), rand(-0.3, 0.3)); m.scale.setScalar(rand(0.8, 1.5)); m.castShadow = true; g.scene.add(m); spears.push({ m, ring, y0: m.position.y, t: -ring * 0.45 }); } }
     let t = 0, rise = 0, phase = 0, last = performance.now();
     c.onUpdate = () => {   // real time, so the rising keeps pace with the scene's timing even at a low frame rate
-      const now = performance.now(), dt = Math.min(0.25, (now - last) / 1000); last = now; t += dt;
+      const now = performance.now(), dt = Math.min(0.25, (now - last) / 1000); last = now; t += dt; if (phase < 3) angry();
       if (phase === 1) { rise = Math.min(1, rise + dt / 2.6); const e = rise * rise * (3 - 2 * rise); mtn.scale.set(0.3 + e * 0.7, 0.05 + e * 0.95, 0.3 + e * 0.7); mtn.position.y = at.y - 1 + e * 22.5;
         hero.pos.y = at.y + e * 21; c.shake(0.35); if (Math.random() < 0.8) g.particles.emit({ pos: at.clone().add(V(rand(-10, 10), 0.5, rand(-10, 10))), count: 4, radius: 2, vel: V(0, 2, 0), radial: 4, life: [1, 2], size: [1.5, 4], color: 0x9a8a72, alpha: [0.5, 0], sprite: 'dust', drag: 1 }); }
       if (phase >= 2) for (const s of spears) { s.t += dt; const k = Math.min(1, Math.max(0, s.t / 0.35)); s.m.position.y = s.y0 + k * 7.5; }
@@ -274,7 +295,7 @@ export const AP_SCENES = {
     g.audio.play('earthHit', at); g.audio.play('earthRise', at); c.flash(0.4); c.shake(1);
     phase = 1;
     c.shot(at.clone().add(V(36, 10, 30)), at.clone().setY(at.y + 10), { to: at.clone().add(V(42, 30, 34)), lookTo: at.clone().setY(at.y + 22), dur: 3.4, fov: 52 });
-    await c.say(hero, 'Rise!', 'קום!', { anim: null, hold: 0.1 });
+    await c.say(hero, 'Rise!', 'קום!', { anim: null, hold: 0.1, face: 'angry', boom: true });
     await c.wait(2.6);
     // at the top: he brings his arms down and the earth answers everywhere at once
     hero.char.pose = { kind: 'push', k: 0, dur: 0.6, aim: V(0, -1, 0) };
@@ -291,7 +312,7 @@ export const AP_SCENES = {
     c.shot(at.clone().add(V(24, 8, 24)), at.clone().setY(at.y + 6), { dur: 3, fov: 50 });
     await c.wait(2.6);
     c.onUpdate = null; g.scene.remove(mtn); geo.dispose(); for (const s of spears) g.scene.remove(s.m);
-    hero.char.pose = null; hero.scripted = false; hero.place(at.x, at.z, hero.yaw);
+    hero.char.pose = null; hero.scripted = false; hero.place(at.x, at.z, hero.yaw); hero.char.browDown = 0; hero.char.smile = 0;
     for (const e of g.enemies) if (e.alive && e.tag === 'stand') e.hit(999, 'earth', V(0, 0, 1), 4, g.player);
     const M = g.companion, N = g.companion2, S = g.npcById.sage;
     M?.placeAt(at.clone().add(V(2.5, 0, 2)), Math.PI); N?.placeAt(at.clone().add(V(-2.5, 0, 2.2)), Math.PI); S?.placeAt(at.clone().add(V(0, 0, 3.2)), Math.PI);

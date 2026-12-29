@@ -13,6 +13,24 @@ import { GRAND, bladeGeo, steelMaps } from './grand.js';
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 const FIRE = { core: 0xffd080, hot: 0xff8a2a, red: 0xc0300a };
 
+
+// ice: white frost veins and cracks running through blue-white glass, with small trapped bubbles (one shared canvas)
+let _iceTex = null;
+function iceTex() {
+  if (_iceTex) return _iceTex;
+  const N = 256, cv = document.createElement('canvas'); cv.width = cv.height = N; const x = cv.getContext('2d');
+  const gr = x.createLinearGradient(0, 0, N, N); gr.addColorStop(0, '#e8f6ff'); gr.addColorStop(0.5, '#cfe9fb'); gr.addColorStop(1, '#e2f3ff'); x.fillStyle = gr; x.fillRect(0, 0, N, N);
+  let r = 7; const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 26; i++) {   // cracks: wandering lines that split
+    let px = rnd() * N, py = rnd() * N, a = rnd() * 6.28; x.strokeStyle = `rgba(255,255,255,${0.35 + rnd() * 0.5})`; x.lineWidth = 0.6 + rnd() * 1.3; x.beginPath(); x.moveTo(px, py);
+    for (let k = 0; k < 14; k++) { a += (rnd() - 0.5) * 0.9; px += Math.cos(a) * 7; py += Math.sin(a) * 7; x.lineTo(px, py); } x.stroke();
+  }
+  for (let i = 0; i < 70; i++) { const bx = rnd() * N, by = rnd() * N, br = 0.6 + rnd() * 2.2; x.fillStyle = `rgba(255,255,255,${0.25 + rnd() * 0.4})`; x.beginPath(); x.arc(bx, by, br, 0, 6.28); x.fill(); }   // bubbles
+  for (let i = 0; i < 900; i++) { x.fillStyle = `rgba(${rnd() < 0.5 ? '255,255,255' : '150,195,230'},${rnd() * 0.12})`; x.fillRect(rnd() * N, rnd() * N, 2, 2); }   // frost grain
+  _iceTex = new THREE.CanvasTexture(cv); _iceTex.wrapS = _iceTex.wrapT = THREE.RepeatWrapping; _iceTex.colorSpace = THREE.SRGBColorSpace; _iceTex.anisotropy = 4;
+  return _iceTex;
+}
+
 export class Magic {
   constructor(game) {
     this.game = game; this.fx = []; this.zones = []; this.lights = [];
@@ -33,11 +51,11 @@ export class Magic {
     };
     this.mat = {
       water: wobble(trans ? new THREE.MeshPhysicalMaterial({ color: 0xbfe6ff, transmission: 1, roughness: 0.04, thickness: 0.8, ior: 1.33, attenuationColor: new THREE.Color(0x2f8fd0), attenuationDistance: 1.5, clearcoat: 1, clearcoatRoughness: 0.05, specularIntensity: 1, envMapIntensity: 1.5 })
-        : new THREE.MeshStandardMaterial({ color: 0x5ab4ee, transparent: true, opacity: 0.65, roughness: 0.05, metalness: 0.1 })),
+        : new THREE.MeshPhysicalMaterial({ color: 0x4aa8e4, transparent: true, opacity: 0.7, roughness: 0.03, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.8, sheen: 0.5, sheenColor: new THREE.Color(0xbfe8ff) })),
       waterShell: wobble(trans ? new THREE.MeshPhysicalMaterial({ color: 0xcfeeff, transmission: 1, roughness: 0.03, thickness: 0.15, ior: 1.33, transparent: true, opacity: 0.9, side: THREE.DoubleSide, clearcoat: 1, envMapIntensity: 1.6 })
         : new THREE.MeshStandardMaterial({ color: 0x8fd0ff, transparent: true, opacity: 0.35, roughness: 0.05, side: THREE.DoubleSide }), 0.05),
-      ice: trans ? new THREE.MeshPhysicalMaterial({ color: 0xd8f2ff, transmission: 0.92, roughness: 0.12, thickness: 1.2, ior: 1.31, attenuationColor: new THREE.Color(0x5aa8e0), attenuationDistance: 2.5, clearcoat: 1, envMapIntensity: 1.4, flatShading: true })
-        : new THREE.MeshStandardMaterial({ color: 0xbfe4ff, transparent: true, opacity: 0.8, roughness: 0.1, flatShading: true }),
+      ice: trans ? new THREE.MeshPhysicalMaterial({ color: 0xd8f2ff, transmission: 0.92, roughness: 0.12, thickness: 1.2, ior: 1.31, attenuationColor: new THREE.Color(0x5aa8e0), attenuationDistance: 2.5, clearcoat: 1, envMapIntensity: 1.4, flatShading: true, bumpMap: iceTex(), bumpScale: 0.6 })
+        : new THREE.MeshPhysicalMaterial({ color: 0xc4e6ff, map: iceTex(), bumpMap: iceTex(), bumpScale: 0.9, transparent: true, opacity: 0.86, roughness: 0.06, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.6, sheen: 0.4, sheenColor: new THREE.Color(0x9fd4ff), flatShading: true }),   // (no see-through on phones: frosted veins, trapped bubbles and a wet glaze instead)
       fireCore: new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 2.2, 0.8) }),
       lava: new THREE.MeshStandardMaterial({ color: 0x2a1408, emissive: new THREE.Color(1, 0.35, 0.05), emissiveIntensity: 3, roughness: 0.8 }),
       bolt: new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 3.5, 6), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }),
@@ -226,7 +244,7 @@ export class Magic {
     this.later(0.2, () => {
       const k = (c.fxK || 1) * (big ? 1.45 : 1), dmg = A.dmg * c.power * (big ? 1.7 : 1);
       this.audio.play('waterStream', this._from(c)); if (big) this.audio.play('splash', this._from(c), 0.6);
-      this.jet({ owner: c, dur: big ? 0.55 : 0.42, rate: big ? 95 : 75, speed: 26, w0: 0.07 * k, w1: 0.2 * k, h0: 0.07 * k, h1: 0.17 * k, grow: 0.45, gravity: 3, spread: 0.4, life: 0.95, splashK: 0.5, mist: 3, froth: 1,
+      this.jet({ owner: c, dur: big ? 0.6 : 0.48, rate: big ? 95 : 80, speed: 28, w0: 0.11 * k, w1: 0.32 * k, h0: 0.1 * k, h1: 0.27 * k, grow: 0.45, gravity: 3, spread: 0.4, life: 0.95, splashK: 0.5, mist: 3, froth: 1,
         src: () => { const a = c.aim ? c.aim() : aim, from = this._from(c); return { pos: from, dir: this._dirTo(from, a) }; },
         onTarget: (t, p) => { t.hit?.(dmg, 'water', p.v.clone().setY(0).normalize(), big ? 6 : 3.5, c); this.splash(p.p.clone(), big ? 1.3 : 0.8); } });
     });

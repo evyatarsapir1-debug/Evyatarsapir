@@ -51,10 +51,23 @@ export const ATTIRE = {
 // ---- shared geometry and materials ----
 const GEO = {}, MAT = new Map();
 const geo = (k, f) => GEO[k] ||= keepShared(f());
+// hair: thousands of fine strands, light and dark, running along the length (a beard, a fur trim: no longer one smooth
+// plastic colour) - drawn once, shared by every hairy thing
+let _hairTex = null;
+function hairTex() {
+  if (_hairTex) return _hairTex;
+  const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
+  x.fillStyle = '#ececec'; x.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 2600; i++) { const px = Math.random() * 256, l = 150 + Math.random() * 105 | 0, L = 30 + Math.random() * 90, py = Math.random() * 256, bend = (Math.random() - 0.5) * 6;
+    x.strokeStyle = `rgba(${l},${l},${l},${0.35 + Math.random() * 0.5})`; x.lineWidth = 0.6 + Math.random() * 1.2;
+    for (const oy of [0, -256, 256]) { x.beginPath(); x.moveTo(px, py + oy); x.quadraticCurveTo(px + bend, py + oy + L / 2, px + bend * 0.4, py + oy + L); x.stroke(); } }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 1.5); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return (_hairTex = t);
+}
 function mat(color, kind = 'cloth') {
   const key = kind + color; if (MAT.has(key)) return MAT.get(key);
   const o = { color, roughness: 0.85, metalness: 0 };
-  if (kind === 'fur') Object.assign(o, { roughness: 1, flatShading: false });
+  if (kind === 'fur') { const h = hairTex(); Object.assign(o, { roughness: 0.82, flatShading: false, map: h, bumpMap: h, bumpScale: 2.2 }); }
   if (kind === 'metal') Object.assign(o, { roughness: 0.35, metalness: 0.85 });
   if (kind === 'armor') Object.assign(o, { roughness: 0.55, metalness: 0.45 });
   if (kind === 'straw') Object.assign(o, { roughness: 0.95 });
@@ -161,6 +174,12 @@ const PIECES = {
     const p = bonePos(char, B.head); p.y += 0.115 * s; p.z += 0.005;
     attach(char, B.head, sc(new THREE.Mesh(geo('circ', () => new THREE.TorusGeometry(0.098, 0.007, 5, 26)), mat(A.metal ?? 0xc8d4e0, 'metal')), s, 1, 1.12), p, new THREE.Euler(Math.PI / 2 + 0.12, 0, 0));
     attach(char, B.head, sc(new THREE.Mesh(geo('gem', () => new THREE.OctahedronGeometry(0.016)), new THREE.MeshStandardMaterial({ color: 0x9fd8ff, emissive: 0x2a6aa0, emissiveIntensity: 0.6, metalness: 0.3, roughness: 0.15 })), s), p.clone().add(new THREE.Vector3(0, 0.01 * s, 0.105 * s)));
+  },
+  headband(char, A) {   // a cloth band round the forehead, tied at the back, the two ends hanging down
+    const B = char.bones, s = S(char); if (!B.head) return; const cm = mat(A.band ?? 0x3f7a2a, 'cloth');
+    const p = bonePos(char, B.head); p.y += 0.1 * s; p.z += 0.004;
+    attach(char, B.head, sc(new THREE.Mesh(geo('hband', () => new THREE.CylinderGeometry(0.1, 0.104, 0.028, 22, 1, true)), cm), s, 1, 1.1), p, new THREE.Euler(0.12, 0, 0));
+    for (const k of [-1, 1]) attach(char, B.head, sc(new THREE.Mesh(geo('hbandEnd', () => { const g = new THREE.BoxGeometry(0.022, 0.12, 0.005); g.translate(0, -0.06, 0); return g; }), cm), s), p.clone().add(new THREE.Vector3(k * 0.012 * s, -0.005 * s, -0.112 * s)), new THREE.Euler(-0.25, 0, k * 0.18));
   },
   crownEarth(char, A) {  // a squared gold band with five short blocks
     const B = char.bones, s = S(char); if (!B.head) return;

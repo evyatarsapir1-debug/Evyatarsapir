@@ -91,6 +91,11 @@ export class NPC {
   update(dt, player) {
     if (this.offstage) return;   // not part of the story's present moment (another era / not arrived yet)
     const g = this.game, ch = this.char;
+    // a teacher travelling with the hero, sitting on the bison's back behind him
+    if (this.carried) { const C = this.carried, B = C.b, q = B.seats[C.i]?.getWorldQuaternion(new THREE.Quaternion()); if (!q) { this.carried = null; return; }
+      const seat = B.seatWorld(C.i, new THREE.Vector3()); ch.play('sit', 0.25); ch.grounded = true; ch.root.quaternion.copy(q); this.yaw = B.yaw;
+      const off = ch._sitOff ||= new THREE.Vector3(0, 0.55, -0.1); if (ch.overrideW > 0.9) { const h = ch.bones.hips.getWorldPosition(new THREE.Vector3()); ch.root.worldToLocal(h); off.lerp(h, Math.min(1, dt * 4)); }
+      this.pos.copy(seat).sub(new THREE.Vector3(off.x, off.y - 0.06, off.z).applyQuaternion(q)); ch.root.position.copy(this.pos); ch.speed = 0; ch.vy = 0; ch.update(dt, g.camera); return; }
     if (this.held) { ch.root.position.copy(this.pos); ch.root.rotation.y = this.yaw; ch.speed = this.heldSpeed || 0; ch.grounded = true; ch.vy = 0; ch.vel = this.vel.set(0, 0, 0); ch.update(dt, g.camera); return; }   // a scene carries them (standing in a boat)
     this.reactT -= dt; this.barkCD -= dt;
     if (this.downed) { this._downUpdate(dt); return; }
@@ -167,7 +172,7 @@ export class Companion extends NPC {
   constructor(game, char, o) {
     super(game, char, o);
     this.inParty = false; this.hp = 100; this.maxHp = 100; this.team = 'player'; this.el = o.el || 'fire'; this.cd = 0; this.affinity = 0;
-    this.yv = 0; this.lostT = 0; this.barks = o.barks || {}; this.lastBark = {}; this.shield = null; this.power = 1; this.cds = {};
+    this.yv = 0; this.lostT = 0; this.barks = o.barks || {}; this.lastBark = {}; this.shield = null; this.power = 0.5; this.cds = {};   // (half strength: they help, the hero does the fighting)
     char.cape && (char.cape.mesh.visible = true);
   }
   join() { this.inParty = true; this.o.stay = false; this.mode = 'follow'; }
@@ -225,15 +230,23 @@ export class Companion extends NPC {
     const g = this.game, ch = this.char;
     this.hp = Math.min(this.maxHp, this.hp + dt * 3); this.cd -= dt; for (const k in this.cds) this.cds[k] -= dt;
     // combat: pick the nearest enemy near the player and use her element
-    const enemies = g.enemies.filter((e) => e.alive && e.pos.distanceTo(player.pos) < 22);
+    // (no fighting while anyone is talking: not in a scene, not in a conversation - nobody throws water at a speaker)
+    const talk = g.cinema.active || g.dialogue.active;
+    const enemies = talk ? [] : g.enemies.filter((e) => e.alive && !e.passive && e.pos.distanceTo(player.pos) < 22);
     this.target = enemies.sort((a, b) => a.pos.distanceTo(this.pos) - b.pos.distanceTo(this.pos))[0] || null;
     let goal;
     const behind = _v.set(-Math.sin(player.yaw), 0, -Math.cos(player.yaw)), side = _v2.set(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
     if (this.target) {
       const tp = this.target.pos, d = tp.distanceTo(this.pos);
       goal = d > 11 ? tp.clone().lerp(this.pos, 9 / d) : d < 5 ? this.pos.clone().add(this.pos.clone().sub(tp).setY(0).normalize().multiplyScalar(2)) : this.pos.clone();
-      if (this.cd <= 0 && d < 16) { this.cd = rand(1.6, 2.6); this.yaw = Math.atan2(tp.x - this.pos.x, tp.z - this.pos.z); this.faceYaw = this.yaw; if (this.el === 'sling') this._sling(this.target); else g.magic.cast(this, this.el === 'fire' ? (Math.random() < 0.25 && !this.cds.fire_wave ? 'fire_wave' : 'fireball') : 'water_whip'); }
+      if (this.cd <= 0 && d < 16) { this.cd = rand(3.6, 5.6); this.yaw = Math.atan2(tp.x - this.pos.x, tp.z - this.pos.z); this.faceYaw = this.yaw; if (this.el === 'sling') this._sling(this.target); else g.magic.cast(this, this.el === 'fire' ? (Math.random() < 0.25 && !this.cds.fire_wave ? 'fire_wave' : 'fireball') : 'water_whip'); }
       if (!this.fightBarked) { this.fightBarked = true; this.bark('combat'); }
+      // out of the shot: never stand between the camera and the hero (or right beside the camera) while he fights -
+      // a friend who drifts into that wedge steps out sideways, to the nearer side
+      { const cp = g.camera.position, fx = player.pos.x - cp.x, fz = player.pos.z - cp.z, L = Math.hypot(fx, fz) || 1, ux = fx / L, uz = fz / L;
+        const chk = (q) => { const rx = q.x - cp.x, rz = q.z - cp.z, along = rx * ux + rz * uz, across = rx * -uz + rz * ux; return { along, across, bad: along > -1.5 && along < L + 2.5 && Math.abs(across) < 1.6 + 0.35 * Math.max(0, along) }; };
+        for (const q of [goal, this.pos]) { const C = chk(q); if (!C.bad) continue; const sgn = C.across >= 0 ? 1 : -1, need = 1.8 + 0.35 * Math.max(0, C.along) + 1.2;
+          goal = q.clone(); goal.x += -uz * sgn * (need - Math.abs(C.across)); goal.z += ux * sgn * (need - Math.abs(C.across)); if (C.along < L + 2) { goal.x += ux * 2; goal.z += uz * 2; } break; } }
     } else {
       this.fightBarked = false;
       // a loose leash, like real friends walking with you: inside ~6 m they stay where they are (stepping back and

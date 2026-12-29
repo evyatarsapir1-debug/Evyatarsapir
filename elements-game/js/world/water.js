@@ -46,7 +46,8 @@ const LakeShader = {
       float fres0 = pow(1.0 - max(dot(V, N), 0.0), 3.0);
       vec3 refl = mix(mix(uZenith, uSkyCol, fres0) * 0.75, texture2DProj(tDiffuse, uv).rgb, uReflect);
       float fres = 0.02 + 0.98 * pow(1.0 - max(dot(V, N), 0.0), 5.0);
-      vec3 water = mix(uShallow, uDeep, 1.0 - exp(-depth * 0.3));
+      vec3 water = mix(uShallow, uDeep, 1.0 - exp(-depth * vec3(0.42, 0.26, 0.2)));   // (red fades first with depth, then green: clear shallows, deep blue-green)
+      water += uShallow * 0.35 * pow(max(dot(-V, uSun), 0.0), 4.0) * smoothstep(0.0, 0.6, N.y) * max(uSun.y, 0.0);   // sun through the water when looking towards it
       // light scattered in the water
       water *= 0.5 + 0.5 * max(uSun.y, 0.0);
       vec3 col = mix(water, refl, clamp(fres * mix(0.85, 1.05, uReflect) + 0.06, 0.0, 1.0));
@@ -128,6 +129,7 @@ export class Water {
           float fres = 0.03 + 0.97 * pow(1.0 - max(dot(V, N), 0.0), 5.0);
           vec3 deep = uDeep * 1.6 + vec3(0.0, 0.015, 0.02), crest = uShallow * 1.4;
           vec3 col = mix(deep, crest, smoothstep(0.2, 1.6, vH));
+          col += crest * 0.6 * smoothstep(0.6, 1.7, vH) * pow(max(dot(-V, uSun), 0.0), 3.0);   // light through the thin wave tops
           col = mix(col, uSkyCol * 0.8, clamp(fres, 0.0, 1.0));
           vec3 H = normalize(uSun + V); col += uSunCol * pow(max(dot(N, H), 0.0), 120.0) * 1.5 * smoothstep(-0.05, 0.1, uSun.y);
           float fn = texture2D(tNormal, vW.xz * 0.08 + uTime * 0.02).r;

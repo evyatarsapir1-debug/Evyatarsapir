@@ -317,9 +317,20 @@ export const GRAND = {  grandSetup() {
     }); }
   },
   // combo, fourth: the falls pour from both hands - and where they land the water freezes into a mountain of ice
+  // the ice button: only ice - a fan of ice spears thrown from the hands, then a crown of ice bursting out of the ground
+  // where they land (no water at all)
   waterFreeze(c, aim) {
-    const S = this._spot(c, aim, 12, 7.5), k = this._gk(c); this.waterFall(c, aim);
-    this.later(0.95, () => this._iceMountain(c, S.p, k));
+    const S = this._spot(c, aim, 12, 7.5), k = this._gk(c), from = this._from(c), d = this._dirTo(from, aim), side = new THREE.Vector3(d.z, 0, -d.x).normalize();
+    this._pose(c, 'push', 0.5, aim); this.audio.play('ice', from, 1);
+    const n = LITE ? 5 : 7;
+    for (let i = 0; i < n; i++) this.later(i * 0.05, () => {
+      const m = new THREE.Mesh(this.shardGeo, this.mat.ice); m.scale.set(0.32 * k, 0.5 * k, 0.32 * k);
+      const dir = d.clone().addScaledVector(side, (i - (n - 1) / 2) * 0.09).normalize();
+      m.quaternion.setFromUnitVectors(_up, dir); m.geometry === this.shardGeo && m.position.copy(this._from(c));
+      this.projectile(c, { el: 'water', from: this._from(c), dir, speed: 34, dmg: 14 * (c.power || 1), radius: 0.35, mesh: m, life: 1.1, tags: { ice: true },
+        onHit: (where) => { this.P.emit({ pos: where.clone ? where.clone() : this._from(c), count: 6, velSpread: 3, life: [0.3, 0.6], size: [0.08, 0.03], color: 0xeaf8ff, intensity: 1.4, alpha: [1, 0], sprite: 'crystal', gravity: 6 }); this.audio.play('shatter', where, 0.35); } });
+    });
+    this.later(0.45, () => this._iceMountain(c, S.p, k));
   },
   _iceMountain(c, p, k = 1) {
     const self = this, g = this.game, L = [], n = LITE ? 11 : 15; this.audio.play('ice', p, 1.3); this.audio.play('crack', p); this.shake(0.5, p);

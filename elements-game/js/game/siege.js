@@ -10,7 +10,8 @@
 import * as THREE from 'three';
 import { Soldier, fireBolt } from '../actors/soldier.js';
 import { dress } from '../actors/attire.js';
-import { rand } from '../core/util.js';
+import { rand, damp, dampAngle } from '../core/util.js';
+import { SCENES } from './saga.js';
 import { OUTER } from '../world/layout.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -145,7 +146,7 @@ export function siegeFires(g) {
     if (roof(x, z) && !fires.some((f) => Math.hypot(f.x - x, f.z - z) < 9)) fires.push({ x, y: gy(x, z) - 0.6, z, s: rr(1.1, 1.7) }); }
   return fires;
 }
-export const SIEGE_ON = { v: false };   // the fight in the burning streets is on (the quest's objective reads it)
+export const SIEGE_ON = { v: false, giant: false, left: 0 };   // the fight in the burning streets is on (the quest's objective reads it)
 
 // ---- the part you play: when the quays are held, the city is found burning. Arin runs through the streets to the
 // great canal and stops the soldiers setting it on fire; when the last of them falls, the scene by the canal follows,
@@ -154,17 +155,119 @@ export class SiegePlay {
   constructor(game) { this.game = game; this.on = false; this.starting = false; this.ending = false; this.foes = []; this.fires = null; this.blaze = null; this.t = 0; }
   begin() { if (this.on || this.starting || this.ending) return; this.starting = true; this.game.saga.scene('siegeOpen').finally(() => { this.starting = false; }); }
   update(dt) {
-    const g = this.game; if (!this.blaze) return;
+    const g = this.game; if (this.giantOn && this.gs) { try { this._giant(dt); } catch (e) { console.warn('giant', e); } return; }
+    if (!this.blaze) return;
     this.t += dt; this.blaze.material.uniforms.uT.value = this.t;
     if (Math.random() < 0.4 && this.fires?.length) { const f = this.fires[(Math.random() * this.fires.length) | 0]; g.particles.emit({ pos: V(f.x, f.y + 5 * f.s, f.z), count: 1, radius: 1, vel: V(0.6, 2.6, 0.3), life: [2.2, 3.6], size: [2.5, 6], color: 0x2a2420, alpha: [0.5, 0], sprite: 'smoke', drag: 0.25 }); }
     if (!this.on || g.cinema.active || g.player.dead) return;
     if (!this.foes.some((e) => e.alive)) { this.on = false; SIEGE_ON.v = false; this.ending = true; g.hud?.questUpdate();
-      g.saga.scene('siege').then(() => g.saga.scene('admiral')).finally(() => { this.ending = false; }); }
+      g.saga.scene('siege').finally(() => { this.ending = false; }); }
+  }
+  // ---- the water giant, yours to move: walk it through the city to the sea and break the fleet ----
+  startGiant(made, o) {
+    const g = this.game, hero = g.player, GI = made.giant, G = GI.G;
+    this.gs = { made, o, GI, G, pos: G.position.clone(), yaw: G.rotation.y, spd: 0, walk: 0, t: 0, atk: null, side: 1, shown: 0 };
+    this.giantOn = true; SIEGE_ON.giant = true; SIEGE_ON.left = made.ships.length;
+    hero.scripted = true; hero.scriptSpeed = 0; hero.char.pose = { kind: 'spread', k: 1, dur: 0.1, hold: true };
+    g.cam.big = { focus: G.localToWorld(V(0, 13, 0)), dist: 40 }; g.cam.mode = 'follow'; g.cam.yaw = G.rotation.y + Math.PI; g.cam.pitch = 0.32;
+    g.hud?.banner('ענק המים', 'הולך/הולכת עם הג׳ויסטיק · כוח = הצלפת מים · B = שתי הידיים למטה', 5);
+    g.hud?.questUpdate();
+  }
+  _giant(dt) {
+    const g = this.game, S = this.gs, GI = S.GI, G = S.G, hero = g.player, I = g.input, T = I.touch, made = S.made, A = g.avatar;
+    const locked = g.cinema.active || g.dialogue?.active || g.uiBlocking; S.t += dt;
+    S.o.base?.(dt);   // the fires, the smoke, the ships sailing
+    // walking: the joystick, as for Arin himself (relative to the camera)
+    const [mx, my] = locked ? [0, 0] : I.move(), cy = g.cam.yaw;
+    let wx = -Math.sin(cy) * my + Math.cos(cy) * mx, wz = -Math.cos(cy) * my - Math.sin(cy) * mx; const mag = Math.min(1, Math.hypot(wx, wz));
+    if (mag > 0.05) S.yaw = dampAngle(S.yaw, Math.atan2(wx, wz), 2.4, dt);
+    const busy = S.atk ? 0.35 : 1;
+    S.spd = damp(S.spd, mag * busy * ((!locked && (I.down('ShiftLeft') || T.sprint)) ? 17 : 12), 3, dt);
+    S.pos.x += Math.sin(S.yaw) * S.spd * dt; S.pos.z += Math.cos(S.yaw) * S.spd * dt;
+    { const dx = S.pos.x - O.x, dz = S.pos.z - (O.z - 200), d = Math.hypot(dx, dz); if (d > 330) { S.pos.x = O.x + dx / d * 330; S.pos.z = O.z - 200 + dz / d * 330; } }   // (the city and its harbour)
+    const wy = g.terrain.waterAt(S.pos.x, S.pos.z), gy0 = wy !== null ? Math.max(wy, g.terrain.heightAt(S.pos.x, S.pos.z)) : g.terrain.heightAt(S.pos.x, S.pos.z);   // (on the water it stands on the surface: it is the water)
+    S.pos.y = damp(S.pos.y, gy0 - 0.8, 4, dt);
+    G.position.copy(S.pos); G.rotation.y = S.yaw; G.scale.setScalar(1.3);
+    GI.M.uniforms.uT.value += dt; GI.M.uniforms.uK.value = 1; GI.eyeM.opacity = 1;
+    // its stride: a heavy sway of the body, the arms swinging
+    S.walk += dt * S.spd * 0.32; const sw = Math.sin(S.walk), k = Math.min(1, S.spd / 6);
+    GI.body.rotation.z = sw * 0.05 * k; GI.body.rotation.x = 0.05 * k;
+    // blows: Power - one arm sweeps across in front; B (or jump) - both fists come down
+    if (!locked && !S.atk) {
+      if (I.mouse.leftPressed || T.cast0) { S.side = -S.side; S.atk = { kind: 'sweep', t: 0, s: S.side, hit: false }; g.audio.play('waterStream', S.pos); }
+      else if (I.hit('KeyB') || T.grand || I.hit('Space') || T.jumpPressed) { S.atk = { kind: 'slam', t: 0, hit: false }; g.audio.play('waterStream', S.pos); }
+    }
+    for (const a of GI.arms) {
+      let x = -0.15 + Math.sin(S.walk + (a.s > 0 ? 0 : Math.PI)) * 0.35 * k, y = 0, z = a.s * 0.25, el = -0.2;
+      const P = S.atk;
+      if (P?.kind === 'sweep' && a.s === P.s) { const on = ss(0, 0.25, P.t) * (1 - ss(0.75, 1.0, P.t)), w = ss(0.2, 0.6, P.t); x = -0.15 - 0.85 * on; y = on * (a.s > 0 ? 1.3 - 2.3 * w : -1.3 + 2.3 * w); z = a.s * 0.25 * (1 - on); el = -0.35 * on; }
+      if (P?.kind === 'slam') { const upk = ss(0, 0.35, P.t) * (1 - ss(0.4, 0.6, P.t)), dn = ss(0.4, 0.6, P.t) * (1 - ss(0.95, 1.25, P.t)); x = -0.15 - 2.7 * upk - 0.75 * dn; y = 0; z = a.s * 0.18; el = -0.35 * dn; }
+      a.sh.rotation.set(x, y, z); a.el.rotation.set(el, 0, 0);
+    }
+    if (S.atk) { const P = S.atk; P.t += dt / (P.kind === 'slam' ? 1.3 : 1.05);
+      const hitAt = P.kind === 'slam' ? 0.55 : 0.45;
+      if (!P.hit && P.t >= hitAt) { P.hit = true;
+        const f = V(Math.sin(S.yaw), 0, Math.cos(S.yaw)), c0 = S.pos.clone().addScaledVector(f, P.kind === 'slam' ? 13 : 10); c0.y = 0.3;
+        const R = P.kind === 'slam' ? 18 : 16;
+        g.cinema.shake?.(P.kind === 'slam' ? 1.0 : 0.6); g.audio.play('splash', c0); if (P.kind === 'slam') g.audio.play('thunder', null, 0.5);
+        g.particles.emit({ pos: c0, count: LITE ? 40 : 80, radius: 3, radial: 12, vel: V(0, 8, 0), velSpread: 3, life: [0.8, 1.8], size: [1, 3.2], color: 0xf4faff, alpha: [0.85, 0], sprite: 'dust', drag: 0.6 });
+        for (const e of g.enemies) if (e.alive && e.pos.distanceTo(c0) < R + 2) { e.invuln = false; const d = e.pos.clone().sub(S.pos).setY(0).normalize(); e.hit(999, 'water', d, 14, null, { quiet: true }); e.vel?.set(d.x * 15, 0, d.z * 15); e.vy = 10; }
+        for (const sh of made.ships) { if (sh.sinkT >= 0 || !sh.o.parent) continue; if (Math.hypot(sh.o.position.x - c0.x, sh.o.position.z - c0.z) < R + 16) { sh.hp -= P.kind === 'slam' ? 2 : 1; g.audio.play('crack', sh.o.position); g.magic.splash?.(sh.o.position.clone(), 3);
+            if (sh.hp <= 0) { sh.sinkT = 0; g.audio.play('shatter', sh.o.position); SIEGE_ON.left = made.ships.filter((q) => q.sinkT < 0).length; g.hud?.questUpdate(); g.hud?.toast(`⚓ ספינה טבעה! נשארו ${SIEGE_ON.left}`); } } }
+        // the fires near the blow go out in steam
+        made.fireK = Math.max(0, made.fireK - 0.08);
+      }
+      if (P.t >= 1) S.atk = null;
+    }
+    // Arin, in its chest, glowing through the water
+    const ch = G.localToWorld(V(0, 11.5, 0.3)); hero.pos.lerp(V(ch.x, ch.y - 1.0, ch.z), Math.min(1, dt * 6)); hero.yaw = S.yaw; hero.vel.set(0, 0, 0); hero.lastHurt = 0; hero.hp = hero.maxHp;
+    if (A) { if (!A.active && !A.waking && !A._closing) A.begin(); A.charge = 100; } hero.char.eyesClosed = 0; hero.char.browDown = 1;
+    if (Math.random() < 0.5) g.particles.emit({ pos: ch, count: 1, life: [0.3, 0.5], size: [2.2, 3.6], color: 0x9fd8ff, intensity: 2.4, alpha: [0.45, 0], sprite: 'glow', add: true, exact: true });
+    if (S.spd > 1 && Math.random() < 0.7) g.particles.emit({ pos: V(S.pos.x, 0.3, S.pos.z), count: 3, radius: 4, vel: V(0, 3, 0), velSpread: 2, life: [0.6, 1.2], size: [1, 2.5], color: 0xf2f8ff, alpha: [0.7, 0], sprite: 'dust', drag: 0.8 });
+    g.cam.big.focus.copy(G.localToWorld(V(0, 13, 0)));
+    // every ship sunk: the end of it
+    if (!S.done && made.ships.length && made.ships.every((q) => q.sinkT >= 0)) { S.done = true; this.giantOn = false; this.ending = true;
+      g.saga.scene('siegeEnd').then(() => g.saga.scene('admiral')).finally(() => { this.ending = false; }); }
   }
   clear(fires = false) {
     const g = this.game; for (const e of this.foes) { try { if (!e.gone) e.remove(); } catch (er) { /* */ } } this.foes = [];
     if (fires && this.blaze) { this.blaze.removeFromParent(); this.blaze.geometry.dispose(); this.blaze.material.dispose(); this.blaze = null; this.fires = null; }
   }
+}
+
+
+// ---- the siege fleet: warships out at sea, sailing in towards the harbour; each one takes a couple of blows from the giant ----
+function siegeShips(g) {
+  const T = g.terrain, out = [], n = LITE ? 4 : 6;
+  const goal = [[-70, -262], [20, -272], [105, -262], [-25, -310], [65, -315], [150, -300]].slice(0, n);
+  for (const [x, z] of goal) {
+    let p = at(x, z); for (let k = 0; k < 10 && T.waterAt(p.x, p.z) === null; k++) p.z -= 15;   // out on the water
+    try { const o = SCENES.makeWarship.call(g.saga); o.position.set(p.x, 0, p.z - 90); o.rotation.y = rand(-0.12, 0.12);
+      out.push({ o, goal: p, hp: 2, sinkT: -1, ph: rand(0, 6) }); } catch (e) { console.warn('siege ship', e); }
+  }
+  return out;
+}
+function sailShips(ships, dt) {
+  const tt = performance.now() / 1000;
+  for (const s of ships) { const o = s.o; if (!o.parent) continue;
+    if (s.sinkT >= 0) { s.sinkT += dt; o.position.y -= dt * (0.6 + s.sinkT * 0.9); o.rotation.z += dt * 0.12 * (s.ph > 3 ? 1 : -1); o.rotation.x += dt * 0.05; if (s.sinkT > 7) o.removeFromParent(); continue; }
+    const d = s.goal.z - o.position.z; if (d > 0.5) o.position.z += Math.min(d, dt * 3.2);
+    o.position.y = Math.sin(tt * 0.7 + s.ph) * 0.08; o.rotation.z = Math.sin(tt * 0.9 + s.ph) * 0.015; }
+}
+// everything the siege made goes away; he is put back on the quays, where the admiral is coming ashore
+function siegeCleanup(g, saga, made, R, T) {
+  const hero = g.player, ch4 = saga.ch4;
+  for (const s of made.foes) { try { if (!s.gone) s.remove(); } catch (e) { /* */ } }
+  g.enemies = g.enemies.filter((e) => e.tag !== 'siege');
+  if (made.woman) { ch4.actors = ch4.actors.filter((a) => a !== made.woman); made.woman.char.removeFrom(g.scene); try { made.woman.char.dispose?.(); } catch (e) { /* */ } made.woman = null; }
+  if (made.blaze) { made.blaze.removeFromParent(); made.blaze.geometry.dispose(); made.blaze.material.dispose(); made.blaze = null; }
+  made.giant?.dispose(); made.giant = null; made.fish?.dispose(); made.fish = null; if (made.light) { g.magic.freeLight(made.light); made.light = null; }
+  for (const s of made.ships || []) s.o.removeFromParent(); made.ships = [];
+  g.sky.fireGlow = 0; saga.avatarQuiet?.(); g.cam.big = null;
+  for (const n of [R, T]) if (n) n.held = false;
+  hero.scripted = false; hero.scriptSpeed = 0; hero.char.pose = null; hero.char.browDown = 0; hero.char.browUp = 0; hero.char.smile = 0; hero.char.eyesClosed = 0; hero.char.play(null, 0.3);
+  hero.hp = Math.max(hero.hp, hero.maxHp * 0.6);
+  const h = V(O.x + 55, 0, O.z - 196); hero.place(h.x, h.z, Math.PI); for (const [n, k] of [[R, 1.6], [T, -1.6]]) n?.placeAt?.(h.clone().add(V(k, 0, 1.8)), Math.PI);
 }
 
 export async function siegeOpenScene(c, g, saga) {
@@ -198,8 +301,9 @@ export async function siegeOpenScene(c, g, saga) {
 export async function siegeScene(c, g, saga) {
   const hero = g.player, A = g.avatar, R = g.companion?.inParty ? g.companion : null, T = g.companion2?.inParty ? g.companion2 : null, ch4 = saga.ch4;
   const gy = (x, z) => g.collision.groundAt(x, z, 1e9);
-  const made = { foes: [], woman: null, blaze: null, giant: null, fish: null, light: null };
-  const ctr = SIEGE.canal.clone();
+  const made = { foes: [], woman: null, blaze: null, giant: null, fish: null, light: null, ships: [] };
+  const ctr = SIEGE.canal.clone(); let ok = false;
+  const SP = saga.ch4?.siegePlay;
   await c.fade(1, 0.8);
   c.mood('battle');
   try {
@@ -221,7 +325,7 @@ export async function siegeScene(c, g, saga) {
     for (const n of [R, T]) if (n) n.held = true;   // (they stay where they are put: no running off after the soldiers in the middle of the scene)
     // the fires among the houses on both banks, and a few right by the water
     // the same fires as in the fight in the streets (one set of flames: the fight's own is let go behind the black)
-    const SP = saga.ch4?.siegePlay, fires = SP?.fires?.length ? SP.fires : siegeFires(g); SP?.clear(true);
+    const fires = SP?.fires?.length ? SP.fires : siegeFires(g); SP?.clear(true);
     made.blaze = makeBlaze(g, fires);
     // the sacred fish on the bank at the water's edge
     made.fish = makeFish(g, V(SIEGE.edge + 0.7, gy(SIEGE.edge + 0.7, bank.z + 0.4), bank.z + 0.4), 0.3); made.fish.G.scale.setScalar(0.8);
@@ -240,6 +344,8 @@ export async function siegeScene(c, g, saga) {
         s.passive = true; s.aggro = false; s.invuln = true; g.enemies.push(s); made.foes.push(s);
       } catch (e) { console.warn('siege soldier', e); }
     }
+    // the fleet: warships sailing in from the open sea towards the harbour (they keep coming while you play)
+    made.ships = siegeShips(g);
     // the giant: made now and drawn once (it and the fire compile here, in the dark, not in the middle of the scene)
     made.giant = makeGiant(g); const GI = made.giant; GI.G.position.copy(ctr).setY(-0.8); GI.G.rotation.y = Math.PI / 2; GI.G.scale.setScalar(0.02); GI.G.visible = true; GI.M.uniforms.uK.value = 0.01;
     try { g.renderer.compile(g.scene, g.camera); } catch (e) { /* drawn on the first frame then */ }
@@ -247,14 +353,20 @@ export async function siegeScene(c, g, saga) {
     made.light = g.magic.light(0xff7a30, 2.2, bank.clone().add(V(4, 4, -6)), 30);
 
     // ---- every frame: the fire, the smoke, the glow in the sky ----
-    let fireK = 1, tt = 0;
-    const base = (dt) => { tt += dt; const B = made.blaze; if (B) { B.material.uniforms.uT.value = tt; B.material.uniforms.uK.value = fireK; B.visible = fireK > 0.02; }
+    made.fireK = 1; let tt = 0;
+    const base = (dt) => { tt += dt; const fireK = made.fireK; const B = made.blaze; if (B) { B.material.uniforms.uT.value = tt; B.material.uniforms.uK.value = fireK; B.visible = fireK > 0.02; }
       g.sky.fireGlow = 0.85 * fireK; if (made.light) made.light.intensity = 2.2 * fireK * (0.8 + 0.2 * Math.sin(tt * 13) * Math.sin(tt * 7.1));
       if (fireK > 0.05 && Math.random() < 0.55) { const f = fires[(Math.random() * fires.length) | 0]; g.particles.emit({ pos: V(f.x, f.y + 5 * f.s, f.z), count: 1, radius: 1, vel: V(0.6, 2.6, 0.3), life: [2.2, 3.6], size: [2.5, 6], color: 0x2a2420, alpha: [0.5 * fireK, 0], sprite: 'smoke', drag: 0.25 }); }
       if (fireK > 0.05 && Math.random() < 0.3) { const f = fires[(Math.random() * fires.length) | 0]; g.particles.emit({ pos: V(f.x, f.y + 2, f.z), count: 2, radius: 1.5, vel: V(0, 3, 0), velSpread: 1.2, life: [0.8, 1.6], size: [0.08, 0.02], color: 0xffa040, intensity: 2.5, alpha: [1, 0], sprite: 'glow', add: true }); }
+      sailShips(made.ships, dt);
       if (made.fish) made.fish.body.emissiveIntensity = Math.max(0.04, made.fish.body.emissiveIntensity - dt * 0.02); };
     c.onUpdate = base;
 
+    // ---- 0. the fleet comes in out of the fog ----
+    { const S0 = made.ships[0]?.o.position || at(0, -330); c.shot(V(S0.x + 70, 16, S0.z + 120), V(S0.x, 6, S0.z), { to: V(S0.x + 50, 12, S0.z + 95), dur: 6, fov: 50 }); }
+    await c.fade(0, 1.0); g.audio.play('gong', null, 0.9);
+    await c.narrate('Out of the fog came the fleet - more ships than Iskarra had ever seen.', 'מתוך הערפל הגיע הצי — יותר ספינות משאיסקרה ראתה אי פעם.');
+    await c.fade(1, 0.5);
     // ---- 1. the city burning ----
     c.shot(ctr.clone().add(V(-30, 26, 40)), ctr.clone().add(V(10, 4, -20)), { to: ctr.clone().add(V(-18, 18, 24)), dur: 9, fov: 52 });
     await c.fade(0, 1.0);
@@ -270,98 +382,101 @@ export async function siegeScene(c, g, saga) {
     if (made.woman) { const W = made.woman; c.shot(c.rel(W, -0.5, 0.95, 1.5), c.head(W), { fov: 36, to: c.rel(W, -0.4, 0.9, 1.2), dur: 6, glide: 1.0 });
       await c.say(W, "There is no hope. That's it. We're going to die here.", 'אין תקווה. זהו. אנחנו נמות פה.', { anim: null, face: 'concern' }); }
 
-    // ---- 3. the answer: his own voice first, turning slowly into the Avatar's ----
-    g.audio._tone?.({ type: 'sine', f: 55, dur: 8, vol: 0.12, attack: 2 });
-    hero.char.browUp = 0; hero.char.eyesClosed = 1;
-    { const hy = hero.char.headPos.y; c.shot(hero.pos.clone().addScaledVector(fw, 1.6).addScaledVector(sd, 0.5).setY(hy + 0.05), hero.char.headPos.clone(), { to: hero.pos.clone().addScaledVector(fw, 1.15).addScaledVector(sd, 0.3).setY(hy + 0.02), dur: 7, fov: 34, glide: 1.2 }); }
-    if (A) { A.wake(4.5, true); if (A.waking) A.waking.cap = 0.3; }
-    await c.wait(0.8);
-    await c.say(hero, 'No…', 'לא…', { anim: null, look: false });
-    if (A?.waking) A.waking.cap = 0.75; hero.char.browDown = 1;
-    await c.wait(0.9);
-    hero.char.eyesClosed = 0; c.flash(0.25); g.audio.play('airBlast', hero.pos);
-    if (A?.waking) A.waking.cap = 1; else if (A && !A.active) A.begin();
-    await c.say(hero, 'There is hope!', 'יש תקווה!', { anim: null, boom: true, look: false });
-    // he stands - slowly, no jump
-    hero.char.play(null, 1.4); hero.char.pose = { kind: 'spread', k: 0, dur: 1.2, hold: true };
-    c.shot(hero.pos.clone().addScaledVector(fw, 5).addScaledVector(sd, -3).setY(bank.y + 1.4), hero.pos.clone().setY(bank.y + 1.3), { to: hero.pos.clone().addScaledVector(fw, 6).addScaledVector(sd, -3.6).setY(bank.y + 1.8), dur: 4, fov: 46, glide: 1.4 });
-    await c.wait(1.6);
-    { const b1 = c.onUpdate; c.onUpdate = (dt) => { b1(dt); if (A) { if (!A.active && !A.waking && !A._closing) A.begin(); A.charge = 100; } hero.char.eyesClosed = 0; }; }
+    // ---- 3. the answer: he gets up, slowly; his hands close into fists; his own voice first, then the Avatar's ----
+    g.audio._tone?.({ type: 'sine', f: 55, dur: 9, vol: 0.12, attack: 2 });
+    hero.char.browUp = 0; hero.char.play(null, 1.6);
+    hero.char.pose = { kind: 'fists', k: 0, dur: 1.6, hold: true, fist: 1 };
+    c.shot(hero.pos.clone().addScaledVector(fw, 3.2).addScaledVector(sd, -1.6).setY(bank.y + 1.0), hero.pos.clone().setY(bank.y + 1.2), { to: hero.pos.clone().addScaledVector(fw, 3.0).addScaledVector(sd, -1.2).setY(bank.y + 1.5), lookTo: hero.pos.clone().setY(bank.y + 1.55), dur: 3.2, fov: 42, glide: 1.2 });
+    await c.wait(2.4);
+    // his face, standing (the camera at his own height, over the water side: the kerb no longer covers him)
+    hero.char.browDown = 1; hero.char.smile = -0.6;
+    const face = () => { const h = hero.char.headPos; return { from: h.clone().addScaledVector(fw, 1.05).addScaledVector(sd, 0.18).setY(h.y + 0.03), at: h.clone().setY(h.y - 0.02) }; };
+    { const F = face(); c.shot(F.from, F.at, { to: F.from.clone().addScaledVector(fw, -0.25), lookTo: F.at, dur: 7, fov: 34, glide: 1.4 }); }
+    if (A) A.wake(2.4, true);   // the eyes and the arrows begin to glow as he speaks - fully, both eyes
+    await c.wait(0.6);
+    await c.say(hero, 'No…', 'לא…', { anim: null, look: false, face: 'angry' });
+    await c.wait(0.5);
+    c.flash(0.3); g.audio.play('airBlast', hero.pos); c.shake(0.35);
+    if (A && !A.active) A.begin(); if (A) A.charge = 100;
+    { const F = face(); c.shot(F.from.clone().addScaledVector(fw, 0.25), F.at, { to: F.from.clone().addScaledVector(fw, -0.1), lookTo: F.at, dur: 4, fov: 30, glide: 1.0 }); }
+    await c.say(hero, 'There is hope!', 'יש תקווה!', { anim: null, boom: true, look: false, face: 'angry' });
+    { const b1 = c.onUpdate; c.onUpdate = (dt) => { b1(dt); if (A) { if (!A.active && !A.waking && !A._closing) A.begin(); A.charge = 100; } hero.char.eyesClosed = 0; hero.char.browDown = 1; }; }
 
-    // ---- 4. down into the canal ----
-    const p0 = hero.pos.clone(), p1 = V(ctr.x + 4, -0.9, ctr.z); let jt = -1; const sink = { k: 0 };
-    { const b2 = c.onUpdate; c.onUpdate = (dt) => { b2(dt); if (jt >= 0 && jt < 1) { jt = Math.min(1, jt + dt / 1.1); const e = ss(0, 1, jt); hero.pos.lerpVectors(p0, p1, e); hero.pos.y = p0.y + (p1.y - p0.y) * e + Math.sin(jt * Math.PI) * 3.0; hero.yaw = -Math.PI / 2; } }; }
-    c.shot(V(ctr.x - 2, 6.5, ctr.z + 18), V(ctr.x + 7, 1.5, ctr.z), { to: V(ctr.x - 3, 6, ctr.z + 16), dur: 5, fov: 46, glide: 1.0 });
-    jt = 0; await c.wait(1.1);
-    g.magic.splash?.(V(p1.x, 0, p1.z), 2.2); g.audio.play('splash', p1);
-    hero.char.pose = { kind: 'raise', k: 0, dur: 1.0, hold: true };
-    // the water turns round him
-    { const b3 = c.onUpdate; c.onUpdate = (dt) => { b3(dt); sink.k = Math.min(1, sink.k + dt * 0.8); if (Math.random() < 0.9) { const a = Math.random() * 6.28, r = 2 + 5 * Math.random(); g.particles.emit({ pos: V(ctr.x + Math.cos(a) * r, 0.2, ctr.z + Math.sin(a) * r), count: 2, vel: V(-Math.sin(a) * 6, 2 + 4 * sink.k, Math.cos(a) * 6), life: [0.6, 1.2], size: [0.5, 1.6], color: 0xe8f4ff, alpha: [0.8, 0], sprite: 'dust', drag: 1 }); } }; }
+    // ---- 4. he walks into the water - no jump: over the edge, and down, slowly, until it closes over his head ----
+    const p0 = hero.pos.clone(), edgeP = V(SIEGE.edge - 0.2, gy(SIEGE.edge - 0.2, hero.pos.z), hero.pos.z), p1 = V(ctr.x + 4, -1.9, ctr.z);
+    let wt = -1;
+    { const b2 = c.onUpdate; c.onUpdate = (dt) => { b2(dt); if (wt < 0 || wt >= 1) return; wt = Math.min(1, wt + dt / 5.2); hero.yaw = -Math.PI / 2;
+        if (wt < 0.45) { const e = wt / 0.45; hero.pos.lerpVectors(p0, edgeP, e); hero.pos.y = Math.max(p0.y, edgeP.y) ; hero.scriptSpeed = 1.3; }
+        else { const e = ss(0.45, 1, wt); hero.pos.lerpVectors(edgeP, p1, e); hero.pos.y = edgeP.y + (p1.y - edgeP.y) * e; hero.scriptSpeed = 1.0 * (1 - e);
+          if (Math.random() < 0.5) g.particles.emit({ pos: V(hero.pos.x, 0.15, hero.pos.z), count: 2, radius: 0.6, vel: V(0, 1.2, 0), life: [0.5, 1], size: [0.3, 0.8], color: 0xeef6ff, alpha: [0.7, 0], sprite: 'dust', drag: 1 }); } }; }
+    hero.char.pose = { kind: 'fists', k: 1, dur: 0.1, hold: true, fist: 1 };
+    c.shot(V(ctr.x - 3, 3.2, hero.pos.z + 9), hero.pos.clone().setY(hero.pos.y + 1.2), { to: V(ctr.x - 2, 2.2, hero.pos.z + 7), lookTo: V(ctr.x + 4, 0.5, ctr.z), dur: 5.6, fov: 44, glide: 1.0 });
+    wt = 0; await c.wait(2.6);
+    g.audio.play('splash', p1, 0.6);
+    await c.wait(2.8); hero.scriptSpeed = 0;
+    // the water turns round the place where he went down
+    const sink = { k: 0 };
+    { const b3 = c.onUpdate; c.onUpdate = (dt) => { b3(dt); sink.k = Math.min(1, sink.k + dt * 0.5); if (Math.random() < 0.9) { const a = Math.random() * 6.28, r = 2 + 5 * Math.random(); g.particles.emit({ pos: V(ctr.x + Math.cos(a) * r, 0.2, ctr.z + Math.sin(a) * r), count: 2, vel: V(-Math.sin(a) * 6, 2 + 4 * sink.k, Math.cos(a) * 6), life: [0.6, 1.2], size: [0.5, 1.6], color: 0xf0f8ff, alpha: [0.7, 0], sprite: 'dust', drag: 0.8 }); } }; }
     g.audio.play('waterStream', ctr); c.shake(0.3);
-    await c.wait(1.4);
+    // everyone stops and stares
+    if (made.woman) { const W = made.woman; W.yaw = Math.atan2(ctr.x - W.pos.x, ctr.z - W.pos.z); W.char.play(null, 0.8); c.shot(c.rel(W, 0.4, 1.0, 1.3), c.head(W), { fov: 36, dur: 3.5 });
+      await c.say(W, 'What… what is happening?', 'מה… מה קורה?', { anim: null, face: 'surprised' }); }
 
-    // ---- 5. the giant rises, with him in its chest ----
-    const GI2 = made.giant, G = GI2.G; G.visible = true; G.scale.setScalar(0.05); const t0 = performance.now(); let gt = 0, flungE = false, flungW = false, slam = false;
+    // ---- 5. the giant rises - slowly - with him in its chest ----
+    const GI2 = made.giant, G = GI2.G; G.visible = true; G.scale.setScalar(0.05); const t0 = performance.now(); let gt = 0;
     const chest = () => G.localToWorld(V(0, 11.5, 0.3));
-    const fling = (pred, dirX) => { for (const s of made.foes) if (s.alive && pred(s)) { s.invuln = false; const d = V(dirX, 0, rand(-0.4, 0.4)).normalize(); s.hit(999, 'water', d, 14, null, { quiet: true }); s.vel.set(d.x * 15, 0, d.z * 15); s.vy = 10 + rand(0, 3); g.magic.splash?.(s.pos.clone(), 1.2); } };
-    // the arms (each turns at the shoulder: out to the side, then up or forward, then round the body): they hang while it
-    // rises; both go up in a roar; the right arm sweeps the east bank; it turns to the west; the left arm sweeps the
-    // west bank and the bridge; both fists come down into the canal
     for (const a of GI2.arms) a.sh.rotation.order = 'YXZ';
-    const pose = (t) => {
-      const up = ss(2.5, 3.2, t) * (1 - ss(3.5, 3.9, t)), slUp = ss(6.6, 7.0, t) * (1 - ss(7.15, 7.45, t)), slDn = ss(7.15, 7.45, t);
-      for (const a of GI2.arms) {
-        const first = a.s > 0, on = first ? ss(3.6, 3.95, t) * (1 - ss(4.75, 5.1, t)) : ss(5.6, 5.9, t) * (1 - ss(6.45, 6.75, t));
-        const sw = first ? ss(3.95, 4.7, t) : ss(5.85, 6.5, t), phi = first ? 1.3 - 2.3 * sw : -1.3 + 2.3 * sw;
-        let x = -0.15 - 2.55 * up - 0.75 * on, y = on * phi, z = a.s * (0.25 + 0.15 * up) * (1 - on);
-        if (t > 6.5) { x = -0.15 - 2.7 * slUp - 0.75 * slDn * (1 - slUp); y = 0; z = a.s * 0.18 * (1 - slDn); }
-        a.sh.rotation.set(x, y, z); a.el.rotation.set(-0.35 * (on + slDn) - 0.15 * up, 0, 0);
-      }
-      GI2.body.rotation.x = -0.06 * up + 0.08 * slDn;
-      return Math.PI / 2 + Math.PI * ss(4.95, 5.65, t);   // which way it faces
-    };
     { const b4 = c.onUpdate; c.onUpdate = (dt) => { b4(dt);
-        gt = (performance.now() - t0) / 1000 / (g.debugSlow || 1);   // (real time: the giant keeps step with the scene even when frames are slow)
-        const rise = ss(0, 2.8, gt), down = ss(9.2, 10.4, gt);
-        const sc = 1.3 * (0.05 + 0.95 * rise); G.scale.set(sc, sc * (1 - 0.92 * down), sc);
-        G.position.y = -0.8 - 1.5 * down;
-        GI2.M.uniforms.uT.value = gt; GI2.M.uniforms.uK.value = Math.min(1, rise * 1.4) * (1 - down);
-        GI2.eyeM.opacity = ss(2.0, 2.8, gt) * (1 - down);
-        const face = pose(gt); G.rotation.y = face + Math.sin(gt * 0.7) * 0.04;
-        if (!down) { const p = chest(); hero.pos.lerp(V(p.x, p.y - 1.0, p.z), Math.min(1, dt * 3)); hero.yaw = face; hero.vel.set(0, 0, 0); }
-        // the Avatar's light in its chest, beating like a heart (it shows him there through the water)
-        if (rise > 0.5 && !down && Math.random() < 0.6) { const p = chest(); g.particles.emit({ pos: p, count: 1, life: [0.3, 0.5], size: [2.2, 3.6 + Math.sin(gt * 6) * 0.8], color: 0x9fd8ff, intensity: 2.4, alpha: [0.45, 0], sprite: 'glow', add: true, exact: true }); }
-        if (Math.random() < 0.9 * (1 - down)) { const a = Math.random() * 6.28, r = 6 + Math.random() * 2; g.particles.emit({ pos: V(ctr.x + Math.cos(a) * r, 0.3, ctr.z + Math.sin(a) * r), count: 2, vel: V(Math.cos(a) * 3, 3 + Math.random() * 3, Math.sin(a) * 3), life: [0.6, 1.3], size: [0.8, 2.4], color: 0xf2f8ff, alpha: [0.7, 0], sprite: 'dust', drag: 0.8 }); }
-        for (const i of [0, 1]) if (Math.random() < 0.35 * (1 - down) && rise > 0.6) { const f = GI2.fist(i); g.particles.emit({ pos: f, count: 2, radius: 1.6, vel: V(0, -2, 0), velSpread: 2, life: [0.5, 1], size: [0.4, 1.2], color: 0xe8f4ff, alpha: [0.7, 0], sprite: 'dust', drag: 1 }); }
-        // the sweeps throw the soldiers off the banks; the fists in the canal put the fires out
-        if (!flungE && gt > 4.3) { flungE = true; fling((s) => s.pos.x > ctr.x + 6, 1); c.shake(0.6); g.audio.play('splash', ctr); g.audio.play('waterStream', ctr); }
-        if (!flungW && gt > 6.15) { flungW = true; fling((s) => s.pos.x < ctr.x + 6, -1); c.shake(0.6); g.audio.play('splash', ctr); }
-        if (!slam && gt > 7.45) { slam = true; fling(() => true, 1); c.shake(1); c.flash(0.3); g.audio.play('stomp', ctr); g.audio.play('splash', ctr); g.audio.play('thunder', null, 0.6);
-          g.particles.emit({ pos: V(ctr.x, 0.5, ctr.z), count: LITE ? 60 : 110, radius: 4, radial: 16, vel: V(0, 9, 0), velSpread: 4, life: [1, 2.2], size: [1, 3.5], color: 0xf4faff, alpha: [0.85, 0], sprite: 'dust', drag: 0.6 }); }
-        if (slam) fireK = Math.max(0, fireK - dt * 0.45);
-        if (slam && fireK > 0.1 && Math.random() < 0.5) { const f = fires[(Math.random() * fires.length) | 0]; g.particles.emit({ pos: V(f.x, f.y + 1, f.z), count: 2, radius: 1.5, vel: V(0, 2.2, 0), life: [1.5, 2.6], size: [2, 5], color: 0xe4e8ec, alpha: [0.5, 0], sprite: 'smoke', drag: 0.4 }); }   // steam where the water falls on the fires
+        gt = (performance.now() - t0) / 1000 / (g.debugSlow || 1);
+        const rise = ss(0, 5.5, gt), up = ss(5.2, 6.0, gt) * (1 - ss(6.6, 7.2, gt));
+        const sc = 1.3 * (0.05 + 0.95 * rise); G.scale.setScalar(sc); G.position.y = -0.8;
+        GI2.M.uniforms.uT.value = gt; GI2.M.uniforms.uK.value = Math.min(1, rise * 1.4); GI2.eyeM.opacity = ss(3.5, 5, gt);
+        for (const a of GI2.arms) { a.sh.rotation.set(-0.15 - 2.55 * up, 0, a.s * (0.25 + 0.15 * up)); a.el.rotation.set(-0.15 * up, 0, 0); }
+        G.rotation.y = Math.PI / 2 + Math.sin(gt * 0.7) * 0.04;
+        const p = chest(); hero.pos.lerp(V(p.x, p.y - 1.0, p.z), Math.min(1, dt * 3)); hero.yaw = G.rotation.y; hero.vel.set(0, 0, 0);
+        if (rise > 0.5 && Math.random() < 0.6) g.particles.emit({ pos: p, count: 1, life: [0.3, 0.5], size: [2.2, 3.6 + Math.sin(gt * 6) * 0.8], color: 0x9fd8ff, intensity: 2.4, alpha: [0.45, 0], sprite: 'glow', add: true, exact: true });
+        if (Math.random() < 0.9) { const a = Math.random() * 6.28, r = 6 + Math.random() * 2; g.particles.emit({ pos: V(ctr.x + Math.cos(a) * r, 0.3, ctr.z + Math.sin(a) * r), count: 2, vel: V(Math.cos(a) * 3, 3 + Math.random() * 3, Math.sin(a) * 3), life: [0.6, 1.3], size: [0.8, 2.4], color: 0xf2f8ff, alpha: [0.7, 0], sprite: 'dust', drag: 0.8 }); }
       }; }
     g.audio.play('splash', ctr); g.audio.play('waterStream', ctr);
-    c.shot(V(ctr.x + 24, 2.2, ctr.z + 16), V(ctr.x, 9, ctr.z), { to: V(ctr.x + 28, 3.2, ctr.z + 20), lookTo: V(ctr.x, 13, ctr.z), dur: 4, fov: 58 });
-    while (gt < 2.7 && !c.skipping) await c.wait(0.1);
-    g.audio.play('avatarOn', ctr); g.audio.play('thunder', null, 0.8); c.shake(0.7);
-    // a soldier sees it
+    c.shot(V(ctr.x + 24, 2.2, ctr.z + 16), V(ctr.x, 6, ctr.z), { to: V(ctr.x + 30, 3.4, ctr.z + 22), lookTo: V(ctr.x, 14, ctr.z), dur: 6, fov: 58, glide: 1.4 });
+    while (gt < 3.4 && !c.skipping) await c.wait(0.1);
+    // the faces on the banks
     const sv = made.foes.find((s) => s.alive && s.pos.x > ctr.x + 6);
     if (sv) { sv.yaw = Math.atan2(ctr.x - sv.pos.x, ctr.z - sv.pos.z); c.shot(c.rel(sv, 0.8, 1.3, -2.2), V(ctr.x, 14, ctr.z), { fov: 48, dur: 3, to: c.rel(sv, 1.0, 1.1, -2.6) }); await c.say(sv, 'Run! RUN!', 'לברוח! לברוח!', { anim: null, face: 'surprised', hold: 0.05 }); }
-    // the sweeps, from up on the east bank
-    c.shot(V(ctr.x + 32, 9, ctr.z + 10), V(ctr.x + 4, 9, ctr.z), { to: V(ctr.x + 36, 12, ctr.z + 2), lookTo: V(ctr.x, 8, ctr.z), dur: 6, fov: 62 });
-    while (gt < 7.0 && !c.skipping) await c.wait(0.1);
-    c.shot(V(ctr.x + 2, 7, ctr.z + 36), V(ctr.x, 8, ctr.z), { to: V(ctr.x + 3, 9, ctr.z + 40), dur: 4, fov: 58 });
-    while (gt < 9.0 && !c.skipping) await c.wait(0.1);
-    // it falls back into the canal; he is left on the bank, breathing hard
-    c.shot(V(ctr.x + 20, 4, ctr.z + 18), V(ctr.x, 4, ctr.z), { to: V(ctr.x + 22, 5, ctr.z + 22), dur: 3, fov: 54 });
-    while (gt < 10.2 && !c.skipping) await c.wait(0.1);
-    g.audio.play('splash', ctr); c.shake(0.4);
-    await c.fade(1, 0.5);
-    G.visible = false; fireK = 0;
-    if (A) saga.avatarQuiet?.(); hero.char.pose = null; hero.char.browDown = 0; hero.char.eyesClosed = 0;
-    hero.place(bank.x + 0.4, bank.z - 0.8, -Math.PI / 2); hero.char.play('crouch', 0.01);
-    if (made.woman) { made.woman.yaw = Math.atan2(hero.pos.x - made.woman.pos.x, hero.pos.z - made.woman.pos.z); }
+    while (gt < 5.2 && !c.skipping) await c.wait(0.1);
+    g.audio.play('avatarOn', ctr); g.audio.play('thunder', null, 0.8); c.shake(0.8);
+    c.shot(V(ctr.x + 34, 6, ctr.z + 14), V(ctr.x, 12, ctr.z), { to: V(ctr.x + 38, 9, ctr.z + 6), lookTo: V(ctr.x, 15, ctr.z), dur: 3, fov: 60 });
+    while (gt < 7.2 && !c.skipping) await c.wait(0.1);
+    // from here on, it is yours to move
+    ok = true;
+    c.after(() => SP.startGiant(made, { bank, fires, fw, sd, base, R, T }));
+  } finally {
+    if (!ok) siegeCleanup(g, saga, made, R, T);
+  }
+  // (the screen comes back by itself as the scene ends, and the admiral's scene follows on at once, on the quays)
+}
+
+// ---- the end of it: the last ship goes down, the giant falls back into the sea, and he is on the bank again ----
+export async function siegeEndScene(c, g, saga) {
+  const SP = saga.ch4.siegePlay, S = SP.gs, made = S.made, o = S.o, hero = g.player, GI = made.giant, G = GI.G, R = o.R, T = o.T, bank = o.bank;
+  SP.giantOn = false; SIEGE_ON.giant = false;
+  try {
+    c.mood('epic');
+    let down = 0; const t0 = performance.now();
+    c.onUpdate = (dt) => { o.base(dt); const t = (performance.now() - t0) / 1000;
+      if (t > 2.6) { down = ss(2.6, 5.0, t); G.scale.set(1.3, 1.3 * (1 - 0.92 * down), 1.3); G.position.y = S.pos.y - 1.5 * down; GI.M.uniforms.uK.value = 1 - down; GI.eyeM.opacity = 1 - down; made.fireK = Math.max(0, made.fireK - dt * 0.4); }
+      if (down < 0.95) { const ch = G.localToWorld(V(0, 11.5, 0.3)); hero.pos.set(ch.x, ch.y - 1, ch.z); } };
+    const sh = made.ships[made.ships.length - 1]?.o.position || S.pos;
+    c.shot(S.pos.clone().add(V(-36, 20, 30)), sh.clone().setY(4), { to: S.pos.clone().add(V(-30, 16, 26)), lookTo: S.pos.clone().setY(10), dur: 5, fov: 56 });
+    await c.wait(2.6);
+    g.audio.play('splash', S.pos); g.audio.play('waterStream', S.pos); c.shake(0.6);
+    await c.wait(2.4);
+    g.particles.emit({ pos: S.pos.clone().setY(0.5), count: LITE ? 60 : 110, radius: 5, radial: 14, vel: V(0, 8, 0), velSpread: 4, life: [1, 2.2], size: [1, 3.5], color: 0xf4faff, alpha: [0.85, 0], sprite: 'dust', drag: 0.6 });
+    await c.fade(1, 0.6);
+    G.visible = false; made.fireK = 0;
+    saga.avatarQuiet?.(); hero.char.pose = null; hero.char.browDown = 0; hero.char.smile = 0; hero.char.eyesClosed = 0;
+    hero.scripted = true; hero.place(bank.x + 0.4, bank.z - 0.8, -Math.PI / 2); hero.scripted = true; hero.char.play('crouch', 0.01);
+    if (made.woman) made.woman.yaw = Math.atan2(hero.pos.x - made.woman.pos.x, hero.pos.z - made.woman.pos.z);
     c.shot(hero.pos.clone().add(V(-2.6, 1.2, 1.8)), hero.pos.clone().setY(hero.pos.y + 0.8), { to: hero.pos.clone().add(V(-2.2, 1.1, 1.4)), dur: 6, fov: 42 });
     await c.fade(0, 0.6);
     c.mood('hope');
@@ -369,20 +484,6 @@ export async function siegeScene(c, g, saga) {
     if (T) { T.placeAt?.(hero.pos.clone().add(V(1.6, 0, 1.9)), Math.atan2(-1.6, -1.9)); c.closeUp(T); await c.say(T, 'Note to self: never, ever make Arin angry.', 'תזכורת לעצמי: אף פעם, אבל אף פעם, לא לעצבן את ארין.', { anim: null, face: 'surprised' }); }
     await c.fade(1, 0.6);
   } finally {
-    // everything the scene made goes away; he is put back on the quays, where the admiral is coming ashore
-    c.onUpdate = null;
-    for (const s of made.foes) { try { if (!s.gone) s.remove(); } catch (e) { /* */ } }
-    g.enemies = g.enemies.filter((e) => e.tag !== 'siege');
-    if (made.woman) { ch4.actors = ch4.actors.filter((a) => a !== made.woman); made.woman.char.removeFrom(g.scene); try { made.woman.char.dispose?.(); } catch (e) { /* */ } }
-    if (made.blaze) { made.blaze.removeFromParent(); made.blaze.geometry.dispose(); made.blaze.material.dispose(); }
-    made.giant?.dispose(); made.fish?.dispose(); if (made.light) g.magic.freeLight(made.light);
-    g.sky.fireGlow = 0; saga.avatarQuiet?.();
-    for (const n of [R, T]) if (n) n.held = false;
-    hero.scripted = false; hero.char.pose = null; hero.char.browDown = 0; hero.char.browUp = 0; hero.char.eyesClosed = 0; hero.char.play(null, 0.3);
-    hero.hp = Math.max(hero.hp, hero.maxHp * 0.6);
-    const h = ch4 && g.terrain ? V(O.x + 55, 0, O.z - 196) : null;
-    if (h) { hero.place(h.x, h.z, Math.PI); for (const [n, k] of [[R, 1.6], [T, -1.6]]) n?.placeAt?.(h.clone().add(V(k, 0, 1.8)), Math.PI); }
-    g.flag?.('c4Siege', 1);
+    c.onUpdate = null; SP.gs = null; siegeCleanup(g, saga, made, R, T); g.flag?.('c4Siege', 1); g.hud?.questUpdate();
   }
-  // (the screen comes back by itself as the scene ends, and the admiral's scene follows on at once, on the quays)
 }

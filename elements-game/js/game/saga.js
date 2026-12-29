@@ -18,6 +18,7 @@ import { Spar } from './spar.js';
 import { SAGE, AP_DIALOGUES, AP_QUESTS, AP_SCENES, AvatarPath } from './avatarpath.js';
 import { CHIEF, NALA, CH4_DIALOGUES, CH4_QUESTS, CH4_SCENES, Ch4 } from './ch4.js';
 import { ELDER, TALIA, CH5_DIALOGUES, CH5_QUESTS, CH5_SCENES, Ch5 } from './ch5.js';
+import { BORGA, SERA, JOURNEY_DIALOGUES, JOURNEY_QUESTS, JOURNEY_SCENES, Journey } from './journey.js';
 
 const P = PLACES, S0 = PLACES.sanctum;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -41,7 +42,7 @@ export const SAGA_CAST = [
     voice: { g: 'm', pitch: 0.9, rate: 0.95, idx: 6 } },
   { id: 'monk2', era: 'past', name: 'האחות מיי', nameEn: 'Sister Mei', head: 'Female_Adult_09', body: 'Female_Adult_09', height: 1.62, outfit: ROBE,
     voice: { g: 'f', pitch: 0.95, rate: 1.0, idx: 3 } },
-  { id: 'varn', era: 'past', name: 'המרשלית איזולדה וארן', nameEn: 'Marshal Ysolde Varn', head: 'Female_Adult_11', body: 'Female_Adult_11', height: 1.76, cape: 0x1a0c0a, capeLen: 1.45, outfit: { shirt: 0x5a0e0a, pants: 0x141010, boots: 0x0c0a09 },
+  { id: 'varn', era: 'past', name: 'המרשלית איזולדה וארן', nameEn: 'Marshal Ysolde Varn', head: 'Female_Adult_11', body: 'Female_Adult_11', height: 1.76, fair: 0xdcb090, cape: 0x1a0c0a, capeLen: 1.45, outfit: { shirt: 0x5a0e0a, pants: 0x141010, boots: 0x0c0a09 },
     attire: ['fire', 'officer', { shirt: 0x5a0e0a, acc: ['helmFire', 'spikePauldrons', 'belt', 'flameEmblem', 'tag'], tagText: 'אומת האש' }],
     voice: { g: 'f', pitch: 0.7, rate: 0.9, idx: 4 }, offstart: true },
   // novices training in the courtyard (the Sanctum's mornings)
@@ -79,7 +80,7 @@ export const SAGA_CAST = [
 ];
 SAGA_CAST.push(SAGE);   // Sage Elun of the Cloud Hermitage (Chapter Three)
 SAGA_CAST.push(CHIEF, NALA);   // Chief Tarvos and Master Nala of Iskarra (Chapter Four)
-SAGA_CAST.push(ELDER, TALIA);   // Elder Garvin of Oakhollow and Talia of Dewstone (Chapter Five)
+SAGA_CAST.push(ELDER, TALIA, BORGA, SERA);   // Elder Garvin of Oakhollow and Talia of Dewstone (Chapter Five)
 
 // ---------------- conversations ----------------
 const line = (who, en, he, next, x = {}) => ({ who, en, he, next, ...x });
@@ -325,7 +326,7 @@ export const SAGA_DIALOGUES = {
     b: line('tam', "Here. I marked every healing spring in the valley for you. And a potion I definitely didn't make myself.", 'הנה. סימנתי לך כל מעיין מרפא בעמק. וגם שיקוי שבהחלט לא הכנתי בעצמי.', 'end'),
   } },
 };
-Object.assign(SAGA_DIALOGUES, AP_DIALOGUES, CH4_DIALOGUES, CH5_DIALOGUES);
+Object.assign(SAGA_DIALOGUES, AP_DIALOGUES, CH4_DIALOGUES, CH5_DIALOGUES, JOURNEY_DIALOGUES);
 
 // ---------------- quests ----------------
 const sp = (g, k) => g.sanctum?.spots[k];
@@ -404,7 +405,7 @@ export const SAGA_QUESTS = {
     { type: 'talk', npc: 'tam', dlg: 'tam_maps_done', text: 'החזר/י לנאור את המפות', marker: npcAt('tam'), onStart: (g) => g.saga.pages(false), onLoad: (g) => g.saga.pages(false) },
   ] },
 };
-Object.assign(SAGA_QUESTS, AP_QUESTS, CH4_QUESTS, CH5_QUESTS);
+Object.assign(SAGA_QUESTS, AP_QUESTS, CH4_QUESTS, CH5_QUESTS, JOURNEY_QUESTS);
 
 // shouts of the monks defending the Sanctum
 const SHOUTS = [['Protect the novices!', 'הגנו על הטירונים!'], ['Hold the terrace!', 'תחזיקו את המרפסת!'], ['Arin, behind you!', 'ארין, מאחוריך!'], ['For the Sanctum!', 'למען המקדש!'], ['Push them back down the mountain!', 'תדחפו אותם בחזרה במורד ההר!'], ['Breathe! Then strike!', 'לנשום! ואז להכות!']];
@@ -442,7 +443,7 @@ function mulberryIce(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t
 
 // ---------------- the director ----------------
 export class Saga {
-  constructor(game) { this.game = game; this.soldiers = []; this.past = []; this.trainees = []; this.debris = null; this.path = new AvatarPath(game, this); this.ch4 = new Ch4(game, this); this.ch5 = new Ch5(game, this); }
+  constructor(game) { this.game = game; this.soldiers = []; this.past = []; this.trainees = []; this.debris = null; this.path = new AvatarPath(game, this); this.ch4 = new Ch4(game, this); this.ch5 = new Ch5(game, this); this.journey = new Journey(game, this); }
   get on() { return this.game.chapters.on; }
   get ch() { return this.game.chapters.index; }
   // the part of Chapter One that happens a hundred years ago
@@ -461,8 +462,9 @@ export class Saga {
       if (o.era === 'past' && ch > 0) continue;
       try {
         const c = await g.humans.make(o.head, o.body, { cape: o.cape, capeLen: o.capeLen, height: o.height });
-        if (o.outfit) c.recolorOutfit(o.outfit); if (o.bald) c.makeBald(!o.trainee && o.id !== 'pim'); if (o.young) c.youthful(o.young); if (o.grey) c.greyHair?.(o.grey); if (o.broaden) c.broaden(o.broaden);
+        if (o.outfit) c.recolorOutfit(o.outfit); if (o.bald) c.makeBald(!o.trainee && o.id !== 'pim'); if (o.young) c.youthful(o.young); if (o.grey) c.greyHair?.(o.grey); if (o.blackHair) c.blackHair?.(); if (o.broaden) c.broaden(o.broaden);
         if (o.attire) dress(c, ...o.attire); else if (o.acc) dress(c, null, null, o.acc);
+        if (o.fair) c.fairSkin?.(o.fair);   // (face and hands brought to a natural beige)
         c.addTo(g.scene);
         const oo = { ...o, x: S0.x, z: S0.z + 8, stay: true, calm: 'story' };
         const npc = o.companion ? new Companion(g, c, oo) : new NPC(g, c, oo);
@@ -473,7 +475,7 @@ export class Saga {
       } catch (e) { console.warn('saga cast', o.id, e); }
     }
     if (this.rhea) { this.rhea.leave?.(); this.rhea.o.calm = 'story'; }
-    this.path.place(); this.ch4.place(); this.ch5.place();
+    this.path.place(); this.ch4.place(); this.ch5.place(); this.journey.place();
   }
   // the present-day people are off stage in the past (and the past ones in the present)
   _era(past) {
@@ -535,7 +537,8 @@ export class Saga {
       else if (Q.done('c1_ruins')) this.path.toCh3();
     } else if (this.ch === 2) { if (this.game.flag('avatarMaster')) this.ch4.toCh4(); else this.path.resume(); }
     else if (this.ch === 3) { if (this.game.flag('ch4Done')) this.ch5.toCh5(); else this.ch4.resume(); }
-    else if (this.ch === 4) this.ch5.resume();
+    else if (this.ch === 4) { if (this.game.flag('ch5Done')) this.journey.toCh(5); else this.ch5.resume(); }
+    else if (this.ch >= 5) this.journey.resume();
   }
   // the elders gather at the tower for the evening council
   council() {
@@ -570,7 +573,7 @@ export class Saga {
     if (fresh || !this.met()) { for (const n of [M, N]) if (n) { n.leave(); n.setOffstage(true); } }
     else if (g.quests.started('c1_maps') && !g.quests.done('c1_maps')) this.pages(g.quests.is('c1_maps', 0));
     g.sky.weatherTimer = rand(200, 400);
-    this.path.place(); this.ch4.place(); this.ch5.place();
+    this.path.place(); this.ch4.place(); this.ch5.place(); this.journey.place();
   }
   // ---- helpers the quests use ----
   bisonHome() {
@@ -766,7 +769,7 @@ export class Saga {
   // ---- every frame ----
   update(dt) {
     const g = this.game, Q = g.quests, pl = g.player; if (!this.on || !pl) return;
-    this.path.update(dt); this.ch4.update(dt); this.ch5.update(dt);
+    this.path.update(dt); this.ch4.update(dt); this.ch5.update(dt); this.journey.update(dt);
     if (this.sphere) this.sphere.light.position.copy(this.sphere.grp.position);
     // Mira and Naor always come along once you have met them: whatever a scene, a save or an old 'wait here' left them
     // doing, out of scenes and talks they are back at your side (and catch up if you got far ahead)
@@ -1141,6 +1144,7 @@ export const SCENES = {
   // water turns to ice around the boy and his bison; the flashback; the ice sinks; a hundred years
   async sea(c, g, saga) {
     const b = g.bison, hero = g.player, W = g.water;
+    c.lock = true;   // the storm, the fall into the sea and the sinking: too good to hurry - no skip button here
     await c.fade(1, 0.8);
     b.scripted = true;
     b.pos.copy(saga.stormPoint());
@@ -2234,6 +2238,6 @@ export const SCENES = {
   },
 };
 SCENES.ch1End = SCENES.ch2End;   // (old saves)
-Object.assign(SCENES, AP_SCENES, CH4_SCENES, CH5_SCENES);
+Object.assign(SCENES, AP_SCENES, CH4_SCENES, CH5_SCENES, JOURNEY_SCENES);
 export const CHAPTER_LIST = CHAPTERS;
 Saga.SCENES = SCENES;   // (the warm-up of main.js builds the story's props from here)

@@ -91,12 +91,12 @@ function furMaterial(tex, U, shell = 0, strands = null) {
   m.onBeforeCompile = (s) => {
     s.uniforms.uTime = U.uTime; s.uniforms.uWind = U.uWind; s.uniforms.uShell = { value: shell };
     s.vertexShader = 'uniform float uTime, uShell; uniform vec3 uWind; attribute float flen;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      float sh = uShell * 0.1 * flen;
+      float sh = uShell * 0.125 * flen;
       transformed += objectNormal * sh;
       transformed.y -= uShell * uShell * flen * 0.035;
       float wv = sin(uTime * 3.1 + position.x * 2.3 + position.z * 1.7) * 0.5 + 0.5;
       transformed += uWind * (uShell * uShell) * flen * (0.6 + 0.4 * wv) * 0.07;`);
-    s.fragmentShader = 'uniform float uShell;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix(0.7, 1.06, uShell);');
+    s.fragmentShader = 'uniform float uShell;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix(0.58, 1.08, uShell * uShell * (3.0 - 2.0 * uShell));   // deep at the roots, bright at the tips');
   };
   m.customProgramCacheKey = () => 'bisonfur2-' + shell;
   return m;
@@ -190,8 +190,8 @@ class Rope {
 export class Bison {
   constructor(game) {
     this.game = game; const U = this.U = { uTime: { value: 0 }, uWind: { value: new THREE.Vector3() } };
-    const phone = matchMedia('(pointer: coarse)').matches, SHELLS = phone ? 3 : 5, HAIR = phone ? 0.55 : 1;
-    const fur = furTexture(), strands = strandTexture(); fur.repeat.set(4, 3); strands.repeat.set(26, 16);
+    const phone = matchMedia('(pointer: coarse)').matches, SHELLS = phone ? 4 : 8, HAIR = phone ? 0.55 : 1;
+    const fur = furTexture(), strands = strandTexture(); fur.repeat.set(4, 3); strands.repeat.set(38, 24);   // (fine, dense hairs)
     const furM = furMaterial(fur, U), shellM = Array.from({ length: SHELLS }, (_, k) => furMaterial(fur, U, (k + 1) / SHELLS, strands));
     const hairM = hairMaterial(U);
     this.mats = [furM, ...shellM, hairM];
@@ -381,6 +381,8 @@ export class Bison {
       if (back) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.32, 0.06), leather); b.position.set(0, y + 0.24, z - 0.3); b.rotation.x = -0.18; b.castShadow = true; body.add(b); }
       const seat = new THREE.Object3D(); seat.position.set(0, y + 0.14, z); seat.scale.setScalar(1 / SC); body.add(seat); this.seats.push(seat);
     }
+    // three more places on the blanket, for the teachers who travel with him (no cushion: they sit on the blanket itself)
+    for (const [x, z] of [[-0.46, -0.42], [0.46, -0.42], [0, -1.42]]) { const seat = new THREE.Object3D(); seat.position.set(x, topAt(x, z) + 0.12, z); seat.scale.setScalar(1 / SC); body.add(seat); this.seats.push(seat); }
     // the rail: posts at the corners and the middle of each side, a bar along the top
     const railY = (x, z) => topAt(x, z) + 0.5, posts = [];
     for (const z of [1.05, 0.2, -1.2]) for (const s of [-1, 1]) { const x = s * 0.74, y0 = topAt(x, z); const p = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, railY(x, z) - y0 + 0.05, 6), wood); p.position.set(x, (y0 + railY(x, z)) / 2, z); p.castShadow = true; body.add(p); posts.push(new THREE.Vector3(x, railY(x, z), z)); }

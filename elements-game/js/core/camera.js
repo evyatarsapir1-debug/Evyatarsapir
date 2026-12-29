@@ -40,6 +40,15 @@ export class CameraRig {
       else { this.pos.lerp(this.cine.pos, 1 - Math.exp(-dt * 3)); this.look.lerp(this.cine.look, 1 - Math.exp(-dt * 4)); }
       this.cam.position.copy(this.pos); this.cam.lookAt(this.look); this._fov(dt, this.cine.fov || 42); this._shake(dt); return;
     }
+    // something huge the player steers (the water giant): the camera rides far behind and above it, turned by the usual look
+    // input, always looking at its chest (no pulling in at walls: it stands taller than the houses)
+    if (this.big && this.mode === 'follow') {
+      const B = this.big; this.focus.lerp(B.focus, 1 - Math.exp(-dt * 5)); this.pitch = clamp(this.pitch, 0.08, 0.85);
+      const cp = Math.cos(this.pitch), dir = _d.set(Math.sin(this.yaw) * cp, Math.sin(this.pitch), Math.cos(this.yaw) * cp);
+      this.cam.position.copy(this.focus).addScaledVector(dir, B.dist || 34);
+      const gy = g.terrain.heightAt(this.cam.position.x, this.cam.position.z) + 2; if (this.cam.position.y < gy) this.cam.position.y = gy;
+      this.look.copy(this.focus); this.cam.lookAt(this.look); this.pos.copy(this.cam.position); this._fov(dt, 60); this._shake(dt); return;
+    }
     if (!player) return;
     const ch = player.char;
     if (this.mode === 'fp') {

@@ -101,7 +101,7 @@ export class AvatarState {
   get mastered() { return !!this.game.state.flags.avatarMaster; }
   get called() { const g = this.game; if (g.avatarCall) return true; const Q = g.quests; return !!Q?.active.some((id) => { const st = Q.stageOf(id); return st?.type === 'avatar' || st?.avatarOK; }); }
   danger() { const g = this.game, p = this.player?.pos; if (!p) return false; let n = 0, near = 0; for (const e of g.enemies) if (e.alive && !e.passive) { const d = e.pos.distanceTo(p); if (d < 26) n++; if (d < 18) near++; } return n >= 4 || (near >= 2 && this.player.hp < this.player.maxHp * 0.35); }
-  get available() { return this.active || this.called || this.mastered; }   // once mastered: your own choice, any time (the cooldown still applies)
+  get available() { if (this.game?.state?.flags?.avatarLost && !this.active) return false; return this.active || this.called || this.mastered; }   // (broken by the Sovereign's lightning in Chapter Ten, until it wakes again)   // once mastered: your own choice, any time (the cooldown still applies)
   // the button: start it, or (while active) leave it
   press() {
     const g = this.game;
@@ -247,9 +247,11 @@ export class AvatarState {
       P.emit({ pos: base.clone().add(_v.set(0, rand(0.1, 1.7), 0)), count: 2, radius: rand(0.35, 0.6), spread: 0.05, vel: new THREE.Vector3(0, rand(0.5, 1.4), 0), life: [0.4, 0.9], size: [0.12 * k, 0.02], color: 0x7fc8ff, intensity: 2.4, alpha: [k, 0], sprite: 'glow', add: true, swirl: 5, swirlC: base, exact: true });
       if (p.vel.length() > 3 && Math.random() < 0.6) P.emit({ pos: base.clone().add(_v.set(0, 1, 0)), count: 2, spread: 0.3, vel: p.vel.clone().multiplyScalar(-0.2), life: [0.25, 0.45], size: [0.4, 0.1], color: 0x8fd0ff, intensity: 1.6, alpha: [0.6 * k, 0], sprite: 'glow', add: true, exact: true });
     }
+    // (the orbit shows only once more than one of them would circle him: a single lone water ball hanging round him is gone)
+    const nOrb = this.orbs.filter((o) => o.el !== 'air' && g.progress?.el[o.el]?.learned).length;
     this.orbs.forEach((o, i) => {
       const a = this.t * 1.7 + (i / 4) * Math.PI * 2, r = 0.95 * k;
-      o.m.visible = k > 0.08 && o.el !== 'air' && !!g.progress?.el[o.el]?.learned;   // (the air is the wind itself round him: no ring floating by his face)
+      o.m.visible = k > 0.08 && nOrb > 1 && o.el !== 'air' && !!g.progress?.el[o.el]?.learned;   // (the air is the wind itself round him: no ring floating by his face)
       o.m.position.set(base.x + Math.cos(a) * r, base.y + 1.15 + Math.sin(this.t * 2 + i) * 0.25, base.z + Math.sin(a) * r);
       o.m.rotation.set(this.t * 2, this.t * 3, 0);
       if (o.m.visible && Math.random() < 0.5) P.emit({ pos: o.m.position, count: 1, life: [0.2, 0.4], size: [0.1, 0.02], color: o.c, intensity: o.el === 'earth' ? 1 : 2, alpha: [0.8, 0], sprite: o.el === 'water' ? 'drop' : o.el === 'fire' ? 'flame' : o.el === 'earth' ? 'chip' : 'streak', add: o.el !== 'earth', exact: true });

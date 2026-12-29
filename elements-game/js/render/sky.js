@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { clamp, smoothstep, lerp, rand } from '../core/util.js';
+import { OUTER } from '../world/layout.js';
 
 const _c = new THREE.Color();
 export const WEATHERS = ['clear', 'cloudy', 'rain', 'storm', 'fog'];
@@ -151,11 +152,25 @@ export class SkySystem {
     // a burning place nearby: its orange light flickers on everything around (no extra lights: the sky light is tinted)
     if (this.fireGlow > 0.01) { const fl = this.fireGlow * (0.85 + Math.sin(performance.now() * 0.013) * 0.08 + Math.sin(performance.now() * 0.031) * 0.07);
       this.hemi.color.r += 0.55 * fl; this.hemi.color.g += 0.2 * fl; this.hemi.color.b -= 0.15 * fl; this.hemi.groundColor.r += 0.75 * fl; this.hemi.groundColor.g += 0.28 * fl; this.hemi.intensity += 0.25 * fl; }
+    // the lands of the Fire Nation: a dark, ash-laden sky - the light dim and red through the smoke of the volcanoes and
+    // the forges, a brown haze, ash drifting down (eases in over a few hundred metres as you come near)
+    let ashW = 0; if (focus) for (const key of ['fcap', 'fport', 'ffort']) { const R = OUTER[key]; if (R) ashW = Math.max(ashW, smoothstep(R.r + 650, R.r + 120, Math.hypot(focus.x - R.x, focus.z - R.z))); }
+    if (g.underwater) ashW = 0;
+    this.ash = lerp(this.ash || 0, ashW, Math.min(1, dt * 0.6)); const ash = this.ash;
+    if (ash > 0.01) {
+      this.sun.intensity *= 1 - 0.5 * ash; this.sun.color.lerp(_c2.setRGB(1, 0.5, 0.32), 0.6 * ash);
+      this.hemi.intensity *= 1 - 0.28 * ash; this.hemi.color.lerp(_c2.setRGB(0.55, 0.36, 0.3), 0.7 * ash); this.hemi.groundColor.lerp(_c2.setRGB(0.24, 0.1, 0.06), 0.6 * ash);
+      u.turbidity.value += 9 * ash; u.rayleigh.value *= 1 - 0.6 * ash;
+    }
     // fog colour follows the horizon
     const fogDay = _c.setRGB(0.68, 0.78, 0.88).lerp(_c2.setRGB(0.95, 0.62, 0.42), dusk * 0.7);
     fogDay.lerp(_c2.setRGB(0.5, 0.53, 0.56), C.cover * 0.6 * (1 - dusk * 0.5));
     const fogCol = fogDay.lerp(_c2.setRGB(0.09, 0.12, 0.2), night);
     g.scene.fog.color.copy(fogCol); g.scene.fog.density = C.fog * lerp(1.4, 1, day);
+    if (ash > 0.01) { fogCol.lerp(_c2.setRGB(lerp(0.09, 0.3, day), lerp(0.05, 0.19, day), lerp(0.04, 0.15, day)), 0.85 * ash); g.scene.fog.color.copy(fogCol); g.scene.fog.density *= 1 + 2.2 * ash;
+      this._ashT = (this._ashT || 0) - dt;   // the ash itself, falling slowly round the player
+      if (this._ashT < 0 && g.particles && !g.cinema?.active) { this._ashT = 0.12; const p = focus; g.particles.emit({ pos: new THREE.Vector3(p.x, p.y + 9, p.z), count: Math.round(3 * ash), radius: 14, spread: 6, vel: new THREE.Vector3(C.wind * 0.8, -0.7, C.wind * 0.3), velSpread: 0.25, life: [6, 9], size: [0.07, 0.05], color: 0x5c5450, alpha: [0.85, 0], rotV: 1.5 }); }
+    }
     this.exposure = lerp(0.88, 0.62, day) * lerp(1, 1.15, C.cover);   // the eye adapts at night
     if (g.underwater) { const U = g.underwater; g.scene.fog.color.setRGB(U.r, U.g, U.b); g.scene.fog.density = U.density; this.exposure = U.exposure ?? 0.9; }   // a scene under the lake
     // sky dome visibility (fade the bright Preetham sky at night, so stars show)
@@ -165,6 +180,7 @@ export class SkySystem {
     const cu = this.cloudMat.uniforms; cu.uTime.value += dt; cu.uCover.value = C.cover; cu.uSun.value.copy(this.sunDir);
     cu.uLight.value.setRGB(lerp(0.15, 1, day), lerp(0.17, lerp(0.95, 0.75, dusk), day), lerp(0.25, lerp(0.92, 0.6, dusk), day)).multiplyScalar(lerp(1, 0.6, C.rain));
     cu.uShade.value.setRGB(lerp(0.05, 0.55, day), lerp(0.06, 0.58, day), lerp(0.1, 0.64, day)).multiplyScalar(lerp(1, 0.55, C.rain));
+    if (ash > 0.01) { cu.uLight.value.multiplyScalar(1 - 0.5 * ash); cu.uShade.value.lerp(_c2.setRGB(0.12, 0.08, 0.07), 0.6 * ash); cu.uCover.value = Math.min(1, C.cover + 0.55 * ash); }
     cu.uWind.value.set(0.004 + C.wind * 0.01, 0.002);
     this.clouds.position.copy(g.camera.position).setY(0);
     this.sky.position.copy(g.camera.position);

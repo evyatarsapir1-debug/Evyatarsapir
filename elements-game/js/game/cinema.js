@@ -7,6 +7,7 @@ import { onTap } from '../ui/tap.js';
 import * as THREE from 'three';
 import { clamp, lerp } from '../core/util.js';
 import { SIGN } from '../actors/attire.js';
+import { mustRead } from './dialogue.js';
 
 const $ = (s) => document.querySelector(s);
 const ease = (k) => k * k * (3 - 2 * k);
@@ -60,7 +61,9 @@ export class Cinema {
   skip() { if (!this.active || this.skipping || this.locked) return;   // lock: lines that must be seen (the opening)
   this.skipping = true; this.game.voice.stop(); for (const w of this.wakers) w(); this.wakers.clear(); this.game.audio.play('ui'); }
   // skip just the current line / pause: the scene goes on from the next moment
-  skipLine() { if (!this.active || this.skipping || this.locked) return; this.game.voice.stop(); const W = [...this.wakers]; this.wakers.clear(); for (const w of W) w(); this.game.audio.play('ui'); }
+  // only the line being spoken is cut short - never the timed waits of the action around it (cutting those made the
+  // scene run ahead of itself: people jumping before they had landed, the camera ahead of the story, stalls)
+  skipLine() { if (!this.active || this.skipping || this.locked || !this._line || this._line.must) return; this.game.voice.stop(); const w = this._line.wake; this._line = null; w(); this.game.audio.play('ui'); }
   // ---- timing ----
   wait(sec) {
     if (this.skipping || sec <= 0) return Promise.resolve();
@@ -69,7 +72,7 @@ export class Cinema {
   // scenes are never cut short: no tap, key or button hurries a line (on a phone every touch used to skip ahead, so
   // the opening flew past unheard). Only the scene itself ends a line (stop() / the end of the voice).
   _tap() {
-    return new Promise((res) => { const done = () => { this.wakers.delete(done); res(); }; this.wakers.add(done); });
+    return new Promise((res) => { const done = () => { this.wakers.delete(done); res(); }; this.wakers.add(done); this._tapDone = done; });
   }
   // ---- picture ----
   _fadeTo(o, sec) { const f = this.fadeEl; f.style.transition = `opacity ${Math.max(0.01, sec)}s ease`; f.style.opacity = o; }
@@ -113,7 +116,7 @@ export class Cinema {
     const C = g.cam.cine; if (!C) return; C.pos.copy(pos); C.look.copy(look); C.hard = true; C.fov = S.fov2 ? lerp(S.fov, S.fov2, k) : S.fov; if (S.g0) C.fov = lerp(S.g0.fov, C.fov, S._gq || 0);
   }
   update(dt) {
-    const D = this.game.dialogue, show = !this.avatarHeld && (this.active ? !this.lock && !this.skipping : !!D?.active && !!D._skipRes);   // (not while answers are on offer)
+    const D = this.game.dialogue, show = !this.avatarHeld && (this.active ? !this.lock && !this.skipping && !!this._line && !this._line.must : !!D?.active && !!D._skipRes);   // (not while answers are on offer)
     if (show !== this._skipShown) { this._skipShown = show; this.skipEl.classList.toggle('show', show); }
     if (!this.active) return; this._applyShot(dt); this.onUpdate?.(dt); this._gazeTick(dt); }
   // a camera position relative to an actor: right / up / forward of where they face
@@ -160,7 +163,9 @@ export class Cinema {
     (this.speakers ||= new Set()).add(who); this._gazeSet(who, o);
     if (who?.char && who !== g.player && o.anim !== null) who.char.play(o.anim || 'talk', 0.4);
     if (who?.char) { who.char.smile = o.face === 'smile' ? 1 : 0; who.char.browUp = o.face === 'surprised' || o.face === 'concern' ? 1 : 0; who.char.browDown = o.face === 'angry' ? 1 : 0; }   // angry: a hard frown
-    await Promise.race([g.dialogue._voiced(g.voice.speak(who || NARRATOR, en, { he: F(he || ''), boom: o.boom }), F(he || en)).then(() => this.wait(o.hold ?? 0.2)), this._tap()]);   // (as long as the voice; the reading time only when there is no voice)
+    const tap = this._tap(), line = this._line = { wake: this._tapDone, must: mustRead(en, he) };
+    await Promise.race([g.dialogue._voiced(g.voice.speak(who || NARRATOR, en, { he: F(he || ''), boom: o.boom }), F(he || en)).then(() => this.wait(o.hold ?? 0.2)), tap]);
+    if (this._line === line) this._line = null; this.wakers.delete(line.wake);   // (as long as the voice; the reading time only when there is no voice)
     g.voice.stop(); this.subEl.classList.remove('show');
     if (who?.char && who !== g.player && o.anim !== null && !o.keep) who.char.play(null, 0.5);
   }
