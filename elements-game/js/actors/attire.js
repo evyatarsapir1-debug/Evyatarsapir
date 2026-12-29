@@ -181,6 +181,33 @@ const PIECES = {
     attach(char, B.head, sc(new THREE.Mesh(geo('hband', () => new THREE.CylinderGeometry(0.1, 0.104, 0.028, 22, 1, true)), cm), s, 1, 1.1), p, new THREE.Euler(0.12, 0, 0));
     for (const k of [-1, 1]) attach(char, B.head, sc(new THREE.Mesh(geo('hbandEnd', () => { const g = new THREE.BoxGeometry(0.022, 0.12, 0.005); g.translate(0, -0.06, 0); return g; }), cm), s), p.clone().add(new THREE.Vector3(k * 0.012 * s, -0.005 * s, -0.112 * s)), new THREE.Euler(-0.25, 0, k * 0.18));
   },
+  bob(char, A) {        // short straight black hair cut level at the jaw, with a straight fringe over the brows
+    const B = char.bones, s = S(char); if (!B.head || !B.eyeL || !B.eyeR) return; const hm = mat(A.hair ?? 0x0c0a09, 'fur');
+    const eL = bonePos(char, B.eyeL), eR = bonePos(char, B.eyeR), hd = bonePos(char, B.head), em = eL.clone().add(eR).multiplyScalar(0.5);
+    const fwd = em.clone().sub(hd).setY(0).normalize(), yaw = Math.atan2(fwd.x, fwd.z), rot = new THREE.Euler(0, yaw, 0);
+    const c = em.clone().addScaledVector(fwd, -0.072 * s); c.y += 0.03 * s; const R = 0.106 * s;
+    // the crown of the head, down to just above the brows
+    const cap = new THREE.Mesh(geo('bobCap', () => new THREE.SphereGeometry(1, 22, 12, 0, Math.PI * 2, 0, Math.PI * 0.5)), hm); cap.scale.set(R * 1.02, R * 1.08, R * 1.12);
+    attach(char, B.head, cap, c, rot);
+    // the sides and the back, falling straight to the jaw (open in front for the face)
+    const h = 0.105 * s, side = new THREE.Mesh(geo('bobSide', () => { const g = new THREE.CylinderGeometry(1, 1.06, 1, 26, 3, true, Math.PI * 0.24, Math.PI * 1.52); g.translate(0, -0.5, 0); return g; }), hm);
+    side.scale.set(R * 1.04, h, R * 1.13); attach(char, B.head, side, c.clone(), rot);
+    // the inside of the shell, so it is not seen through from the front
+    const inner = new THREE.Mesh(geo('bobSideIn', () => { const g = new THREE.CylinderGeometry(1, 1.06, 1, 26, 1, true, Math.PI * 0.24, Math.PI * 1.52); g.translate(0, -0.5, 0); g.scale(-1, 1, 1); return g; }), hm);
+    inner.scale.copy(side.scale).multiplyScalar(0.985); attach(char, B.head, inner, c.clone(), rot);
+  },
+  blush(char, A) {      // a faint rosy flush on the cheeks: two soft round patches just over the skin, under the eyes
+    const B = char.bones, s = S(char); if (!B.head || !B.eyeL || !B.eyeR) return;
+    const eL = bonePos(char, B.eyeL), eR = bonePos(char, B.eyeR), hd = bonePos(char, B.head), em = eL.clone().add(eR).multiplyScalar(0.5);
+    const fwd = em.clone().sub(hd).setY(0).normalize(), side = eL.clone().sub(eR).setY(0).normalize();
+    const tex = geo('blushTex', () => { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(cv); });
+    const m = new THREE.MeshBasicMaterial({ map: tex, color: A.blush ?? 0xe0707a, transparent: true, opacity: A.blushK ?? 0.22, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
+    for (const [e, k] of [[eL, 1], [eR, -1]]) {
+      const p = e.clone().addScaledVector(side, 0.012 * k * s).addScaledVector(fwd, 0.004 * s); p.y -= 0.036 * s;
+      const q = new THREE.Mesh(geo('blushQ', () => new THREE.PlaneGeometry(1, 1)), m); q.scale.set(0.036 * s, 0.026 * s, 1);
+      attach(char, B.head, q, p, new THREE.Euler(0, Math.atan2(fwd.x + side.x * k * 0.55, fwd.z + side.z * k * 0.55), 0));
+    }
+  },
   crownEarth(char, A) {  // a squared gold band with five short blocks
     const B = char.bones, s = S(char); if (!B.head) return;
     const p = bonePos(char, B.head); p.y += 0.15 * s;

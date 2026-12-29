@@ -173,13 +173,14 @@ export const CH5_SCENES = {
     await c.say(O, 'Arin. The village is in danger. You must help them. You must go back to them.', 'ארין. הכפר בצרה. אתה חייב לעזור להם. אתה חייב לחזור אליהם.', { anim: null });
     c.shot(c.rel(hero, 0.9, 1.55, 1.3), c.head(hero), { dur: 4, fov: 36 }); await c.say(hero, 'I do not know what to do. I am just a kid. Just a little kid.', 'אני לא יודע מה לעשות. אני רק ילד. רק ילד קטן.', { face: 'concern', anim: null });
     c.shot(c.rel(O, 0.5, 1.6, 1.8), c.head(O), { dur: 5, fov: 34 });
+    S.oraGlow(ora, true); c.flash(0.25); g.audio.play('avatarOn', oraP);   // the Avatar State: her eyes light
     await c.say(O, 'You are not a little kid. You are the Avatar.', 'אתה לא ילד קטן. אתה האווטאר.', { anim: null });
     c.shot(c.rel(hero, -0.9, 1.55, 1.3), c.head(hero), { dur: 4, fov: 36 }); await c.say(hero, 'All right… but what can I do against ten of them?', 'בסדר… אבל מה אני יכול לעשות מול עשרה מהם?', { anim: null });
     c.shot(c.rel(O, -0.5, 1.6, 1.6), c.head(O), { dur: 5, fov: 32 });
     await c.say(O, 'I will give you a power that nobody has seen yet. Let me in.', 'אני אתן לך כוח שאף אחד עוד לא ראה. תן לי להיכנס.', { anim: null });
     // she walks into him: a flash, and a soul of light shoots up out of the orchard
     { const from = oraP.clone(), t0 = performance.now(); await new Promise((res) => { const step = () => { const k = Math.min(1, (performance.now() - t0) / 1100); ora.root.position.lerpVectors(from, op, k); ora.speed = 1.2; if (k < 1) requestAnimationFrame(step); else res(); }; step(); }); }
-    glow = false; ora.root.visible = false; c.flash(0.9); g.audio.play('avatarOn', op); c.shake(0.5);
+    glow = false; ora.root.visible = false; S.oraGlow(null, false); c.flash(0.9); g.audio.play('avatarOn', op); c.shake(0.5);
     hero.char.root.visible = false;
     const top = op.clone().setY(op.y + 38), land = ground(g, C5.elder.clone().add(V(1, 0, -6))); let ft = 0;   // (the open ground by the elder's door, not under a market roof)
     const soul = V(); c.onUpdate = (dt) => { ft = Math.min(1, ft + dt / 2.6); const e = ft * ft * (3 - 2 * ft);
@@ -206,12 +207,12 @@ export const CH5_SCENES = {
     const p = hero.pos.clone(); await S.ora(false);
     const ora = await S.oraChar(); const oraP = ground(g, p.clone().add(V(1.4, 0, 1.4)));
     ora.root.position.copy(oraP); ora.root.rotation.y = Math.atan2(p.x - oraP.x, p.z - oraP.z); ora.root.visible = true;
-    const O = { char: ora, pos: oraP, yaw: ora.root.rotation.y, name: ORA.name, nameEn: ORA.nameEn, voice: ORA.voice };
+    const O = { char: ora, pos: oraP, yaw: ora.root.rotation.y, name: ORA.name, nameEn: ORA.nameEn, voice: ORA.voice }; S.oraGlow(ora, true);
     c.onUpdate = (dt) => { ora.update?.(dt, g.camera); if (Math.random() < 0.6) g.particles.emit({ pos: oraP.clone().setY(oraP.y + 1 + Math.random()), count: 1, radius: 0.8, vel: V(0, 0.8, 0), life: [0.8, 1.4], size: [0.06, 0.02], color: 0xffe9a0, intensity: 2, alpha: [0.9, 0], sprite: 'glow', add: true, exact: true }); };
     c.shot(c.rel(O, -0.6, 1.6, 2.4), c.head(O), { dur: 6, fov: 38 });
     await c.say(O, 'You see? You were never just a kid. Find your earth teacher, Arin. Earth will wait for you.', 'אתה רואה? אף פעם לא היית רק ילד. תמצא את מורה האדמה שלך, ארין. האדמה תחכה לך.', { anim: null, face: 'smile' });
     c.shot(c.rel(hero, 0.9, 1.55, 1.3), c.head(hero), { dur: 4, fov: 36 }); await c.say(hero, 'Thank you… Avatar Ora.', 'תודה… האווטארית אורה.', { anim: null });
-    c.flash(0.4); ora.root.visible = false; c.onUpdate = null;
+    c.flash(0.4); ora.root.visible = false; S.oraGlow(null, false); c.onUpdate = null;
     for (const n of [g.companion, g.companion2]) if (n) { n.held = false; n.teleportNear?.(); }
     c.after(() => g.hud.banner('כפר אלונים ניצל', 'דבר/י עם הזקן גרווין', 4));
   },
@@ -495,10 +496,78 @@ export class Ch5 {
   // Avatar Ora: tall, in the green and gold of the Earth Kingdom, black hair under a band of gold (made once)
   oraChar() {
     const g = this.game;
-    // (no fairSkin for her: it would bleach the black hair painted on her head)
-    return this._oraP ||= (async () => { const B = this.oraBody || 'Female_Adult_11', c = await g.humans.make(B, B, { height: 1.9, cape: 0x2e5a1e, capeLen: 1.3 });
-      try { c.blackHair?.(); dress(c, 'earth', 'leader', { acc: ['belt', 'sash', 'crownEarth', 'tail'], shirt: 0x3c7a2e, pants: 0x1e3a14, boots: 0x3a2a18, sash: 0xc8a040, hair: 0x0c0a09 }); } catch (e) { /* plain */ }
+    // her own short hair turned black, under the bob;
+    // green robes, no crown; a light, pale face with a little blush on the cheeks (lightening the face also bleaches the hair painted on her head too - the black bob covers it)
+    return this._oraP ||= (async () => { const B = this.oraBody || 'Female_Adult_05', c = await g.humans.make(B, B, { height: 1.9, cape: 0x2e5a1e, capeLen: 1.3 });
+      try { c.blackHair?.(); dress(c, 'earth', 'leader', { acc: ['drape', 'sashTails', 'bob', 'blush'], blushK: 0.34, shirt: 0x3c7a2e, pants: 0x2a5a22, boots: 0x3a2a18, robe: 0x2f6a26, drape: 0x2f6a26, sash: 0xc8a040, hair: 0x0c0a09 }); c.fairSkin?.(0xdcc0b0); } catch (e) { /* plain */ }
       await g.presend?.(c, g.player.pos); c.addTo(g.scene); c.root.visible = false; return c; })();
+  }
+  // Oakhollow remembers its founder: a great grey stone statue of Ora on a pedestal, in an open place of the village
+  // (built once, when you first come near; the same figure as the spirit, turned to stone)
+  async statue() {
+    const g = this.game; if (this._statueP) return this._statueP;
+    return this._statueP = (async () => {
+      const C = g.collision, ctr = C5.oak, free = (x, z, r) => { if (g.terrain.waterAt(x, z) !== null) return false;
+        for (const q of C.near(x, z)) { if (q.type === 'b') { const [lx, lz] = C._local(q, x, z); if (Math.abs(lx) < q.hx + r && Math.abs(lz) < q.hz + r) return false; } else if (q.r != null && Math.hypot(x - q.x, z - q.z) < q.r + r) return false; }
+        for (const [dx, dz] of [[r, 0], [-r, 0], [0, r], [0, -r]]) for (const q of C.near(x + dx, z + dz)) if (q.type === 'b') { const [lx, lz] = C._local(q, x + dx, z + dz); if (Math.abs(lx) < q.hx + 0.5 && Math.abs(lz) < q.hz + 0.5) return false; }
+        return true; };
+      let at = null;
+      for (const r of [9, 13, 17, 22, 27, 33]) { for (let i = 0; i < 16 && !at; i++) { const a = i / 16 * Math.PI * 2 + r, x = ctr.x + Math.cos(a) * r, z = ctr.z + Math.sin(a) * r; if (free(x, z, 3.2)) at = V(x, 0, z); } if (at) break; }
+      at ||= ctr.clone().add(V(0, 0, -14)); const y = g.terrain.heightAt(at.x, at.z), yaw = Math.atan2(ctr.x - at.x, ctr.z - at.z);
+      const stoneMap = g.vegetation?.rockMat?.map || null;
+      const stoneN = g.vegetation?.rockMat?.normalMap || null, stone = new THREE.MeshStandardMaterial({ color: 0xd2d0ca, roughness: 0.93, metalness: 0, map: stoneMap, normalMap: stoneN });
+      const stoneDark = new THREE.MeshStandardMaterial({ color: 0xa8a6a0, roughness: 0.95, metalness: 0, map: stoneMap });
+      const grp = new THREE.Group(); grp.position.set(at.x, y, at.z); grp.rotation.y = yaw;
+      // the pedestal: a wide step, the block, a cornice - and a plaque with her name
+      const box = (w, h, d, yy, m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.y = yy; b.castShadow = b.receiveShadow = true; grp.add(b); return b; };
+      box(4.2, 1.6, 4.2, -0.4, stoneDark);   // (the lowest step goes a metre into the ground: on a slope it never floats)
+      box(3.0, 1.7, 3.0, 1.25, stone); box(3.4, 0.25, 3.4, 2.2, stoneDark);
+      const cv = document.createElement('canvas'); cv.width = 512; cv.height = 160; const x = cv.getContext('2d');
+      x.fillStyle = '#6e6c66'; x.fillRect(0, 0, 512, 160); x.strokeStyle = '#4a4844'; x.lineWidth = 8; x.strokeRect(6, 6, 500, 148);
+      x.fillStyle = '#2c2a27'; x.textAlign = 'center'; x.direction = 'rtl'; x.font = 'bold 50px sans-serif'; x.fillText('האווטארית אוֹרָה', 256, 70); x.font = '30px sans-serif'; x.fillText('מייסדת כפר אלונים', 256, 120);
+      const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.6), new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(cv), roughness: 0.9 })); pl.position.set(0, 1.3, 1.505); grp.add(pl);
+      g.scene.add(grp);
+      C.addBox(at.x, at.z, 2.1, 2.1, yaw, y - 1, y + 2.35, 'statue');
+      // the figure: Ora standing calm and tall, more than twice a person's height
+      const B = this.oraBody || 'Female_Adult_05', c = await g.humans.make(B, B, { height: 1.9 });
+      try { dress(c, 'earth', 'leader', { acc: ['drape', 'sashTails', 'bob'], drape: 0x2f6a26, sash: 0xc8a040 }); } catch (e) { /* plain */ }
+      c.model.traverse((o) => { if (o.isMesh && [o.material].flat().some((m) => /_opacity/.test(m?.name || ''))) o.visible = false; });
+      c.root.updateMatrixWorld(true);
+      c.play(null, 0); for (let i = 0; i < 6; i++) c.update(0.05, g.camera);
+      c.root.traverse((o) => { if (!o.isMesh) return; o.material = Array.isArray(o.material) ? o.material.map(() => stone) : stone; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; });
+      c.root.position.set(0, 2.32, 0); c.root.rotation.set(0, 0, 0); c.root.scale.setScalar(2.6);
+      grp.add(c.root); grp.updateMatrixWorld(true);
+      // her feet stand right on the stone: measured from the posed figure itself, not guessed
+      try { let lo = Infinity; const w = V(); c.root.traverse((o) => { if (o.isBone && /foot|toe/i.test(o.name)) { o.getWorldPosition(w); lo = Math.min(lo, w.y); } });
+        if (isFinite(lo)) { const sole = lo - 0.035 * 2.6, top = grp.position.y + 2.325; if (Math.abs(sole - top) < 3) { c.root.position.y -= sole - top; grp.updateMatrixWorld(true); } } } catch (e) { /* keep */ }
+      // and the whole statue stands on the ground: the lowest corner of the base, not the middle
+      { let lo = y; for (const [dx, dz] of [[-2.1, -2.1], [2.1, -2.1], [-2.1, 2.1], [2.1, 2.1]]) { const v = V(dx, 0, dz).applyAxisAngle(V(0, 1, 0), yaw); lo = Math.min(lo, g.terrain.heightAt(at.x + v.x, at.z + v.z)); } grp.position.y = lo + 0.02; }
+      this.statueGrp = grp; this.statueChar = c;
+      return grp;
+    })();
+  }
+  // Ora in the Avatar State: her eyes fill with white light (drawn over the face, as Arin's are), a green-gold glow around her
+  oraGlow(c, on) {
+    const g = this.game, B = c?.bones; if (!B?.eyeL || !B?.eyeR) return;
+    if (!this._oraEyes) {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.6, 'rgba(255,255,255,1)'); gr.addColorStop(0.82, 'rgba(240,248,255,0.9)'); gr.addColorStop(1, 'rgba(220,235,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+      const t = new THREE.CanvasTexture(cv);
+      this._oraEyes = [0, 1].map(() => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false, depthTest: false, transparent: true })); sp.renderOrder = 10; sp.visible = false; g.scene.add(sp); return sp; });
+      this._oraFlares = [0, 1].map(() => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, color: new THREE.Color(1.5, 1.5, 1.5), blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true })); sp.renderOrder = 11; sp.visible = false; g.scene.add(sp); return sp; });
+      this._oraLight = new THREE.PointLight(0xf4f8ff, 0, 2.4, 2); g.scene.add(this._oraLight);
+    }
+    this._oraGlowC = on ? c : null; if (!on) { for (const e of [...this._oraEyes, ...this._oraFlares]) e.visible = false; this._oraLight.intensity = 0; }
+  }
+  _oraGlowTick(dt) {
+    const c = this._oraGlowC; if (!c || !this._oraEyes) return; const g = this.game, B = c.bones, cam = g.camera.position;
+    const eL = B.eyeL.getWorldPosition(new THREE.Vector3()), eR = B.eyeR.getWorldPosition(new THREE.Vector3()), hd = B.head.getWorldPosition(new THREE.Vector3());
+    const em = eL.clone().add(eR).multiplyScalar(0.5), fwd = em.clone().sub(hd).setY(0).normalize();
+    const face = Math.min(1, Math.max(0, (cam.clone().sub(em).normalize().dot(fwd) + 0.25) / 0.45)), dm = Math.min(3.4, Math.max(1, cam.distanceTo(em) / 3.2));
+    [eL, eR].forEach((e, i) => { const sp = this._oraEyes[i]; sp.position.copy(e).addScaledVector(fwd, 0.03); sp.scale.set(0.06 * dm, 0.042 * dm, 1); sp.material.opacity = face; sp.visible = c.root.visible && face > 0.02;
+      const fl = this._oraFlares[i]; fl.position.copy(sp.position); fl.scale.set(0.12 * dm, 0.05 * dm, 1); fl.material.opacity = 0.8 * face; fl.visible = sp.visible; });
+    this._oraLight.position.copy(em).addScaledVector(fwd, 0.3); this._oraLight.intensity = c.root.visible ? 0.9 : 0;
+    if (c.root.visible && Math.random() < dt * 14) g.particles.emit({ pos: c.root.position.clone().setY(c.root.position.y + 0.2 + Math.random() * 1.6), count: 1, radius: 0.5, vel: V(0, 0.7, 0), life: [0.6, 1.1], size: [0.05, 0.015], color: Math.random() < 0.5 ? 0x9fe8a0 : 0xffe9a0, intensity: 2, alpha: [0.9, 0], sprite: 'glow', add: true, exact: true });
   }
   // for the fight, he IS Ora: her body and her earth (lent for a little while: put back exactly as it was after)
   async ora(on) {
@@ -507,11 +576,11 @@ export class Ch5 {
       const c = await this.oraChar(); if (this.oraOn) { c.root.visible = true; c.root.position.copy(hero.pos); return; }
       if (!F.oraSnap) F.oraSnap = { learned: !!P.el.earth?.learned, known: Object.keys(P.known), active: P.active };
       this._arin = hero.char; this._arin.root.visible = false; this._arin.removeFrom(g.scene);
-      c.root.visible = true; c.root.position.copy(hero.pos); hero.char = c; this.oraOn = true;
+      c.root.visible = true; c.root.position.copy(hero.pos); hero.char = c; this.oraOn = true; this.oraGlow(c, true);
       if (!P.el.earth.learned) { P.el.earth.learned = true; P._grantFree('earth'); }
       P.setActive('earth'); hero.combo = 0; g.hud.elementChanged?.(); g.hud.spellsChanged?.();
     } else {
-      if (!this.oraOn) { if (F.oraSnap) this._unlend(); return; } this.oraOn = false;
+      if (!this.oraOn) { if (F.oraSnap) this._unlend(); return; } this.oraOn = false; this.oraGlow(null, false);
       const c = hero.char; c.root.visible = false; if (this._arin) { this._arin.addTo(g.scene); this._arin.root.visible = true; this._arin.root.position.copy(hero.pos); hero.char = this._arin; }
       this._unlend();
     }
@@ -540,6 +609,8 @@ export class Ch5 {
 
   update(dt) {
     const g = this.game, Q = g.quests;
+    try { this._oraGlowTick(dt); } catch (e) { /* */ }
+    if (!this._statueP && g.player && g.player.pos.distanceTo(C5.oak) < 450 && g.state.phase === 'playing') this.statue().catch((e) => console.warn('statue', e));
     for (const a of [...this.actors]) {
       if (a.run) { a.t += dt; a.pos.addScaledVector(a.run, dt * 3.4); a.pos.y = g.terrain.heightAt(a.pos.x, a.pos.z); a.char.speed = 3.4; a.char.grounded = true; if (a.t > 6) { this._dropActor(a); continue; } }
       a.char.root.position.copy(a.pos); a.char.root.rotation.y = a.yaw; a.char.update(dt, g.camera);

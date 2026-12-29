@@ -2081,6 +2081,7 @@ export const SCENES = {
   // him down; he sinks back to the ground, and he cannot tell them what it was
   async memory(c, g, saga) {
     const hero = g.player, R = g.companion, T = g.companion2, M = g.sanctum.memorialPos, A = g.avatar;
+    c.lock = true;   // (the whole grave scene, from the first line to the end, is never skipped)
     c.mood('sad');
     if (hero.mount) hero.mount.dismount(true);
     for (const n of [R, T]) if (n) { n.leave(); n.setOffstage(false); n.held = true; }
