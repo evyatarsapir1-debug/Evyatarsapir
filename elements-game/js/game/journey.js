@@ -360,7 +360,17 @@ export class Journey {
     this.buildCity(); g.save?.auto();
   }
   // Concord: where the four kingdoms meet - it grows with every village saved
-  cityAt() { const g = this.game; return ground(g, V(OUTER.v5.x - 260, 0, OUTER.v5.z - 120)); }
+  // the city stands on dry, fairly flat ground: the first such place found near the old spot (kept in the save)
+  cityAt() {
+    const g = this.game, F = g.state.flags, T = g.terrain;
+    if (F.concordAt) return ground(g, V(F.concordAt[0], 0, F.concordAt[1]));
+    const x0 = OUTER.v5.x - 260, z0 = OUTER.v5.z - 120;
+    const dry = (x, z) => { const h0 = T.heightAt(x, z); for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; for (const r of [25, 50]) { const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (T.waterAt(px, pz) !== null || Math.abs(T.heightAt(px, pz) - h0) > 9) return false; } } return T.waterAt(x, z) === null; };
+    let at = null;
+    for (let r = 0; r <= 600 && !at; r += 60) for (let i = 0, n = Math.max(1, Math.round(r / 30)); i < n; i++) { const a = i / n * Math.PI * 2, x = x0 + Math.cos(a) * r, z = z0 + Math.sin(a) * r; if (dry(x, z)) { at = [x, z]; break; } }
+    at ||= [x0, z0]; F.concordAt = [Math.round(at[0]), Math.round(at[1])];
+    return ground(g, V(at[0], 0, at[1]));
+  }
   buildCity() {
     const g = this.game, n = Math.min(8, g.state.flags.concord || 0); if (this.city?.n === n) return;
     if (this.city) { this.city.grp.removeFromParent(); this.city.grp.traverse((o) => { if (o.isMesh) o.geometry.dispose(); }); }
