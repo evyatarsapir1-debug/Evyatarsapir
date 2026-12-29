@@ -239,7 +239,9 @@ export class Magic {
   // ================= WATER =================
   // the water whip: not a ball - a real stream of water lashes out of the hand at the target and splashes over it
   _water_whip(c, A, aim) {
-    this.gatherWater(c, 0.25);
+    // fast tapping: no more than two whips of one bender in the air at once - the oldest lets go (its water still falls)
+    const mine = this.fx.filter((o) => o instanceof WaterJet && o.o.owner === c && o.t < o.o.dur); if (mine.length >= 2) mine[0].t = mine[0].o.dur;
+    if (mine.length) this.audio.play('waterCast', c.pos); else this.gatherWater(c, 0.25);   // (the rising drops only when the hands are free)
     const big = c.bigWater ? 1 : 0; c.bigWater = false;   // the third press of the Power combo: the same whip, a size bigger and harder
     this.later(0.2, () => {
       const k = (c.fxK || 1) * (big ? 1.45 : 1), dmg = A.dmg * c.power * (big ? 1.7 : 1);

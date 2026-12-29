@@ -94,7 +94,7 @@ export const CH5_QUESTS = {
     { type: 'reach', r: 45, text: 'עוף/עופי עם הביזון (B) דרומה, אל כפר אלונים שעל נהר הטורם', marker: (g) => ground(g, C5.oak, 3), journal: 'מים כבר יש לי. עכשיו אדמה. ממלכת האדמה נמצאת דרומה, לאורך נהר הטורם.' },
   ], onComplete: (g) => g.saga.scene('oakArrive').then(() => { if (!g.quests.started('c5_raid')) g.quests.start('c5_raid'); }) },
   c5_raid: { main: true, chapter: 4, title: 'פשיטה על כפר אלונים', titleEn: 'The Raid on Oakhollow', reward: { xp: 150, items: { draught: 2 } }, stages: [
-    { type: 'reach', r: 7, text: 'לך/לכי ברגל לחפש משהו לאכול בפרדס שמעל הכפר', marker: (g) => ground(g, C5.orchard, 1.5), journal: 'אין פה מורה אדמה. כשפי האדמה מתחבאים. בינתיים — משהו לאכול.', onDone: (g) => g.saga.scene('oraVision') },
+    { type: 'reach', r: 7, text: 'לך/לכי ברגל לחפש משהו לאכול בפרדס שמעל הכפר', marker: (g) => ground(g, C5.orchard, 1.5), journal: 'אין פה מורה אדמה. כשפי האדמה מתחבאים. בינתיים — משהו לאכול.', onStart: (g) => g.saga.ch5.oraChar(), onLoad: (g) => g.saga.ch5.oraChar(), onDone: (g) => g.saga.scene('oraVision') },
     { type: 'kill', tag: 'raid', count: 10, text: 'בגוף של האווטארית אוֹרָה: הבס/הביסי את עשרת חיילי אומת האש', marker: (g) => g.saga.nearestFoe('raid') || ground(g, C5.oak, 1), onStart: (g) => g.saga.ch5.raid(), onLoad: (g) => g.saga.ch5.raid(), journal: 'חיילי אומת האש פושטים על כפר אלונים ושורפים את הבתים.' },
     { type: 'talk', npc: 'oakelder', dlg: 'oak_thanks', text: 'דבר/י עם הזקן גרווין, ראש הכפר', marker: elderM },
   ], onComplete: (g) => g.quests.start('c5_dew') },
@@ -135,7 +135,7 @@ export const CH5_SCENES = {
   async oakArrive(c, g, saga) {
     const hero = g.player, M = g.companion, E = g.npcById.oakelder, ctr = ground(g, C5.oak);
     c.mood('hope'); if (hero.mount) hero.mount.dismount(true);
-    saga.ch5.place();
+    saga.ch5.place(); saga.ch5.oraChar();   // (her model loads now, while he walks to the orchard: no wait in the vision)
     const P = ground(g, C5.elder.clone().add(V(0, 0, -5))); hero.place(P.x, P.z, 0);
     for (const [n, k] of [[g.companion, 1.6], [g.companion2, -1.6]]) n?.placeAt(P.clone().add(V(k, 0, -1.8)), 0);
     c.shot(ctr.clone().add(V(-70, 34, 80)), ctr.clone().setY(ctr.y + 6), { to: ctr.clone().add(V(-40, 22, 56)), dur: 8, fov: 48 });
@@ -150,6 +150,7 @@ export const CH5_SCENES = {
   // in the orchard: soldiers on the road, a pain in his head - and the world goes white
   async oraVision(c, g, saga) {
     const hero = g.player, ctr = ground(g, C5.oak), S = saga.ch5; c.lock = true;   // (never skipped)
+    const oraReady = S.oraChar();
     if (hero.mount) hero.mount.dismount(true);
     for (const n of [g.companion, g.companion2]) if (n) { n.placeAt(ground(g, C5.elder.clone().add(V(n === g.companion ? 2 : -2, 0, -2))), 0); n.held = true; }
     const op = hero.pos.clone();
@@ -162,7 +163,7 @@ export const CH5_SCENES = {
     c.flash(1); await c.wait(0.4);
     // the spirit world: everything goes pale and golden; a tall woman in green and gold stands among the trees
     const sky0 = g.sky.time; g.sky.time = 17.6; g.sky.envTimer = 0; g.sky.setWeather?.('fog'); g.sky.weatherTimer = 99999;
-    const ora = await S.oraChar(); const oraP = ground(g, op.clone().add(V(0, 0, 3.2)));
+    const ora = await oraReady; const oraP = ground(g, op.clone().add(V(0, 0, 3.2)));
     ora.root.position.copy(oraP); ora.root.rotation.y = Math.atan2(op.x - oraP.x, op.z - oraP.z); ora.root.visible = true;
     const O = { char: ora, pos: oraP, yaw: ora.root.rotation.y, name: ORA.name, nameEn: ORA.nameEn, voice: ORA.voice };
     let glow = true; c.onUpdate = (dt) => { ora.update?.(dt, g.camera); if (glow && Math.random() < 0.6) g.particles.emit({ pos: oraP.clone().setY(oraP.y + 1 + Math.random()), count: 1, radius: 1.2, vel: V(0, 0.6, 0), life: [0.8, 1.5], size: [0.06, 0.02], color: 0xffe9a0, intensity: 2, alpha: [0.9, 0], sprite: 'glow', add: true, exact: true }); };
@@ -170,17 +171,17 @@ export const CH5_SCENES = {
     c.mood('mystery');
     c.shot(c.rel(O, -0.6, 1.6, 2.4), c.head(O), { to: c.rel(O, -0.4, 1.6, 1.9), dur: 6, fov: 38 });
     await c.say(O, 'Arin. The village is in danger. You must help them. You must go back to them.', 'ארין. הכפר בצרה. אתה חייב לעזור להם. אתה חייב לחזור אליהם.', { anim: null });
-    c.closeUp(hero, O); await c.say(hero, 'I do not know what to do. I am just a kid. Just a little kid.', 'אני לא יודע מה לעשות. אני רק ילד. רק ילד קטן.', { face: 'concern', anim: null });
+    c.shot(c.rel(hero, 0.9, 1.55, 1.3), c.head(hero), { dur: 4, fov: 36 }); await c.say(hero, 'I do not know what to do. I am just a kid. Just a little kid.', 'אני לא יודע מה לעשות. אני רק ילד. רק ילד קטן.', { face: 'concern', anim: null });
     c.shot(c.rel(O, 0.5, 1.6, 1.8), c.head(O), { dur: 5, fov: 34 });
     await c.say(O, 'You are not a little kid. You are the Avatar.', 'אתה לא ילד קטן. אתה האווטאר.', { anim: null });
-    c.closeUp(hero, O); await c.say(hero, 'All right… but what can I do against ten of them?', 'בסדר… אבל מה אני יכול לעשות מול עשרה מהם?', { anim: null });
+    c.shot(c.rel(hero, -0.9, 1.55, 1.3), c.head(hero), { dur: 4, fov: 36 }); await c.say(hero, 'All right… but what can I do against ten of them?', 'בסדר… אבל מה אני יכול לעשות מול עשרה מהם?', { anim: null });
     c.shot(c.rel(O, -0.5, 1.6, 1.6), c.head(O), { dur: 5, fov: 32 });
     await c.say(O, 'I will give you a power that nobody has seen yet. Let me in.', 'אני אתן לך כוח שאף אחד עוד לא ראה. תן לי להיכנס.', { anim: null });
     // she walks into him: a flash, and a soul of light shoots up out of the orchard
     { const from = oraP.clone(), t0 = performance.now(); await new Promise((res) => { const step = () => { const k = Math.min(1, (performance.now() - t0) / 1100); ora.root.position.lerpVectors(from, op, k); ora.speed = 1.2; if (k < 1) requestAnimationFrame(step); else res(); }; step(); }); }
     glow = false; ora.root.visible = false; c.flash(0.9); g.audio.play('avatarOn', op); c.shake(0.5);
     hero.char.root.visible = false;
-    const top = op.clone().setY(op.y + 38), land = ctr.clone(); let ft = 0;
+    const top = op.clone().setY(op.y + 38), land = ground(g, C5.elder.clone().add(V(1, 0, -6))); let ft = 0;   // (the open ground by the elder's door, not under a market roof)
     const soul = V(); c.onUpdate = (dt) => { ft = Math.min(1, ft + dt / 2.6); const e = ft * ft * (3 - 2 * ft);
       soul.copy(op).lerp(land, e); soul.y = (op.y + 1) * (1 - e) + (land.y + 1) * e + Math.sin(Math.PI * e) * 38;
       for (let i = 0; i < 3; i++) g.particles.emit({ pos: soul, count: 1, radius: 0.4, life: [0.5, 0.9], size: [0.9, 0.2], color: i ? 0xb8ffb0 : 0xfff2b0, intensity: 3, alpha: [1, 0], sprite: 'glow', add: true, exact: true }); };
@@ -209,7 +210,7 @@ export const CH5_SCENES = {
     c.onUpdate = (dt) => { ora.update?.(dt, g.camera); if (Math.random() < 0.6) g.particles.emit({ pos: oraP.clone().setY(oraP.y + 1 + Math.random()), count: 1, radius: 0.8, vel: V(0, 0.8, 0), life: [0.8, 1.4], size: [0.06, 0.02], color: 0xffe9a0, intensity: 2, alpha: [0.9, 0], sprite: 'glow', add: true, exact: true }); };
     c.shot(c.rel(O, -0.6, 1.6, 2.4), c.head(O), { dur: 6, fov: 38 });
     await c.say(O, 'You see? You were never just a kid. Find your earth teacher, Arin. Earth will wait for you.', 'אתה רואה? אף פעם לא היית רק ילד. תמצא את מורה האדמה שלך, ארין. האדמה תחכה לך.', { anim: null, face: 'smile' });
-    c.closeUp(hero, O); await c.say(hero, 'Thank you… Avatar Ora.', 'תודה… האווטארית אורה.', { anim: null });
+    c.shot(c.rel(hero, 0.9, 1.55, 1.3), c.head(hero), { dur: 4, fov: 36 }); await c.say(hero, 'Thank you… Avatar Ora.', 'תודה… האווטארית אורה.', { anim: null });
     c.flash(0.4); ora.root.visible = false; c.onUpdate = null;
     for (const n of [g.companion, g.companion2]) if (n) { n.held = false; n.teleportNear?.(); }
     c.after(() => g.hud.banner('כפר אלונים ניצל', 'דבר/י עם הזקן גרווין', 4));
@@ -379,7 +380,7 @@ export class Ch5 {
   }
 
   // ---- the raid on Oakhollow: soldiers come in twos and threes, smoke over the roofs ----
-  raid() { const g = this.game; this.smokeOn = true; if (g.quests.is('c5_raid', 1)) { g.audio.setMood('battle'); this.ora(true); } this._raidWave(); }
+  raid() { const g = this.game; this.smokeOn = true; if (g.quests.is('c5_raid', 1)) { g.audio.setMood('battle'); if (!g.cinema.active) this.ora(true); } this._raidWave(); }
   _alive(tag) { return this.game.enemies.filter((e) => e.alive && e.tag === tag).length; }
   _raidWave() {
     const g = this.game, Q = g.quests; if (!Q.is('c5_raid', 1)) return;
@@ -494,26 +495,32 @@ export class Ch5 {
   // Avatar Ora: tall, in the green and gold of the Earth Kingdom, black hair under a band of gold (made once)
   oraChar() {
     const g = this.game;
-    return this._oraP ||= (async () => { const c = await g.humans.make('Female_Adult_09', 'Female_Adult_09', { height: 1.9, cape: 0x2e5a1e, capeLen: 1.3 });
-      try { c.fairSkin?.(0xd8b08a); c.blackHair?.(); dress(c, 'earth', 'leader', { acc: ['belt', 'sash', 'crownEarth', 'tail'], shirt: 0x2e5a26, pants: 0x1e2a14, hair: 0x0c0a09 }); } catch (e) { /* plain */ }
+    // (no fairSkin for her: it would bleach the black hair painted on her head)
+    return this._oraP ||= (async () => { const B = this.oraBody || 'Female_Adult_11', c = await g.humans.make(B, B, { height: 1.9, cape: 0x2e5a1e, capeLen: 1.3 });
+      try { c.blackHair?.(); dress(c, 'earth', 'leader', { acc: ['belt', 'sash', 'crownEarth', 'tail'], shirt: 0x3c7a2e, pants: 0x1e3a14, boots: 0x3a2a18, sash: 0xc8a040, hair: 0x0c0a09 }); } catch (e) { /* plain */ }
       await g.presend?.(c, g.player.pos); c.addTo(g.scene); c.root.visible = false; return c; })();
   }
   // for the fight, he IS Ora: her body and her earth (lent for a little while: put back exactly as it was after)
   async ora(on) {
     const g = this.game, hero = g.player, P = g.progress, F = g.state.flags;
     if (on) {
-      if (this.oraOn) return; const c = await this.oraChar(); if (this.oraOn) return;
+      const c = await this.oraChar(); if (this.oraOn) { c.root.visible = true; c.root.position.copy(hero.pos); return; }
       if (!F.oraSnap) F.oraSnap = { learned: !!P.el.earth?.learned, known: Object.keys(P.known), active: P.active };
       this._arin = hero.char; this._arin.root.visible = false; this._arin.removeFrom(g.scene);
       c.root.visible = true; c.root.position.copy(hero.pos); hero.char = c; this.oraOn = true;
       if (!P.el.earth.learned) { P.el.earth.learned = true; P._grantFree('earth'); }
       P.setActive('earth'); hero.combo = 0; g.hud.elementChanged?.(); g.hud.spellsChanged?.();
     } else {
-      if (!this.oraOn) return; this.oraOn = false;
+      if (!this.oraOn) { if (F.oraSnap) this._unlend(); return; } this.oraOn = false;
       const c = hero.char; c.root.visible = false; if (this._arin) { this._arin.addTo(g.scene); this._arin.root.visible = true; this._arin.root.position.copy(hero.pos); hero.char = this._arin; }
-      const sn = F.oraSnap; if (sn) { P.el.earth.learned = sn.learned; const keep = new Set(sn.known); for (const id of Object.keys(P.known)) if (!keep.has(id)) delete P.known[id]; try { P.setActive(sn.learned || sn.active !== 'earth' ? sn.active : 'air'); } catch (e) { /* */ } delete F.oraSnap; }
-      hero.combo = 0; g.hud.elementChanged?.(); g.hud.spellsChanged?.(); g.save?.auto();
+      this._unlend();
     }
+  }
+  // her earth goes back with her (also after a reload in the middle of the fight)
+  _unlend() {
+    const g = this.game, P = g.progress, F = g.state.flags, sn = F.oraSnap;
+    if (sn) { P.el.earth.learned = sn.learned; const keep = new Set(sn.known); for (const id of Object.keys(P.known)) if (!keep.has(id)) delete P.known[id]; if (!P.setActive(sn.active !== 'earth' || sn.learned ? sn.active : 'water')) P.setActive('water') || P.setActive('air'); delete F.oraSnap; }
+    g.player.combo = 0; g.hud.elementChanged?.(); g.hud.spellsChanged?.(); g.save?.auto();
   }
   dropPrince() { const s = this.prince; if (s) { s.remove(); this.game.enemies = this.game.enemies.filter((e) => e !== s); } this.prince = null; }
   async duel(him) {
@@ -544,6 +551,7 @@ export class Ch5 {
     if (g.cinema.active) return;
     // the raid comes in waves
     if (Q.is('c5_raid', 1) && (this._spawnT -= dt) < 0) { this._spawnT = 1.5; if (this._alive('raid') < 3) this._raidWave(); }
+    if (!this.oraOn && this.game.state.flags.oraSnap && !Q.is('c5_raid', 1) && !this.game.cinema.active) this._unlend();
     if (this.oraOn && !Q.is('c5_raid', 1) && !this._leaving) { this._leaving = true; this.saga.scene('oraLeave').finally(() => { this._leaving = false; }); }
     // the story's people keep to where the story wants them (Talia moves on through the earth)
     if ((this._chk -= dt) < 0) { this._chk = 2; const want = this.saga.ch >= 4 && !this.saga.isPast(), T = g.npcById.talia, E = g.npcById.oakelder;

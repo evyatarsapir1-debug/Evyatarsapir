@@ -604,7 +604,10 @@ export class Saga {
   }
   nearestFoe(tag) { const p = this.game.player.pos; let best = null, bd = 1e9; for (const e of this.game.enemies) if (e.alive && e.tag === tag) { const d = e.pos.distanceTo(p); if (d < bd) { bd = d; best = e; } } return best ? best.center : null; }
   // (they come one by one, a frame or more apart; asked twice for the same squad meanwhile: the same squad)
-  _soldiers(n, tag, at, o = {}) { const M = this._making ||= {}; return M[tag] ||= this._squad(n, tag, at, o).finally(() => { delete M[tag]; }); }
+  _soldiers(n, tag, at, o = {}) { const M = this._making ||= {};
+    if (M[tag] && performance.now() - M[tag].t0 > 20000) delete M[tag];   // (a squad that never finished loading does not block the next one forever)
+    if (!M[tag]) { const p = this._squad(n, tag, at, o).finally(() => { if (M[tag] === p) delete M[tag]; }); p.t0 = performance.now(); M[tag] = p; }
+    return M[tag]; }
   async _squad(n, tag, at, o) {
     const g = this.game, out = [], gen = this._sgen || 0;
     for (let i = 0; i < n; i++) {

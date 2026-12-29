@@ -329,7 +329,7 @@ export class Journey {
   credits() {
     const g = this.game; g.flag('gameDone', 1); g.chapters.complete(11); g.save?.auto();
     for (const e of ['air', 'water', 'earth', 'fire']) try { g.masterGift(e, 10); } catch (e2) { /* */ }
-    const el = document.createElement('div'); el.id = 'credits';
+    const el = document.createElement('div'); el.id = 'endCredits';
     el.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#000;color:#f2e6c8;font-family:inherit;overflow:hidden;direction:rtl;text-align:center';
     const roll = [
       ['ELEMENTS', 'האגדה של ארין'], ['', ''], ['סוף', 'העולם חזר לאיזון'], ['', ''],

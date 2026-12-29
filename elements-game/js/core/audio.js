@@ -116,7 +116,8 @@ export class Audio {
   // a 3D positioned output node (sound coming from a place in the world)
   _at(pos) {
     if (!pos) return this.sfx;
-    const p = this.ctx.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = 4; p.rolloffFactor = 1.1; p.maxDistance = 300;
+    const p = this.ctx.createPanner(); p.panningModel = 'equalpower';   // (HRTF costs far more per sound on phones)
+    p.distanceModel = 'inverse'; p.refDistance = 4; p.rolloffFactor = 1.1; p.maxDistance = 300;
     if (p.positionX) { p.positionX.value = pos.x; p.positionY.value = pos.y; p.positionZ.value = pos.z; } else p.setPosition(pos.x, pos.y, pos.z);
     p.connect(this.sfx); p.connect(this.revSend); return p;
   }
@@ -161,6 +162,9 @@ export class Audio {
   }
   play(name, pos = null, k = 1) {
     if (!this.ready) return;
+    // the same sound many times in a few frames (fast tapping, a jet hitting many people) is heard as one: dozens of
+    // audio nodes started at once stall phones
+    if (name !== 'step') { const T = this._last ||= new Map(), now = this.ctx.currentTime, l = T.get(name); if (l !== undefined && now - l < 0.06) return; T.set(name, now); }
     const W = this.white, P = this.pink, B = this.brown;
     switch (name) {
       case 'step': this._burst(k > 1.5 ? P : B, { f: k > 1.5 ? 1800 : 700, q: 0.7, dur: 0.12, vol: 0.18 * Math.min(1.4, k), pos }); break; // k: surface (1 grass, 2 stone, 3 sand)
