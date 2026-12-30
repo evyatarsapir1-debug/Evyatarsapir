@@ -321,8 +321,8 @@ export class Cities {
     for (const [bx, bz, yaw] of [[o.x + R * 0.3, o.z, 0], [o.x - R * 0.3, o.z, 0], [o.x, o.z - R * 0.3, Math.PI / 2], [o.x + R * 0.75, o.z, 0], [o.x - R * 0.75, o.z, 0], [o.x, o.z, 0]]) { bridge(bx, bz, yaw, 27); yield; }
     for (const g of [...gates, 0.4, 2.2, 4.0, 5.4]) bridge(o.x + Math.cos(g) * rc, o.z + Math.sin(g) * rc, Math.atan2(Math.cos(g), Math.sin(g)), 27);
     yield;
-    // the quays: kerbs of white ice and lamps along the water, long boats moored below
-    const quay = (x, z, yaw, n) => { if (Math.hypot(x - px, z - pz) < 40 || this.gy(x, z) < 2) return; const y = this.gy(x, z), A = this.at(C, x, z, yaw, y - 0.3); A.box(0.8, 0.85, 9.6, M.iceWhite, 0, 0, 0); if (n % 2 === 0) this.post(C, x, z, 'ice'); };
+    // the quays: lamps along the water, long boats moored below
+    const quay = (x, z, yaw, n) => { if (Math.hypot(x - px, z - pz) < 40 || this.gy(x, z) < 2) return; if (n % 2 === 0) this.post(C, x, z, 'ice'); void yaw; };   // (no white kerb along the water any more: it hid the people on the quays in every shot)
     for (let q = 14; q < R - 12; q += 10) { const n = (q / 10) | 0; for (const s of [-1, 1]) { for (const e of [-1, 1]) if (Math.abs(q - rc) > 13 && Math.abs(q - R * 0.3) > 5 && Math.abs(q - R * 0.75) > 5) quay(o.x + e * q, o.z + s * 12, Math.PI / 2, n); if (Math.abs(q - rc) > 13 && Math.abs(q - R * 0.3) > 5) quay(o.x + s * 12, o.z - q, 0, n); } if (n % 4 === 0) yield; }
     for (let i = 0; i < 90; i++) { const a = i / 90 * 6.2832; for (const s of [-1, 1]) { const x = o.x + Math.cos(a) * (rc + s * 12), z = o.z + Math.sin(a) * (rc + s * 12); if (Math.abs(z - o.z) < 14 || (z < o.z && Math.abs(x - o.x) < 14) || [...gates, 0.4, 2.2, 4.0, 5.4].some((g) => Math.abs(Math.sin(a - g)) * rc < 5 && Math.cos(a - g) > 0)) continue; quay(x, z, -a, i); } if (i % 9 === 0) yield; }
     for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283 + 0.15, x = o.x + Math.cos(a) * (rc + 4), z = o.z + Math.sin(a) * (rc + 4); this._longBoat(C, x, z, -a); } for (const [x, z, r] of [[60, 3, 1.57], [120, -3, 1.57], [-80, 3, 1.57], [-3, -60, 0], [4, -110, 0]]) this._longBoat(C, o.x + x, o.z + z, r);

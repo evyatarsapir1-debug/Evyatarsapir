@@ -66,7 +66,7 @@ export class CameraRig {
     if (this.focus.distanceTo(player.pos) > 8) this.focus.set(player.pos.x, fh, player.pos.z);
     this.dist = damp(this.dist, lerp(this.distWant, 2.3, this.aimK) * (1 - 0.2 * (this.push || 0)) + this.rideK * 8, 8, dt);
     // a great power: the camera draws back and looks up a little, so the whole of it is in the picture, then comes home by itself
-    this.wideT = Math.max(0, (this.wideT || 0) - dt); this.wide = damp(this.wide || 0, this.wideT > 0 && !player.mount ? 1 : 0, this.wideT > 0 ? 5 : 2.2, dt); const far = this.dist + this.wide * 1.1;
+    this.wideT = Math.max(0, (this.wideT || 0) - dt); this.wide = damp(this.wide || 0, this.wideT > 0 && !player.mount ? 1 : 0, this.wideT > 0 ? 5 : 2.2, dt); const far = this.dist;   // (no drawing back by itself in a fight any more: the distance is only what the player sets)
     const cp = Math.cos(this.pitch), dir = _d.set(Math.sin(this.yaw) * cp, Math.sin(this.pitch), Math.cos(this.yaw) * cp);   // from focus towards camera
     const right = _r.set(-Math.cos(this.yaw), 0, Math.sin(this.yaw));
     const shoulder = lerp(0.35, 0.65, this.aimK);

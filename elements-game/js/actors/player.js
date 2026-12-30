@@ -102,11 +102,11 @@ export class Player {
       this._gliderRule();
       if (!airMode && (input.hit('KeyF') || T.glider)) this.toggleGlider();
       if (!airMode && T.gliderMode) this.setGlider(T.gliderMode);
-      const airB = !this.glider?.inHand && this._airButtons(input, T);   // air: four powers, one per power button
+      const airB = !this.glider?.inHand && (this._airButtons(input, T) || this._waterButtons(input, T));   // air: four powers, one per power button (water: its own)
       if (!airB && (input.mouse.leftPressed || T.cast0)) { if (this.glider?.inHand) this._gliderCombo(); else this.powerCombo(); }
       // water: the ice on its own button (X): the sea freezes round the target
       this.iceCd = Math.max(0, (this.iceCd || 0) - dt);
-      if (P.active === 'water' && P.el.water?.learned && !this.glider?.inHand && (input.hit('KeyX') || T.ice)) { if (this.iceCd <= 0) { this.iceCd = 2.5; this.combo = 4; this._closing('water'); this.combo = 0; this.lastPower = 0; } }
+      if (P.active === 'water' && P.el.water?.learned && !this.glider?.inHand && (input.hit('KeyX') || T.ice)) { if (this.iceCd <= 0) { this.iceCd = 2.2; this._waterMove('iceDiscs'); } }
       // the 4th air press waits a moment: let go quickly = the burst of wind to the sides (as before); hold it =
       // a storm of wind to every side for three seconds
       if (this.airHold) {
@@ -115,7 +115,7 @@ export class Player {
         else if (!held || H.t > 1.5 || P.active !== 'air') { this.airHold = null; if (P.active === 'air') { this._closing('air'); g.hud?.comboStep?.(4); this.lastPower = performance.now(); } }
       }
       if (input.hit('Tab') || T.element) { if (P.cycle(1)) { g.hud?.elementChanged(); this.stanceT = 1.5; g.audio.play('ui'); this.combo = 0; } }
-      if (!airB && (input.hit('KeyR') || T.cast4)) { if (this.glider?.inHand) this._gliderDodge(mx); else { const id = SPECIAL_OF[P.active]; this.castId(id, true); } }   // also in the Avatar State: the element's own special (air = flight)   // the special always answers: no cost, no lock
+      if (!(airB && P.airCombat()) && (input.hit('KeyR') || T.cast4)) { if (this.glider?.inHand) this._gliderDodge(mx); else { const id = SPECIAL_OF[P.active]; this.castId(id, true); } }   // also in the Avatar State: the element's own special (air = flight)   // the special always answers: no cost, no lock
       if ((input.hit('KeyB') || T.grand) && !this.glider?.inHand && !(P.active === 'air' && P.calm !== false)) this.castGrand();   // the great power of the element
       if (input.hit('KeyT') || T.avatar) g.avatar?.press();
       if ((input.hit('KeyV') || T.fly) && P.el.air?.learned) this.castId('flight', true);   // the flight button: any element
@@ -258,6 +258,23 @@ export class Player {
   // AIR (combat mode, picked with the Air button): Power = push, the flight slot = vortex, the glider slot = wind
   // blades, the button beside Jump = the great wave. The air ball (Q / its button) stays the shield.
   // Returns false in normal mode, while flying, or for any other element (their buttons are untouched).
+  // water in combat: Power = two big whips, then a torrent, then spouts from the ground; two more buttons: the whirlpool
+  // (G) and the tidal wave (C); the ice button throws discs of ice
+  _waterButtons(input, T) {
+    const g = this.game, P = g.progress; if (!P.waterCombat()) return false;
+    if (input.mouse.leftPressed || T.cast0) {
+      const now = performance.now(); this.combo = this.lastPower && now - this.lastPower < 1300 ? this.combo % 4 + 1 : 1; this.lastPower = now;
+      if (this.combo <= 2) { this.bigWater = true; this.castId('water_whip', true); } else this._waterMove(this.combo === 3 ? 'waterTorrent' : 'waterSpouts'); g.hud?.comboStep?.(this.combo); }
+    this.wCd = Math.max(0, (this.wCd || 0) - (this._dt || 0.016)); this.tCd = Math.max(0, (this.tCd || 0) - (this._dt || 0.016));
+    if ((input.hit('KeyG') || T.cast3) && this.wCd <= 0) { this.wCd = 1.6; this._waterMove('waterWhirl'); }
+    if ((input.hit('KeyC') || T.cast5) && this.tCd <= 0) { this.tCd = 3.5; const A = ABILITIES.tidal_wave, aim = this.aim(); this.power = g.progress.power('water_whip') * (g.avatar?.active ? 2.1 : 1) * 1.2; this.faceAim(aim.dir); this.stanceT = 2.5; this.combatT = 0; if (this.char) this.char.pose = { kind: 'push', k: 0, dur: 0.9, aim: aim.dir.clone() }; g.magic._tidal_wave(this, A, aim); g.progress.useAbility('water'); g.quests?.event('cast', { el: 'water' }); }
+    return true;
+  }
+  _waterMove(fn) {
+    const g = this.game, M = g.magic, av = !!g.avatar?.active; this.power = g.progress.power('water_whip') * (av ? 2.1 : 1) * 1.25; this.avatarCast = av; this.fxK = av ? 1.5 : 1;
+    const aim = this.aim(); this.faceAim(aim.dir); this.stanceT = 2.5; this.combatT = 0;
+    M[fn](this, aim); g.progress.useAbility('water'); g.quests?.event('cast', { el: 'water' }); if (av) M.avatarAccent?.(this, 'water');
+  }
   _airButtons(input, T) {
     const P = this.game.progress; if (!P.airCombat()) { this.waveHold = null; return false; }   // the same four powers on the ground and in flight
     if (input.mouse.leftPressed || T.cast0) {   // two pushes, then the twisters, then the sky falls
@@ -392,6 +409,8 @@ export class Player {
       if (e > 0.7) ch.play('sit', 0.25);
     } else {
       ch.play('sit', 0.25); ch.grounded = true; ch.vy = 0; ch.speed = 0;
+      // the sitting clip is a recorded idle (someone shifting on a chair): in the saddle it is held still once he has sat down
+      ch.stillClip = this._sitT > 0.7 ? 'sit' : null;
       // hips on the cushion: keep measuring where the sitting clip puts the hips and cancel it out
       const off = ch._sitOff ||= new THREE.Vector3(0, 0.55, -0.1);
       // measured only while settling into the saddle; then frozen, so casting, turning or a hit never slides him on the seat
@@ -405,6 +424,13 @@ export class Player {
     ch.update(dt, g.camera);
     this.glider?.update(dt);
     const sp = B.vel.length(); this.speedFov = damp(this.speedFov, B.air ? Math.min(14, sp * 0.4) : sp > 9 ? 5 : 0, 3, dt);
+  }
+  // the bison moves after him in the frame: put him back on the seat where it is now (otherwise he slid back on it
+  // the faster it flew - a frame's travel behind)
+  _reseat() {
+    const B = this.mount, ch = this.char, off = ch?._sitOff; if (!B || !off || this.state !== 'ride' || (this.boardT ?? 1) < 1 || this.dead) return;
+    const seat = B.seatWorld(0, _v2); B.seats[0].getWorldQuaternion(_q0);
+    this.pos.copy(seat).sub(_v.set(off.x, off.y - 0.06, off.z).applyQuaternion(_q0)); ch.root.position.copy(this.pos); ch.root.quaternion.copy(_q0);
   }
   // ---------- the glider ----------
   toggleGlider() {

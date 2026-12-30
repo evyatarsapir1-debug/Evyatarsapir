@@ -12,7 +12,7 @@ export const PLACES = {
   shrine:    { x: -25, z: -185, r: 26, h: 14, name: 'המקדש השבור', en: 'The Broken Shrine' },
   dock:      { x: 40, z: 70, name: 'המזח', en: 'Old Pier' },
   grove:     { x: -190, z: 120, r: 50, name: 'חורשת אור־הירח', en: 'Moonpetal Grove' },
-  sanctum:   { x: 226, z: -132, r: 27, rise: 64, name: 'מקדש וינדמיר', en: 'Windmere Sanctum' },   // high on a rock spire above the heights
+  sanctum:   { x: 226, z: -132, r: 27, rise: 110, name: 'מקדש וינדמיר', en: 'Windmere Sanctum' },   // high on a rock spire above the heights
   // (two more Sky Sanctums once floated over the peaks here: taken away - they were only scenery, with nothing to do
   //  there; the entries stay so the mountain valleys carved under them keep their shape)
   airN:      { x: 40, z: -402, r: 24, top: 168, removed: true, sky: true },

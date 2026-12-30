@@ -830,7 +830,7 @@ export class Character {
     if (this.override) this.shown = this.override;
     for (const k of Object.keys(A)) {
       if (LOCO.includes(k)) continue;
-      const a = A[k]; a.timeScale = 1; a.setEffectiveWeight(this.shown === k ? this.overrideW : 0);
+      const a = A[k]; a.timeScale = this.stillClip === k ? 0 : 1; a.setEffectiveWeight(this.shown === k ? this.overrideW : 0);   // (stillClip: a pose held still - sitting in the saddle)
     }
     // landing crouch
     if (A.crouch && !this.override) { A.crouch.timeScale = 1; A.crouch.setEffectiveWeight(clamp(this.landK + this.crouchK, 0, 1)); }

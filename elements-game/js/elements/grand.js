@@ -332,6 +332,46 @@ export const GRAND = {  grandSetup() {
     });
     this.later(0.45, () => this._iceMountain(c, S.p, k));
   },
+  // ---- the water powers of the Power button and the two water buttons ----
+  // a torrent: a thick river of water poured from both hands for a second, that drives the enemy back
+  waterTorrent(c, aim) {
+    const k = this._gk(c) * (c.fxK || 1), last = new Map(); this._pose(c, 'push', 1.1, aim); this.gatherWater(c, 0.35);
+    this.later(0.22, () => {
+      this.audio.play('waterStream', this._from(c), 1); this.audio.play('splash', this._from(c), 0.8);
+      this.jet({ owner: c, dur: 1.05, rate: LITE ? 70 : 110, speed: 30, w0: 0.2 * k, w1: 0.75 * k, h0: 0.18 * k, h1: 0.6 * k, grow: 0.5, gravity: 2.5, spread: 0.3, life: 1.0, splashK: 0.8, splashEvery: 5, mist: 5, froth: 2,
+        src: () => { const a = c.aim ? c.aim() : aim, from = this._from(c); return { pos: from, dir: this._dirTo(from, a) }; },
+        onTarget: (t, pp) => { const now = performance.now(); if (now - (last.get(t) || 0) < 230) return; last.set(t, now); t.hit?.(9 * (c.power || 1), 'water', pp.v.clone().setY(0).normalize(), 5.5, c); this.splash(pp.p.clone(), 1.1); } });
+    });
+  },
+  // a whirlpool: the water rises from the ground and spins round the hero in a wide ring, throwing everyone near outward
+  waterWhirl(c, aim) {
+    const self = this, k = this._gk(c) * (c.fxK || 1), R = 3.4 * k; this._pose(c, 'lift', 1.0, aim); this.gatherWater(c, 0.5);
+    this.audio.play('tide', c.pos, 0.9); this.audio.play('waterStream', c.pos, 0.9);
+    let t = 0, hits = 0; this.add({ update(dt) {
+      t += dt; const p = c.pos, spin = t * 9;
+      for (let i = 0; i < (LITE ? 6 : 10); i++) { const a = spin + i / (LITE ? 6 : 10) * Math.PI * 2, r = R * (0.75 + 0.25 * Math.sin(t * 5 + i)), y = p.y + 0.2 + (i % 3) * 0.45 + Math.sin(t * 4 + i) * 0.2;
+        self.P.emit({ pos: _v.set(p.x + Math.cos(a) * r, y, p.z + Math.sin(a) * r), count: 1, spread: 0.12, vel: _v2.set(-Math.sin(a) * 7, 1.2, Math.cos(a) * 7), life: [0.35, 0.6], size: [0.32 * k, 0.1], color: 0xcfeeff, color1: 0x4aa0e0, alpha: [0.9, 0], sprite: 'drop', gravity: 3 }); }
+      if (Math.random() < dt * 8) self.P.emit({ pos: _v.set(p.x, p.y + 0.1, p.z), count: 6, radius: R * 0.9, radial: 2, vel: _v2.set(0, 2.5, 0), life: [0.4, 0.8], size: [0.12, 0.04], color: 0xeaf6ff, alpha: [0.9, 0], sprite: 'drop', gravity: 9 });
+      for (const when of [0.3, 0.75, 1.2]) if (hits < 3 && t >= when && hits === [0.3, 0.75, 1.2].indexOf(when)) { hits++; self.hitSphere(_v.copy(p).setY(p.y + 1).clone(), R + 0.8, 11 * (c.power || 1), 'water', c, 7, { lift: 4 }); self.shake?.(0.12, p); }
+      return t < 1.45; } });
+  },
+  // the ice button: discs of clear ice, spinning flat as they fly, one after another - they slice in, slow the enemy,
+  // and where the last one strikes a crown of ice bursts up (works on the ground and in the air)
+  iceDiscs(c, aim) {
+    const k = this._gk(c) * (c.fxK || 1), n = 3, target = aim.target, S = this._spot(c, aim, 14, 8); this._pose(c, 'push', 0.6, aim); this.audio.play('ice', this._from(c), 1);
+    const geo = this._discGeo ||= (() => { const g = new THREE.CylinderGeometry(0.46, 0.46, 0.05, 28, 1); const e = new THREE.CylinderGeometry(0.47, 0.47, 0.018, 28, 1, true); return [g, e]; })();
+    for (let i = 0; i < n; i++) this.later(0.08 + i * 0.14, () => {
+      const from = this._from(c), side = (i - 1) * 0.08, base = this._dirTo(from, aim), dir = base.clone().add(_v.set(base.z * side, 0.02, -base.x * side)).normalize();
+      const m = new THREE.Group(), body = new THREE.Mesh(geo[0], this.mat.ice), rim = new THREE.Mesh(geo[1], this.mat.ice); rim.scale.set(1, 1, 1); m.add(body, rim); m.scale.setScalar(k * (i === n - 1 ? 1.2 : 1));
+      this.audio.play('ice', from, 0.6);
+      this.projectile(c, { el: 'water', from, dir, speed: 36, dmg: 0, radius: 0.5 * k, mesh: m, life: 1.3, target, homing: 5, tags: { ice: true },
+        animate: (mm, dt) => { mm.rotation.y += dt * 30; mm.rotation.z = 0.12; },
+        trail: (pos) => { if (Math.random() < 0.7) this.P.emit({ pos, count: 1, spread: 0.15, life: [0.25, 0.5], size: [0.12, 0.03], color: 0xe6f8ff, alpha: [1, 0], sprite: 'crystal', exact: true }); },
+        onHit: (where, tt) => { this.P.emit({ pos: where, count: 24, spread: 0.25, velSpread: 5, life: [0.4, 0.9], size: [0.15, 0.04], color: 0xe6f8ff, intensity: 1.5, alpha: [1, 0], sprite: 'crystal', gravity: 9, bounce: true }); this.audio.play('shatter', where, 0.5);
+          if (tt) tt.hit?.(22 * (c.power || 1), 'water', dir.clone().setY(0).normalize(), 4, c, { slow: 3 }); } });
+    });
+    this.later(0.62, () => this._iceMountain(c, target?.alive !== false && target ? (target.pos.clone ? target.pos.clone() : S.p) : S.p, k));
+  },
   _iceMountain(c, p, k = 1) {
     const self = this, g = this.game, L = [], n = LITE ? 11 : 15; this.audio.play('ice', p, 1.3); this.audio.play('crack', p); this.shake(0.5, p);
     for (let i = 0; i < n; i++) {

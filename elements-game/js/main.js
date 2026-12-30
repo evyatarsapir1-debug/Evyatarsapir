@@ -527,8 +527,8 @@ class Game {
     if (this.player.mount) return null;   // getting off is in the bison's menu (top left)
     const fw = this.cam.dir(new THREE.Vector3()).setY(0).normalize();
     for (const n of this.npcs) { if (n.hidden || n.downed || n.seat) continue; const d = n.pos.distanceTo(p), pal = (n === this.companion || n === this.companion2) && n.inParty; if (d >= bd || (!pal && d >= 2.8)) continue;
-      // the companion walks beside you: only offer to talk when you look at her
-      if ((n === this.companion || n === this.companion2) && n.inParty && (d > 4.2 || fw.dot(n.pos.clone().sub(p).setY(0).normalize()) < 0.45)) continue;
+      // the companion walks beside you: only offer to talk when you walk up to her
+      if ((n === this.companion || n === this.companion2) && n.inParty && (d > 2.5 || fw.dot(n.pos.clone().sub(p).setY(0).normalize()) < 0.3)) continue;   // (only right next to them: seen from a few metres away, the button kept popping up on the screen)
       bd = d; best = { label: `דבר/י עם ${n.name}`, act: () => this._talk(n) }; }
     for (const f of this.petals) if (!f.taken && f.pos.distanceTo(p) < 2.2) { best = { label: 'קטוף/קטפי עלה ירח', act: () => { f.taken = true; this.scene.remove(f.g); this.inv.add('moonpetal'); this.state.flags['petal' + f.i] = 1; } }; }
     if (!best && this.saga?.on) best = this.saga.interact(p);
@@ -629,12 +629,12 @@ class Game {
   // (forgotten after three days, so a slow evening does not lower the picture for good)
   _recallTier() {
     if (!this.input?.isTouch || this._perf) return; const pr = this.renderer.getPixelRatio(); this._perf = { t: 0, sum: 0, n: 0, pr, max: pr, tier: 0 };
-    try { const S = JSON.parse(localStorage.getItem('elements_tier') || 'null'); if (S && Date.now() - S.at < 2592e5) for (let i = 1; i <= Math.min(4, S.n); i++) this._tier(i, true); } catch (e) { /* no storage */ }
+    try { const S = JSON.parse(localStorage.getItem('elements_tier') || 'null'); if (S && Date.now() - S.at < 5184e6) for (let i = 1; i <= Math.min(4, S.n); i++) this._tier(i, true); } catch (e) { /* no storage */ }
   }
   // if a device cannot keep up, lower the render resolution a little (and raise it again when it can)
   _adapt(realDt) {
     if (this.state.phase !== 'playing') return; const P = this._perf ||= { t: 0, sum: 0, n: 0, pr: this.renderer.getPixelRatio(), max: this.renderer.getPixelRatio() };
-    if (P.want && ((P.wantT += realDt) > 45 || +(this.cinema?.fadeEl?.style.opacity || 0) === 1 || document.hidden)) { this._applyPx(); P.t = P.sum = P.n = 0; return; }
+    if (P.want && ((P.wantT += realDt) > 600 || +(this.cinema?.fadeEl?.style.opacity || 0) === 1 || document.hidden || $('#loading')?.classList.contains('show') || this.paused))   // (a new resolution reallocates every buffer - a freeze: only while the screen is black, the game paused, or (at the very latest) after ten minutes) { this._applyPx(); P.t = P.sum = P.n = 0; return; }
     P.sum += realDt; P.n++; P.t += realDt; if (P.t < 2.5) return;
     const avg = P.sum / P.n; P.t = P.sum = P.n = 0;
     // phones: below ~43 pictures a second (after the second step: ~27) for two checks in a row, one step lighter each time
@@ -710,6 +710,7 @@ class Game {
       this._g('player', () => this.player.update(dt, I));
       this.guard?.update(dt, I, this.uiBlocking || this.dialogue?.active || this.hud?.wheelOpen || this.cinema?.active);
       this._g('bison', () => this.bison?.update(dt));
+      this.player._reseat?.();
       for (const n of this.npcs) this._g('npc', () => n.update(dt, this.player));
       for (let i = this.enemies.length - 1; i >= 0; i--) this._g('enemy', () => { if (!this.enemies[i].update(dt)) this.enemies.splice(i, 1); });
       for (let i = this.enemyProj.length - 1; i >= 0; i--) this._g('shot', () => { if (!this.enemyProj[i].update(dt)) this.enemyProj.splice(i, 1); });

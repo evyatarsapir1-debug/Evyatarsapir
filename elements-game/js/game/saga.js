@@ -50,7 +50,8 @@ export const SAGA_CAST = [
     id: 'nov' + i, era: 'past', name, nameEn, head: av, body: av, height, bald: i % 2 === 0, young: 1.14, attire: ['air', 'novice'], trainee: true,
     voice: { g: i % 2 ? 'f' : 'm', pitch: 1.35, rate: 1.1, idx: i + 2 } })),
   // Naor (the save keeps his old id): Mira's younger brother, of Corran Bay. Brave, curious, funny; no magic, a sling and a spear, and maps
-  { id: 'tam', era: 'present', name: 'נָאוֹר', nameEn: 'Naor of Corran Bay', head: 'Male_Adult_12', body: 'Male_Adult_12', height: 1.68, young: 1.08, attire: ['south', 'hunter', { acc: ['furCollar', 'belt', 'tail', 'bracers'], hair: 0x1a120c, bracer: 0x6a5236 }],
+  { id: 'tam', era: 'present', name: 'נָאוֹר', nameEn: 'Naor of Corran Bay', head: 'Male_Adult_12', body: 'Male_Adult_12', height: 1.68, young: 1.08, attire: ['south', 'hunter', { acc: ['furCollar', 'belt', 'tail', 'bracers'], hair: 0x1a120c, bracer: 0x6a5236 }], fair: 0xc89a74,   // tanned by the sea, but lighter
+   
     companion: true, el: 'sling', side: 1.6, voice: { g: 'm', pitch: 1.2, rate: 1.12, idx: 2 },
     barks: {
       combat: [["Sling ready! Point me at something!", 'קלע מוכן! תכוונו אותי למשהו!'], ["I'm not a wielder, but I have excellent aim! …Usually.", 'אני לא כשף, אבל יש לי כיוון מעולה! …בדרך כלל.']],

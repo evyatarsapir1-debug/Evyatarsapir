@@ -121,18 +121,30 @@ export class Audio {
     if (p.positionX) { p.positionX.value = pos.x; p.positionY.value = pos.y; p.positionZ.value = pos.z; } else p.setPosition(pos.x, pos.y, pos.z);
     p.connect(this.sfx); p.connect(this.revSend); return p;
   }
+  // at most ~40 short sounds alive at once: fast tapping used to start hundreds of audio nodes in a few seconds, and an
+  // iPhone's sound engine gave up under them - after that the game was silent (a sound past the limit is just skipped)
+  _room() { if ((this._live || 0) > 40) return false; this._live = (this._live || 0) + 1; this._freed ||= () => { this._live = Math.max(0, this._live - 1); }; return true; }
+  // a crowd cheering far off: a swell of voices (noise shaped like many throats) with shouts rising through it
+  cheer(dur = 4) {
+    if (!this.ctx) return; try {
+      this._burst(this.pink, { type: 'bandpass', f: 900, f2: 1300, q: 0.7, dur, vol: 0.32, attack: 0.6 });
+      this._burst(this.pink, { type: 'bandpass', f: 2200, f2: 1800, q: 1.2, dur: dur * 0.8, vol: 0.14, attack: 0.4, delay: 0.3 });
+      for (let i = 0; i < 14; i++) { const f = 230 + Math.random() * 260; this._tone({ type: 'sawtooth', f, f2: f * (1.2 + Math.random() * 0.3), dur: 0.35 + Math.random() * 0.4, vol: 0.018, attack: 0.05, delay: Math.random() * dur * 0.8 }); }
+    } catch (e) { /* quiet */ } }
   _burst(buf, { type = 'lowpass', f = 1000, f2 = null, q = 1, dur = 0.3, vol = 0.5, attack = 0.005, pos = null, rate = 1, delay = 0 }) {
+    if (!this._room()) return;
     const c = this.ctx, t = c.currentTime + delay, s = c.createBufferSource(), flt = c.createBiquadFilter(), g = c.createGain();
     s.buffer = buf; s.playbackRate.value = rate; flt.type = type; flt.frequency.setValueAtTime(f, t); flt.Q.value = q;
     if (f2) flt.frequency.exponentialRampToValueAtTime(f2, t + dur);
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
-    s.connect(flt); flt.connect(g); g.connect(this._at(pos)); s.start(t, Math.random() * 2); s.stop(t + dur + 0.05);
+    s.onended = this._freed; s.connect(flt); flt.connect(g); g.connect(this._at(pos)); s.start(t, Math.random() * 2); s.stop(t + dur + 0.05);
   }
   _tone({ type = 'sine', f = 440, f2 = null, dur = 0.3, vol = 0.2, pos = null, attack = 0.01, delay = 0 }) {
+    if (!this._room()) return;
     const c = this.ctx, t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
     o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
-    o.connect(g); g.connect(this._at(pos)); o.start(t); o.stop(t + dur + 0.05);
+    o.onended = this._freed; o.connect(g); g.connect(this._at(pos)); o.start(t); o.stop(t + dur + 0.05);
   }
   // fire's crackle: tiny sharp pops scattered over a stretch of time
   _crackle(pos, n, span, vol) { for (let i = 0; i < n; i++) this._burst(this.white, { type: 'highpass', f: rand(2500, 5500), dur: rand(0.015, 0.05), vol: vol * rand(0.4, 1), attack: 0.002, delay: Math.random() * span, pos }); }
@@ -162,6 +174,7 @@ export class Audio {
   }
   play(name, pos = null, k = 1) {
     if (!this.ready) return;
+    if (this.ctx.state !== 'running' && !document.hidden && (this._wk = (this._wk || 0) + 1) % 8 === 0) try { this.ctx.resume(); } catch (e) { /* */ }   // (sound stopped by the phone: keep asking for it back)
     // the same sound many times in a few frames (fast tapping, a jet hitting many people) is heard as one: dozens of
     // audio nodes started at once stall phones
     if (name !== 'step') { const T = this._last ||= new Map(), now = this.ctx.currentTime, l = T.get(name); if (l !== undefined && now - l < 0.06) return; T.set(name, now); }

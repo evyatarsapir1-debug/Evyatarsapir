@@ -204,7 +204,7 @@ const PIECES = {
     const m = new THREE.MeshBasicMaterial({ map: tex, color: A.blush ?? 0xe0707a, transparent: true, opacity: A.blushK ?? 0.22, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
     for (const [e, k] of [[eL, 1], [eR, -1]]) {
       const p = e.clone().addScaledVector(side, 0.012 * k * s).addScaledVector(fwd, 0.004 * s); p.y -= 0.036 * s;
-      const q = new THREE.Mesh(geo('blushQ', () => new THREE.PlaneGeometry(1, 1)), m); q.scale.set(0.036 * s, 0.026 * s, 1);
+      const q = new THREE.Mesh(geo('blushQ', () => new THREE.PlaneGeometry(1, 1)), m); q.scale.set(0.042 * s, 0.03 * s, 1);
       attach(char, B.head, q, p, new THREE.Euler(0, Math.atan2(fwd.x + side.x * k * 0.55, fwd.z + side.z * k * 0.55), 0));
     }
   },

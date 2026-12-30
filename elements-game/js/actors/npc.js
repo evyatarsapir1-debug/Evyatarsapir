@@ -123,7 +123,9 @@ export class NPC {
     const seen = !g.viewFrustum || near < 6 || g.viewFrustum.intersectsSphere(_sph.set(_v2.copy(this.pos).setY(this.pos.y + 1), 1.4));
     const every = this.talking || near < 20 || g._remoteScene ? 0 : !seen ? 0.2 : far ? 0.1 : 1 / 31;
     if (this.skip < every) { return; } const sdt = Math.min(this.skip, 0.25); this.skip = 0;
-    if (this.talking) { this.speed = 0; this._face(Math.atan2(player.pos.x - this.pos.x, player.pos.z - this.pos.z)); }
+    // in a conversation (the one talking to you, and anyone standing right by it): they stand still - no walking off,
+    // no sliding on with the speed they had (the walk resumes where it was once the talk is over)
+    if (this.talking || (g.dialogue.active && near < 8)) { this.speed = 0; this.vel.set(0, 0, 0); if (ch.override == null) ch.play(null); if (this.talking) this._face(Math.atan2(player.pos.x - this.pos.x, player.pos.z - this.pos.z)); }
     else if (this.mode === 'walk' && this.path.length) {
       const t = this.path[0], d = _v.copy(t).sub(this.pos).setY(0), dist = d.length();
       if (dist < 0.4) { this.path.shift(); if (!this.path.length) this._arrive(); }
@@ -189,14 +191,22 @@ export class Companion extends NPC {
     this.pos.set(back.x, this.game.collision.groundAt(back.x, back.z, p.pos.y + 2), back.z); this.vel.set(0, 0, 0); this.char.cape?.reset();
   }
   hurt(d) { this.hp = Math.max(1, this.hp - d * (this.shield ? 0.5 : 1)); if (this.hp < 40) this.bark('lowhp'); }
-  // no element: a sling and a pouch of river stones (a quick throw, a stone that flies in an arc and stuns a little)
+  // no element: a boomerang - thrown flat and spinning, it curves out to the foe, strikes, and comes back to his hand
   _sling(t) {
-    const g = this.game; if (!t) return; this.char.pose = { kind: 'throw', k: 0, dur: 0.45, aim: new THREE.Vector3(Math.sin(this.yaw), 0.15, Math.cos(this.yaw)) };
-    const from = this.pos.clone().setY(this.pos.y + 1.5), to = (t.center || t.pos).clone(), flight = Math.max(0.25, from.distanceTo(to) / 26);
-    const stone = new THREE.Mesh(g.magic.sphere, _stoneMat ||= new THREE.MeshStandardMaterial({ color: 0x6d655a, roughness: 0.8 })); stone.scale.setScalar(0.07); g.scene.add(stone);
-    let k = 0; g.audio.play('dash', from, 0.4);
-    g.magic.add({ update: (dt) => { k += dt / flight; const p = from.clone().lerp(t.center || to, Math.min(1, k)); p.y += Math.sin(Math.min(1, k) * Math.PI) * 0.8; stone.position.copy(p);
-      if (k >= 1) { g.scene.remove(stone); if (t.alive) t.hit?.(9, 'earth', (t.center || to).clone().sub(from).setY(0).normalize(), 2, this, { stun: 0.4 }); g.magic.dust?.(p, 0.25); return false; } return true; } });
+    const g = this.game; if (!t) return; this.char.pose = { kind: 'throw', k: 0, dur: 0.45, aim: new THREE.Vector3(Math.sin(this.yaw), 0.1, Math.cos(this.yaw)) };
+    const from = this.pos.clone().setY(this.pos.y + 1.4), to = (t.center || t.pos).clone(), dist = from.distanceTo(to), out = Math.max(0.35, dist / 20);
+    const side = new THREE.Vector3(to.z - from.z, 0, -(to.x - from.x)).normalize().multiplyScalar(Math.min(4, dist * 0.3));
+    const B = new THREE.Group(), m = _boomMat ||= new THREE.MeshStandardMaterial({ color: 0x8a5a2e, roughness: 0.7 });
+    for (const s of [1, -1]) { const arm = new THREE.Mesh(_boomGeo ||= new THREE.BoxGeometry(0.34, 0.025, 0.07), m); arm.position.set(0.15 * s, 0, 0.08); arm.rotation.y = -0.5 * s; B.add(arm); }
+    g.scene.add(B); g.audio.play('dash', from, 0.4);
+    let k = 0, hit = false, back = false; const P = new THREE.Vector3();
+    g.magic.add({ update: (dt) => {
+      B.rotation.y += dt * 22; B.rotation.z = 0.25;
+      if (!back) { k += dt / out; const e = Math.min(1, k); P.lerpVectors(from, t.alive ? (t.center || t.pos) : to, e).addScaledVector(side, Math.sin(e * Math.PI)); }
+      else { k += dt / out; const home = this.pos.clone().setY(this.pos.y + 1.4), e = Math.min(1, k); P.lerpVectors(to, home, e).addScaledVector(side, -Math.sin(e * Math.PI) * 0.8); if (e >= 1) { g.scene.remove(B); return false; } }
+      B.position.copy(P);
+      if (!back && k >= 1) { if (!hit && t.alive) { hit = true; t.hit?.(9, 'earth', P.clone().sub(from).setY(0).normalize(), 2, this, { stun: 0.4 }); } to.copy(P); back = true; k = 0; }
+      return true; } });
   }
   aim() { const t = this.target; const from = this.pos.clone().setY(this.pos.y + 1.35); const point = t ? (t.center || t.pos).clone() : from.clone().add(new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw)).multiplyScalar(10)); return { from, dir: point.clone().sub(from).normalize(), point, target: t }; }
   // riding the bison with the hero: climb up to her own seat, sit, get off when it lands and the hero is off
@@ -204,6 +214,7 @@ export class Companion extends NPC {
   unseat() {
     const S = this.seat; if (!S) return; this.seat = null; const b = S.b, side = new THREE.Vector3(Math.cos(b.yaw), 0, -Math.sin(b.yaw)).multiplyScalar(3.2);
     const x = b.pos.x + side.x, z = b.pos.z + side.z; this.pos.set(x, this.game.collision.groundAt(x, z, b.pos.y + 3), z); this.yv = 0;
+    this.char.stillClip = null;
     this.char.play(null); this.char.root.quaternion.identity(); this.char.cape?.reset?.();
   }
   _seated(dt) {
@@ -213,7 +224,7 @@ export class Companion extends NPC {
     S.t = Math.min(1, S.t + dt / 0.9); const e = S.t * S.t * (3 - 2 * S.t);
     if (S.t < 1) { this.pos.lerpVectors(S.from, seat, e); this.pos.y += Math.sin(Math.PI * e) * 1.5; this.yaw = dampAngle(this.yaw, B.yaw, 6, dt); ch.root.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), this.yaw); ch.grounded = e > 0.9; if (e > 0.7) ch.play('sit', 0.25); }
     else {
-      ch.play('sit', 0.25); ch.grounded = true;
+      ch.play('sit', 0.25); ch.grounded = true; S.st = (S.st || 0) + dt; ch.stillClip = S.st > 0.7 ? 'sit' : null;   // (held still in the saddle)
       const off = ch._sitOff ||= new THREE.Vector3(0, 0.55, -0.1);
       if (ch.overrideW > 0.9) { const h = ch.bones.hips.getWorldPosition(new THREE.Vector3()); ch.root.worldToLocal(h); off.lerp(h, Math.min(1, dt * 4)); }
       ch.root.quaternion.copy(q); this.yaw = B.yaw;
@@ -239,7 +250,7 @@ export class Companion extends NPC {
     if (this.target) {
       const tp = this.target.pos, d = tp.distanceTo(this.pos);
       goal = d > 11 ? tp.clone().lerp(this.pos, 9 / d) : d < 5 ? this.pos.clone().add(this.pos.clone().sub(tp).setY(0).normalize().multiplyScalar(2)) : this.pos.clone();
-      if (this.cd <= 0 && d < 16) { this.cd = rand(3.6, 5.6); this.yaw = Math.atan2(tp.x - this.pos.x, tp.z - this.pos.z); this.faceYaw = this.yaw; if (this.el === 'sling') this._sling(this.target); else g.magic.cast(this, this.el === 'fire' ? (Math.random() < 0.25 && !this.cds.fire_wave ? 'fire_wave' : 'fireball') : 'water_whip'); }
+      if (this.cd <= 0 && d < 16) { this.cd = rand(7, 10.5); this.yaw = Math.atan2(tp.x - this.pos.x, tp.z - this.pos.z); this.faceYaw = this.yaw; if (this.el === 'sling') this._sling(this.target); else g.magic.cast(this, this.el === 'fire' ? (Math.random() < 0.25 && !this.cds.fire_wave ? 'fire_wave' : 'fireball') : 'water_whip'); }
       if (!this.fightBarked) { this.fightBarked = true; this.bark('combat'); }
       // out of the shot: never stand between the camera and the hero (or right beside the camera) while he fights -
       // a friend who drifts into that wedge steps out sideways, to the nearer side
@@ -261,19 +272,19 @@ export class Companion extends NPC {
         if (pd0 > 4.2) { const toMe = _v2.set(this.pos.x - player.pos.x, 0, this.pos.z - player.pos.z).normalize(); if (!this._hold || this._hold.distanceTo(player.pos) > 4) this._hold = player.pos.clone().addScaledVector(toMe, 2.6); goal = this._hold; }
         else { this._hold = null; goal = this.pos.clone(); }
         this.faceYaw = Math.atan2(player.pos.x - this.pos.x, player.pos.z - this.pos.z);
-      } else if (this._walk ? pd0 > 3.4 : pd0 > (ps > 4 ? 5 : 6.5)) {
+      } else if (this._walk ? pd0 > 4.2 : pd0 > (ps > 4 ? 5.8 : 7.2)) {
         this._walk = true; this._stroll = false; this._idleT = 0; const toMe = _v2.set(this.pos.x - player.pos.x, 0, this.pos.z - player.pos.z).normalize();
-        goal = player.pos.clone().addScaledVector(toMe, 2.8).addScaledVector(_c.set(toMe.z, 0, -toMe.x), sideOff * 0.6);
+        goal = player.pos.clone().addScaledVector(toMe, 3.6).addScaledVector(_c.set(toMe.z, 0, -toMe.x), sideOff * 0.6);   // (a little room around the hero: not in his way, not in the picture)
         this._hold = null;
       } else {
         this._walk = false;
         // too close (the hero walked into them): step aside a little
-        if (pd0 < 1.1) { this._stroll = false; if (!this._hold) this._hold = this.pos.clone().add(_v2.set(this.pos.x - player.pos.x, 0, this.pos.z - player.pos.z).normalize().multiplyScalar(1.4)); goal = this._hold; }
+        if (pd0 < 1.8) { this._stroll = false; if (!this._hold) this._hold = this.pos.clone().add(_v2.set(this.pos.x - player.pos.x, 0, this.pos.z - player.pos.z).normalize().multiplyScalar(2)); goal = this._hold; }
         else {
           // a life of their own while the hero stands about: now and then a few slow steps to look at something nearby
           this._idleT = (this._idleT || 0) + dt; if (this._hold && !this._stroll) this._hold = null;
           if (!this._hold && this._idleT > 7 + (this.o.side > 0 ? 3 : 0) && Math.random() < dt * 0.25) {
-            const a = Math.random() * Math.PI * 2, w = player.pos.clone().add(_v2.set(Math.cos(a), 0, Math.sin(a)).multiplyScalar(2.5 + Math.random() * 2.5));
+            const a = Math.random() * Math.PI * 2, w = player.pos.clone().add(_v2.set(Math.cos(a), 0, Math.sin(a)).multiplyScalar(3.5 + Math.random() * 2.5));
             this._hold = w; this._stroll = true; this._idleT = 0;
           }
           goal = this._hold && this._stroll ? this._hold : this.pos.clone();
@@ -315,4 +326,4 @@ export class Companion extends NPC {
     this.energy = 100;
   }
 }
-const _c = new THREE.Vector3(); let _stoneMat = null;
+const _c = new THREE.Vector3(); let _boomMat, _boomGeo, _stoneMat = null;

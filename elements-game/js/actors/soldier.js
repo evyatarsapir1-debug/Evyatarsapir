@@ -36,6 +36,7 @@ export class Soldier {
   }
   goTo(p, run = false) { this.goal = p.clone(); this.run = run; }
   hit(dmg, el, dir, knock = 0, src, opts = {}) {
+    if (src && src !== this.game.player && src.inParty) dmg *= 0.45;   // (friends help, but the hero does most of the fighting)
     if (!this.alive || this.invuln) return;
     const d = dmg * (this.armor ?? 1) * (src?.isPlayer ? 3.8 : 1);   // three good blows put a soldier down (it took eight or ten)
     this.hp -= d; this.aggro = true;   // armor: a boss no ordinary blow can bring down
@@ -91,6 +92,10 @@ export class Soldier {
       return true;
     }
     if (this.bent) { this.center.set(this.pos.x, this.pos.y + 1.1, this.pos.z); ch.root.position.copy(this.pos); ch.root.rotation.y = this.yaw; ch.speed = 0; ch.grounded = false; ch.vy = 0; ch.update(dt, g.camera); if (this.mask) this._mask(); this.vy = 0; return true; }
+    // terrified (the water giant rose): running away from it as fast as they can, nothing else
+    if (this.flee) { const d = _v.copy(this.pos).sub(this.flee).setY(0); if (d.lengthSq() < 0.01) d.set(1, 0, 0); d.normalize(); this.yaw = dampAngle ? dampAngle(this.yaw, Math.atan2(d.x, d.z), 6, dt) : Math.atan2(d.x, d.z);
+      this.pos.x += Math.sin(this.yaw) * 5.6 * dt; this.pos.z += Math.cos(this.yaw) * 5.6 * dt; g.collision.resolve(this.pos, 0.3, 1.7, 0.5); this.pos.y = g.collision.groundAt(this.pos.x, this.pos.z, this.pos.y + 1);
+      this.center.set(this.pos.x, this.pos.y + 1.1, this.pos.z); ch.root.position.copy(this.pos); ch.root.rotation.y = this.yaw; ch.speed = 5.6; ch.grounded = true; ch.vy = 0; ch.update(dt, g.camera); if (this.mask) this._mask(); return true; }
     this.stun -= dt; this.slow -= dt; this.hurtT = (this.hurtT || 0) - dt;
     const P = g.player, tg = this._targets();
     let tgt = null, td = 1e9; for (const t of tg) { const d = t.pos.distanceTo(this.pos); if (d < td * (t === P ? 1 : 0.8)) { tgt = t; td = d; } }

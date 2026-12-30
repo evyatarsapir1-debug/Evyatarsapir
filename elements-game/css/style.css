@@ -533,3 +533,11 @@ body.touch #btnGrand.air { right: calc(max(18px, env(safe-area-inset-right, 0px)
 /* water: the ice powers on their own button, beside the Power button on its left (the great power steps aside, as in air mode) */
 body.touch #btnIce { position: fixed; margin: 0 !important; right: calc(max(18px, env(safe-area-inset-right, 0px)) + 73px); bottom: calc(max(16px, env(safe-area-inset-bottom, 0px)) + 82px); }
 .act.sp2.ice { --c: #bfe8ff; }
+
+/* water in combat: the whirlpool and the tidal wave, one row above the Power button's neighbours */
+body.touch #btnAir4.wt { right: calc(max(18px, env(safe-area-inset-right, 0px)) + 73px); bottom: calc(max(16px, env(safe-area-inset-bottom, 0px)) + 148px); }
+body.touch #btnAirB.wt { position: fixed; margin: 0 !important; width: 58px; height: 58px; --c: #5ab8ff; right: calc(max(18px, env(safe-area-inset-right, 0px)) + 139px); bottom: calc(max(16px, env(safe-area-inset-bottom, 0px)) + 148px); }
+#btnAirB.wt .sw { display: none; }
+
+/* the water giant: only Power (a jet of water) and B (both fists down) */
+body.giantMode .act:not(#btnPower):not(#btnGrand), body.giantMode #elBar, body.giantMode .elbar { display: none !important; }

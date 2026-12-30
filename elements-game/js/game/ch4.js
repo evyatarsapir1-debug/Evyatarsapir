@@ -74,7 +74,8 @@ export const CH4_DIALOGUES = {
     d: line('chief', 'Yes. Forgive me. Ring the gongs! Every wielder to the walls of the harbour. Avatar… stand with us, as you promised.', 'כן. סלחי לי. להכות בגונגים! כל כשף אל חומות הנמל. אווטאר… עמוד איתנו, כמו שהבטחת.', 'end'),
   } },
   c4_after: { start: 'a', focus: 'chief', nodes: {
-    a: line('chief', 'Iskarra stands. For the first time in a hundred years, the iron ships turned and ran.', 'איסקרה עומדת. בפעם הראשונה מזה מאה שנה, ספינות הברזל הסתובבו וברחו.', 'b'),
+    a: line('chief', 'Thank you, Avatar. Thank you. Iskarra owes you everything.', 'תודה לך, אווטאר. תודה רבה. איסקרה חייבת לך הכול.', 'a2', { face: 'smile' }),
+    a2: line('chief', 'Iskarra stands. For the first time in a hundred years, the iron ships turned and ran.', 'איסקרה עומדת. בפעם הראשונה מזה מאה שנה, ספינות הברזל הסתובבו וברחו.', 'b'),
     b: line('nala', 'You did not fight the sea, Arin. You asked it. That is the whole of water. Everything else is detail.', 'לא נלחמת בים, ארין. ביקשת ממנו. זה כל סוד המים. כל השאר זה פרטים.', 'c', { face: 'smile' }),
     c: line('miraw', 'And I froze a soldier to the quay by his boots! Did you see? Did anyone see?', 'ואני הקפאתי חייל לרציף מהמגפיים! ראיתם? מישהו ראה?', 'd', { face: 'smile' }),
     d: line('tam', 'I saw! I drew it! It is a bit blurry because I was running away at the time.', 'אני ראיתי! ציירתי את זה! זה קצת מטושטש כי ברחתי באותו רגע.', 'e'),
@@ -109,8 +110,8 @@ export const CH4_QUESTS = {
   c4_harbor: { main: true, chapter: 3, title: 'קרב הנמל', titleEn: 'The Battle of the Harbour', reward: { xp: 300, items: { draught: 3, coin: 40 } }, stages: [
     { type: 'kill', tag: 'fleet', count: 8, text: 'הדוף/הדפי את חיילי אומת האש מהרציפים', marker: (g) => g.saga.nearestFoe('fleet') || ground(g, C4.harbor, 1), onStart: (g) => g.saga.ch4.battle(), onLoad: (g) => g.saga.ch4.battle(), journal: 'צי הברזל של האדמירל קיידרין הגיע עם הערפל.' },
     // (first the fight in the burning streets by the canal and the scene there - siege.js - then the admiral comes ashore)
-    { type: 'kill', tag: 'admiral', count: 1, get text() { return SIEGE_ON.giant ? `ענק המים: לך/לכי לים וטבע/י את הצי (נשארו ${SIEGE_ON.left} ספינות)` : SIEGE_ON.v ? 'העיר בוערת! עצור/עצרי את החיילים ששורפים אותה ליד התעלה הגדולה' : 'הבס/הביסי את האדמירל קיידרין'; },
-      marker: (g) => (SIEGE_ON.giant ? g.saga.ch4.siegePlay.gs?.made.ships.find((q) => q.sinkT < 0)?.o.position.clone().setY(6) : null) || (SIEGE_ON.v ? g.saga.nearestFoe('siege') : null) || g.saga.nearestFoe('admiral') || ground(g, C4.harbor, 1),
+    { type: 'kill', tag: 'admiral', count: 1, get text() { return SIEGE_ON.giant ? (SIEGE_ON.phase >= 2 ? 'ענק המים: לך/לכי למרכז הצי ולחץ/י כוח — צונאמי על כל הספינות!' : `ענק המים: לך/לכי לצי וטבע/י שתי ספינות (${Math.min(2, SIEGE_ON.sunk)}/2)`) : SIEGE_ON.v ? 'העיר בוערת! עצור/עצרי את החיילים ששורפים אותה ליד התעלה הגדולה' : 'הבס/הביסי את האדמירל קיידרין'; },
+      marker: (g) => (SIEGE_ON.giant ? (SIEGE_ON.phase >= 2 && SIEGE_ON.center ? SIEGE_ON.center.clone().setY(6) : (() => { const P = g.saga.ch4.siegePlay.gs?.pos; let b = null, bd = 1e9; for (const q of g.saga.ch4.siegePlay.gs?.made.ships || []) { if (q.sinkT >= 0 || q.fly) continue; const d = P ? q.o.position.distanceTo(P) : 0; if (d < bd) { bd = d; b = q; } } return b?.o.position.clone().setY(6); })()) : null) || (SIEGE_ON.v ? g.saga.nearestFoe('siege') : null) || g.saga.nearestFoe('admiral') || ground(g, C4.harbor, 1),
       onStart: (g) => (g.flag('c4Siege') ? g.saga.scene('admiral') : g.saga.ch4.siegePlay.begin()), onLoad: (g) => (g.flag('c4Siege') ? g.saga.ch4.battle(true) : g.saga.ch4.siegePlay.begin()) },
     { type: 'talk', npc: 'chief', dlg: 'c4_after', text: 'דבר/י עם הצ׳יף, נאלה והחברים', marker: chiefM, onStart: (g) => g.saga.scene('wave') },
   ], onComplete: (g) => g.saga.ch4.finale() },
@@ -277,7 +278,10 @@ export const CH4_SCENES = {
     c.mood('battle');
     c.shot(ad.pos.clone().add(V(-5, 2.6, 6)), ad.pos.clone().setY(ad.pos.y + 1.6), { to: ad.pos.clone().add(V(-3.4, 1.9, 4)), dur: 5, fov: 40 });
     await c.wait(0.8);
-    await c.say(ADMIRAL, 'So this is the boy who sank a mountain of my soldiers. Small. I expected something taller.', 'אז זה הילד שהעיף הר של חיילים שלי. קטן. ציפיתי למשהו יותר גבוה.');
+    if (g.flag('c4Siege')) { c.closeUp(g.player); await c.say(g.player, 'You killed the Tide Fish. With your own hands.', 'אתה הרגת את דג הגאות. בידיים שלך.', { anim: null, face: 'angry' }); c.shot(ad.pos.clone().add(V(-5, 2.6, 6)), ad.pos.clone().setY(ad.pos.y + 1.6), { to: ad.pos.clone().add(V(-3.4, 1.9, 4)), dur: 5, fov: 40 });
+      await c.say(ADMIRAL, 'And you sank my fleet. Small, for a boy who does that. I expected something taller.', 'ואתה הטבעת לי את הצי. קטן, בשביל ילד שעושה דבר כזה. ציפיתי למשהו יותר גבוה.'); }
+    else await c.say(ADMIRAL, 'So this is the boy who sank a mountain of my soldiers. Small. I expected something taller.', 'אז זה הילד שהעיף הר של חיילים שלי. קטן. ציפיתי למשהו יותר גבוה.');
+
     await c.say(ADMIRAL, 'Iskarra will burn by noon, Avatar. And you will watch it in chains.', 'איסקרה תבער עד הצהריים, אווטאר. ואתה תצפה בזה באזיקים.');
     c.after(() => { ad.passive = false; ad.aggro = true; });
   },
@@ -356,6 +360,21 @@ export const CH4_SCENES = {
     c.mood('epic');
     if (hero.mount) hero.mount.dismount(true);
     const stand = ground(g, at(55, -222)); hero.place(stand.x, stand.z, Math.PI);
+    if (g.flag('c4Siege')) {   // (the giant's wave already broke the fleet: no second wave, no glow - the admiral down, the rest of them run)
+      if (g.avatar?.active) g.avatar.end?.(); saga.avatarQuiet?.();
+      const sh = ships[0]?.position || V(O.x + 40, 0, O.z - 330);
+      c.shot(h.clone().add(V(-7, 9, 13)), sh.clone().setY(6), { to: h.clone().add(V(-9, 11, 16)), dur: 6, fov: 55 });
+      await c.wait(3.5); saga.ch4.dropShips();
+      g.sky.setWeather('clear'); g.sky.weatherTimer = 400; g.sky.time = 8; g.sky.envTimer = 0;
+      await c.fade(1, 1);
+      const P = ground(g, C4.chief); hero.place(P.x - 3, P.z + 6, Math.PI); g.npcById.chief?.placeAt(P, 0); g.npcById.nala?.placeAt(P.clone().add(V(3, 0, 2)), -0.6);
+      c.shot(c.rel(hero, -2.5, 2.2, 5.5), c.head(hero), { fov: 50, to: c.rel(hero, -2, 2.0, 4.6), dur: 7 });
+      await c.fade(0, 1);
+      // the people of Iskarra on the quays: they cheer him
+      g.audio.cheer?.(5); g.hud?.subtitle?.('People of Iskarra', 'Avatar! Avatar!', 'אווטאר! אווטאר!', 2.6); await c.wait(2.8);
+      await c.narrate('The last iron ships fled into the fog. In Iskarra, for the first time in a hundred years, the people sang on the walls.', 'ספינות הברזל האחרונות ברחו אל הערפל. באיסקרה, בפעם הראשונה מזה מאה שנה, האנשים שרו על החומות.');
+      c.mood('hope'); return;
+    }
     c.shot(c.rel(hero, 0.6, 1.2, 2.4), c.head(hero), { fov: 36, to: c.rel(hero, 0.4, 1.1, 1.7), dur: 5 });
     await c.say(hero, 'You came to burn a city of water. Then let the water answer.', 'באתם לשרוף עיר של מים. אז שהמים יענו.', { anim: null });
     hero.char.pose = { kind: 'raise', k: 0, dur: 1.2, hold: true };
@@ -521,10 +540,10 @@ export class Ch4 {
     const g = this.game; const ex = g.enemies.find((e) => e.alive && e.tag === 'admiral'); if (ex) return ex;
     const p = C4.harbor.clone().add(V(0, 0, -4));
     try {
-      const s = await Soldier.create(g, p, { tag: 'admiral', hp: LITE ? 320 : 420, dmg: g.flag('c4Awoke') ? 13 : 19, yaw: 0, cape: 0x120806, capeLen: 1.5, height: 1.9, passive });
+      const s = await Soldier.create(g, p, { tag: 'admiral', hp: LITE ? 320 : 420, dmg: g.flag('c4Awoke') || g.flag('c4Siege') ? 13 : 19, yaw: 0, cape: 0x120806, capeLen: 1.5, height: 1.9, passive });
       try { dress(s.char, 'fire', 'officer'); } catch (e) { /* */ }
       s.name = ADMIRAL.name; s.nameEn = ADMIRAL.nameEn; s.boss = true; if (!passive) s.aggro = true;
-      s.armor = g.flag('c4Awoke') ? 1.7 : 0.15;   // before the Avatar wakes, nothing Arin has can truly hurt him
+      s.armor = g.flag('c4Awoke') ? 1.7 : g.flag('c4Siege') ? 1.0 : 0.15;   // (after the giant: an ordinary fight - the Avatar State comes once in Iskarra, as the giant)   // before the Avatar wakes, nothing Arin has can truly hurt him
       g.enemies.push(s); this.saga.soldiers.push(s);
       g.particles.emit({ pos: p.clone().setY(g.terrain.heightAt(p.x, p.z) + 1), count: 60, radius: 1.2, radial: 5, life: [0.5, 1.2], size: [0.3, 1.2], color: 0xff7a30, intensity: 2, alpha: [1, 0], sprite: 'glow', add: true });
       g.audio.play('fireBoom', p);
@@ -544,7 +563,7 @@ export class Ch4 {
     if (Q.is('c4_harbor', 1) && !g.flag('c4Awoke') && !g.cinema.active && !pl.dead) {
       this.duelT = (this.duelT || 0) + dt;
       const ad = g.enemies.find((e) => e.alive && e.tag === 'admiral');
-      if (ad && this.duelT > 60 && pl.pos.distanceTo(ad.pos) < 30) { this.duelT = 45; fireBolt(g, ad.pos.clone().setY(ad.pos.y + 1.4), pl.center ? pl.center.clone().sub(ad.pos).setY(0).normalize() : V(0, 0, 1), 0, null, 24, { scene: true, big: true, target: pl.pos.clone().setY(pl.pos.y + 1), life: 3 }); setTimeout(() => { if (!g.flag('c4Awoke')) pl.hurt(9999, 'fire', null); }, 700); }
+      if (ad && this.duelT > 60 && !g.flag('c4Siege') && pl.pos.distanceTo(ad.pos) < 30) { this.duelT = 45; fireBolt(g, ad.pos.clone().setY(ad.pos.y + 1.4), pl.center ? pl.center.clone().sub(ad.pos).setY(0).normalize() : V(0, 0, 1), 0, null, 24, { scene: true, big: true, target: pl.pos.clone().setY(pl.pos.y + 1), life: 3 }); setTimeout(() => { if (!g.flag('c4Awoke')) pl.hurt(9999, 'fire', null); }, 700); }
     }
     // in the Avatar State against the admiral, the power holds while he stands
     if (Q.is('c4_harbor', 1) && g.flag('c4Awoke') && g.avatar?.active && g.enemies.some((e) => e.alive && e.tag === 'admiral')) g.avatar.charge = Math.max(g.avatar.charge, 35);
@@ -561,7 +580,8 @@ export class Ch4 {
   // the duel with the admiral: falling to him does not end the game - it wakes the Avatar State
   interceptDefeat() {
     const g = this.game; if (!g.quests.is('c4_harbor', 1) || g.flag('c4Awoke') || this._awaking || g.cinema.active) return false;
-    if (!g.flag('c4Siege') || this.siegePlay.on || this.siegePlay.ending || this.siegePlay.giantOn) return false;   // (falling in the streets is an ordinary fall: the admiral is not even here yet)
+    if (!g.flag('c4Siege') || this.siegePlay.on || this.siegePlay.ending || this.siegePlay.giantOn) return false;
+    return false;   // the Avatar State came once already, as the giant of water: falling to the admiral is an ordinary fall   // (falling in the streets is an ordinary fall: the admiral is not even here yet)
     this._awaking = true; g.player.hp = g.player.maxHp * 0.4; g.player.dead = false;
     g.saga.scene('defeatAwaken').finally?.(() => { this._awaking = false; });
     setTimeout(() => { this._awaking = false; }, 60000);

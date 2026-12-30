@@ -128,7 +128,7 @@ export class HUD {
     const pid = BASIC_OF[P.active], sid = SPECIAL_OF[P.active];
     const ride = !!pl.mount; if (!ride) pl.bisonRun = false;
     const airC = P.airCombat(), glOK = P.gliderOK();   // the air buttons stay put in flight
-    const key = [P.active, airC ? 1 : 0, glOK ? 1 : 0, ride ? (pl.bisonRun ? 2 : 1) : 0, sid, pl.flying ? 1 : 0, combo, av ? Math.round(av.charge) : 0, av?.active ? 1 : 0, av ? Math.ceil(av.cool) : 0, pl.glider?.state || '', av?.available ? 1 : 0, av?.called ? 1 : 0, Math.ceil(pl.iceCd || 0)].join('|');
+    const key = [P.active, airC ? 1 : 0, P.waterCombat() ? 1 : 0, glOK ? 1 : 0, ride ? (pl.bisonRun ? 2 : 1) : 0, sid, pl.flying ? 1 : 0, combo, av ? Math.round(av.charge) : 0, av?.active ? 1 : 0, av ? Math.ceil(av.cool) : 0, pl.glider?.state || '', av?.available ? 1 : 0, av?.called ? 1 : 0, Math.ceil(pl.iceCd || 0)].join('|');
     if (key !== this._btnKey) {
       this._btnKey = key;
     const setBtn = (el, id) => { const A = id && ABILITIES[id]; el.style.setProperty('--c', A ? ELEMENTS[A.el].color : '#888'); el.querySelector('.ai').textContent = A ? (SP[id] || (id === 'avatar_burst' ? '✺' : ICON[A.kind]) || '✦') : '🔒'; el.classList.toggle('locked', !A); el.querySelector('.cd').style.transform = 'scaleY(0)'; el.title = A ? A.he : ''; };
@@ -137,7 +137,10 @@ export class HUD {
       $('#btnPower .al').textContent = combo === 3 ? 'חזק!' : 'כוח'; $('#btnPower .cd').style.transform = 'scaleY(0)'; $('#btnPower').classList.remove('locked');
       $('#btnSpecial .al').textContent = sid === 'flight' && pl.flying ? 'נחיתה' : sid === 'avatar_burst' ? 'מכת אווטאר' : sid && ABILITIES[sid] ? ABILITIES[sid].he : 'מיוחד';
       { // air bending in combat mode: the four buttons are the four air powers
-        const b4 = $('#btnAir4'), bb = $('#btnAirB'), gl = $('#btnGlider'); if (b4) b4.style.display = airC ? '' : 'none'; if (bb) bb.style.display = 'none';   /* (the Wind Blades button is gone) */ if (gl) gl.style.display = glOK || ride ? '' : 'none';
+        const wC = P.waterCombat() && !ride, b4 = $('#btnAir4'), bb = $('#btnAirB'), gl = $('#btnGlider'); if (b4) { b4.style.display = airC || wC ? '' : 'none'; b4.classList.toggle('wt', wC); } if (bb) { bb.style.display = wC ? '' : 'none'; bb.classList.toggle('wt', wC); }   /* (the Wind Blades button is gone) */ if (gl) gl.style.display = glOK || ride ? '' : 'none';
+        if (wC) { setBtn($('#btnPower'), 'water_whip'); $('#btnPower .ai').textContent = '🌊'; $('#btnPower .al').textContent = combo === 2 ? 'זרם!' : combo === 3 ? 'מזרקות!' : 'מים';
+          if (b4) { setBtn(b4, 'water_whip'); b4.querySelector('.ai').textContent = '🌀'; b4.querySelector('.al').textContent = 'מערבולת'; }
+          if (bb) { setBtn(bb, 'water_whip'); bb.querySelector('.ai').textContent = '🌊'; bb.querySelector('.al').textContent = 'גל גאות'; } }
         if (airC) { setBtn($('#btnPower'), 'air_push'); setBtn($('#btnSpecial'), 'air_vortex'); if (b4) setBtn(b4, 'air_wave'); 
           $('#btnPower .ai').textContent = '💨'; $('#btnPower .al').textContent = 'הדיפה'; $('#btnSpecial .ai').textContent = '🌪'; $('#btnSpecial .al').textContent = 'מערבולת'; if (b4) b4.querySelector('.ai').textContent = '🌊'; if (bb) bb.querySelector('.ai').textContent = '〰'; } }
       { // the great power of the element in hand
@@ -361,7 +364,8 @@ export class HUD {
     d.style.left = ((v.x * 0.5 + 0.5) * innerWidth + (Math.random() - 0.5) * 30) + 'px'; d.style.top = ((-v.y * 0.5 + 0.5) * innerHeight - 20) + 'px';
     $('#dmgLayer').appendChild(d); setTimeout(() => d.remove(), 900);
   }
-  xp(e, n) { if (n < 3) return; const d = document.createElement('div'); d.className = 'xpf'; d.style.color = ELEMENTS[e].color; d.textContent = `+${n} ${ELEMENTS[e].he}`; d.style.left = (48 + Math.random() * 4) + '%'; $('#hud').appendChild(d); setTimeout(() => d.remove(), 1400); }
+  // (no floating numbers over a fight: the hit itself shows it - the flinch, the sparks, the sound; the experience still counts)
+  xp(e, n) { return; if (n < 3) return; const d = document.createElement('div'); d.className = 'xpf'; d.style.color = ELEMENTS[e].color; d.textContent = `+${n} ${ELEMENTS[e].he}`; d.style.left = (48 + Math.random() * 4) + '%'; $('#hud').appendChild(d); setTimeout(() => d.remove(), 1400); }
   // ---------- pause menu ----------
   tab(t) {
     this.curTab = t; document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t));

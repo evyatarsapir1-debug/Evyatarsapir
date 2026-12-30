@@ -17,9 +17,9 @@ export const QUALITY = {
 if (typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches) for (const [k, f] of [['low', 0.7], ['medium', 0.6], ['high', 0.7]]) { QUALITY[k].grass *= f; QUALITY[k].trees *= 0.8; QUALITY[k].viewDist *= 0.9; }
 // a gentle colour grade + vignette (cinematic look)
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, uTexel: { value: new THREE.Vector2(1 / 1024, 1 / 1024) }, uSharp: { value: 0.6 }, uVig: { value: 0.32 }, uSat: { value: 1.08 }, uHurt: { value: 0 }, uFlash: { value: 0 }, uAvatar: { value: 0 } },
+  uniforms: { tDiffuse: { value: null }, uTexel: { value: new THREE.Vector2(1 / 1024, 1 / 1024) }, uSharp: { value: 0.6 }, uVig: { value: 0.32 }, uSat: { value: 1.08 }, uHurt: { value: 0 }, uFlash: { value: 0 }, uSpirit: { value: 0 }, uAvatar: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uTexel; uniform float uSharp, uVig, uSat, uHurt, uFlash, uAvatar; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uTexel; uniform float uSharp, uVig, uSat, uHurt, uFlash, uAvatar, uSpirit; varying vec2 vUv;
     void main(){ vec4 c = texture2D(tDiffuse, vUv);
       // contrast-adaptive sharpening: brings back fine detail (bark, stone, cloth, faces) without halos on hard edges
       vec3 n1 = texture2D(tDiffuse, vUv + vec2(uTexel.x, 0.0)).rgb, n2 = texture2D(tDiffuse, vUv - vec2(uTexel.x, 0.0)).rgb;
@@ -34,6 +34,7 @@ const GradeShader = {
       // Avatar State: a cool, charged look with a faint blue edge
       float la = dot(c.rgb, vec3(0.299,0.587,0.114)); c.rgb = mix(c.rgb, mix(vec3(la), c.rgb, 1.15) * vec3(0.88, 0.97, 1.12), uAvatar * 0.7);
       c.rgb += uAvatar * vec3(0.0, 0.05, 0.14) * smoothstep(0.25, 0.75, length(d));
+      { float ls = dot(c.rgb, vec3(0.299,0.587,0.114)); vec3 gold = vec3(ls) * vec3(1.12, 1.02, 0.78) + vec3(0.10, 0.08, 0.03); c.rgb = mix(c.rgb, gold, uSpirit * 0.72); c.rgb += uSpirit * vec3(0.14, 0.11, 0.05) * smoothstep(0.2, 0.75, length(d)); }
       c.rgb += uFlash * vec3(0.8, 0.85, 1.0);
       gl_FragColor = c; }`,
 };

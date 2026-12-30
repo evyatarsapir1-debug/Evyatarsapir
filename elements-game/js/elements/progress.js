@@ -70,6 +70,8 @@ export class Progress {
     const s = this.slots[el][mode], o = s.indexOf(id); if (o >= 0) s[o] = s[role]; s[role] = id; return true;
   }
   // air combat mode (chosen with the Air button; the Normal button returns to the everyday buttons)
+  // water in combat: the Power button and two more water buttons, like air's
+  waterCombat() { return this.active === 'water' && this.activeMode !== 'special' && !!this.el.water?.learned && this.calm === false; }
   airCombat() { return this.active === 'air' && this.activeMode !== 'special' && !!this.el.air?.learned && this.calm === false; }
   // the glider belongs to the Normal button only (never with the air powers, another element or the Avatar State)
   gliderOK() { const g = this.game; return this.active === 'air' && this.calm !== false && !(g.avatar?.active && !g.cinema?.active); }

@@ -514,6 +514,9 @@ export class Bison {
   findSpot(c, rMin = 6) {
     const g = this.game, C = g.collision, T = g.terrain, tmp = [], half = 4300;
     const radii = [rMin, 7, 9, 12, 15, 19, 24, 30, 38, 48, 60, 75];
+    // you stand on something built high above the land (the Sanctum's terraces float over the heights): the spot is
+    // looked for on that floor, at your own level - not on the ground far below it
+    const up = c.y != null && c.y - T.heightAt(c.x, c.z) > 8, hAt = up ? (x, z) => C.groundAt(x, z, c.y + 3) : (x, z) => T.heightAt(x, z);
     let best = null, bestBad = Infinity;
     for (const [ny, flat, room] of [[0.86, 0.9, 3.8], [0.74, 1.8, 2.8]]) {
       for (const r of radii) {
@@ -521,9 +524,9 @@ export class Bison {
         for (let k = 0; k < 14; k++) {
           const a = k / 14 * Math.PI * 2 + r * 0.7, x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r;
           if (Math.abs(x) > half || Math.abs(z) > half || T.waterAt(x, z) !== null) continue;
-          const h = T.heightAt(x, z), n = T.normalAt(x, z).y;
+          const h = hAt(x, z), n = up ? 1 : T.normalAt(x, z).y; if (up && Math.abs(h - c.y) > 4) continue;
           let ok = n >= ny, bump = 0, wet = false;
-          for (const [dx, dz] of [[3.4, 0], [-3.4, 0], [0, 3.4], [0, -3.4], [2.4, 2.4], [-2.4, -2.4]]) { bump = Math.max(bump, Math.abs(T.heightAt(x + dx, z + dz) - h)); if (T.waterAt(x + dx, z + dz) !== null) wet = true; }
+          for (const [dx, dz] of [[3.4, 0], [-3.4, 0], [0, 3.4], [0, -3.4], [2.4, 2.4], [-2.4, -2.4]]) { bump = Math.max(bump, Math.abs(hAt(x + dx, z + dz) - h)); if (T.waterAt(x + dx, z + dz) !== null) wet = true; }
           if (wet) continue;
           let clear = true;
           for (const s of C.near(x, z, tmp)) {
@@ -537,7 +540,7 @@ export class Bison {
         }
       }
     }
-    return best || new THREE.Vector3(c.x, T.heightAt(c.x, c.z), c.z);
+    return best || new THREE.Vector3(c.x, up ? c.y : T.heightAt(c.x, c.z), c.z);
   }
   // a big sneeze at someone (at: a world point - their face)
   sneeze(at) { this.sneezeT = 0; this._snzOut = false; this._snzAt = at ? at.clone() : null; this.game.audio.play('bisonSneeze', this.pos); }
@@ -560,10 +563,12 @@ export class Bison {
     g.collision.removeDynamic(this.solid); g.audio.play('bisonSnort', this.pos);
     const r = g.companion; if (r?.inParty && !r.seat && !r.downed && r.pos.distanceTo(this.pos) < 25) r.board?.(this, 1);
     const r2 = g.companion2; if (r2?.inParty && !r2.seat && !r2.downed && r2.pos.distanceTo(this.pos) < 25) r2.board?.(this, 2);
+    // every time he climbs on, before they fly: the old air nomads' word to a bison
+    if (pl === g.player && !g.cinema?.active && !g.dialogue?.active) setTimeout(() => { if (this.rider !== pl || g.cinema?.active) return; g.hud?.subtitle(g.state?.hero?.name || 'Arin', 'Yip yip!', 'יִפּ יִפּ!', 1.8); g.voice?.speak(pl, 'Yip yip!', { interrupt: false }); }, 450);
     g.hud?.toast('🦬 ⬆ למעלה — המראה וטיפוס · ⬇ למטה — ירידה · ירידה בתפריט הביזון 🦬');
   }
   dismount(force = false) {
-    const g = this.game, pl = this.rider; if (!pl) return;
+    const g = this.game, pl = this.rider; if (!pl) return; if (pl.char) pl.char.stillClip = null;
     this.rider = null; pl.mount = null; pl.char.play(null); pl.char.root.quaternion.identity(); pl.char.root.rotation.y = pl.yaw;
     this.mode = 'follow';
     if (force) return;

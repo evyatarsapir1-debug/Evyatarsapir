@@ -94,7 +94,7 @@ export const CH5_QUESTS = {
     { type: 'reach', r: 45, text: 'עוף/עופי עם הביזון (B) דרומה, אל כפר אלונים שעל נהר הטורם', marker: (g) => ground(g, C5.oak, 3), journal: 'מים כבר יש לי. עכשיו אדמה. ממלכת האדמה נמצאת דרומה, לאורך נהר הטורם.' },
   ], onComplete: (g) => g.saga.scene('oakArrive').then(() => { if (!g.quests.started('c5_raid')) g.quests.start('c5_raid'); }) },
   c5_raid: { main: true, chapter: 4, title: 'פשיטה על כפר אלונים', titleEn: 'The Raid on Oakhollow', reward: { xp: 150, items: { draught: 2 } }, stages: [
-    { type: 'reach', r: 7, text: 'לך/לכי ברגל לחפש משהו לאכול בפרדס שמעל הכפר', marker: (g) => ground(g, C5.orchard, 1.5), journal: 'אין פה מורה אדמה. כשפי האדמה מתחבאים. בינתיים — משהו לאכול.', onStart: (g) => g.saga.ch5.oraChar(), onLoad: (g) => g.saga.ch5.oraChar(), onDone: (g) => g.saga.scene('oraVision') },
+    { type: 'reach', r: 7, text: 'לך/לכי ברגל לחפש משהו לאכול בפרדס שמעל הכפר', marker: (g) => ground(g, C5.orchard, 1.5), journal: 'אין פה מורה אדמה. כשפי האדמה מתחבאים. בינתיים — משהו לאכול.', onStart: (g) => { g.saga.ch5.oraChar(); g.saga.ch5._raidPrep(); for (const n of [g.companion, g.companion2]) if (n) n.held = true; g.hud?.toast('מירה ונאור נשארים בכפר'); }, onLoad: (g) => { g.saga.ch5.oraChar(); g.saga.ch5._raidPrep(); for (const n of [g.companion, g.companion2]) if (n) n.held = true; }, onDone: (g) => g.saga.scene('oraVision') },
     { type: 'kill', tag: 'raid', count: 10, text: 'בגוף של האווטארית אוֹרָה: הבס/הביסי את עשרת חיילי אומת האש', marker: (g) => g.saga.nearestFoe('raid') || ground(g, C5.oak, 1), onStart: (g) => g.saga.ch5.raid(), onLoad: (g) => g.saga.ch5.raid(), journal: 'חיילי אומת האש פושטים על כפר אלונים ושורפים את הבתים.' },
     { type: 'talk', npc: 'oakelder', dlg: 'oak_thanks', text: 'דבר/י עם הזקן גרווין, ראש הכפר', marker: elderM },
   ], onComplete: (g) => g.quests.start('c5_dew') },
@@ -149,35 +149,74 @@ export const CH5_SCENES = {
   },
   // in the orchard: soldiers on the road, a pain in his head - and the world goes white
   async oraVision(c, g, saga) {
-    const hero = g.player, ctr = ground(g, C5.oak), S = saga.ch5; c.lock = true;   // (never skipped)
-    const oraReady = S.oraChar();
+    const hero = g.player, ctr = ground(g, C5.oak), S = saga.ch5, A = g.avatar; c.lock = true;   // (never skipped)
+    const oraReady = S.oraChar(); S._raidPrep();   // (both made while he walks up to the orchard: nothing is built in the middle of this)
     if (hero.mount) hero.mount.dismount(true);
-    for (const n of [g.companion, g.companion2]) if (n) { n.placeAt(ground(g, C5.elder.clone().add(V(n === g.companion ? 2 : -2, 0, -2))), 0); n.held = true; }
+    for (const n of [g.companion, g.companion2]) if (n) n.held = true;   // (Mira and Naor stayed down in the village: he came up here alone)
     const op = hero.pos.clone();
     c.mood('tension'); S.smokeOn = true;
     c.shot(op.clone().add(V(-4, 2.5, 6)), ctr.clone().setY(ctr.y + 3), { to: op.clone().add(V(-3, 2.2, 4)), dur: 6, fov: 40 });
     await c.narrate('From the orchard Arin saw them: ten soldiers of the Fire Nation, marching down the road toward the village. And then the pain came.', 'מהפרדס ארין ראה אותם: עשרה חיילים של אומת האש, צועדים בדרך לכיוון הכפר. ואז הגיע הכאב.');
+    // the headache: down on one knee, a hand to his head
     hero.char.play('crouch', 0.5); hero.char.browDown = 1; hero.char.eyesClosed = 1; c.shake(0.25);
     g.audio._tone?.({ type: 'sine', f: 70, dur: 4, vol: 0.12, attack: 0.5 });
     c.closeUp(hero); await c.say(hero, 'Ah… my head… what is…', 'אה… הראש שלי… מה זה…', { anim: null, look: false });
-    c.flash(1); await c.wait(0.4);
-    // the spirit world: everything goes pale and golden; a tall woman in green and gold stands among the trees
-    const sky0 = g.sky.time; g.sky.time = 17.6; g.sky.envTimer = 0; g.sky.setWeather?.('fog'); g.sky.weatherTimer = 99999;
+    await c.wait(0.6); hero.char.eyesClosed = 0;
+    await c.say(hero, 'Okay… I will meditate.', 'טוב… אני אעשה מדיטציה.', { anim: null, look: false, face: 'concern' });
+    // he sits down cross-legged under the trees, eyes closed; the camera goes slowly round him
+    hero.char.play(null, 0.5); hero.char.pose = { kind: 'lotus', k: 0, dur: 1.4, hold: true }; hero.char.eyesClosed = 1; hero.char.browDown = 0;
+    const ang0 = hero.yaw; let orb = 0;
+    { const R0 = 3.6; c.onUpdate = (dt) => { orb += dt * 0.16; }; c.shot(op.clone().add(V(Math.sin(ang0 + 0.6) * R0, 1.4, Math.cos(ang0 + 0.6) * R0)), op.clone().setY(op.y + 0.7), { to: op.clone().add(V(Math.sin(ang0 + 1.4) * R0, 1.1, Math.cos(ang0 + 1.4) * R0)), dur: 6.5, fov: 40, glide: 1.4 }); }
+    g.audio._tone?.({ type: 'sine', f: 196, dur: 6, vol: 0.05, attack: 2 }); g.audio._tone?.({ type: 'sine', f: 294, dur: 6, vol: 0.035, attack: 2.5 });
+    await c.wait(4.2);
+    // ---- into the spirit world: the world turns over, a white flash, and everything is pale gold ----
+    const sky0 = g.sky.time; let flip = 0;
+    c.shot(op.clone().add(V(-2.2, 1.6, 2.6)), op.clone().setY(op.y + 0.8), { dur: 2.2, fov: 46 });
+    c.onUpdate = (dt) => { flip = Math.min(1, flip + dt / 1.6); const e = flip * flip * (3 - 2 * flip); g.camera.rotateZ(e * Math.PI * 2); g.camera.fov = 46 + Math.sin(Math.PI * e) * 22; g.camera.updateProjectionMatrix(); };
+    g.audio.play('airBlast', op, 0.5); g.audio._tone?.({ type: 'sine', f: 440, f2: 880, dur: 1.6, vol: 0.06, attack: 0.3 });
+    await c.wait(1.25); c.flash(1); await c.wait(0.35);
+    g.sky.time = 17.6; g.sky.setWeather?.('fog'); g.sky.weatherTimer = 99999;   // (no new reflections built for it: the light alone changes)
+    const GU = g.post?.grade?.uniforms; if (GU?.uSpirit) GU.uSpirit.value = 1;   // the spirit world: pale, golden, the edges glowing
+    // Ora is there already, waiting among the trees - calm, not yet in the Avatar State
     const ora = await oraReady; const oraP = ground(g, op.clone().add(V(0, 0, 3.2)));
     ora.root.position.copy(oraP); ora.root.rotation.y = Math.atan2(op.x - oraP.x, op.z - oraP.z); ora.root.visible = true;
     const O = { char: ora, pos: oraP, yaw: ora.root.rotation.y, name: ORA.name, nameEn: ORA.nameEn, voice: ORA.voice };
-    let glow = true; c.onUpdate = (dt) => { ora.update?.(dt, g.camera); if (glow && Math.random() < 0.6) g.particles.emit({ pos: oraP.clone().setY(oraP.y + 1 + Math.random()), count: 1, radius: 1.2, vel: V(0, 0.6, 0), life: [0.8, 1.5], size: [0.06, 0.02], color: 0xffe9a0, intensity: 2, alpha: [0.9, 0], sprite: 'glow', add: true, exact: true }); };
-    hero.char.eyesClosed = 0; hero.char.play(null, 0.6); hero.yaw = Math.atan2(oraP.x - op.x, oraP.z - op.z);
+    let glow = true; c.onUpdate = (dt) => { ora.update?.(dt, g.camera); if (glow && Math.random() < 0.5) g.particles.emit({ pos: oraP.clone().setY(oraP.y + 1 + Math.random()), count: 1, radius: 1.4, vel: V(0, 0.5, 0), life: [0.8, 1.5], size: [0.06, 0.02], color: 0xffe9a0, intensity: 2, alpha: [0.9, 0], sprite: 'glow', add: true, exact: true }); };
+    // his spirit stands up (the body is still sitting in the orchard: in the spirit world he is on his feet)
+    hero.char.pose = null; hero.char.eyesClosed = 0; hero.char.play(null, 0.01); hero.yaw = Math.atan2(oraP.x - op.x, oraP.z - op.z);
     c.mood('mystery');
+    c.shot(c.rel(O, -1.6, 1.7, 4.2), oraP.clone().setY(oraP.y + 1.3), { to: c.rel(O, -1.0, 1.65, 3.4), dur: 4, fov: 42 });
+    await c.wait(1.2);
     c.shot(c.rel(O, -0.6, 1.6, 2.4), c.head(O), { to: c.rel(O, -0.4, 1.6, 1.9), dur: 6, fov: 38 });
     await c.say(O, 'Arin. The village is in danger. You must help them. You must go back to them.', 'ארין. הכפר בצרה. אתה חייב לעזור להם. אתה חייב לחזור אליהם.', { anim: null });
     c.shot(c.rel(hero, 0.9, 1.55, 1.3), c.head(hero), { dur: 4, fov: 36 }); await c.say(hero, 'I do not know what to do. I am just a kid. Just a little kid.', 'אני לא יודע מה לעשות. אני רק ילד. רק ילד קטן.', { face: 'concern', anim: null });
     c.shot(c.rel(O, 0.5, 1.6, 1.8), c.head(O), { dur: 5, fov: 34 });
-    S.oraGlow(ora, true); c.flash(0.25); g.audio.play('avatarOn', oraP);   // the Avatar State: her eyes light
     await c.say(O, 'You are not a little kid. You are the Avatar.', 'אתה לא ילד קטן. אתה האווטאר.', { anim: null });
     c.shot(c.rel(hero, -0.9, 1.55, 1.3), c.head(hero), { dur: 4, fov: 36 }); await c.say(hero, 'All right… but what can I do against ten of them?', 'בסדר… אבל מה אני יכול לעשות מול עשרה מהם?', { anim: null });
+    // now the Avatar State in her: the eyes light, and a ball of soul-light gathers in her hand
     c.shot(c.rel(O, -0.5, 1.6, 1.6), c.head(O), { dur: 5, fov: 32 });
-    await c.say(O, 'I will give you a power that nobody has seen yet. Let me in.', 'אני אתן לך כוח שאף אחד עוד לא ראה. תן לי להיכנס.', { anim: null });
+    S.oraGlow(ora, true); c.flash(0.25); g.audio.play('avatarOn', oraP);
+    await c.say(O, 'I will give you a power that nobody has seen yet.', 'אני אתן לך כוח שאף אחד עוד לא ראה.', { anim: null });
+    const hand = () => { const h = ora.arm?.R?.c; return h ? h.getWorldPosition(V()) : oraP.clone().setY(oraP.y + 1.2); };
+    ora.pose = { kind: 'push', k: 0, dur: 0.8, hold: true, hand: 'R', aim: V(op.x - oraP.x, 0, op.z - oraP.z).normalize() };
+    const ball = { p: V(), k: 0, fly: -1 };
+    { const b0 = c.onUpdate; c.onUpdate = (dt) => { b0(dt); ball.k = Math.min(1, ball.k + dt * 0.7);
+        if (ball.fly < 0) ball.p.copy(hand()); else { ball.fly = Math.min(1, ball.fly + dt / 0.55); ball.p.lerpVectors(hand(), op.clone().setY(op.y + 1.2), ball.fly * ball.fly); }
+        if (ball.fly < 1) { g.particles.emit({ pos: ball.p, count: 1, life: [0.12, 0.2], size: [0.35 + ball.k * 0.4, 0.2], color: 0xfff2c0, intensity: 3, alpha: [1, 0], sprite: 'glow', add: true, exact: true });
+          if (Math.random() < 0.7) g.particles.emit({ pos: ball.p, count: 1, radius: 0.15, vel: V(0, 0.4, 0), life: [0.3, 0.6], size: [0.12, 0.02], color: 0xb8ffb0, intensity: 2.5, alpha: [1, 0], sprite: 'glow', add: true }); } }; }
+    c.shot(c.rel(O, 1.4, 1.4, 2.2), hand(), { to: c.rel(O, 1.1, 1.35, 1.8), lookTo: hand(), dur: 3, fov: 40 });
+    g.audio._tone?.({ type: 'sine', f: 330, f2: 660, dur: 2.2, vol: 0.06, attack: 0.6 });
+    await c.wait(2.4);
+    // she throws it; it strikes his chest and the Avatar State opens in him too
+    c.shot(op.clone().add(V(Math.sin(hero.yaw + 1.9) * 3.2, 1.5, Math.cos(hero.yaw + 1.9) * 3.2)), op.clone().lerp(oraP, 0.5).setY(op.y + 1.3), { dur: 2.5, fov: 48 });
+    g.audio.play('airBlast', oraP, 0.6); ball.fly = 0; await c.wait(0.55);
+    c.flash(0.7); c.shake(0.4); g.audio.play('avatarOn', op); ora.pose = null;
+    g.particles.emit({ pos: op.clone().setY(op.y + 1.2), count: LITE ? 30 : 50, radius: 0.3, radial: 5, life: [0.4, 0.9], size: [0.1, 0.02], color: 0xfff2c0, intensity: 3, alpha: [1, 0], sprite: 'glow', add: true });
+    if (A) { if (!A.active) A.begin(); A.charge = 100; } hero.char.browDown = 1;
+    c.shot(c.rel(hero, 0.5, 1.6, 1.4), c.head(hero), { dur: 3.5, fov: 34, to: c.rel(hero, 0.4, 1.6, 1.15) });
+    await c.wait(2.2);
+    c.shot(c.rel(O, -0.5, 1.6, 1.7), c.head(O), { dur: 4, fov: 34 });
+    await c.say(O, 'Come. Let me take you for a ride.', 'בוא. אני אקח אותך לסיבוב.', { anim: null, face: 'smile' });
     // she walks into him: a flash, and a soul of light shoots up out of the orchard
     { const from = oraP.clone(), t0 = performance.now(); await new Promise((res) => { const step = () => { const k = Math.min(1, (performance.now() - t0) / 1100); ora.root.position.lerpVectors(from, op, k); ora.speed = 1.2; if (k < 1) requestAnimationFrame(step); else res(); }; step(); }); }
     glow = false; ora.root.visible = false; S.oraGlow(null, false); c.flash(0.9); g.audio.play('avatarOn', op); c.shake(0.5);
@@ -191,13 +230,14 @@ export const CH5_SCENES = {
     // the landing - and it is not Arin who stands up
     c.onUpdate = null; g.audio.play('stomp', land); g.audio.play('earthHit', land); c.shake(1); c.flash(0.4);
     g.particles.emit({ pos: land.clone().setY(land.y + 0.3), count: LITE ? 50 : 90, radius: 1.5, radial: 12, vel: V(0, 2, 0), life: [0.8, 1.8], size: [0.8, 2.6], color: 0xb8a888, alpha: [0.7, 0], sprite: 'dust', drag: 1.6 });
-    g.sky.time = sky0; g.sky.envTimer = 0; g.sky.setWeather?.('clear'); g.sky.weatherTimer = 600;
-    hero.place(land.x, land.z, 0); await S.ora(true);
+    g.sky.time = sky0; g.sky.setWeather?.('clear'); g.sky.weatherTimer = 600;
+    if (GU?.uSpirit) GU.uSpirit.value = 0;
+    saga.avatarQuiet?.(); hero.char.browDown = 0; hero.place(land.x, land.z, 0); await S.ora(true);
     c.mood('epic');
     c.shot(hero.pos.clone().add(V(2.4, 1.0, 3.4)), hero.pos.clone().setY(hero.pos.y + 1.5), { to: hero.pos.clone().add(V(1.6, 1.4, 2.6)), dur: 6, fov: 40 });
     await c.narrate('Two hundred years ago, Avatar Ora of the Earth Kingdom founded this village. Now, for a little while, she stood in it again.', 'לפני מאתיים שנה, האווטארית אוֹרָה מממלכת האדמה ייסדה את הכפר הזה. עכשיו, לזמן קצר, היא עמדה בו שוב.');
     await c.say(hero, 'Leave my village.', 'עזבו את הכפר שלי.', { boom: true, anim: null, face: 'angry' });
-    c.after(() => { g.hud.banner('האווטארית אוֹרָה', 'הבס/הביסי את עשרת החיילים — בכוח האדמה שלה', 4); });
+    c.after(() => { g.hud.banner('האווטארית אוֹרָה', 'הבס/הביסי את עשרת החיילים — באדמה ובאש שלה', 4); });
   },
   // the fight is won: Ora steps out of him, and is gone
   async oraLeave(c, g, saga) {
@@ -383,10 +423,28 @@ export class Ch5 {
   // ---- the raid on Oakhollow: soldiers come in twos and threes, smoke over the roofs ----
   raid() { const g = this.game; this.smokeOn = true; if (g.quests.is('c5_raid', 1)) { g.audio.setMood('battle'); if (!g.cinema.active) this.ora(true); } this._raidWave(); }
   _alive(tag) { return this.game.enemies.filter((e) => e.alive && e.tag === tag).length; }
+  // the ten raiders, made beforehand while he walks up to the orchard (hidden, out of the fight): each wave of the raid
+  // only shows the next few - no model is loaded or drawn for the first time in the middle of the fight
+  _raidPrep() {
+    const g = this.game; if (this._poolP) return this._poolP;
+    return this._poolP = (async () => { const out = this.pool = [];
+      for (let i = 0; i < 10; i++) { const off = i === 0 || i === 5;
+        try { const s = await Soldier.create(g, C5.oak.clone().add(V(0, 0, -30)), { tag: 'raid', hp: off ? 140 : 70, dmg: 8, cape: off ? 0x1a0c0a : undefined, capeLen: 1.1, prep: (ch) => dress(ch, 'fire', off ? 'officer' : 'soldier') });
+          s.char.root.visible = false; out.push(s); } catch (e) { console.warn('raid pool', e); } await new Promise((r) => setTimeout(r, 700)); }
+      this._poolDone = true; return out; })();
+  }
   _raidWave() {
     const g = this.game, Q = g.quests; if (!Q.is('c5_raid', 1)) return;
     const left = 10 - (Q.state.c5_raid?.n || 0) - this._alive('raid'); if (left <= 0) return;
     const n = Math.min(left, LITE ? 2 : 3), a = rand(0, Math.PI * 2);
+    // from the soldiers made beforehand, when there are any left (else made now, as before)
+    if (this.pool?.length) { const at = V(C5.oak.x + Math.cos(a) * 12, 0, C5.oak.z + Math.sin(a) * 12); let k = 0;
+      for (let i = 0; i < n && this.pool.length; i++) { const s = this.pool.shift(), b = (i / n) * Math.PI * 2;
+        s.pos.set(at.x + Math.cos(b) * 5, 0, at.z + Math.sin(b) * 5); s.pos.y = g.collision.groundAt(s.pos.x, s.pos.z, 1e9); s.char.root.position.copy(s.pos); s.char.root.visible = true;
+        s.alive = true; s.aggro = true; g.enemies.push(s); this.saga.soldiers.push(s); k++; }
+      if (k) return Promise.resolve(); }
+    // (still being made: the next ones come as soon as they are ready, rather than loading new ones mid-fight)
+    if (this._poolP && !this._poolDone) return this._poolP.then(() => this._raidWave());
     return this.saga._soldiers(n, 'raid', V(C5.oak.x + Math.cos(a) * 12, 0, C5.oak.z + Math.sin(a) * 12), { spread: 5, officer: left >= 5, dmg: 8 }).then((L) => { for (const s of L || []) s.aggro = true; });
   }
   _smoke(dt) {
@@ -499,7 +557,7 @@ export class Ch5 {
     // her own short hair turned black, under the bob;
     // green robes, no crown; a light, pale face with a little blush on the cheeks (lightening the face also bleaches the hair painted on her head too - the black bob covers it)
     return this._oraP ||= (async () => { const B = this.oraBody || 'Female_Adult_05', c = await g.humans.make(B, B, { height: 1.9, cape: 0x2e5a1e, capeLen: 1.3 });
-      try { c.blackHair?.(); dress(c, 'earth', 'leader', { acc: ['drape', 'sashTails', 'bob', 'blush'], blushK: 0.34, shirt: 0x3c7a2e, pants: 0x2a5a22, boots: 0x3a2a18, robe: 0x2f6a26, drape: 0x2f6a26, sash: 0xc8a040, hair: 0x0c0a09 }); c.fairSkin?.(0xdcc0b0); } catch (e) { /* plain */ }
+      try { c.blackHair?.(); dress(c, 'earth', 'leader', { acc: ['drape', 'sashTails', 'bob', 'blush'], blushK: 0.5, blush: 0xd8384a, shirt: 0x3c7a2e, pants: 0x2a5a22, boots: 0x3a2a18, robe: 0x2f6a26, drape: 0x2f6a26, sash: 0xc8a040, hair: 0x0c0a09 }); c.fairSkin?.(0xdcc0b0); } catch (e) { /* plain */ }
       await g.presend?.(c, g.player.pos); c.addTo(g.scene); c.root.visible = false; return c; })();
   }
   // Oakhollow remembers its founder: a great grey stone statue of Ora on a pedestal, in an open place of the village
@@ -548,36 +606,51 @@ export class Ch5 {
   }
   // Ora in the Avatar State: her eyes fill with white light (drawn over the face, as Arin's are), a green-gold glow around her
   oraGlow(c, on) {
-    const g = this.game, B = c?.bones; if (!B?.eyeL || !B?.eyeR) return;
+    const g = this.game, B = c?.bones; if (on && (!B?.eyeL || !B?.eyeR)) return;
+    // the very same light as Arin's Avatar-State eyes (the same textures, sizes and flare - see avatar.js), only white-blue
     if (!this._oraEyes) {
-      const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.6, 'rgba(255,255,255,1)'); gr.addColorStop(0.82, 'rgba(240,248,255,0.9)'); gr.addColorStop(1, 'rgba(220,235,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
-      const t = new THREE.CanvasTexture(cv);
-      this._oraEyes = [0, 1].map(() => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false, depthTest: false, transparent: true })); sp.renderOrder = 10; sp.visible = false; g.scene.add(sp); return sp; });
-      this._oraFlares = [0, 1].map(() => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, color: new THREE.Color(1.5, 1.5, 1.5), blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true })); sp.renderOrder = 11; sp.visible = false; g.scene.add(sp); return sp; });
-      this._oraLight = new THREE.PointLight(0xf4f8ff, 0, 2.4, 2); g.scene.add(this._oraLight);
+      const c1 = document.createElement('canvas'); c1.width = c1.height = 64; const x1 = c1.getContext('2d'), g1 = x1.createRadialGradient(32, 32, 0, 32, 32, 32);
+      g1.addColorStop(0, 'rgba(255,255,255,1)'); g1.addColorStop(0.25, 'rgba(160,220,255,0.9)'); g1.addColorStop(1, 'rgba(40,120,255,0)'); x1.fillStyle = g1; x1.fillRect(0, 0, 64, 64);
+      const c2 = document.createElement('canvas'); c2.width = c2.height = 64; const x2 = c2.getContext('2d'), g2 = x2.createRadialGradient(32, 32, 0, 32, 32, 32);
+      g2.addColorStop(0, 'rgba(240,250,255,1)'); g2.addColorStop(0.55, 'rgba(205,236,255,1)'); g2.addColorStop(0.8, 'rgba(150,210,255,1)'); g2.addColorStop(1, 'rgba(90,160,255,0)'); x2.fillStyle = g2; x2.fillRect(0, 0, 64, 64);
+      const tex = new THREE.CanvasTexture(c1), eyeTex = new THREE.CanvasTexture(c2);
+      this._oraEyes = [0, 1].map(() => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: eyeTex, color: new THREE.Color(0.92, 1.0, 1.08), depthWrite: false, depthTest: false, transparent: true })); sp.renderOrder = 10; sp.visible = false; g.scene.add(sp); return sp; });
+      this._oraFlares = [0, 1].map(() => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: new THREE.Color(0.25, 0.7, 1.6), blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, opacity: 0.18 })); sp.renderOrder = 10; sp.visible = false; g.scene.add(sp); return sp; });
+      // (no new light is added to the scene for her: a new light makes the phone rebuild every material in the game at once - a
+      // long freeze. One of the lights made at the start is borrowed while her eyes are lit)
+      this._oraLight = { position: new THREE.Vector3(), intensity: 0 };
     }
-    this._oraGlowC = on ? c : null; if (!on) { for (const e of [...this._oraEyes, ...this._oraFlares]) e.visible = false; this._oraLight.intensity = 0; }
+    this._oraGlowC = on ? c : null; this._oraT = 0; if (!on) { for (const e of [...this._oraEyes, ...this._oraFlares]) e.visible = false; this._oraLight.intensity = 0; if (this._oraPL) { g.magic.freeLight(this._oraPL); this._oraPL = null; } }
+    else if (!this._oraPL) this._oraPL = g.magic.light(0x5ab8ff, 0, c.root.position, 2.2);
   }
   _oraGlowTick(dt) {
-    const c = this._oraGlowC; if (!c || !this._oraEyes) return; const g = this.game, B = c.bones, cam = g.camera.position;
-    const eL = B.eyeL.getWorldPosition(new THREE.Vector3()), eR = B.eyeR.getWorldPosition(new THREE.Vector3()), hd = B.head.getWorldPosition(new THREE.Vector3());
-    const em = eL.clone().add(eR).multiplyScalar(0.5), fwd = em.clone().sub(hd).setY(0).normalize();
-    const face = Math.min(1, Math.max(0, (cam.clone().sub(em).normalize().dot(fwd) + 0.25) / 0.45)), dm = Math.min(3.4, Math.max(1, cam.distanceTo(em) / 3.2));
-    [eL, eR].forEach((e, i) => { const sp = this._oraEyes[i]; sp.position.copy(e).addScaledVector(fwd, 0.03); sp.scale.set(0.06 * dm, 0.042 * dm, 1); sp.material.opacity = face; sp.visible = c.root.visible && face > 0.02;
-      const fl = this._oraFlares[i]; fl.position.copy(sp.position); fl.scale.set(0.12 * dm, 0.05 * dm, 1); fl.material.opacity = 0.8 * face; fl.visible = sp.visible; });
-    this._oraLight.position.copy(em).addScaledVector(fwd, 0.3); this._oraLight.intensity = c.root.visible ? 0.9 : 0;
-    if (c.root.visible && Math.random() < dt * 14) g.particles.emit({ pos: c.root.position.clone().setY(c.root.position.y + 0.2 + Math.random() * 1.6), count: 1, radius: 0.5, vel: V(0, 0.7, 0), life: [0.6, 1.1], size: [0.05, 0.015], color: Math.random() < 0.5 ? 0x9fe8a0 : 0xffe9a0, intensity: 2, alpha: [0.9, 0], sprite: 'glow', add: true, exact: true });
+    const c = this._oraGlowC; if (!c || !this._oraEyes) return; const g = this.game, B = c.bones, cam = g.camera.position, cl = (v, a, b) => Math.min(b, Math.max(a, v));
+    this._oraT = (this._oraT || 0) + dt; const pulse = Math.sin(this._oraT * 6) * 0.5 + 0.5;
+    const eL = B.eyeL.getWorldPosition(V()), eR = B.eyeR.getWorldPosition(V()), hd = B.head.getWorldPosition(V()), nk = (B.neck || B.head).getWorldPosition(V());
+    const up = hd.clone().sub(nk); if (up.lengthSq() < 1e-6) up.set(0, 1, 0); up.normalize();
+    const em = eL.clone().add(eR).multiplyScalar(0.5), fwd = em.clone().sub(hd); fwd.addScaledVector(up, -fwd.dot(up)).normalize();
+    const face = cl((cam.clone().sub(em).normalize().dot(fwd) + 0.25) / 0.45, 0, 1), on = c.root.visible;
+    [eL, eR].forEach((e, i) => {
+      const pe = e.clone().addScaledVector(fwd, 0.03).addScaledVector(up, 0.003), sp = this._oraEyes[i], fl = this._oraFlares[i];
+      // the eye on the far side of a turned face is behind the nose: its light is not drawn over the cheek
+      const sideV = cl(cam.clone().sub(e).normalize().dot(e.clone().sub(em).normalize()) * 2.2 + 1.35, 0, 1), dm = cl(cam.distanceTo(pe) / 3.2, 1, 3.4);
+      sp.position.copy(pe); sp.scale.set(0.06 * dm, 0.042 * dm, 1); sp.material.opacity = Math.min(1, face * 2) * sideV; sp.visible = on && face > 0.01 && sideV > 0.02;
+      fl.position.copy(pe); fl.scale.set(0.11 * dm * (0.9 + 0.1 * pulse), 0.03 * dm, 1); fl.material.opacity = 0.5 * face * sideV; fl.visible = sp.visible;
+    });
+    this._oraLight.position.copy(em).addScaledVector(fwd, 0.25); this._oraLight.intensity = on ? 0.25 + 0.05 * pulse : 0;
+    if (this._oraPL) { this._oraPL.position.copy(this._oraLight.position); this._oraPL.intensity = this._oraLight.intensity; this._oraPL.distance = 2.2; }
+    if (on && Math.random() < dt * 14) g.particles.emit({ pos: c.root.position.clone().setY(c.root.position.y + 0.2 + Math.random() * 1.6), count: 1, radius: 0.5, vel: V(0, 0.7, 0), life: [0.6, 1.1], size: [0.05, 0.015], color: Math.random() < 0.5 ? 0x9fe8a0 : 0xffe9a0, intensity: 2, alpha: [0.9, 0], sprite: 'glow', add: true, exact: true });
   }
   // for the fight, he IS Ora: her body and her earth (lent for a little while: put back exactly as it was after)
   async ora(on) {
     const g = this.game, hero = g.player, P = g.progress, F = g.state.flags;
     if (on) {
       const c = await this.oraChar(); if (this.oraOn) { c.root.visible = true; c.root.position.copy(hero.pos); return; }
-      if (!F.oraSnap) F.oraSnap = { learned: !!P.el.earth?.learned, known: Object.keys(P.known), active: P.active };
+      if (!F.oraSnap) F.oraSnap = { learned: !!P.el.earth?.learned, fire: !!P.el.fire?.learned, known: Object.keys(P.known), active: P.active };
       this._arin = hero.char; this._arin.root.visible = false; this._arin.removeFrom(g.scene);
       c.root.visible = true; c.root.position.copy(hero.pos); hero.char = c; this.oraOn = true; this.oraGlow(c, true);
       if (!P.el.earth.learned) { P.el.earth.learned = true; P._grantFree('earth'); }
+      if (P.el.fire && !P.el.fire.learned) { P.el.fire.learned = true; P._grantFree('fire'); }   // (a full Avatar of the past: she had learned fire too)
       P.setActive('earth'); hero.combo = 0; g.hud.elementChanged?.(); g.hud.spellsChanged?.();
     } else {
       if (!this.oraOn) { if (F.oraSnap) this._unlend(); return; } this.oraOn = false; this.oraGlow(null, false);
@@ -588,7 +661,7 @@ export class Ch5 {
   // her earth goes back with her (also after a reload in the middle of the fight)
   _unlend() {
     const g = this.game, P = g.progress, F = g.state.flags, sn = F.oraSnap;
-    if (sn) { P.el.earth.learned = sn.learned; const keep = new Set(sn.known); for (const id of Object.keys(P.known)) if (!keep.has(id)) delete P.known[id]; if (!P.setActive(sn.active !== 'earth' || sn.learned ? sn.active : 'water')) P.setActive('water') || P.setActive('air'); delete F.oraSnap; }
+    if (sn) { P.el.earth.learned = sn.learned; if (P.el.fire && sn.fire !== undefined) P.el.fire.learned = sn.fire; const keep = new Set(sn.known); for (const id of Object.keys(P.known)) if (!keep.has(id)) delete P.known[id]; if (!P.setActive((sn.active !== 'earth' || sn.learned) && (sn.active !== 'fire' || sn.fire !== false) ? sn.active : 'water')) P.setActive('water') || P.setActive('air'); delete F.oraSnap; }
     g.player.combo = 0; g.hud.elementChanged?.(); g.hud.spellsChanged?.(); g.save?.auto();
   }
   dropPrince() { const s = this.prince; if (s) { s.remove(); this.game.enemies = this.game.enemies.filter((e) => e !== s); } this.prince = null; }
@@ -610,6 +683,7 @@ export class Ch5 {
   update(dt) {
     const g = this.game, Q = g.quests;
     try { this._oraGlowTick(dt); } catch (e) { /* */ }
+    { const GU = g.post?.grade?.uniforms; if (GU?.uSpirit?.value > 0 && !g.cinema.active) GU.uSpirit.value = 0; }   // (never left golden after a scene)
     if (!this._statueP && g.player && g.player.pos.distanceTo(C5.oak) < 450 && g.state.phase === 'playing') this.statue().catch((e) => console.warn('statue', e));
     for (const a of [...this.actors]) {
       if (a.run) { a.t += dt; a.pos.addScaledVector(a.run, dt * 3.4); a.pos.y = g.terrain.heightAt(a.pos.x, a.pos.z); a.char.speed = 3.4; a.char.grounded = true; if (a.t > 6) { this._dropActor(a); continue; } }
