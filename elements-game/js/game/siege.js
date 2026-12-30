@@ -453,7 +453,17 @@ export async function siegeScene(c, g, saga) {
     if (made.admA) { const A0 = made.admA, F = made.fish, fp = F.G.position.clone();
       const side = V(Math.cos(0.3), 0, -Math.sin(0.3));
       A0.char.play('crouch', 0.01);   // (down on one knee over it)
-      c.shot(fp.clone().add(V(3.4, 1.5, 2.6)), fp.clone().add(V(0.3, 0.6, -0.1)), { to: fp.clone().add(V(2.8, 1.3, 2.1)), dur: 7, fov: 42, glide: 1.2 });
+      // the camera goes where nothing stands between it and the two of them (the bank slopes: from the water side the snow
+      // hid the admiral), on his front side, a little above them, looking down at the knife and the fish
+      const tg = fp.clone().lerp(A0.pos, 0.5).setY(Math.max(fp.y, A0.pos.y) + 0.7), face = V(-Math.sin(A0.yaw), 0, -Math.cos(A0.yaw));
+      const clearShot = (r, h) => { let best = null, bs = -1e9;
+        for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, d = V(Math.cos(a), 0, Math.sin(a)), p = tg.clone().addScaledVector(d, r);
+          const gy = g.collision.groundAt(p.x, p.z, tg.y + 30); p.y = Math.max(gy + 1.3, tg.y + h); let clear = 9;
+          for (let k = 1; k < 10; k++) { const q = p.clone().lerp(tg, k / 10); clear = Math.min(clear, q.y - g.collision.groundAt(q.x, q.z, q.y + 30)); }
+          const sc = Math.min(clear, 1.2) * 4 - d.dot(face) * 1.5 - Math.max(0, p.y - tg.y - h) * 0.8; if (sc > bs) { bs = sc; best = p; } }
+        return best; };
+      const cs1 = clearShot(3.6, 1.1), cs2 = cs1.clone().lerp(tg, 0.2);
+      c.shot(cs1, tg, { to: cs2, dur: 7, fov: 44, glide: 1.2 });
       let flop = 0; { const b0 = c.onUpdate; c.onUpdate = (dt) => { b0(dt); flop += dt; if (F.body.emissiveIntensity > 0.5) F.G.rotation.z = Math.PI / 2 * 0.92 + Math.sin(flop * 9) * 0.06; }; }
       await c.fade(0, 0.6);
       await c.say(A0, 'So this is the spirit of their sea.', 'אז זו רוח הים שלהם.', { anim: null });
@@ -463,7 +473,7 @@ export async function siegeScene(c, g, saga) {
       F.burn.visible = true; g.particles.emit({ pos: fp.clone().setY(fp.y + 0.2), count: 26, radius: 0.3, radial: 3, vel: V(0, 1.5, 0), life: [0.5, 1.1], size: [0.2, 0.6], color: 0x9fd8ff, intensity: 2.2, alpha: [0.9, 0], sprite: 'glow', add: true });
       { const b0 = c.onUpdate; c.onUpdate = (dt) => { b0(dt); F.body.emissiveIntensity = Math.max(0.06, F.body.emissiveIntensity - dt * 0.45); }; }
       await c.wait(1.6); A0.char.pose = null; A0.char.play(null, 0.6);
-      c.shot(fp.clone().add(V(1.8, 0.7, 1.4)), fp.clone().setY(fp.y + 0.1), { fov: 38, dur: 3.5, to: fp.clone().add(V(1.5, 0.6, 1.1)) });
+      { const cs3 = cs1.clone().lerp(fp, 0.45); cs3.y = Math.max(cs3.y, g.collision.groundAt(cs3.x, cs3.z, cs3.y + 30) + 1.0); c.shot(cs3, fp.clone().setY(fp.y + 0.1), { fov: 38, dur: 3.5, to: cs3.clone().lerp(fp, 0.15) }); }
       await c.wait(2.4);
       await c.fade(1, 0.5);
       ch4.actors = ch4.actors.filter((a) => a !== A0); made.admiral?.removeFrom(g.scene); F.G.rotation.z = Math.PI / 2 * 0.92; F.body.emissiveIntensity = 0.25; }
